@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Service-level emergency stop preflight, active Worker cancellation/drain, and irreversible stopped control state.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/service -run TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit -count=1",
+      "result": "passed"
+    },
+    {
+      "command": "go vet ./...",
+      "result": "passed"
+    }
+  ],
+  "scenario": [
+    "Start an active Run whose local Runtime blocks until its context is cancelled.",
+    "Submit stale-revision and invalid-state control attempts; verify the Worker is not interrupted by rejected requests.",
+    "Submit valid emergency stop; verify it returns with the Run cancelled and Runtime Worker cancellation acknowledged/drained.",
+    "Verify ordinary running transition is rejected from stopped state and subsequent scheduler Job creation is denied."
+  ],
+  "limits": [
+    "This validates Go Service Worker context cancellation and state transitions, not external subprocess/provider rollback or an OS-level kill guarantee.",
+    "A remote side effect already accepted before cancellation may remain uncertain and requires reconciliation."
+  ]
+}

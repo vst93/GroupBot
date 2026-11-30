@@ -503,6 +503,14 @@ func TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit(t *testing.T) {
 	if err != nil || run.Status != "cancelled" {
 		t.Fatalf("run not cancelled: %+v %v", run, err)
 	}
+	select {
+	case <-workerCancelled:
+	default:
+		t.Fatal("emergency stop returned before runtime worker observed cancellation and exited")
+	}
+	if _, err = store.SetGroupControl(ctx, "owner", group.ID, "running", "", stopped.Revision); !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("stopped group resumed through ordinary control: %v", err)
+	}
 	if _, err = store.CreateJob(ctx, "owner", storage.JobSpec{GroupID: group.ID, AgentID: agent.ID, EventKey: "post-stop", Payload: []byte(`{}`)}); !errors.Is(err, storage.ErrConflict) {
 		t.Fatalf("stopped group accepted a job: %v", err)
 	}
