@@ -1,0 +1,43 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Local Codex App Server Runtime adapter integration tests plus a real-CLI no-turn capability probe.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "codex_cli_probe": "0.172.0",
+    "model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/runtime ./internal/config ./internal/api ./internal/storage ./internal/service",
+      "result": "passed; local fake App Server protocol/tool/cancel tests, config checks, API selection and related storage/service tests"
+    },
+    {
+      "command": "go vet ./...",
+      "result": "passed"
+    },
+    {
+      "command": "npm run typecheck:web && npm run test:web",
+      "result": "passed; 8 Web tests including Codex Agent model selection"
+    },
+    {
+      "command": "node scripts/probe-codex.mjs",
+      "result": "passed; actual Codex CLI handshake, read-only profile, ephemeral thread start and policy response; no turn/start"
+    }
+  ],
+  "local_fake_server_behaviors": [
+    "Codex Runtime uses distinct runtime/model identity and returns unknown usage rather than invented tokens or cost.",
+    "Thread policy mismatch fails closed before turn/start.",
+    "Authorized dynamic tool callback is tied to the request Run and streamed assistant output is passed to the Go emitter.",
+    "Cancellation after turn/start is classified uncertain for conservative service handling."
+  ],
+  "limitations": [
+    "Fake server does not establish Codex vendor behavior, real model quality, usage, cost, active-turn cancellation, or actual tool invocation by a model.",
+    "App Server internal request count and token usage are not measured or capped by GroupBot; max_requests_per_run is not a Codex monetary or network-request hard cap.",
+    "Real CLI probe did not run a model turn; no real-model spend occurred.",
+    "No persistent Codex native thread restore. App Server ephemeral thread state is intentionally not treated as authoritative.",
+    "Read-only profile is not claimed as full host OS isolation; dedicated service account/container controls remain necessary.",
+    "Pi/Codex independent member collaboration and A13 remain unverified."
+  ]
+}

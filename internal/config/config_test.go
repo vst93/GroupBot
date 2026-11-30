@@ -78,6 +78,47 @@ func TestRestoreValidationIgnoresEnvironmentAndMachineLocalWorker(t *testing.T) 
 	}
 }
 
+func TestCodexExecutablePathIsOptionalAndRestorePortable(t *testing.T) {
+	t.Setenv("GROUPBOT_CODEX_PATH", "")
+	root := t.TempDir()
+	if err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(root); err != nil {
+		t.Fatalf("Codex should remain optional: %v", err)
+	}
+	binary := filepath.Join(t.TempDir(), "codex")
+	if err := os.WriteFile(binary, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "config.json")
+	var value map[string]any
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(body, &value); err != nil {
+		t.Fatal(err)
+	}
+	value["codex_path"] = binary
+	body, _ = json.Marshal(value)
+	if err = os.WriteFile(path, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err := Load(root); err != nil || cfg.CodexPath != binary {
+		t.Fatalf("executable Codex path rejected: %+v %v", cfg, err)
+	}
+	if err = ValidateRestore(root); err != nil {
+		t.Fatalf("restore required a machine-local Codex executable: %v", err)
+	}
+	if err = os.Chmod(binary, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Load(root); err == nil {
+		t.Fatal("non-executable Codex path accepted")
+	}
+}
+
 func TestInvalidConfigAndCredentialSymlinkAreRejected(t *testing.T) {
 	t.Setenv("GROUPBOT_LISTEN", "")
 	t.Setenv("GROUPBOT_MAX_CONCURRENT_RUNS", "")

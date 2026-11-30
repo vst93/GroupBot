@@ -178,6 +178,20 @@ func TestPiBridgeKillsUnresponsiveWorkerAndReportsUncertainOutcome(t *testing.T)
 		t.Fatalf("hard-stop failure: %v", err)
 	}
 }
+func TestCodexModelConfigurationUsesCliAuthWithoutProviderSecrets(t *testing.T) {
+	model := Model{Runtime: "codex", ID: "codex-one", Name: "Codex", Provider: "codex-cli", Model: "gpt-test"}
+	if err := model.Validate(); err != nil {
+		t.Fatalf("valid Codex model rejected: %v", err)
+	}
+	if model.APIKeyEnv != "" || model.BaseURL != "" || model.API != "" {
+		t.Fatalf("Codex config unexpectedly contains provider credentials: %+v", model)
+	}
+	model.APIKeyEnv = "GROUPBOT_MODEL_TEST"
+	if err := model.Validate(); err == nil {
+		t.Fatal("Codex model accepted duplicate provider credential config")
+	}
+}
+
 func TestModelConfigurationRejectsUnsafeEndpointAndAmbientCredential(t *testing.T) {
 	_, valid, _ := native(t, "http://127.0.0.1:1/v1")
 	for _, endpoint := range []string{"http://outside.example/v1", "https://name:secret@example.com/v1", "https://example.com/v1?key=secret", "https://example.com/v1#secret"} {

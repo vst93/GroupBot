@@ -44,6 +44,7 @@ export type Event = {
 };
 export type Model = {
   id: string;
+  runtime: string;
   provider: string;
   name: string;
   model: string;

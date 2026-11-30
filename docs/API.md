@@ -39,11 +39,11 @@ npm run smoke:web     # 本机 Go mock 服务 + Chromium；不访问远程模型
 }
 ```
 
-`GROUPBOT_LISTEN` 和 `GROUPBOT_MAX_CONCURRENT_RUNS` 可覆盖对应配置。全局、Agent、Group 并发范围均为 1–32，上下文范围 1024–1048576 字节。当前外部访问需要用户自行提供 HTTPS 反向代理；本轮没有生产部署承诺。
+`GROUPBOT_LISTEN`、`GROUPBOT_MAX_CONCURRENT_RUNS`、`GROUPBOT_PI_WORKER` 和 `GROUPBOT_CODEX_PATH` 可覆盖对应配置。`codex_path` 可选；配置它只启用 Codex adapter，不验证 CLI 登录、服务连通性或可用额度。Codex 的本地模型项须指定 `"runtime":"codex"`，不得配置 `api`、`base_url` 或 `api_key_env`；这些配置使用运行服务进程的 Codex CLI 登录态。全局、Agent、Group 并发范围均为 1–32，上下文范围 1024–1048576 字节。当前外部访问需要用户自行提供 HTTPS 反向代理；本轮没有生产部署承诺。
 
 ## P1：Mission / Goal / Drive、Owner 控制、Artifact 与调度
 
-P1 功能尚在逐切片开发；下述 API 是有限能力，不代表持续自治、独立评审或 Codex 集成已经完成。
+P1 功能尚在逐切片开发；下述 API 是有限能力，不代表持续自治、独立评审或 Codex 的真实模型协作已经完成。
 
 - `GET|POST|PATCH /api/v1/groups/{id}/mission`：每组可选 Mission；无 Mission 时 GET 返回 JSON `null`。Mission/Goal 编辑与 Goal 状态迁移使用 `expected_revision`。活动/租约工作存在时 Mission pause/archive 会冲突；含未完成 Goal 的 Mission 不可归档。
 - `GET|POST /api/v1/groups/{id}/goals`、`GET|PATCH /api/v1/goals/{id}`、`POST /api/v1/goals/{id}/transition`：Goal 初始为 draft，显式 `start` 后 active；支持 pause/resume/cancel/complete。每次 transition 都需 `expected_revision`。Goal-linked Task 仅在 Goal 与 Mission 均 active 时可认领；完成 Goal 需要任务和 Artifact 审核闭环。
@@ -100,6 +100,31 @@ export GROUPBOT_MODEL_CHAT_KEY
 
 当前原生对话不暴露 shell、文件工具、隐式扩展或技能。只有数据库确认过的原生快照能恢复；授权历史保留原确认前缀时只追加新消息，前缀裁剪或配置改变时有界重建。该模式不是 OS 文件沙箱。
 
+## Codex App Server（实验性 P1 adapter）
+
+Codex 使用运行服务的本机 Codex CLI 登录态；不读取 `GROUPBOT_MODEL_*`、通用 `OPENAI_API_KEY`，也不向浏览器暴露凭证。配置绝对 CLI 路径并在模型清单中添加 runtime 为 `codex` 的项目：
+
+```json
+{
+  "codex_path": "/usr/local/bin/codex",
+  "models": [{
+    "runtime": "codex",
+    "id": "codex-main",
+    "name": "Codex CLI model",
+    "provider": "codex-cli",
+    "model": "MODEL_ID_FROM_CODEX_CLI",
+    "max_requests_per_run": 1,
+    "timeout_ms": 120000
+  }]
+}
+```
+
+创建 Agent：`{ "name":"Codex teammate", "runtime":"codex", "model_id":"codex-main" }`。需要当前 Codex CLI 支持 App Server v2 的实验性协议；本次实现按独立进程、单次 Run 启动临时 ephemeral thread，将服务端组装上下文作为一次 turn 交给 Codex。上下文 SQLite 仍是业务历史权威，不宣称 Codex 原生 thread 可恢复；usage 与费用保持 unknown/null。App Server 内部模型调用次数与 token usage 未被 GroupBot 暴露/限制，不能把 `max_requests_per_run` 解释为 Codex 真实请求数或费用硬上限。
+
+每个 thread 要求 Codex `:read-only` permission profile、无网络 read-only sandbox 和仅临时 Run 目录的 `runtimeWorkspaceRoots`。Go 仅注册 Run 当前获准的动态工具，所有回调仍经 Go 端身份/Task/组授权校验；没有列入本次 tools 的调用会被拒绝。取消/进程退出发生于 turn/start 后按不确定副作用处理，不自动重试。**这不是完整 OS 沙箱，也未证明 read-only profile 对宿主所有路径的隔离**；服务账号仍应使用专用低权限账户与独立主机/容器策略。
+
+本地假 App Server 测试覆盖 stdio 协议、动态工具回调、流式文本、策略降级拒绝、取消不确定状态和 usage unknown；完整本地结果见 `docs/evidence/p1-codex-runtime-local.json`。真实 CLI 探测见 `docs/evidence/p1-codex-protocol.json`，未启动模型 turn；真实模型调用、活跃 turn 中断、持久恢复、Pi/Codex 同组协作质量与费用尚未验收。当前 App Server 实验性且协议按版本变化，升级 CLI 必须重新探测；未设置可执行 `codex_path` 时 mock/Pi 保持可用，Codex Agent 创建拒绝。
+
 ## 容器与 systemd 自托管
 
 仓库提供 `Dockerfile` 与 `compose.yaml`，容器以非 root 用户运行，数据使用命名 volume，HTTP 仅绑定宿主 loopback：
@@ -137,7 +162,7 @@ restore 只接受不存在的目标目录。归档先进入同级 0700 staging�
 | GET /healthz | 无鉴权 | `{ "status": "ok" }` |
 | GET /api/v1/status | bearer | 版本、当前 Runtime 和事件传输能力 |
 | GET /api/v1/models | bearer | 模型元数据及凭证是否存在；不返回 key 或环境变量名 |
-| POST /api/v1/agents | name、可选 instructions/runtime/model_id | 201 Agent，runtime 默认 mock；pi 要求有效 model_id 和已配置 Worker |
+| POST /api/v1/agents | name、可选 instructions/runtime/model_id | 201 Agent，runtime 默认 mock；pi/codex 要求匹配的已启用 Runtime 与 model_id |
 | GET /api/v1/agents | bearer | `{ "items": [...] }`，至多 500 个未归档 Agent |
 | GET /api/v1/agents/{id} | bearer | Agent |
 | PATCH /api/v1/agents/{id} | name 和/或 instructions | 更新后的 Agent；独立字段更新不覆盖其他字段 |

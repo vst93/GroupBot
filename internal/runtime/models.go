@@ -9,6 +9,7 @@ import (
 
 // Model is operator configuration. Only a dedicated environment variable names a credential.
 type Model struct {
+	Runtime           string `json:"runtime,omitempty"`
 	MaxRequestsPerRun int    `json:"max_requests_per_run"`
 	ID                string `json:"id"`
 	Name              string `json:"name"`
@@ -23,22 +24,34 @@ type Model struct {
 }
 
 func (m *Model) Validate() error {
+	if m.Runtime == "" {
+		m.Runtime = "pi"
+	}
 	if !regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$`).MatchString(m.ID) || m.Name == "" || len(m.Name) > 200 || m.Provider == "" || len(m.Provider) > 200 || m.Model == "" || len(m.Model) > 200 {
 		return errors.New("model requires valid id, name, provider and model")
 	}
-	if m.API != "openai-completions" && m.API != "openai-responses" && m.API != "anthropic-messages" {
-		return errors.New("unsupported model api")
-	}
-	u, err := url.Parse(m.BaseURL)
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
-		return errors.New("model endpoint must not contain credentials, query or fragment")
-	}
-	local := u.Hostname() == "127.0.0.1" || u.Hostname() == "::1" || u.Hostname() == "localhost"
-	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
-		return errors.New("model endpoint requires HTTPS or loopback HTTP")
-	}
-	if !regexp.MustCompile(`^GROUPBOT_MODEL_[A-Z0-9_]{1,100}$`).MatchString(m.APIKeyEnv) {
-		return errors.New("model credential reference must use GROUPBOT_MODEL_* environment variables")
+	switch m.Runtime {
+	case "pi":
+		if m.API != "openai-completions" && m.API != "openai-responses" && m.API != "anthropic-messages" {
+			return errors.New("unsupported model api")
+		}
+		u, err := url.Parse(m.BaseURL)
+		if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+			return errors.New("model endpoint must not contain credentials, query or fragment")
+		}
+		local := u.Hostname() == "127.0.0.1" || u.Hostname() == "::1" || u.Hostname() == "localhost"
+		if u.Scheme != "https" && !(u.Scheme == "http" && local) {
+			return errors.New("model endpoint requires HTTPS or loopback HTTP")
+		}
+		if !regexp.MustCompile(`^GROUPBOT_MODEL_[A-Z0-9_]{1,100}$`).MatchString(m.APIKeyEnv) {
+			return errors.New("model credential reference must use GROUPBOT_MODEL_* environment variables")
+		}
+	case "codex":
+		if m.API != "" || m.BaseURL != "" || m.APIKeyEnv != "" {
+			return errors.New("Codex models use Codex CLI authentication, not provider endpoint credentials")
+		}
+	default:
+		return errors.New("unsupported model runtime")
 	}
 	if m.MaxRequestsPerRun == 0 {
 		m.MaxRequestsPerRun = 1
@@ -62,6 +75,7 @@ func (m *Model) Validate() error {
 }
 
 type ModelView struct {
+	Runtime           string `json:"runtime"`
 	MaxRequestsPerRun int    `json:"max_requests_per_run"`
 	ID                string `json:"id"`
 	Name              string `json:"name"`
@@ -74,7 +88,12 @@ type ModelView struct {
 func ModelViews(models []Model) []ModelView {
 	views := make([]ModelView, 0, len(models))
 	for _, m := range models {
-		views = append(views, ModelView{max(m.MaxRequestsPerRun, 1), m.ID, m.Name, m.Provider, m.Model, m.API, os.Getenv(m.APIKeyEnv) != ""})
+		runtimeName := m.Runtime
+		if runtimeName == "" {
+			runtimeName = "pi"
+		}
+		configured := runtimeName == "codex" || os.Getenv(m.APIKeyEnv) != ""
+		views = append(views, ModelView{runtimeName, max(m.MaxRequestsPerRun, 1), m.ID, m.Name, m.Provider, m.Model, m.API, configured})
 	}
 	return views
 }

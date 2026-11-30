@@ -320,6 +320,24 @@ func TestNativeModelCatalogAndSelection(t *testing.T) {
 	}
 }
 
+func TestCodexModelCatalogAndRuntimeSelection(t *testing.T) {
+	models := runtime.ModelViews([]runtime.Model{{Runtime: "codex", ID: "codex-local", Name: "Codex local", Provider: "codex-cli", Model: "gpt-test"}})
+	f := setup(t, runtime.Mock{}, Options{Models: models, CodexEnabled: true})
+	status, body := f.request(t, "GET", "/api/v1/status", nil, "")
+	if status != 200 || !bytes.Contains(body, []byte(`"codex"`)) {
+		t.Fatalf("Codex runtime not advertised: %d %s", status, body)
+	}
+	status, body = f.request(t, "POST", "/api/v1/agents", map[string]string{"name": "Codex", "runtime": "codex", "model_id": "codex-local"}, "")
+	agent := decodeInto[storage.Agent](t, body)
+	if status != 201 || agent.Runtime != "codex" || agent.ModelID != "codex-local" {
+		t.Fatalf("Codex Agent binding lost: %d %s", status, body)
+	}
+	fDisabled := setup(t, runtime.Mock{}, Options{Models: models})
+	if status, _ = fDisabled.request(t, "POST", "/api/v1/agents", map[string]string{"name": "Disabled Codex", "runtime": "codex", "model_id": "codex-local"}, ""); status != 422 {
+		t.Fatal("disabled Codex runtime accepted")
+	}
+}
+
 func TestGroupAPIThreadInboxAndSilentCompletion(t *testing.T) {
 	f := setup(t, runtimeFunc(func(context.Context, runtime.Request, func(string) error) (runtime.Result, error) {
 		return runtime.Result{Usage: runtime.Usage{Source: "mock"}}, nil

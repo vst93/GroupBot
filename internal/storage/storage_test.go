@@ -397,6 +397,21 @@ func TestGroupMigrationPreservesNativeCommitChain(t *testing.T) {
 	if err != nil || !replayed || len(runs) != 1 || runs[0].ID != r.ID {
 		t.Fatalf("legacy retry re-executed: %+v %v", runs, err)
 	}
+	codexAgent, err := s.CreateAgent(ctx, "owner", "Codex member", "", "codex", "codex-main")
+	if err != nil || codexAgent.Runtime != "codex" || codexAgent.ModelID != "codex-main" {
+		t.Fatalf("Codex Agent migration constraint failed: %+v %v", codexAgent, err)
+	}
+	if _, err = s.CreateConversation(ctx, "owner", codexAgent.ID, "Codex session"); err != nil {
+		t.Fatal(err)
+	}
+	foreignKeys, err := s.db.Query("PRAGMA foreign_key_check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer foreignKeys.Close()
+	if foreignKeys.Next() {
+		t.Fatal("Codex Agent table rebuild broke existing foreign keys")
+	}
 }
 
 func TestBackfillLegacyTaskCompletionRunUsesLastClaim(t *testing.T) {

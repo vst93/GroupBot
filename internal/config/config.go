@@ -18,6 +18,7 @@ type Config struct {
 	MaxAgentRuns      int             `json:"max_agent_runs"`
 	MaxGroupRuns      int             `json:"max_group_runs"`
 	PiWorker          string          `json:"pi_worker,omitempty"`
+	CodexPath         string          `json:"codex_path,omitempty"`
 	Models            []runtime.Model `json:"models,omitempty"`
 	Listen            string          `json:"listen"`
 	MaxConcurrentRuns int             `json:"max_concurrent_runs"`
@@ -121,6 +122,9 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 		if value := os.Getenv("GROUPBOT_PI_WORKER"); value != "" {
 			c.PiWorker = value
 		}
+		if value := os.Getenv("GROUPBOT_CODEX_PATH"); value != "" {
+			c.CodexPath = value
+		}
 	}
 	if c.PiWorker != "" {
 		c.PiWorker, err = filepath.Abs(c.PiWorker)
@@ -131,6 +135,18 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 			info, statErr := os.Stat(c.PiWorker)
 			if statErr != nil || !info.Mode().IsRegular() {
 				return c, errors.New("pi_worker must be a built regular worker file")
+			}
+		}
+	}
+	if c.CodexPath != "" {
+		c.CodexPath, err = filepath.Abs(c.CodexPath)
+		if err != nil {
+			return c, errors.New("invalid codex_path")
+		}
+		if requireWorker {
+			info, statErr := os.Stat(c.CodexPath)
+			if statErr != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
+				return c, errors.New("codex_path must be an executable regular file")
 			}
 		}
 	}

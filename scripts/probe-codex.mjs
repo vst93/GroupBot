@@ -96,6 +96,7 @@ try {
   const threadStart = await request("thread/start", {
     cwd: root,
     ephemeral: true,
+    baseInstructions: "Probe-only. No model turn will be started.",
     permissions: ":read-only",
     runtimeWorkspaceRoots: [root],
     approvalPolicy: "never",

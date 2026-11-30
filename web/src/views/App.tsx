@@ -1042,7 +1042,9 @@ export function App() {
                     <span className="composer-model">
                       {activeAgent?.runtime === "pi"
                         ? "Pi runtime"
-                        : "GroupBot"}
+                        : activeAgent?.runtime === "codex"
+                          ? "Codex App Server"
+                          : "GroupBot"}
                     </span>
                     <button
                       type="submit"
@@ -1534,7 +1536,8 @@ function CreateModal({
   const [name, setName] = useState("");
   const [runtime, setRuntime] = useState("mock");
   const [modelId, setModelId] = useState(
-    models.find((model) => model.configured)?.id ?? "",
+    models.find((model) => model.runtime === "pi" && model.configured)?.id ??
+      "",
   );
   const [agentId, setAgentId] = useState(
     agents.find((agent) => agent.id === initialAgentId)?.id ??
@@ -1562,7 +1565,7 @@ function CreateModal({
         await onCreateAgent(
           name.trim(),
           runtime,
-          runtime === "pi" ? modelId : "",
+          runtime === "mock" ? "" : modelId,
         );
       else if (modal === "group") await onCreateGroup(name.trim(), selected);
       else if (
@@ -1630,17 +1633,40 @@ function CreateModal({
               <select
                 id="new-agent-runtime"
                 value={runtime}
-                onChange={(event) => setRuntime(event.target.value)}
+                onChange={(event) => {
+                  const nextRuntime = event.target.value;
+                  setRuntime(nextRuntime);
+                  setModelId(
+                    models.find(
+                      (model) =>
+                        model.runtime === nextRuntime && model.configured,
+                    )?.id ?? "",
+                  );
+                }}
               >
                 <option value="mock">本地 Mock（无需凭证）</option>
                 <option
                   value="pi"
-                  disabled={!models.some((model) => model.configured)}
+                  disabled={
+                    !models.some(
+                      (model) => model.runtime === "pi" && model.configured,
+                    )
+                  }
                 >
                   Pi 模型
                 </option>
+                <option
+                  value="codex"
+                  disabled={
+                    !models.some(
+                      (model) => model.runtime === "codex" && model.configured,
+                    )
+                  }
+                >
+                  Codex App Server
+                </option>
               </select>
-              {runtime === "pi" && (
+              {runtime !== "mock" && (
                 <>
                   <label htmlFor="new-agent-model">已配置模型</label>
                   <select
@@ -1649,16 +1675,23 @@ function CreateModal({
                     onChange={(event) => setModelId(event.target.value)}
                   >
                     {models
-                      .filter((model) => model.configured)
+                      .filter(
+                        (model) =>
+                          model.runtime === runtime && model.configured,
+                      )
                       .map((model) => (
                         <option key={model.id} value={model.id}>
                           {model.name} · {model.provider}
                         </option>
                       ))}
                   </select>
-                  {!models.some((model) => model.configured) && (
+                  {!models.some(
+                    (model) => model.runtime === runtime && model.configured,
+                  ) && (
                     <p className="field-hint">
-                      尚无已配置凭证的模型。模型密钥只能通过专用环境变量配置。
+                      {runtime === "codex"
+                        ? "尚无 Codex 模型配置。Codex 使用本机 Codex CLI 登录状态。"
+                        : "尚无已配置凭证的模型。模型密钥只能通过专用环境变量配置。"}
                     </p>
                   )}
                 </>
@@ -1906,8 +1939,10 @@ function SectionOverlay({
                     <h3>{agent.name}</h3>
                     <p>
                       {agent.runtime === "pi"
-                        ? agent.model_id || "Pi runtime"
-                        : "本地 Mock runtime"}
+                        ? `${agent.model_id || "Pi runtime"} · Pi`
+                        : agent.runtime === "codex"
+                          ? `${agent.model_id} · Codex`
+                          : "本地 Mock runtime"}
                     </p>
                   </div>
                   <span className="entity-state">

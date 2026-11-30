@@ -110,6 +110,9 @@ func serve(root string) error {
 		}
 		router.Pi = &runtime.Pi{NodePath: node, WorkerPath: cfg.PiWorker, DataDir: filepath.Join(root, "runtimes", "pi")}
 	}
+	if cfg.CodexPath != "" {
+		router.Codex = &runtime.Codex{BinaryPath: cfg.CodexPath, DataDir: filepath.Join(root, "runtimes", "codex")}
+	}
 	worker, err := service.Start(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes, service.Limits{PerAgent: cfg.MaxAgentRuns, PerGroup: cfg.MaxGroupRuns})
 	if err != nil {
 		return err
@@ -119,7 +122,14 @@ func serve(root string) error {
 	if err != nil {
 		return err
 	}
-	server := &http.Server{Handler: api.New(worker, cfg.Token, api.Options{Models: runtime.ModelViews(cfg.Models), PiEnabled: router.Pi != nil}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
+	models := runtime.ModelViews(cfg.Models)
+	for i := range models {
+		if models[i].Runtime == "codex" {
+			// Configured means the CLI path is set; it does not imply valid login or connectivity.
+			models[i].Configured = router.Codex != nil
+		}
+	}
+	server := &http.Server{Handler: api.New(worker, cfg.Token, api.Options{Models: models, PiEnabled: router.Pi != nil, CodexEnabled: router.Codex != nil}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	result := make(chan error, 1)

@@ -23,6 +23,7 @@ const MaxFrameBytes = 2 * 1024 * 1024
 type Router struct {
 	Models []Model
 	Pi     *Pi
+	Codex  *Codex
 	Mock   Mock
 }
 
@@ -30,11 +31,22 @@ func (r *Router) Run(ctx context.Context, request Request, emit func(string) err
 	if request.Runtime == "mock" {
 		return r.Mock.Run(ctx, request, emit)
 	}
+	if request.Runtime == "codex" {
+		if r.Codex == nil {
+			return Result{}, &Failure{Code: "runtime_unavailable"}
+		}
+		for _, m := range r.Models {
+			if m.ID == request.ModelID && m.Runtime == "codex" {
+				return r.Codex.Run(ctx, request, m, emit)
+			}
+		}
+		return Result{}, &Failure{Code: "model_unavailable"}
+	}
 	if request.Runtime != "pi" || r.Pi == nil {
 		return Result{}, &Failure{Code: "runtime_unavailable"}
 	}
 	for _, m := range r.Models {
-		if m.ID == request.ModelID {
+		if m.ID == request.ModelID && m.Runtime == "pi" {
 			key := os.Getenv(m.APIKeyEnv)
 			if key == "" || len(key) > 4096 {
 				return Result{}, &Failure{Code: "model_credentials_missing"}

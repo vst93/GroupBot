@@ -26,8 +26,9 @@ import (
 const owner = "owner"
 
 type Options struct {
-	Models    []runtime.ModelView
-	PiEnabled bool
+	Models       []runtime.ModelView
+	PiEnabled    bool
+	CodexEnabled bool
 }
 type API struct {
 	options Options
@@ -48,6 +49,9 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 		runtimes := []string{"mock"}
 		if a.options.PiEnabled {
 			runtimes = append(runtimes, "pi")
+		}
+		if a.options.CodexEnabled {
+			runtimes = append(runtimes, "codex")
 		}
 		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single"})
 	})
@@ -248,7 +252,7 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_agent", "name must be 1..80 characters; instructions at most 8000 bytes")
 		return
 	}
-	if body.Runtime != "mock" && body.Runtime != "pi" || body.Runtime == "pi" && !a.options.PiEnabled {
+	if body.Runtime != "mock" && body.Runtime != "pi" && body.Runtime != "codex" || body.Runtime == "pi" && !a.options.PiEnabled || body.Runtime == "codex" && !a.options.CodexEnabled {
 		problem(w, 422, "runtime_unavailable", "Requested runtime is not configured")
 		return
 	}
@@ -256,16 +260,16 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_model", "Mock agents do not use a model")
 		return
 	}
-	if body.Runtime == "pi" {
+	if body.Runtime == "pi" || body.Runtime == "codex" {
 		found := false
 		for _, m := range a.options.Models {
-			if m.ID == body.ModelID {
+			if m.ID == body.ModelID && m.Runtime == body.Runtime && m.Configured {
 				found = true
 				break
 			}
 		}
 		if !found {
-			problem(w, 422, "model_unavailable", "Select a configured model id")
+			problem(w, 422, "model_unavailable", "Select a configured model id for the selected runtime")
 			return
 		}
 	}
