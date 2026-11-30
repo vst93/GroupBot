@@ -14,7 +14,7 @@
     },
     {
       "command": "npm test",
-      "result": "passed (40 worker tests, including create_task schema test)"
+      "result": "passed (39 worker tests, including create_task schema test)"
     }
   ],
   "scenario": [
