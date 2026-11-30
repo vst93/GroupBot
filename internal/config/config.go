@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"groupbot/internal/runtime"
 	"net"
 	"os"
 	"path/filepath"
@@ -14,11 +15,13 @@ import (
 )
 
 type Config struct {
-	Listen            string `json:"listen"`
-	MaxConcurrentRuns int    `json:"max_concurrent_runs"`
-	ContextMaxBytes   int    `json:"context_max_bytes"`
-	DataDir           string `json:"-"`
-	Token             string `json:"-"`
+	PiWorker          string          `json:"pi_worker,omitempty"`
+	Models            []runtime.Model `json:"models,omitempty"`
+	Listen            string          `json:"listen"`
+	MaxConcurrentRuns int             `json:"max_concurrent_runs"`
+	ContextMaxBytes   int             `json:"context_max_bytes"`
+	DataDir           string          `json:"-"`
+	Token             string          `json:"-"`
 }
 
 func DefaultDir() (string, error) {
@@ -96,6 +99,30 @@ func Load(root string) (Config, error) {
 	}
 	if c.ContextMaxBytes < 1024 || c.ContextMaxBytes > 1024*1024 {
 		return c, errors.New("context_max_bytes must be 1024..1048576")
+	}
+
+	if value := os.Getenv("GROUPBOT_PI_WORKER"); value != "" {
+		c.PiWorker = value
+	}
+	if c.PiWorker != "" {
+		c.PiWorker, err = filepath.Abs(c.PiWorker)
+		if err != nil {
+			return c, errors.New("invalid pi_worker path")
+		}
+		info, err := os.Stat(c.PiWorker)
+		if err != nil || !info.Mode().IsRegular() {
+			return c, errors.New("pi_worker must be a built regular worker file")
+		}
+	}
+	ids := map[string]bool{}
+	for i := range c.Models {
+		if err := c.Models[i].Validate(); err != nil {
+			return c, fmt.Errorf("model %d: %w", i, err)
+		}
+		if ids[c.Models[i].ID] {
+			return c, errors.New("duplicate model id")
+		}
+		ids[c.Models[i].ID] = true
 	}
 	path := filepath.Join(root, "owner.token")
 	info, err := os.Lstat(path)

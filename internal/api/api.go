@@ -16,23 +16,40 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"groupbot/internal/runtime"
 	"groupbot/internal/service"
 	"groupbot/internal/storage"
 )
 
 const owner = "owner"
 
+type Options struct {
+	Models    []runtime.ModelView
+	PiEnabled bool
+}
 type API struct {
+	options Options
 	service *service.Service
 	token   string
 }
 
-func New(s *service.Service, token string) http.Handler {
+func New(s *service.Service, token string, options ...Options) http.Handler {
 	a := &API{service: s, token: token}
+	if len(options) > 0 {
+		a.options = options[0]
+	}
+	if a.options.Models == nil {
+		a.options.Models = []runtime.ModelView{}
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/status", func(w http.ResponseWriter, r *http.Request) {
-		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": []string{"mock"}, "event_transport": "sse", "usage": "unknown for mock", "owner_mode": "single"})
+		runtimes := []string{"mock"}
+		if a.options.PiEnabled {
+			runtimes = append(runtimes, "pi")
+		}
+		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single"})
 	})
+	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
 	mux.HandleFunc("GET /api/v1/agents", a.agents)
 	mux.HandleFunc("POST /api/v1/agents", a.createAgent)
 	mux.HandleFunc("GET /api/v1/agents/{id}", a.agent)
@@ -164,6 +181,7 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 		Name         string `json:"name"`
 		Instructions string `json:"instructions"`
 		Runtime      string `json:"runtime"`
+		ModelID      string `json:"model_id"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -176,11 +194,28 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_agent", "name must be 1..80 characters; instructions at most 8000 bytes")
 		return
 	}
-	if body.Runtime != "mock" {
-		problem(w, 422, "runtime_unavailable", "This build currently supports mock runtime only")
+	if body.Runtime != "mock" && body.Runtime != "pi" || body.Runtime == "pi" && !a.options.PiEnabled {
+		problem(w, 422, "runtime_unavailable", "Requested runtime is not configured")
 		return
 	}
-	item, err := a.service.Store.CreateAgent(r.Context(), owner, body.Name, body.Instructions, body.Runtime)
+	if body.Runtime == "mock" && body.ModelID != "" {
+		problem(w, 400, "invalid_model", "Mock agents do not use a model")
+		return
+	}
+	if body.Runtime == "pi" {
+		found := false
+		for _, m := range a.options.Models {
+			if m.ID == body.ModelID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			problem(w, 422, "model_unavailable", "Select a configured model id")
+			return
+		}
+	}
+	item, err := a.service.Store.CreateAgent(r.Context(), owner, body.Name, body.Instructions, body.Runtime, body.ModelID)
 	if err != nil {
 		failure(w, err)
 		return

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"syscall"
@@ -73,7 +74,15 @@ func serve(root string) error {
 		return err
 	}
 	defer store.Close()
-	worker, err := service.Start(store, runtime.Mock{ChunkDelay: 10 * time.Millisecond}, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes)
+	router := &runtime.Router{Models: cfg.Models, Mock: runtime.Mock{ChunkDelay: 10 * time.Millisecond}}
+	if cfg.PiWorker != "" {
+		node, err := exec.LookPath("node")
+		if err != nil {
+			return errors.New("Pi worker requires Node.js on PATH")
+		}
+		router.Pi = &runtime.Pi{NodePath: node, WorkerPath: cfg.PiWorker, DataDir: filepath.Join(root, "runtimes", "pi")}
+	}
+	worker, err := service.Start(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes)
 	if err != nil {
 		return err
 	}
@@ -82,12 +91,12 @@ func serve(root string) error {
 	if err != nil {
 		return err
 	}
-	server := &http.Server{Handler: api.New(worker, cfg.Token), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
+	server := &http.Server{Handler: api.New(worker, cfg.Token, api.Options{Models: runtime.ModelViews(cfg.Models), PiEnabled: router.Pi != nil}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	result := make(chan error, 1)
 	go func() { result <- server.Serve(listener) }()
-	slog.Info("groupbot listening", "address", listener.Addr().String(), "runtime", "mock")
+	slog.Info("groupbot listening", "address", listener.Addr().String(), "pi_enabled", router.Pi != nil)
 	select {
 	case err := <-result:
 		if errors.Is(err, http.ErrServerClosed) {

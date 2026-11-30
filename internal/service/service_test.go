@@ -12,9 +12,9 @@ import (
 	"groupbot/internal/storage"
 )
 
-type runtimeFunc func(context.Context, runtime.Request, func(string) error) (string, error)
+type runtimeFunc func(context.Context, runtime.Request, func(string) error) (runtime.Result, error)
 
-func (f runtimeFunc) Run(ctx context.Context, r runtime.Request, emit func(string) error) (string, error) {
+func (f runtimeFunc) Run(ctx context.Context, r runtime.Request, emit func(string) error) (runtime.Result, error) {
 	return f(ctx, r, emit)
 }
 func next(t *testing.T, ch <-chan runtime.Request) runtime.Request {
@@ -78,17 +78,17 @@ func TestCancellationWaitsForExecutionExitBeforeReusingSession(t *testing.T) {
 	started := make(chan runtime.Request, 4)
 	drained := make(chan struct{})
 	var once sync.Once
-	worker := runtimeFunc(func(ctx context.Context, r runtime.Request, emit func(string) error) (string, error) {
+	worker := runtimeFunc(func(ctx context.Context, r runtime.Request, emit func(string) error) (runtime.Result, error) {
 		started <- r
 		if r.Context.Messages[len(r.Context.Messages)-1].Content == "first" {
 			<-ctx.Done()
 			<-drained
-			return "", ctx.Err()
+			return runtime.Result{}, ctx.Err()
 		}
 		if err := emit("reply"); err != nil {
-			return "", err
+			return runtime.Result{}, err
 		}
-		return "reply", nil
+		return runtime.Result{Text: "reply", Usage: runtime.Usage{Source: "mock"}}, nil
 	})
 	s, err := Start(store, worker, 2, 16384)
 	if err != nil {
@@ -129,9 +129,9 @@ func TestCancellationWaitsForExecutionExitBeforeReusingSession(t *testing.T) {
 func TestContextBudgetFailureDoesNotCallRuntime(t *testing.T) {
 	store, _, c := setup(t)
 	calls := make(chan struct{}, 1)
-	s, err := Start(store, runtimeFunc(func(context.Context, runtime.Request, func(string) error) (string, error) {
+	s, err := Start(store, runtimeFunc(func(context.Context, runtime.Request, func(string) error) (runtime.Result, error) {
 		calls <- struct{}{}
-		return "unexpected", nil
+		return runtime.Result{Text: "unexpected", Usage: runtime.Usage{Source: "mock"}}, nil
 	}), 1, 1024)
 	if err != nil {
 		t.Fatal(err)
@@ -152,10 +152,10 @@ func TestContextBudgetFailureDoesNotCallRuntime(t *testing.T) {
 func TestGracefulShutdownPersistsInterruptedRun(t *testing.T) {
 	store, _, c := setup(t)
 	started := make(chan runtime.Request, 1)
-	s, err := Start(store, runtimeFunc(func(ctx context.Context, r runtime.Request, _ func(string) error) (string, error) {
+	s, err := Start(store, runtimeFunc(func(ctx context.Context, r runtime.Request, _ func(string) error) (runtime.Result, error) {
 		started <- r
 		<-ctx.Done()
-		return "", ctx.Err()
+		return runtime.Result{}, ctx.Err()
 	}), 1, 16384)
 	if err != nil {
 		t.Fatal(err)

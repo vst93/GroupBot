@@ -21,9 +21,9 @@ import (
 
 const testToken = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
-type runtimeFunc func(context.Context, runtime.Request, func(string) error) (string, error)
+type runtimeFunc func(context.Context, runtime.Request, func(string) error) (runtime.Result, error)
 
-func (f runtimeFunc) Run(ctx context.Context, r runtime.Request, emit func(string) error) (string, error) {
+func (f runtimeFunc) Run(ctx context.Context, r runtime.Request, emit func(string) error) (runtime.Result, error) {
 	return f(ctx, r, emit)
 }
 
@@ -33,7 +33,7 @@ type fixture struct {
 	store   *storage.Store
 }
 
-func setup(t *testing.T, worker runtime.Runtime) *fixture {
+func setup(t *testing.T, worker runtime.Runtime, options ...Options) *fixture {
 	t.Helper()
 	store, err := storage.Open(filepath.Join(t.TempDir(), "data.db"))
 	if err != nil {
@@ -43,7 +43,7 @@ func setup(t *testing.T, worker runtime.Runtime) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(New(s, testToken))
+	server := httptest.NewServer(New(s, testToken, options...))
 	t.Cleanup(func() { s.Close(); server.Close(); store.Close() })
 	return &fixture{server, s, store}
 }
@@ -163,15 +163,15 @@ func (f *fixture) streamUntil(t *testing.T, conversation string, cursor int64, k
 func TestPrivateChatSurvivesStreamDisconnectAndIdempotentRetry(t *testing.T) {
 	release := make(chan struct{})
 	var once sync.Once
-	f := setup(t, runtimeFunc(func(ctx context.Context, _ runtime.Request, emit func(string) error) (string, error) {
+	f := setup(t, runtimeFunc(func(ctx context.Context, _ runtime.Request, emit func(string) error) (runtime.Result, error) {
 		if err := emit("reply-你好"); err != nil {
-			return "", err
+			return runtime.Result{}, err
 		}
 		select {
 		case <-ctx.Done():
-			return "", ctx.Err()
+			return runtime.Result{}, ctx.Err()
 		case <-release:
-			return "reply-你好", nil
+			return runtime.Result{Text: "reply-你好", Usage: runtime.Usage{Source: "mock"}}, nil
 		}
 	}))
 	t.Cleanup(func() { once.Do(func() { close(release) }) })
@@ -283,5 +283,23 @@ func TestAgentUpdateArchiveAndUnknownResource(t *testing.T) {
 	}
 	if status, _ := f.request(t, "GET", "/api/v1/runs/missing", nil, ""); status != 404 {
 		t.Fatal("unknown run not rejected")
+	}
+}
+
+func TestNativeModelCatalogAndSelection(t *testing.T) {
+	t.Setenv("GROUPBOT_MODEL_API_TEST", "private-test-key")
+	catalog := runtime.ModelViews([]runtime.Model{{ID: "local", Name: "Local", Provider: "fixture", Model: "local-model", API: "openai-completions", APIKeyEnv: "GROUPBOT_MODEL_API_TEST"}})
+	f := setup(t, runtime.Mock{}, Options{Models: catalog, PiEnabled: true})
+	status, body := f.request(t, "GET", "/api/v1/models", nil, "")
+	if status != 200 || bytes.Contains(body, []byte("private-test-key")) || bytes.Contains(body, []byte("GROUPBOT_MODEL_API_TEST")) {
+		t.Fatalf("unsafe catalog: %d %s", status, body)
+	}
+	if status, _ := f.request(t, "POST", "/api/v1/agents", map[string]string{"name": "Pi", "runtime": "pi", "model_id": "missing"}, ""); status != 422 {
+		t.Fatal("unknown model accepted")
+	}
+	status, body = f.request(t, "POST", "/api/v1/agents", map[string]string{"name": "Pi", "runtime": "pi", "model_id": "local"}, "")
+	agent := decodeInto[storage.Agent](t, body)
+	if status != 201 || agent.Runtime != "pi" || agent.ModelID != "local" {
+		t.Fatalf("model binding lost: %d %s", status, body)
 	}
 }

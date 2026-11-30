@@ -7,19 +7,22 @@ const commands = [
   ["go", ["version"]],
   ["node", ["--version"]],
   ["npm", ["run", "format:check"]],
+  ["npm", ["run", "typecheck"]],
+  ["npm", ["test"]],
+  ["npm", ["audit", "--audit-level=high"]],
   ["gofmt", ["-l", "cmd", "internal", "probes"], true],
   ["go", ["vet", "./..."]],
   ["go", ["test", "-count=1", "-race", "-v", "./..."]],
   ["go", ["build", "-trimpath", "-o", ".tmp/groupbot", "./cmd/groupbot"]],
   ["node", ["--check", "scripts/smoke-server.mjs"]],
   ["node", ["--check", "scripts/verify-p0.mjs"]],
-  ["node", ["scripts/smoke-server.mjs", ".tmp/groupbot"]],
+  ["node", ["scripts/smoke-server.mjs", ".tmp/groupbot", "--pi"]],
 ];
 const report = {
   generatedAt: new Date().toISOString(),
   environment: { platform: platform(), arch: arch(), kernel: release() },
   scope:
-    "P0 first runnable service slice: mock runtime only. Full P0 and real-model acceptance remain pending.",
+    "P0 mock and native Pi private-chat slice: actual SDK, Go bridge, local HTTP providers and SIGKILL recovery. Remote model acceptance and full P0 remain pending.",
   checks: [],
 };
 for (const [command, args, emptyStdout] of commands) {
@@ -50,7 +53,7 @@ report.passed =
   report.checks.every((check) => check.passed);
 await mkdir("docs/evidence", { recursive: true });
 await writeFile(
-  "docs/evidence/p0-foundation.json",
+  "docs/evidence/p0-native-runtime.json",
   `${JSON.stringify(report, null, 2)}\n`,
 );
 if (!report.passed) process.exitCode = 1;

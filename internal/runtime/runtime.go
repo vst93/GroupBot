@@ -16,19 +16,24 @@ type Context struct {
 	Messages []Message `json:"messages"`
 }
 type Request struct {
-	RunID, SessionID string
-	Context          Context
+	RunID              string  `json:"run_id"`
+	SessionID          string  `json:"session_id"`
+	Runtime            string  `json:"-"`
+	ModelID            string  `json:"-"`
+	LastCommittedRunID string  `json:"last_committed_run_id"`
+	ContextHash        string  `json:"context_hash"`
+	Context            Context `json:"context"`
 }
 type Runtime interface {
-	Run(context.Context, Request, func(string) error) (string, error)
+	Run(context.Context, Request, func(string) error) (Result, error)
 }
 
 // Mock is deterministic, has no external side effects and never claims real-model usage.
 type Mock struct{ ChunkDelay time.Duration }
 
-func (m Mock) Run(ctx context.Context, request Request, emit func(string) error) (string, error) {
+func (m Mock) Run(ctx context.Context, request Request, emit func(string) error) (Result, error) {
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return Result{}, err
 	}
 	last := request.Context.Messages[len(request.Context.Messages)-1]
 	text := []rune("Mock reply: " + last.Content)
@@ -39,18 +44,18 @@ func (m Mock) Run(ctx context.Context, request Request, emit func(string) error)
 			select {
 			case <-ctx.Done():
 				timer.Stop()
-				return "", ctx.Err()
+				return Result{}, ctx.Err()
 			case <-timer.C:
 			}
 		}
 		if err := ctx.Err(); err != nil {
-			return "", err
+			return Result{}, err
 		}
 		chunk := string(text[start:min(start+32, len(text))])
 		if err := emit(chunk); err != nil {
-			return "", err
+			return Result{}, err
 		}
 		result.WriteString(chunk)
 	}
-	return result.String(), nil
+	return Result{Text: result.String(), Usage: Usage{Source: "mock"}}, nil
 }

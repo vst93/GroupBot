@@ -2,15 +2,18 @@ package storage
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"errors"
+	"groupbot/internal/runtime"
 	"strings"
 )
 
-const runColumns = "r.id,r.session_id,r.conversation_id,r.message_id,r.runtime,r.status,r.input_seq,r.context_upper_seq,r.error_code,r.created_at,r.finished_at"
+const runColumns = "r.id,r.session_id,r.conversation_id,r.message_id,r.runtime,r.status,r.input_seq,r.context_upper_seq,r.error_code,r.created_at,r.finished_at,r.model_id"
 
 func scanRun(row interface{ Scan(...any) error }) (Run, error) {
 	var r Run
-	err := row.Scan(&r.ID, &r.SessionID, &r.ConversationID, &r.MessageID, &r.Runtime, &r.Status, &r.InputSeq, &r.ContextUpperSeq, &r.ErrorCode, &r.CreatedAt, &r.FinishedAt)
+	err := row.Scan(&r.ID, &r.SessionID, &r.ConversationID, &r.MessageID, &r.Runtime, &r.Status, &r.InputSeq, &r.ContextUpperSeq, &r.ErrorCode, &r.CreatedAt, &r.FinishedAt, &r.ModelID)
 	return r, mapped(err)
 }
 
@@ -20,9 +23,9 @@ func (s *Store) Send(ctx context.Context, owner, conversation, key, content stri
 		return Message{}, Run{}, false, err
 	}
 	defer tx.Rollback()
-	var session, runtime string
+	var session, runtime, modelID string
 	var archived bool
-	err = tx.QueryRowContext(ctx, "SELECT s.id,a.runtime,a.archived FROM conversations c JOIN sessions s ON s.conversation_id=c.id JOIN agents a ON a.id=c.agent_id WHERE c.id=? AND c.owner_id=?", conversation, owner).Scan(&session, &runtime, &archived)
+	err = tx.QueryRowContext(ctx, "SELECT s.id,a.runtime,a.archived,a.model_id FROM conversations c JOIN sessions s ON s.conversation_id=c.id JOIN agents a ON a.id=c.agent_id WHERE c.id=? AND c.owner_id=?", conversation, owner).Scan(&session, &runtime, &archived, &modelID)
 	if err != nil {
 		return Message{}, Run{}, false, mapped(err)
 	}
@@ -57,8 +60,8 @@ func (s *Store) Send(ctx context.Context, owner, conversation, key, content stri
 	if _, err = tx.ExecContext(ctx, "INSERT INTO messages VALUES(?,?,?,?,?,?)", m.ID, conversation, m.Seq, m.Role, m.Content, m.CreatedAt); err != nil {
 		return m, Run{}, false, err
 	}
-	r = Run{ID: id(), SessionID: session, ConversationID: conversation, MessageID: m.ID, Runtime: runtime, Status: "queued", InputSeq: m.Seq, CreatedAt: now()}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO runs(id,session_id,conversation_id,message_id,idempotency_key,runtime,status,input_seq,created_at) VALUES(?,?,?,?,?,?,?,?,?)", r.ID, session, conversation, m.ID, key, runtime, r.Status, r.InputSeq, r.CreatedAt); err != nil {
+	r = Run{ModelID: modelID, ID: id(), SessionID: session, ConversationID: conversation, MessageID: m.ID, Runtime: runtime, Status: "queued", InputSeq: m.Seq, CreatedAt: now()}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO runs(id,session_id,conversation_id,message_id,idempotency_key,runtime,status,input_seq,created_at,model_id) VALUES(?,?,?,?,?,?,?,?,?,?)", r.ID, session, conversation, m.ID, key, runtime, r.Status, r.InputSeq, r.CreatedAt, r.ModelID); err != nil {
 		return m, r, false, err
 	}
 	if err = event(ctx, tx, conversation, "message.created", m); err != nil {
@@ -107,19 +110,23 @@ func (s *Store) Claim(ctx context.Context, blockedSessions ...string) (Run, erro
 }
 
 type Input struct {
-	Agent        Agent
-	Current      Message
-	History      []Message
-	HistoryCount int
+	LastCommittedRunID string
+	Agent              Agent
+	Current            Message
+	History            []Message
+	HistoryCount       int
 }
 
 func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 	var in Input
-	a, err := scanAgent(s.db.QueryRowContext(ctx, "SELECT a.id,a.name,a.instructions,a.runtime,a.created_at FROM agents a JOIN sessions s ON s.agent_id=a.id WHERE s.id=?", r.SessionID))
+	a, err := scanAgent(s.db.QueryRowContext(ctx, "SELECT a.id,a.name,a.instructions,a.runtime,a.created_at,a.model_id FROM agents a JOIN sessions s ON s.agent_id=a.id WHERE s.id=?", r.SessionID))
 	if err != nil {
 		return in, err
 	}
 	in.Agent = a
+	if err = s.db.QueryRowContext(ctx, "SELECT last_run_id FROM sessions WHERE id=?", r.SessionID).Scan(&in.LastCommittedRunID); err != nil {
+		return in, err
+	}
 	in.Current, err = scanMessage(s.db.QueryRowContext(ctx, "SELECT id,conversation_id,seq,role,content,created_at FROM messages WHERE id=?", r.MessageID))
 	if err != nil {
 		return in, err
@@ -176,7 +183,11 @@ func (s *Store) Delta(ctx context.Context, r Run, text string) error {
 }
 
 // Finish commits the final message, usage, context acknowledgement and final event together.
-func (s *Store) Finish(ctx context.Context, r Run, text string, inputBytes int) error {
+func (s *Store) Finish(ctx context.Context, r Run, output runtime.Result, inputBytes int) error {
+	text := output.Text
+	if r.Runtime == "pi" && (output.Receipt == nil || output.Receipt.RunID != r.ID || output.Receipt.SessionID != r.SessionID) {
+		return ErrConflict
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -198,13 +209,14 @@ func (s *Store) Finish(ctx context.Context, r Run, text string, inputBytes int) 
 	if _, err = tx.ExecContext(ctx, "INSERT INTO messages VALUES(?,?,?,?,?,?)", m.ID, m.ConversationID, m.Seq, m.Role, m.Content, m.CreatedAt); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO usage_records(run_id,source,input_bytes,output_bytes) VALUES(?,?,?,?)", r.ID, r.Runtime, inputBytes, len(text)); err != nil {
+	if err = writeUsage(ctx, tx, r, output, inputBytes); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, "UPDATE context_batches SET status='committed' WHERE run_id=?", r.ID); err != nil {
+	receipt, _ := json.Marshal(output.Receipt)
+	if _, err = tx.ExecContext(ctx, "UPDATE context_batches SET status='committed',runtime_receipt=? WHERE run_id=?", string(receipt), r.ID); err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, "UPDATE sessions SET committed_seq=MAX(committed_seq,?) WHERE id=?", r.InputSeq, r.SessionID); err != nil {
+	if _, err = tx.ExecContext(ctx, "UPDATE sessions SET committed_seq=MAX(committed_seq,?),last_run_id=? WHERE id=?", r.InputSeq, r.ID, r.SessionID); err != nil {
 		return err
 	}
 	if err = event(ctx, tx, m.ConversationID, "message.created", m); err != nil {
@@ -218,13 +230,19 @@ func (s *Store) Finish(ctx context.Context, r Run, text string, inputBytes int) 
 	return tx.Commit()
 }
 func (s *Store) Fail(ctx context.Context, r Run, code string) error {
+	return s.fail(ctx, r, code, "failed")
+}
+func (s *Store) Interrupt(ctx context.Context, r Run, code string) error {
+	return s.fail(ctx, r, code, "interrupted")
+}
+func (s *Store) fail(ctx context.Context, r Run, code, status string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	finished := now()
-	result, err := tx.ExecContext(ctx, "UPDATE runs SET status='failed',error_code=?,finished_at=? WHERE id=? AND status='running'", code, finished, r.ID)
+	result, err := tx.ExecContext(ctx, "UPDATE runs SET status=?,error_code=?,finished_at=? WHERE id=? AND status='running'", status, code, finished, r.ID)
 	if err != nil {
 		return err
 	}
@@ -232,10 +250,10 @@ func (s *Store) Fail(ctx context.Context, r Run, code string) error {
 	if n == 0 {
 		return ErrInactive
 	}
-	r.Status = "failed"
+	r.Status = status
 	r.ErrorCode = &code
 	r.FinishedAt = &finished
-	if err = event(ctx, tx, r.ConversationID, "run.failed", r); err != nil {
+	if err = event(ctx, tx, r.ConversationID, "run."+status, r); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -312,6 +330,28 @@ func (s *Store) Usage(ctx context.Context, owner, runID string) (Usage, error) {
 		return Usage{}, err
 	}
 	var u Usage
-	err := s.db.QueryRowContext(ctx, "SELECT run_id,source,input_bytes,output_bytes,input_tokens,output_tokens,cost_usd FROM usage_records WHERE run_id=?", runID).Scan(&u.RunID, &u.Source, &u.InputBytes, &u.OutputBytes, &u.InputTokens, &u.OutputTokens, &u.CostUSD)
+	err := s.db.QueryRowContext(ctx, "SELECT run_id,source,input_bytes,output_bytes,input_tokens,output_tokens,cost_usd,provider,model,api,network_attempts,cached_input_tokens,cache_write_tokens FROM usage_records WHERE run_id=?", runID).Scan(&u.RunID, &u.Source, &u.InputBytes, &u.OutputBytes, &u.InputTokens, &u.OutputTokens, &u.CostUSD, &u.Provider, &u.Model, &u.API, &u.NetworkAttempts, &u.CachedInputTokens, &u.CacheWriteTokens)
 	return u, mapped(err)
+}
+
+func writeUsage(ctx context.Context, tx *sql.Tx, r Run, result runtime.Result, inputBytes int) error {
+	u := result.Usage
+	_, err := tx.ExecContext(ctx, `INSERT INTO usage_records(run_id,source,input_bytes,output_bytes,input_tokens,output_tokens,cost_usd,provider,model,api,network_attempts,cached_input_tokens,cache_write_tokens) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(run_id) DO UPDATE SET source=excluded.source,input_bytes=excluded.input_bytes,output_bytes=excluded.output_bytes,input_tokens=excluded.input_tokens,output_tokens=excluded.output_tokens,cost_usd=excluded.cost_usd,provider=excluded.provider,model=excluded.model,api=excluded.api,network_attempts=excluded.network_attempts,cached_input_tokens=excluded.cached_input_tokens,cache_write_tokens=excluded.cache_write_tokens`, r.ID, u.Source, inputBytes, len(result.Text), u.InputTokens, u.OutputTokens, u.CostUSD, u.Provider, u.Model, u.API, u.NetworkAttempts, u.CachedInputTokens, u.CacheWriteTokens)
+	return err
+}
+
+// Failed/cancelled attempts can still report usage. This never changes their status or cursor.
+func (s *Store) RecordUsage(ctx context.Context, r Run, result runtime.Result, inputBytes int) error {
+	if result.Usage.Source == "" {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = writeUsage(ctx, tx, r, result, inputBytes); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"groupbot/internal/runtime"
 	_ "modernc.org/sqlite"
 )
 
@@ -34,6 +35,7 @@ type Store struct {
 }
 
 type Agent struct {
+	ModelID      string `json:"model_id"`
 	ID           string `json:"id"`
 	Name         string `json:"name"`
 	Instructions string `json:"instructions"`
@@ -55,6 +57,7 @@ type Message struct {
 	CreatedAt      string `json:"created_at"`
 }
 type Run struct {
+	ModelID         string  `json:"model_id"`
 	ID              string  `json:"id"`
 	SessionID       string  `json:"session_id"`
 	ConversationID  string  `json:"conversation_id"`
@@ -75,13 +78,10 @@ type Event struct {
 	OccurredAt     string          `json:"occurred_at"`
 }
 type Usage struct {
-	RunID        string   `json:"run_id"`
-	Source       string   `json:"source"`
-	InputBytes   int      `json:"input_bytes"`
-	OutputBytes  int      `json:"output_bytes"`
-	InputTokens  *int64   `json:"input_tokens"`
-	OutputTokens *int64   `json:"output_tokens"`
-	CostUSD      *float64 `json:"cost_usd"`
+	RunID       string `json:"run_id"`
+	InputBytes  int    `json:"input_bytes"`
+	OutputBytes int    `json:"output_bytes"`
+	runtime.Usage
 }
 
 func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
@@ -147,6 +147,30 @@ func (s *Store) migrate() error {
 	if err != nil {
 		return err
 	}
+	known := map[string]bool{}
+	for _, file := range files {
+		known[file.Name()] = true
+	}
+	rows, err := tx.Query("SELECT version FROM schema_migrations")
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var version string
+		if err = rows.Scan(&version); err != nil {
+			rows.Close()
+			return err
+		}
+		if !known[version] {
+			rows.Close()
+			return errors.New("database schema is newer than this executable")
+		}
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
 	for _, file := range files {
 		body, err := migrations.ReadFile("migrations/" + file.Name())
 		if err != nil {
@@ -190,21 +214,25 @@ func event(ctx context.Context, tx *sql.Tx, conversation, kind string, data any)
 	return err
 }
 
-func (s *Store) CreateAgent(ctx context.Context, owner, name, instructions, runtime string) (Agent, error) {
-	a := Agent{ID: id(), Name: name, Instructions: instructions, Runtime: runtime, CreatedAt: now()}
-	_, err := s.db.ExecContext(ctx, "INSERT INTO agents(id,owner_id,name,instructions,runtime,created_at) VALUES(?,?,?,?,?,?)", a.ID, owner, a.Name, a.Instructions, a.Runtime, a.CreatedAt)
+func (s *Store) CreateAgent(ctx context.Context, owner, name, instructions, runtime string, modelIDs ...string) (Agent, error) {
+	modelID := ""
+	if len(modelIDs) > 0 {
+		modelID = modelIDs[0]
+	}
+	a := Agent{ModelID: modelID, ID: id(), Name: name, Instructions: instructions, Runtime: runtime, CreatedAt: now()}
+	_, err := s.db.ExecContext(ctx, "INSERT INTO agents(id,owner_id,name,instructions,runtime,created_at,model_id) VALUES(?,?,?,?,?,?,?)", a.ID, owner, a.Name, a.Instructions, a.Runtime, a.CreatedAt, a.ModelID)
 	return a, err
 }
 func scanAgent(row interface{ Scan(...any) error }) (Agent, error) {
 	var a Agent
-	err := row.Scan(&a.ID, &a.Name, &a.Instructions, &a.Runtime, &a.CreatedAt)
+	err := row.Scan(&a.ID, &a.Name, &a.Instructions, &a.Runtime, &a.CreatedAt, &a.ModelID)
 	return a, mapped(err)
 }
 func (s *Store) Agent(ctx context.Context, owner, id string) (Agent, error) {
-	return scanAgent(s.db.QueryRowContext(ctx, "SELECT id,name,instructions,runtime,created_at FROM agents WHERE id=? AND owner_id=? AND archived=0", id, owner))
+	return scanAgent(s.db.QueryRowContext(ctx, "SELECT id,name,instructions,runtime,created_at,model_id FROM agents WHERE id=? AND owner_id=? AND archived=0", id, owner))
 }
 func (s *Store) Agents(ctx context.Context, owner string) ([]Agent, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,name,instructions,runtime,created_at FROM agents WHERE owner_id=? AND archived=0 ORDER BY created_at,id LIMIT 500", owner)
+	rows, err := s.db.QueryContext(ctx, "SELECT id,name,instructions,runtime,created_at,model_id FROM agents WHERE owner_id=? AND archived=0 ORDER BY created_at,id LIMIT 500", owner)
 	if err != nil {
 		return nil, err
 	}

@@ -2,7 +2,11 @@ package storage
 
 import (
 	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
 	"errors"
+	"groupbot/internal/runtime"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -107,7 +111,7 @@ func TestQueuedContextIncludesPriorReplyButNotFutureUser(t *testing.T) {
 	if err := s.PrepareContext(ctx, claimed, 100, 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Finish(ctx, claimed, "first-reply", 100); err != nil {
+	if err := s.Finish(ctx, claimed, runtime.Result{Text: "first-reply", Usage: runtime.Usage{Source: "mock"}}, 100); err != nil {
 		t.Fatal(err)
 	}
 	claimed, err = s.Claim(ctx)
@@ -129,7 +133,7 @@ func TestQueuedContextIncludesPriorReplyButNotFutureUser(t *testing.T) {
 	if _, err := s.Cancel(ctx, "owner", r2.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Finish(ctx, claimed, "late reply", 100); !errors.Is(err, ErrInactive) {
+	if err := s.Finish(ctx, claimed, runtime.Result{Text: "late reply", Usage: runtime.Usage{Source: "mock"}}, 100); !errors.Is(err, ErrInactive) {
 		t.Fatalf("late completion accepted: %v", err)
 	}
 	messages, err := s.Messages(ctx, "owner", c.ID, 0, 100)
@@ -245,5 +249,91 @@ func TestSessionQueueUsesMessageOrderEvenWhenWallClockMovesBack(t *testing.T) {
 	claimed, err := s.Claim(ctx)
 	if err != nil || claimed.ID != first.ID {
 		t.Fatalf("clock skew reordered the session: %+v %v", claimed, err)
+	}
+}
+
+func TestUpgradeFromOriginalSchemaPreservesReferencesAndUsage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := migrations.ReadFile("migrations/001_private_chat.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(string(body)); err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256(body)
+	if _, err = db.Exec("CREATE TABLE schema_migrations(version TEXT PRIMARY KEY,checksum TEXT NOT NULL); INSERT INTO schema_migrations VALUES(?,?)", "001_private_chat.sql", hex.EncodeToString(digest[:])); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`INSERT INTO agents VALUES('agent','owner','Legacy','','mock',0,'old'); INSERT INTO conversations VALUES('chat','owner','agent','Legacy','old'); INSERT INTO sessions VALUES('session','chat','agent',1,1); INSERT INTO messages VALUES('message','chat',1,'user','retained','old'); INSERT INTO runs(id,session_id,conversation_id,message_id,idempotency_key,runtime,status,input_seq,created_at) VALUES('run','session','chat','message','key','mock','completed',1,'old'); INSERT INTO usage_records(run_id,source,input_bytes,output_bytes) VALUES('run','mock',20,5);`); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	agent, err := store.Agent(context.Background(), "owner", "agent")
+	if err != nil || agent.ModelID != "" || agent.Name != "Legacy" {
+		t.Fatalf("agent changed: %+v %v", agent, err)
+	}
+	messages, err := store.Messages(context.Background(), "owner", "chat", 0, 10)
+	if err != nil || len(messages) != 1 || messages[0].Content != "retained" {
+		t.Fatalf("lost conversation: %+v %v", messages, err)
+	}
+	usage, err := store.Usage(context.Background(), "owner", "run")
+	if err != nil || usage.InputTokens != nil || usage.NetworkAttempts != nil {
+		t.Fatalf("unknown usage fabricated: %+v %v", usage, err)
+	}
+	if _, err = store.CreateAgent(context.Background(), "owner", "Native", "", "pi", "local"); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := store.db.Query("PRAGMA foreign_key_check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	if rows.Next() {
+		t.Fatal("upgrade broke foreign key integrity")
+	}
+}
+
+func TestNativeCompletionRequiresMatchingReceipt(t *testing.T) {
+	s, _ := fixture(t)
+	ctx := context.Background()
+	a, err := s.CreateAgent(ctx, "owner", "Pi", "", "pi", "local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := s.CreateConversation(ctx, "owner", a.ID, "Private")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := send(t, s, c, "one", "hello")
+	r, err = s.Claim(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.PrepareContext(ctx, r, 100, 0); err != nil {
+		t.Fatal(err)
+	}
+	result := runtime.Result{Text: "unconfirmed", Usage: runtime.Usage{Source: "unknown"}}
+	if err = s.Finish(ctx, r, result, 100); !errors.Is(err, ErrConflict) {
+		t.Fatalf("missing receipt committed: %v", err)
+	}
+	result.Receipt = &runtime.Receipt{RunID: r.ID, SessionID: "another-session"}
+	if err = s.Finish(ctx, r, result, 100); !errors.Is(err, ErrConflict) {
+		t.Fatalf("foreign receipt committed: %v", err)
+	}
+	current, err := s.Run(ctx, "owner", r.ID)
+	if err != nil || current.Status != "running" {
+		t.Fatalf("state mutated: %+v %v", current, err)
 	}
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -10,6 +11,17 @@ const root = await mkdtemp(join(tmpdir(), "groupbot-server-smoke-"));
 const children = [];
 const checks = [];
 let token;
+const withPi = process.argv.includes("--pi");
+const providerKey = "local-smoke-credential-no-remote-access";
+const providerRequests = [];
+let provider;
+let nativeConversation;
+let nativeFirst;
+let holdEntered;
+let holdSignal = new Promise((resolve) => {
+  holdEntered = resolve;
+});
+
 try {
   const initialized = execFileSync(binary, ["init", "--data-dir", root], {
     encoding: "utf8",
@@ -20,6 +32,46 @@ try {
   assert.ok(!initialized.includes(token));
   const config = JSON.parse(await readFile(join(root, "config.json"), "utf8"));
   config.listen = "127.0.0.1:0";
+  if (withPi) {
+    provider = createServer(async (req, res) => {
+      let body = "";
+      for await (const part of req) body += part;
+      const payload = JSON.parse(body);
+      providerRequests.push(payload);
+      assert.equal(req.headers.authorization, `Bearer ${providerKey}`);
+      assert.equal(payload.tools, undefined);
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.flushHeaders();
+      if (JSON.stringify(payload.messages.at(-1)).includes("Hold this run")) {
+        holdEntered();
+        return;
+      }
+      res.write(
+        'data: {"id":"smoke","choices":[{"index":0,"delta":{"content":"Pi smoke reply"},"finish_reason":null}]}\n\n',
+      );
+      res.end(
+        'data: {"id":"smoke","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":20,"completion_tokens":4,"prompt_tokens_details":{"cached_tokens":3}}}\n\ndata: [DONE]\n\n',
+      );
+    });
+    provider.listen(0, "127.0.0.1");
+    await once(provider, "listening");
+    config.pi_worker = resolve("workers/pi/dist/worker.js");
+    config.models = [
+      {
+        id: "smoke",
+        name: "Local Pi smoke",
+        provider: "groupbot-local",
+        model: "local-model",
+        api: "openai-completions",
+        base_url: `http://127.0.0.1:${provider.address().port}/v1`,
+        api_key_env: "GROUPBOT_MODEL_SMOKE",
+        context_window: 16384,
+        max_output_tokens: 128,
+        timeout_ms: 10000,
+      },
+    ];
+  }
+
   await writeFile(join(root, "config.json"), `${JSON.stringify(config)}\n`, {
     mode: 0o600,
   });
@@ -28,6 +80,7 @@ try {
   async function start() {
     const child = spawn(binary, ["serve", "--data-dir", root], {
       stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, GROUPBOT_MODEL_SMOKE: providerKey },
     });
     const exited = once(child, "exit");
     const entry = { child, exited, output: "" };
@@ -67,6 +120,7 @@ try {
     assert.equal(code, 0);
     assert.equal(signal, null);
     assert.ok(!entry.output.includes(token));
+    assert.ok(!entry.output.includes(providerKey));
   }
   async function request(server, method, path, body, key) {
     const response = await fetch(server.url + path, {
@@ -80,6 +134,66 @@ try {
       signal: AbortSignal.timeout(5000),
     });
     return { status: response.status, body: await response.json() };
+  }
+  async function waitNative(server, conversation, run) {
+    const response = await fetch(
+      `${server.url}/api/v1/conversations/${conversation}/events`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "text/event-stream",
+        },
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+    assert.equal(response.status, 200);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = "";
+    let finished = false;
+    try {
+      while (!finished) {
+        const { value, done } = await reader.read();
+        assert.equal(done, false);
+        pending += decoder.decode(value, { stream: true });
+        let end;
+        while ((end = pending.indexOf("\n")) >= 0) {
+          const line = pending.slice(0, end);
+          pending = pending.slice(end + 1);
+          if (!line.startsWith("data: ")) continue;
+          const event = JSON.parse(line.slice(6));
+          if (event.data.id !== run.id) continue;
+          assert.notEqual(event.type, "run.failed", JSON.stringify(event.data));
+          assert.notEqual(event.type, "run.interrupted");
+          if (event.type === "run.completed") finished = true;
+        }
+      }
+    } finally {
+      await reader.cancel();
+    }
+    const usage = await request(server, "GET", `/api/v1/runs/${run.id}/usage`);
+    assert.equal(usage.body.source, "provider-stream");
+    assert.equal(usage.body.input_tokens, 20);
+    assert.equal(usage.body.cached_input_tokens, 3);
+    assert.equal(usage.body.cost_usd, null);
+    return JSON.parse(
+      await readFile(
+        join(root, "runtimes", "pi", run.session_id, `${run.id}.receipt.json`),
+        "utf8",
+      ),
+    );
+  }
+  async function nativeTurn(server, conversation, key, content) {
+    const sent = await request(
+      server,
+      "POST",
+      `/api/v1/conversations/${conversation}/messages`,
+      { content },
+      key,
+    );
+    assert.equal(sent.status, 202);
+    const receipt = await waitNative(server, conversation, sent.body.run);
+    return { run: sent.body.run, receipt };
   }
   const server = await start();
   assert.equal((await fetch(server.url + "/healthz")).status, 200);
@@ -161,6 +275,32 @@ try {
     "idempotent message retry",
     "unknown usage stays null",
   );
+  if (withPi) {
+    const models = await request(server, "GET", "/api/v1/models");
+    assert.equal(models.body.items[0].configured, true);
+    assert.ok(!JSON.stringify(models).includes(providerKey));
+    const agent = await request(server, "POST", "/api/v1/agents", {
+      name: "Pi smoke",
+      runtime: "pi",
+      model_id: "smoke",
+    });
+    assert.equal(agent.status, 201);
+    const chat = await request(server, "POST", "/api/v1/conversations", {
+      agent_id: agent.body.id,
+    });
+    assert.equal(chat.status, 201);
+    nativeConversation = chat.body.id;
+    nativeFirst = await nativeTurn(
+      server,
+      nativeConversation,
+      "native-1",
+      "First persisted native message",
+    );
+    assert.equal(nativeFirst.receipt.result.receipt.restored, false);
+    checks.push(
+      "Go API to real Pi SDK to local HTTP provider, including usage and durable receipt",
+    );
+  }
   await stop(server);
 
   const restarted = await start();
@@ -172,13 +312,96 @@ try {
     path + `/events?after=${cursor}`,
   );
   assert.equal(events.body.items.length, 0);
-  await stop(restarted);
+  if (withPi) {
+    const second = await nativeTurn(
+      restarted,
+      nativeConversation,
+      "native-2",
+      "Second native message",
+    );
+    assert.equal(second.receipt.result.receipt.restored, true);
+    assert.equal(providerRequests.length, 2);
+    assert.ok(
+      JSON.stringify(providerRequests[1]).includes(
+        "First persisted native message",
+      ),
+    );
+    checks.push("native Session restore after full Go service restart");
+    const held = await request(
+      restarted,
+      "POST",
+      `/api/v1/conversations/${nativeConversation}/messages`,
+      { content: "Hold this run" },
+      "native-held",
+    );
+    assert.equal(held.status, 202);
+    const timeout = new Promise((_, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("held provider did not start")),
+        15000,
+      );
+      timer.unref();
+    });
+    await Promise.race([holdSignal, timeout]);
+    const queued = await request(
+      restarted,
+      "POST",
+      `/api/v1/conversations/${nativeConversation}/messages`,
+      { content: "Continue only after acknowledgement" },
+      "native-queued",
+    );
+    assert.equal(queued.status, 202);
+    restarted.child.kill("SIGKILL");
+    assert.equal((await restarted.exited)[1], "SIGKILL");
+    const recovered = await start();
+    const interrupted = await request(
+      recovered,
+      "GET",
+      `/api/v1/runs/${held.body.run.id}`,
+    );
+    assert.equal(interrupted.body.status, "interrupted");
+    const waiting = await request(
+      recovered,
+      "GET",
+      `/api/v1/runs/${queued.body.run.id}`,
+    );
+    assert.equal(waiting.body.status, "queued");
+    assert.equal(providerRequests.length, 3);
+    const acknowledged = await request(
+      recovered,
+      "POST",
+      `/api/v1/runs/${held.body.run.id}/cancel`,
+    );
+    assert.equal(acknowledged.body.status, "cancelled");
+    const rebuilt = await waitNative(
+      recovered,
+      nativeConversation,
+      queued.body.run,
+    );
+    assert.equal(rebuilt.result.receipt.restored, false);
+    assert.equal(providerRequests.length, 4);
+    await stop(recovered);
+    checks.push(
+      "SIGKILL marks uncertain Pi Run interrupted, blocks queued work, and rebuilds after explicit acknowledgement",
+    );
+  } else {
+    await stop(restarted);
+  }
   checks.push(
     "graceful shutdown and persistent restart",
     "event replay cursor remains valid across restart",
   );
   console.log(
-    JSON.stringify({ passed: true, checks, realModelRequests: 0 }, null, 2),
+    JSON.stringify(
+      {
+        passed: true,
+        checks,
+        realModelRequests: 0,
+        localProviderRequests: providerRequests.length,
+      },
+      null,
+      2,
+    ),
   );
 } finally {
   for (const entry of children) {
@@ -186,6 +409,10 @@ try {
       entry.child.kill("SIGKILL");
       await entry.exited;
     }
+  }
+  if (provider) {
+    provider.closeAllConnections();
+    await new Promise((resolve) => provider.close(resolve));
   }
   await rm(root, { recursive: true, force: true });
 }

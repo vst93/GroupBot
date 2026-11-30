@@ -131,8 +131,8 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 		err = s.Store.PrepareContext(ctx, r, assembly.Bytes, assembly.Omitted)
 	}
 	if err == nil {
-		var text string
-		text, err = s.runtime.Run(ctx, runtime.Request{RunID: r.ID, SessionID: r.SessionID, Context: assembly.Context}, func(chunk string) error {
+		var output runtime.Result
+		output, err = s.runtime.Run(ctx, runtime.Request{RunID: r.ID, SessionID: r.SessionID, Runtime: r.Runtime, ModelID: r.ModelID, LastCommittedRunID: input.LastCommittedRunID, Context: assembly.Context}, func(chunk string) error {
 			if len(chunk) > 64*1024 {
 				return errors.New("runtime chunk exceeds limit")
 			}
@@ -143,12 +143,29 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 			return nil
 		})
 		if err == nil {
-			err = s.Store.Finish(ctx, r, text, assembly.Bytes)
+			err = s.Store.Finish(ctx, r, output, assembly.Bytes)
 		}
+		if err != nil {
+			if usageErr := s.Store.RecordUsage(context.Background(), r, output, assembly.Bytes); usageErr != nil {
+				slog.Error("usage persistence failed", "run_id", r.ID, "error", usageErr)
+			}
+		}
+	}
+	var runtimeFailure *runtime.Failure
+	uncertain := false
+	if errors.As(err, &runtimeFailure) {
+		code = runtimeFailure.Code
+		uncertain = runtimeFailure.Uncertain
 	}
 	if err != nil && s.ctx.Err() == nil && !errors.Is(err, storage.ErrInactive) {
 		// A concurrent user cancellation wins in SQL; Fail cannot overwrite it.
-		if failErr := s.Store.Fail(context.Background(), r, code); failErr != nil && !errors.Is(failErr, storage.ErrInactive) {
+		var failErr error
+		if uncertain {
+			failErr = s.Store.Interrupt(context.Background(), r, code)
+		} else {
+			failErr = s.Store.Fail(context.Background(), r, code)
+		}
+		if failErr != nil && !errors.Is(failErr, storage.ErrInactive) {
 			slog.Error("run status persistence failed", "run_id", r.ID, "error", failErr)
 		}
 	}
