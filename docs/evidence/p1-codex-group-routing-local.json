@@ -1,0 +1,28 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Local end-to-end routing of a Group member configured for the Codex Runtime through the Go service and isolated App Server process.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "codex_cli_real_turns": 0,
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test ./internal/service -run TestCodexRuntimeRoutesAsIndependentGroupMemberWithLocalAppServer -count=1 -v",
+      "result": "passed"
+    }
+  ],
+  "scenario": [
+    "Create a Codex-configured Agent and Group through the SQLite storage API.",
+    "Dispatch a normal Group conversation message through Service and Router using a local fake App Server protocol peer.",
+    "Verify the Run is bound to the selected Agent, Codex Runtime and configured model ID.",
+    "Verify the streamed assistant message is persisted under the same Agent identity and the Run completes."
+  ],
+  "limits": [
+    "The fake App Server emits deterministic protocol frames and is not a model or real Codex CLI quality/permission/cost test.",
+    "No Pi-versus-Codex independent-member comparative or collaborative model turn was made; real model authorization and bounded test quota remain outstanding.",
+    "Codex-native durable thread resume and real interruption/recovery behavior remain unverified."
+  ]
+}

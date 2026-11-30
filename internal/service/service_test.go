@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -569,4 +570,69 @@ func TestPeriodicWatchdogReapsExpiredSchedulerLeaseWithoutNewEvents(t *testing.T
 	}
 	current, _ := store.Job(ctx, "owner", job.ID)
 	t.Fatalf("periodic watchdog did not reap an expired lease without a new wake event: %+v", current)
+}
+
+func TestCodexRuntimeRoutesAsIndependentGroupMemberWithLocalAppServer(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "codex-group.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	binary := filepath.Join(t.TempDir(), "codex-fake.mjs")
+	script := `#!/usr/bin/env node
+import { createInterface } from "node:readline";
+const rl = createInterface({ input: process.stdin });
+const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
+const threadId = "thread-independent-member";
+rl.on("line", (line) => {
+  const req = JSON.parse(line);
+  if (req.method === "initialize") send({ id: req.id, result: { userAgent: "fake-codex" } });
+  if (req.method === "thread/start") send({ id: req.id, result: {
+    thread: { id: threadId }, activePermissionProfile: { id: ":read-only" },
+    sandbox: { type: "readOnly", networkAccess: false },
+    runtimeWorkspaceRoots: [req.params.cwd]
+  }});
+  if (req.method === "turn/start") {
+    send({ id: req.id, result: { turn: { id: "turn-independent-member", status: "inProgress" } } });
+    send({ method: "item/agentMessage/delta", params: {
+      threadId, turnId: "turn-independent-member", itemId: "answer", delta: "Codex member reply"
+    }});
+    send({ method: "turn/completed", params: {
+      threadId, turn: { id: "turn-independent-member", status: "completed", items: [] }
+    }});
+  }
+});
+`
+	if err = os.WriteFile(binary, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	agent, err := store.CreateAgent(ctx, "owner", "Codex reviewer", "Review independently.", "codex", "codex-model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := store.CreateGroup(ctx, "owner", "Runtime isolated group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := runtime.Model{Runtime: "codex", ID: "codex-model", Name: "Local fake", Provider: "codex-cli", Model: "model-under-test", TimeoutMS: 5000}
+	router := &runtime.Router{Models: []runtime.Model{model}, Codex: &runtime.Codex{BinaryPath: binary, DataDir: filepath.Join(t.TempDir(), "codex-data")}}
+	svc, err := Start(store, router, 2, 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	_, runs, _, err := store.SendMessage(ctx, "owner", group.MainConversationID, "codex-member-request", "Please review this result", []string{agent.ID})
+	if err != nil || len(runs) != 1 || runs[0].AgentID != agent.ID || runs[0].Runtime != "codex" || runs[0].ModelID != model.ID {
+		t.Fatalf("Codex member identity not bound: %+v %v", runs, err)
+	}
+	svc.Changed()
+	completed := wait(t, svc, runs[0].ID, "completed")
+	if completed.Runtime != "codex" || completed.AgentID != agent.ID {
+		t.Fatalf("Run identity changed: %+v", completed)
+	}
+	messages, err := store.Messages(ctx, "owner", group.MainConversationID, 0, 20)
+	if err != nil || len(messages) != 2 || messages[1].Content != "Codex member reply" || messages[1].AuthorAgentID != agent.ID {
+		t.Fatalf("Codex member reply not isolated and persisted: %+v %v", messages, err)
+	}
 }
