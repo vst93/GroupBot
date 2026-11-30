@@ -311,7 +311,7 @@ async function run(request: Request): Promise<Result> {
     maxRequests < 1 ||
     maxRequests > 8 ||
     !Array.isArray(names) ||
-    names.length > 12 ||
+    names.length > 16 ||
     new Set(names).size !== names.length ||
     names.some((name) => !teamToolNames.includes(name)) ||
     (names.length > 0 && maxRequests === 1)

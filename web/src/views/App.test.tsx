@@ -185,6 +185,11 @@ describe("GroupBot web shell", () => {
     expect(screen.getByRole("tab", { name: "会话" })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "6", ctrlKey: true });
     expect(
+      await screen.findByRole("heading", { name: "目标与运行控制" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/审批记录本身不会执行动作/)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "7", ctrlKey: true });
+    expect(
       await screen.findByRole("heading", { name: "服务状态" }),
     ).toBeInTheDocument();
     expect(

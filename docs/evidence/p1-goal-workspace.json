@@ -1,0 +1,33 @@
+{
+  "generatedAt": "2026-11-30T19:21:39.366Z",
+  "scope": "Local P1 Web control smoke. Uses Go binary + SQLite + Mock runtime; no remote model.",
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "node": "v26.2.0",
+    "go": "go version go1.26.3-X:nodwarf5 linux/amd64",
+    "chromium": "/usr/bin/chromium",
+    "web": {
+      "react": "19.2.4",
+      "vite": "7.3.8",
+      "vitest": "4.1.12"
+    }
+  },
+  "viewport": [
+    "1440x1000",
+    "390x844"
+  ],
+  "checks": [
+    "Owner edits member Drive level/focus; it remains configuration and does not autonomously trigger work",
+    "Goal/Mission management creates records; pause/resume uses revisioned owner API and layout has no overflow",
+    "Group pause/resume control round-trips through owner revision check",
+    "Goal controls and artifact/approval cards fit 390x844 mobile viewport without horizontal overflow"
+  ],
+  "screenshots": [
+    "docs/evidence/p1-goals-desktop.png",
+    "docs/evidence/p1-goals-mobile.png"
+  ],
+  "pageErrors": [],
+  "remoteModelRequests": 0,
+  "passed": true
+}

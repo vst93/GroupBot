@@ -206,7 +206,7 @@ func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration
 	}
 	defer tx.Rollback()
 	var id string
-	err = tx.QueryRowContext(ctx, "SELECT j.id FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id WHERE j.status='queued' AND g.execution_state='running' ORDER BY j.created_at,j.id LIMIT 1").Scan(&id)
+	err = tx.QueryRowContext(ctx, "SELECT j.id FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id WHERE j.status='queued' AND g.execution_state='running' AND (j.goal_id IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=j.goal_id AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active'))) AND (j.task_id IS NULL OR EXISTS(SELECT 1 FROM tasks task WHERE task.id=j.task_id AND task.group_id=j.group_id AND task.status='pending')) ORDER BY j.created_at,j.id LIMIT 1").Scan(&id)
 	if err != nil {
 		return SchedulerJob{}, mapped(err)
 	}
@@ -300,6 +300,22 @@ func (s *Store) WaitingJobs(ctx context.Context, owner string) ([]SchedulerJob, 
 		items = append(items, item)
 	}
 	return items, rows.Err()
+}
+
+// ResolveExpiredJob only re-queues a watchdog-expired dispatch after explicit Owner
+// confirmation. Delivery uses scheduler/<jobID> as an idempotency key so an
+// already-persisted inbox Run is re-associated rather than blindly re-executed.
+func (s *Store) ResolveExpiredJob(ctx context.Context, owner, id string, expectedFence int64) (SchedulerJob, error) {
+	stamp := now()
+	res, err := s.db.ExecContext(ctx, "UPDATE scheduler_jobs SET status='queued',lease_owner='',lease_until=NULL,error_code='',updated_at=? WHERE id=? AND owner_id=? AND status='interrupted' AND error_code='lease_expired' AND fence=?", stamp, id, owner, expectedFence)
+	if err != nil {
+		return SchedulerJob{}, err
+	}
+	n, _ := res.RowsAffected()
+	if n != 1 {
+		return SchedulerJob{}, ErrConflict
+	}
+	return s.Job(ctx, owner, id)
 }
 func (s *Store) CancelJob(ctx context.Context, owner, id string) (SchedulerJob, error) {
 	stamp := now()

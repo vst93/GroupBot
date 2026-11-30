@@ -15,7 +15,7 @@ P0 Task 是可认领工作项，不具备 Goal 生命周期、持续自治、定
 - 持久 scheduler job 只能由明确 API 创建，绑定 owner、Group、Group 成员 Agent、Goal/Task 和唯一 event key；数据库事务保证去重。当前服务 worker 把它转成指定成员的一条可信 mention 消息，消息幂等键固定为 job ID。Run 终态回写 scheduler job；请求内容作为不可信用户上下文，不提升权限。
 - Job lease 由本地 Go service 标识，带递增 fence、attempt、deadline、heartbeat。只有当前 lease owner/fence 可 heartbeat/finish。进程重启或租约过期后标记 interrupted，不自动重放可能有外部副作用的工作；须未来引入明确核对/重试策略。
 - Group execution control 支持 running/paused/stopped 与乐观 revision。Pause/stop 先取消所有组 Run 并等待 Worker 退出，再提交状态；超时则不伪称已停止。暂停/停止后阻止新群聊 Run 和 scheduler job；停止不可由普通 resume 解除。
-- 当前还没有周期、自主探索、租约续期后台、完整 Watchdog 指标、审批请求、Artifact、成功条件验证、Codex Runtime 或 Pi/Codex 成员协作。普通 Task completion note 仍是执行者自报。本 ADR 不为后续能力宣称通过。
+- 当前尚无周期/自主探索、长租约外部持有者 heartbeat 续租、完整 Watchdog 指标、Codex Runtime 或 Pi/Codex 成员协作。Artifact、审批与 Owner evidence gate 在 [ADR 0011](0011-goal-artifact-review-and-approval-inbox.md) 后续切片增加；普通非 Goal Task completion note 仍是执行者自报。本 ADR 不为后续能力宣称通过。
 
 ## 后果
 

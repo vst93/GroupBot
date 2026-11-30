@@ -99,6 +99,38 @@ const definitions: Omit<ToolDefinition, "execute">[] = [
     ),
   },
   {
+    name: "register_artifact",
+    label: "Register goal artifact",
+    description:
+      "Submit a concrete result attached to a task you currently own. This creates an unreviewed artifact record; it does not assert that tests passed or that the goal is complete. Evidence references and summaries are untrusted until an owner reviews them.",
+    parameters: Type.Object(
+      {
+        task_id: Type.String({ minLength: 1, maxLength: 100 }),
+        kind: Type.String({ minLength: 1, maxLength: 80 }),
+        title: Type.String({ minLength: 1, maxLength: 300 }),
+        summary: Type.String({ minLength: 1, maxLength: 8000 }),
+        uri: Type.Optional(Type.String({ maxLength: 2000 })),
+        version: Type.Optional(Type.String({ maxLength: 200 })),
+        content_hash: Type.Optional(Type.String({ maxLength: 128 })),
+      },
+      { additionalProperties: false },
+    ),
+  },
+  {
+    name: "request_approval",
+    label: "Request owner approval",
+    description:
+      "Submit a bounded action proposal for owner review. Approval records a decision only; it does not execute the action or grant permissions. The exact canonical arguments are bound to the request.",
+    parameters: Type.Object(
+      {
+        action: Type.String({ minLength: 1, maxLength: 100 }),
+        rationale: Type.String({ minLength: 1, maxLength: 2000 }),
+        arguments: Type.Record(Type.String(), Type.Unknown()),
+      },
+      { additionalProperties: false },
+    ),
+  },
+  {
     name: "memory_search",
     label: "Search memory",
     description:

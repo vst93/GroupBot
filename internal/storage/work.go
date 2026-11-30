@@ -239,8 +239,17 @@ func (s *Store) ResolveTask(ctx context.Context, owner, id, action string) (Task
 	if err != nil {
 		return task, err
 	}
-	if task.Status != "needs_review" && task.Status != "claimed" {
+	if task.Status != "needs_review" && task.Status != "claimed" && !(task.Status == "completed" && action == "reset") {
 		return task, ErrConflict
+	}
+	if task.Status == "completed" {
+		var rejected int
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM artifacts WHERE task_id=? AND status='rejected'", task.ID).Scan(&rejected); err != nil {
+			return task, err
+		}
+		if rejected == 0 {
+			return task, ErrConflict
+		}
 	}
 	if task.Status == "claimed" {
 		var runStatus string
@@ -261,12 +270,13 @@ func (s *Store) ResolveTask(ctx context.Context, owner, id, action string) (Task
 		return task, err
 	}
 	stamp := now()
-	if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status=?,claimed_by=NULL,claim_run_id=NULL,updated_at=? WHERE id=?", status, stamp, id); err != nil {
+	if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status=?,claimed_by=NULL,claim_run_id=NULL,result_note='',updated_at=? WHERE id=?", status, stamp, id); err != nil {
 		return task, err
 	}
 	task.Status = status
 	task.ClaimedBy = ""
 	task.ClaimRunID = ""
+	task.ResultNote = ""
 	task.UpdatedAt = stamp
 	if err = event(ctx, tx, task.ConversationID, "task.resolved", task); err != nil {
 		return task, err
@@ -400,6 +410,15 @@ func updateTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.
 	}
 	if status == "completed" && strings.TrimSpace(args.Note) == "" {
 		return toolError("task_evidence_required")
+	}
+	if status == "completed" && task.GoalID != "" {
+		var submitted int
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM artifacts WHERE task_id=? AND source_run_id=? AND status='submitted'", task.ID, r.ID).Scan(&submitted); err != nil {
+			return toolError("tool_storage_error")
+		}
+		if submitted == 0 {
+			return toolError("task_artifact_required")
+		}
 	}
 	if _, err = tx.ExecContext(ctx, "DELETE FROM resource_locks WHERE task_id=?", task.ID); err != nil {
 		return toolError("tool_storage_error")

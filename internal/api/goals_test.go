@@ -53,15 +53,15 @@ func TestMissionGoalDriveHTTPOwnerRevisionAndLifecycle(t *testing.T) {
 	if status != 409 {
 		t.Fatalf("stale update accepted: %d %s", status, body)
 	}
-	status, body = f.request(t, "POST", "/api/v1/goals/"+goal.ID+"/transition", map[string]any{"action": "start"}, "")
+	status, body = f.request(t, "POST", "/api/v1/goals/"+goal.ID+"/transition", map[string]any{"action": "start", "expected_revision": updated.Revision}, "")
 	if status != 200 {
 		t.Fatalf("start goal: %d %s", status, body)
 	}
-	status, body = f.request(t, "POST", "/api/v1/goals/"+goal.ID+"/transition", map[string]any{"action": "pause"}, "")
+	status, body = f.request(t, "POST", "/api/v1/goals/"+goal.ID+"/transition", map[string]any{"action": "pause", "expected_revision": updated.Revision + 1}, "")
 	if status != 200 {
 		t.Fatalf("pause goal: %d %s", status, body)
 	}
-	status, body = f.request(t, "POST", "/api/v1/goals/"+goal.ID+"/transition", map[string]any{"action": "resume"}, "")
+	status, body = f.request(t, "POST", "/api/v1/goals/"+goal.ID+"/transition", map[string]any{"action": "resume", "expected_revision": updated.Revision + 2}, "")
 	if status != 200 {
 		t.Fatalf("resume goal: %d %s", status, body)
 	}

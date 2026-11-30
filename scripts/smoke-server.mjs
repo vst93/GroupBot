@@ -69,6 +69,8 @@ try {
                 "memory_revise",
                 "memory_search",
                 "read_message",
+                "register_artifact",
+                "request_approval",
                 "search_messages",
                 "send_message",
                 "update_task",
@@ -258,7 +260,11 @@ try {
           const event = JSON.parse(line.slice(6));
           if (event.data.id !== run.id) continue;
           assert.notEqual(event.type, "run.failed", JSON.stringify(event.data));
-          assert.notEqual(event.type, "run.interrupted");
+          assert.notEqual(
+            event.type,
+            "run.interrupted",
+            `unexpected interrupted Run: ${JSON.stringify(event.data)}\n${server.output}`,
+          );
           if (event.type === "run.completed") finished = true;
         }
       }

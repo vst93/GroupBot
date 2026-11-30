@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -76,9 +77,89 @@ func (a *API) cancelJob(w http.ResponseWriter, r *http.Request) {
 	a.service.Changed()
 	write(w, http.StatusOK, item)
 }
+func (a *API) resolveJob(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Action        string `json:"action"`
+		ExpectedFence int64  `json:"expected_fence"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if body.Action != "reconcile" {
+		failure(w, storage.ErrConflict)
+		return
+	}
+	item, err := a.service.Store.ResolveExpiredJob(r.Context(), owner, r.PathValue("id"), body.ExpectedFence)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	write(w, http.StatusOK, item)
+}
+
+func (a *API) artifacts(w http.ResponseWriter, r *http.Request) {
+	items, err := a.service.Store.Artifacts(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, http.StatusOK, map[string]any{"items": items})
+}
+func (a *API) reviewArtifact(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Decision         string `json:"decision"`
+		Note             string `json:"note"`
+		ExpectedRevision int64  `json:"expected_revision"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	item, err := a.service.Store.ReviewArtifact(r.Context(), owner, r.PathValue("id"), body.Decision, body.Note, body.ExpectedRevision)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	write(w, http.StatusOK, item)
+}
+func (a *API) approvals(w http.ResponseWriter, r *http.Request) {
+	items, err := a.service.Store.Approvals(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, http.StatusOK, map[string]any{"items": items})
+}
+func (a *API) reviewApproval(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Decision         string `json:"decision"`
+		Note             string `json:"note"`
+		ExpectedRevision int64  `json:"expected_revision"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	item, err := a.service.Store.ReviewApproval(r.Context(), owner, r.PathValue("id"), body.Decision, body.Note, body.ExpectedRevision)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	write(w, http.StatusOK, item)
+}
 
 func (a *API) mission(w http.ResponseWriter, r *http.Request) {
-	item, err := a.service.Store.Mission(r.Context(), owner, r.PathValue("id"))
+	groupID := r.PathValue("id")
+	if _, err := a.service.Store.Group(r.Context(), owner, groupID); err != nil {
+		failure(w, err)
+		return
+	}
+	item, err := a.service.Store.Mission(r.Context(), owner, groupID)
+	if errors.Is(err, storage.ErrNotFound) {
+		write(w, http.StatusOK, nil)
+		return
+	}
 	if err != nil {
 		failure(w, err)
 		return
@@ -174,12 +255,13 @@ func (a *API) updateGoal(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) transitionGoal(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Action string `json:"action"`
+		Action           string `json:"action"`
+		ExpectedRevision int64  `json:"expected_revision"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
-	item, err := a.service.Store.TransitionGoal(r.Context(), owner, r.PathValue("id"), strings.TrimSpace(body.Action))
+	item, err := a.service.Store.TransitionGoal(r.Context(), owner, r.PathValue("id"), strings.TrimSpace(body.Action), body.ExpectedRevision)
 	if err != nil {
 		failure(w, err)
 		return

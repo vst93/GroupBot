@@ -80,6 +80,8 @@ func (s *Service) Done() <-chan struct{} { return s.ctx.Done() }
 
 func (s *Service) loop() {
 	defer close(s.done)
+	watchdog := time.NewTicker(time.Second)
+	defer watchdog.Stop()
 	for {
 		select {
 		case <-s.ctx.Done():
@@ -90,6 +92,7 @@ func (s *Service) loop() {
 			s.Changed()
 			return
 		case <-s.wake:
+		case <-watchdog.C:
 		}
 		s.processSchedulerJobs()
 		s.reconcileSchedulerJobs()
@@ -253,7 +256,7 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 		var output runtime.Result
 		tools := []string{"memory_propose", "memory_read", "memory_revise", "memory_search", "read_message", "search_messages"}
 		if r.GroupID != "" {
-			tools = []string{"claim_task", "get_group_state", "list_tasks", "memory_propose", "memory_read", "memory_revise", "memory_search", "read_message", "search_messages", "send_message", "update_task", "write_resource"}
+			tools = []string{"claim_task", "get_group_state", "list_tasks", "memory_propose", "memory_read", "memory_revise", "memory_search", "read_message", "register_artifact", "request_approval", "search_messages", "send_message", "update_task", "write_resource"}
 		}
 		handleTool := func(toolCtx context.Context, call runtime.ToolCall) runtime.ToolResult {
 			result := s.Store.ExecuteTool(toolCtx, r.ID, call)

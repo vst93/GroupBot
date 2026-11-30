@@ -9,6 +9,7 @@ import {
   Check,
   ChevronDown,
   CircleAlert,
+  CircleCheck,
   Command,
   Download,
   Hash,
@@ -41,10 +42,12 @@ import {
   useConversationStream,
   useOnlineStatus,
 } from "../lib/sse";
+import { GoalsManager } from "./GoalsManager";
 import type {
   Agent,
   Conversation,
   Event as StreamEvent,
+  Goal,
   Group,
   Member,
   Memory,
@@ -58,7 +61,7 @@ import type {
 
 type Connection = "connecting" | "live" | "reconnecting" | "offline";
 type Section =
-  "chats" | "agents" | "groups" | "tasks" | "memories" | "settings";
+  "chats" | "agents" | "groups" | "tasks" | "goals" | "memories" | "settings";
 type Modal = "agent" | "group" | "conversation" | null;
 
 const prettyTime = (value: string) => {
@@ -144,7 +147,8 @@ export function App() {
         "3": "groups",
         "4": "tasks",
         "5": "memories",
-        "6": "settings",
+        "6": "goals",
+        "7": "settings",
       };
       if (sections[key]) {
         event.preventDefault();
@@ -654,6 +658,13 @@ export function App() {
           >
             <Check size={17} />
             <span>任务</span>
+          </button>
+          <button
+            className={section === "goals" ? "nav-item active" : "nav-item"}
+            onClick={() => setSection("goals")}
+          >
+            <CircleCheck size={17} />
+            <span>目标</span>
           </button>
           <button
             className={section === "memories" ? "nav-item active" : "nav-item"}
@@ -1848,9 +1859,11 @@ function SectionOverlay({
         ? "小组"
         : section === "tasks"
           ? "任务"
-          : section === "memories"
-            ? "记忆"
-            : "设置";
+          : section === "goals"
+            ? "目标"
+            : section === "memories"
+              ? "记忆"
+              : "设置";
   return (
     <div className="section-overlay">
       <header>
@@ -1965,6 +1978,9 @@ function SectionOverlay({
         </>
       ) : null}
       {section === "tasks" && <TaskManager groups={groups} onError={onError} />}
+      {section === "goals" && (
+        <GoalsManager groups={groups} onError={onError} />
+      )}
       {section === "memories" && (
         <MemoryManager
           agents={agents}
@@ -2102,6 +2118,8 @@ function TaskManager({
 }) {
   const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [goalId, setGoalId] = useState("");
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [title, setTitle] = useState("");
   const [target, setTarget] = useState("");
@@ -2115,16 +2133,25 @@ function TaskManager({
   const refresh = useCallback(async () => {
     if (!groupId) {
       setTasks([]);
+      setGoals([]);
+      setGoalId("");
       setWorkspaces([]);
       return;
     }
     try {
-      const [nextTasks, nextWorkspaces] = await Promise.all([
+      const [nextTasks, nextWorkspaces, nextGoals] = await Promise.all([
         api.tasks(groupId),
         api.workspaces(groupId),
+        api.goals(groupId),
       ]);
       setTasks(nextTasks);
       setWorkspaces(nextWorkspaces);
+      setGoals(nextGoals);
+      setGoalId((current) =>
+        nextGoals.some((g) => g.id === current && g.status === "active")
+          ? current
+          : (nextGoals.find((g) => g.status === "active")?.id ?? ""),
+      );
     } catch (error) {
       onError(error instanceof Error ? error.message : "无法载入任务");
     }
@@ -2143,6 +2170,7 @@ function TaskManager({
         target: target.trim(),
         target_version: version.trim(),
         lane,
+        ...(goalId ? { goal_id: goalId } : {}),
         ...(lane === "experiment" ? { variant: variant.trim() } : {}),
         ...(workspaceRootId && resourcePath.trim()
           ? {
@@ -2210,6 +2238,21 @@ function TaskManager({
                 <p>定义可识别、可去重的工作目标</p>
               </div>
             </div>
+            <label htmlFor="task-goal">关联活动目标（可选）</label>
+            <select
+              id="task-goal"
+              value={goalId}
+              onChange={(event) => setGoalId(event.target.value)}
+            >
+              <option value="">独立任务（不属于 Goal）</option>
+              {goals
+                .filter((goal) => goal.status === "active")
+                .map((goal) => (
+                  <option key={goal.id} value={goal.id}>
+                    {goal.title}
+                  </option>
+                ))}
+            </select>
             <label htmlFor="task-title">任务标题</label>
             <input
               id="task-title"
@@ -2364,6 +2407,13 @@ function TaskManager({
                       <small>
                         {task.target} · {task.target_version}
                       </small>
+                      {task.goal_id && (
+                        <small>
+                          关联 Goal ·{" "}
+                          {goals.find((goal) => goal.id === task.goal_id)
+                            ?.title ?? task.goal_id.slice(0, 8)}
+                        </small>
+                      )}
                       {task.claimed_by && (
                         <small>认领者 · {agentsName(task.claimed_by)}</small>
                       )}

@@ -5,9 +5,9 @@
 | 里程碑 | 验收项 | 产品范围 | 状态 |
 |---|---|---|---|
 | P0 服务与 Pi 会话 | A01（与部署共同验收）、A02、A04、E03、E04、E06 | 配置鉴权、Agent、私聊、流式、Session、上下文预算、usage | 离线/本地确定性部分由 `p0-foundation`、`p0-native-runtime`、`p0-groups`、`p0-team-tools`、`p0-memory`、`p0-backup-recovery` 及当前 `verify:p0` 覆盖；真实 Provider/模型质量与费用实测按用户决定后补，不能由 mock 推断 |
-| P0 协作与可靠性 | A03、A05–A09、E01、E02、E05 | 群聊/子会话、@、记忆、消息恢复、权限、资源锁、认领 | 小组/Inbox/路由/隔离、团队工具/交接、精确认领、基本写锁及五作用域记忆有本地测试/二进制证据；远程模型协作品质待后补。最小 Artifact 保留至 P1、完整独立评审治理保留至 P2 |
+| P0 协作与可靠性 | A03、A05–A09、E01、E02、E05 | 群聊/子会话、@、记忆、消息恢复、权限、资源锁、认领 | 小组/Inbox/路由/隔离、团队工具/交接、精确认领、基本写锁及五作用域记忆有本地测试/二进制证据；远程模型协作品质待后补。Artifact 与人工 Owner 复核基础已在 P1 分段实现；自动测试证据与完整独立评审治理仍保留至后续 P1/P2 |
 | P0 Web 与交付 | A01、A06、A21，复核 P0 A/E | 现代化响应式聊天与管理页面、重连、同源部署、备份恢复 | Linux Go 二进制源构建及 `npm ci` 干净依赖安装可运行；本地 Chromium 覆盖聊天、SSE 离线补发、管理、PWA 壳与桌面/移动流，备份/恢复见 A21 专项证据。18 项 `verify:p0` 通过。Docker Hub 受限导致 Compose 镜像运行未验证；systemd 只通过语法检查；远程真实模型验证按用户决定后补。 |
-| P1 自主协作 | A10–A14、E07–E11 | Goal/Task/Drive、Inbox、持久调度、Codex、审批/停止、检查点、黑板、预算 | 基础 Mission/Goal/Drive 状态、显式持久 Job、fenced lease、过期保守中断、组 pause/stop API 已本地测试；审批、Artifact、周期调度、Pi/Codex 成员协作、检查点/黑板与整体 A10–A14 仍待实现验收，见 `p1-goal-scheduler-foundation.json` |
+| P1 自主协作 | A10–A14、E07–E11 | Goal/Task/Drive、Inbox、持久调度、Codex、审批/停止、检查点、黑板、预算 | Mission/Goal/Drive、显式 Job、fenced lease/watchdog、组暂停/紧急停止、Agent Artifact/Owner 审批与响应式控制页已有本地测试；仅为分段证据。定时/持续自治、长时租约续期、Codex Runtime 与 Pi/Codex 成员协作、检查点/黑板及整体 A10–A14 仍待实现验收，见 `p1-goal-scheduler-foundation.json` 与 `p1-goal-workspace.json` |
 | P1 长期稳定与效率 | A15、E12，完整复核 P1 A/E | 72h 三组九成员模拟负载、24h 空闲组基准、真实模型抽样及成本质量报告 | 待实现/验收 |
 | P2 成长治理 | A16–A18、E13 | 晋升、Reflection、技能版本、Proposal/Charter、Human Inbox、独立评审、能力发现 | 待实现/验收 |
 | P2 可选能力实现 | 实现前补充可观察验收条件 | System Model、语义事件过滤/相似任务建议；不得吞用户请求或独立评审 | 待实现/验收 |
@@ -43,7 +43,11 @@
 
 `docs/evidence/p0-work-claims.json`：50 项 Go 主测试、37 项 Node 测试及二进制冒烟通过。E05 验证同一精确 Task 的并发认领只有一个胜者，execute/review lane 和显式 experiment variant 不被误去重；A09 验证嵌套 root、跨组同一物理文件的写锁冲突以及 0600 原子替换。A07/A08 增补 prepared 写崩溃进入 needs_review、路径/symlink/私有数据目录/跨 owner 拒绝及持锁撤员保护。
 
-工作锁只能约束 GroupBot 工具，不能阻止宿主外部进程。Task 完成说明仍是模型自报，尚无 Artifact/实际测试/独立评审证据闭环，因此不将 A18 或完整 P1 Task 调度标为完成。真实模型工具选择质量和真实文件开发流程仍待有限额度验证。P1 基础切片的 Go 测试不是 A10–A14 完成证据；Codex 尚未接入，租约过期不自动重放。
+工作锁只能约束 GroupBot 工具，不能阻止宿主外部进程。P1 新增 Goal-linked Task 的 Artifact 提交、Owner review 与 Goal 完成条件，但 URI/hash/摘要仅是未验证声明；人工 Artifact 采纳不等于实际测试证明或独立评审，普通非 Goal Task 的完成说明仍是自报，因此不将 A18 或完整 P1 Task 调度标为完成。真实模型工具选择质量和真实文件开发流程仍待有限额度验证。P1 分段测试不是 A10–A14 完成证据；Codex 尚未接入，租约过期不自动重放。
+
+## P1 Goal Artifact 与 Owner Inbox 分段证据
+
+`docs/evidence/p1-goal-scheduler-foundation.json` 记录 Mission/Goal/Drive、持久 Job、fenced lease、保守 watchdog 和组级控制。`docs/evidence/p1-goal-workspace.json` 记录 Chromium 1440×1000 与 390×844 下 Mission/Goal 创建、Goal/Group pause/resume、Goal 控制页无横向溢出；`p1-goals-desktop.png` 和 `p1-goals-mobile.png` 为实际截图。`internal/storage/artifacts_test.go` 与 `internal/api/artifacts_test.go` 验证 Agent 自身认领 Task 提交 Artifact、Owner 批准/拒绝、审批决策 revision、goal 完成依赖批准证据及错误状态拒绝；`approval_test.go` 验证 action/参数 canonical hash 与凭证字段拒绝。Mock/本地检查没有真实模型质量或成本声明，人工审批也不是自动测试/独立评审。
 
 ## 五作用域记忆证据
 

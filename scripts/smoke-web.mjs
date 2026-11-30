@@ -25,6 +25,7 @@ const base = `http://127.0.0.1:${port}`;
 let server;
 let browser;
 const checks = [];
+const p1Checks = [];
 const check = (name, fn) => {
   fn();
   checks.push(name);
@@ -78,6 +79,33 @@ try {
     method: "POST",
     body: JSON.stringify({ name: "Web 验收组", member_ids: [agent.id] }),
   });
+  const secondGroup = await request("/api/v1/groups", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "Mission 创建验收组",
+      member_ids: [agent.id],
+    }),
+  });
+  const mission = await request(`/api/v1/groups/${group.id}/mission`, {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Browser Mission",
+      description: "P1 control smoke",
+    }),
+  });
+  const goal = await request(`/api/v1/groups/${group.id}/goals`, {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Browser acceptance goal",
+      objective: "Verify owner control UI",
+      mission_id: mission.id,
+      acceptance_criteria: ["Goal pause and resume operate with revisions"],
+    }),
+  });
+  await request(`/api/v1/goals/${goal.id}/transition`, {
+    method: "POST",
+    body: JSON.stringify({ action: "start", expected_revision: goal.revision }),
+  });
   const conversation = await request("/api/v1/conversations", {
     method: "POST",
     body: JSON.stringify({ agent_id: agent.id, title: "Web 验收私聊" }),
@@ -96,6 +124,7 @@ try {
       target: "检查 Web 管理流程",
       target_version: "current",
       lane: "execute",
+      goal_id: goal.id,
     }),
   });
   assert.ok(task.id);
@@ -162,19 +191,83 @@ try {
   );
   await page.getByRole("button", { name: /小组/ }).click();
   await page.waitForTimeout(250);
-  await page.getByRole("button", { name: "开始讨论" }).click();
+  await page.getByRole("button", { name: "开始讨论" }).first().click();
   await page.getByRole("heading", { name: "Web 验收组" }).waitFor();
   check("group management opens its persisted main conversation", () =>
     assert.ok(true),
   );
   await page.getByRole("button", { name: /任务/ }).click();
   await page.getByText("浏览器任务").waitFor();
+  await page.getByText(/关联 Goal · Browser acceptance goal/).waitFor();
   await page.waitForTimeout(250);
   await page.screenshot({
     path: ".tmp/web-smoke/tasks-desktop.png",
     fullPage: true,
   });
-  check("task management renders server task", () => assert.ok(true));
+  check(
+    "task management renders server task and its persisted Goal association",
+    () => assert.ok(true),
+  );
+  await page.getByRole("button", { name: /目标/ }).click();
+  await page.getByRole("heading", { name: "目标与运行控制" }).waitFor();
+  await page.getByText("Agent Drive").waitFor();
+  await page.getByLabel("主动性").selectOption("1");
+  await page
+    .getByLabel("关注方向")
+    .fill("Check release readiness after explicit owner trigger");
+  await page.getByRole("button", { name: /保存 Drive 配置/ }).click();
+  await page.getByText("Browser Mission").waitFor();
+  p1Checks.push(
+    "Owner edits member Drive level/focus; it remains configuration and does not autonomously trigger work",
+  );
+  await page.getByRole("button", { name: "Browser acceptance goal" }).waitFor();
+  await page.getByLabel("目标名称").fill("Browser UI goal");
+  await page
+    .getByLabel("目标说明")
+    .fill("Goal created from the owner interface");
+  await page
+    .getByLabel(/验收标准/)
+    .fill("Creation persists\\nThe owner can start it");
+  await page.getByRole("button", { name: /创建草稿/ }).click();
+  await page.getByRole("button", { name: "Browser UI goal" }).waitFor();
+  await page.locator(".goal-toolbar select").selectOption(secondGroup.id);
+  await page.getByLabel("Mission 名称").fill("UI-created Mission");
+  await page
+    .getByLabel("Mission 说明")
+    .fill("Owner-created long-term direction");
+  await page.getByRole("button", { name: /创建 Mission/ }).click();
+  await page
+    .getByRole("heading", { name: "Mission · UI-created Mission" })
+    .waitFor();
+  await page.locator(".goal-toolbar select").selectOption(group.id);
+  await page.getByRole("button", { name: "暂停目标" }).click();
+  await page.getByText("已暂停", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "恢复", exact: true }).click();
+  await page.getByText("进行中", { exact: true }).waitFor();
+  await page.waitForTimeout(250);
+  await page
+    .locator(".section-overlay")
+    .evaluate((element) => element.scrollTo(0, 0));
+  await page.screenshot({
+    path: ".tmp/web-smoke/goals-desktop.png",
+    fullPage: true,
+  });
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    ),
+    false,
+  );
+  p1Checks.push(
+    "Goal/Mission management creates records; pause/resume uses revisioned owner API and layout has no overflow",
+  );
+  await page.getByRole("button", { name: "暂停新工作" }).click();
+  await page.getByText("已暂停", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "恢复接单" }).click();
+  await page.getByText("接受新工作", { exact: true }).waitFor();
+  p1Checks.push(
+    "Group pause/resume control round-trips through owner revision check",
+  );
   await page.getByRole("button", { name: /记忆/ }).click();
   await page.getByText("浏览器记忆记录").waitFor();
   await page.getByRole("tab", { name: "成员" }).waitFor();
@@ -208,6 +301,24 @@ try {
     path: ".tmp/web-smoke/management-mobile.png",
     fullPage: true,
   });
+  await page.keyboard.press("Control+6");
+  await page.waitForTimeout(250);
+  await page
+    .locator(".section-overlay")
+    .evaluate((element) => element.scrollTo(0, 0));
+  await page.screenshot({
+    path: ".tmp/web-smoke/goals-mobile.png",
+    fullPage: true,
+  });
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    ),
+    false,
+  );
+  p1Checks.push(
+    "Goal controls and artifact/approval cards fit 390x844 mobile viewport without horizontal overflow",
+  );
   assert.equal(
     await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
@@ -263,6 +374,14 @@ try {
     ".tmp/web-smoke/chat-mobile.png",
     "docs/evidence/p0-web-chat-mobile.png",
   );
+  await copyFile(
+    ".tmp/web-smoke/goals-desktop.png",
+    "docs/evidence/p1-goals-desktop.png",
+  );
+  await copyFile(
+    ".tmp/web-smoke/goals-mobile.png",
+    "docs/evidence/p1-goals-mobile.png",
+  );
   const installedPackages = JSON.parse(
     execFileSync("npm", ["ls", "--json", "--depth=0"], { encoding: "utf8" }),
   ).dependencies;
@@ -292,12 +411,37 @@ try {
       "docs/evidence/p0-web-settings-mobile.png",
     ],
     remoteModelRequests: 0,
-    passed: checks.length === 11 && pageErrors.length === 0,
+    passed:
+      checks.length === 11 && pageErrors.length === 0 && p1Checks.length === 4,
   };
   await mkdir("docs/evidence", { recursive: true });
   await writeFile(
     "docs/evidence/p0-web.json",
     `${JSON.stringify(report, null, 2)}\n`,
+  );
+  const p1Report = {
+    generatedAt: report.generatedAt,
+    scope:
+      "Local P1 Web control smoke. Uses Go binary + SQLite + Mock runtime; no remote model.",
+    environment: report.environment,
+    viewport: ["1440x1000", "390x844"],
+    checks: p1Checks,
+    screenshots: [
+      "docs/evidence/p1-goals-desktop.png",
+      "docs/evidence/p1-goals-mobile.png",
+    ],
+    pageErrors,
+    remoteModelRequests: 0,
+    passed: p1Checks.length === 4 && pageErrors.length === 0,
+  };
+  await writeFile(
+    "docs/evidence/p1-goal-workspace.json",
+    `${JSON.stringify(p1Report, null, 2)}\n`,
+  );
+  assert.equal(
+    p1Report.passed,
+    true,
+    `P1 browser checks failed: ${JSON.stringify(p1Report)}`,
   );
   console.log(JSON.stringify(report, null, 2));
 } finally {

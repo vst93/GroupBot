@@ -50,10 +50,90 @@ export type Model = {
   configured: boolean;
   api: string;
 };
+export type Mission = {
+  id: string;
+  group_id: string;
+  title: string;
+  description: string;
+  status: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
+export type Goal = {
+  id: string;
+  group_id: string;
+  mission_id: string;
+  title: string;
+  objective: string;
+  acceptance_criteria: string[];
+  status: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
+export type SchedulerJob = {
+  id: string;
+  group_id: string;
+  goal_id: string;
+  task_id: string;
+  agent_id: string;
+  run_id: string;
+  event_key: string;
+  status: string;
+  attempt: number;
+  fence: number;
+  error_code: string;
+  created_at: string;
+  updated_at: string;
+};
+export type Drive = {
+  agent_id: string;
+  initiative_level: number;
+  focus: string;
+  enabled: boolean;
+  revision: number;
+  updated_at: string;
+};
+export type GroupControl = {
+  group_id: string;
+  execution_state: "running" | "paused" | "stopped";
+  revision: number;
+  stop_reason: string;
+};
+export type Artifact = {
+  id: string;
+  group_id: string;
+  goal_id: string;
+  task_id: string;
+  source_run_id: string;
+  kind: string;
+  title: string;
+  summary: string;
+  uri: string;
+  version: string;
+  content_hash: string;
+  status: "submitted" | "approved" | "rejected";
+  review_note: string;
+  revision: number;
+};
+export type ApprovalRequest = {
+  id: string;
+  group_id: string;
+  source_run_id: string;
+  action: string;
+  rationale: string;
+  arguments: unknown;
+  arguments_hash: string;
+  status: "pending" | "approved" | "rejected" | "expired";
+  review_note: string;
+  revision: number;
+};
 export type Task = {
   id: string;
   cursor: number;
   group_id: string;
+  goal_id: string;
   conversation_id: string;
   title: string;
   work_type: string;

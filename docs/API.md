@@ -41,17 +41,19 @@ npm run smoke:web     # 本机 Go mock 服务 + Chromium；不访问远程模型
 
 `GROUPBOT_LISTEN` 和 `GROUPBOT_MAX_CONCURRENT_RUNS` 可覆盖对应配置。全局、Agent、Group 并发范围均为 1–32，上下文范围 1024–1048576 字节。当前外部访问需要用户自行提供 HTTPS 反向代理；本轮没有生产部署承诺。
 
-## P1：Mission / Goal / Drive 与持久化调度基础
+## P1：Mission / Goal / Drive、Owner 控制、Artifact 与调度
 
-P1 功能尚在逐切片开发；下述基础 API 不代表自治、审批、成果验收或 Codex 集成已经完成。
+P1 功能尚在逐切片开发；下述 API 是有限能力，不代表持续自治、独立评审或 Codex 集成已经完成。
 
-- `GET|POST|PATCH /api/v1/groups/{id}/mission`：每组可选 Mission。Mission/Goal 编辑使用 `expected_revision`。
-- `GET|POST /api/v1/groups/{id}/goals`、`GET|PATCH /api/v1/goals/{id}`、`POST /api/v1/goals/{id}/transition`：Goal 初始为 draft，显式 `start` 后 active；支持 pause/resume/cancel。Goal-linked Task 仅在 Goal 与 Mission 均 active 时可认领。尚无基于独立成果证据的 Goal 完成路径。
+- `GET|POST|PATCH /api/v1/groups/{id}/mission`：每组可选 Mission；无 Mission 时 GET 返回 JSON `null`。Mission/Goal 编辑与 Goal 状态迁移使用 `expected_revision`。活动/租约工作存在时 Mission pause/archive 会冲突；含未完成 Goal 的 Mission 不可归档。
+- `GET|POST /api/v1/groups/{id}/goals`、`GET|PATCH /api/v1/goals/{id}`、`POST /api/v1/goals/{id}/transition`：Goal 初始为 draft，显式 `start` 后 active；支持 pause/resume/cancel/complete。每次 transition 都需 `expected_revision`。Goal-linked Task 仅在 Goal 与 Mission 均 active 时可认领；完成 Goal 需要任务和 Artifact 审核闭环。
 - `GET|PATCH /api/v1/agents/{id}/drive`：owner 控制 Agent 的 L0–L3 initiative、focus、enabled 与 revision。Drive 仅配置状态，未触发自治调度。
-- `GET|POST /api/v1/groups/{id}/jobs`、`GET /api/v1/jobs/{id}`、`POST /api/v1/jobs/{id}/cancel`：显式入队的持久任务，需同组 Goal 或 pending Task、组成员 Agent、每组唯一 event key。Payload 为不可信 JSON object，最大 16 KiB。重复 event key 冲突；发送消息以 scheduler job ID 幂等。
+- `GET|POST /api/v1/groups/{id}/jobs`、`GET /api/v1/jobs/{id}`、`POST /api/v1/jobs/{id}/cancel`：显式入队的持久任务，需同组 Goal 或 pending Task、组成员 Agent、每组唯一 event key。Payload 为不可信 JSON object，最大 16 KiB。重复 event key 冲突；发送消息以 scheduler job ID 幂等。Mission/Goal 暂停会挡住尚未认领的调度；恢复后继续原队列。
 - `GET|PATCH /api/v1/groups/{id}/control`：running/paused/stopped 与 `expected_revision`。pause/stop 会取消 Run 并等待 Worker 退出；在途 Run、过期上下文或 revision 冲突时返回错误，不谎报已停止。暂停/停止拒绝新 Job 与群聊消息；stopped 不能普通恢复。
+- `GET /api/v1/groups/{id}/artifacts`、`POST /api/v1/artifacts/{id}/review`：列出成果记录并按 revision 批准/退回。Agent 通过 Go Run tool `register_artifact` 提交；URI/hash/summary 是未验证声明，并不证明测试运行。
+- `GET /api/v1/groups/{id}/approvals`、`POST /api/v1/approvals/{id}/review`：查看与决定 Agent `request_approval` 创建的提案。参数只接受有限 JSON object；敏感键拒绝。决定只记录授权结论，不触发动作或提升权限。
 
-Job lease 带 attempt、单调 fence、owner、heartbeat/deadline；只有正确 owner/fence 才能 heartbeat/finish。Watchdog 将过期 lease 标为 `interrupted`，不自动重放可能已产生副作用的工作。服务把显式 Job 投递给指定 Agent，并依据 Run 终态完成 Job；这不是定时器或无人值守的持续自主循环。详细边界见 [ADR 0010](adr/0010-p1-goals-leases-and-user-control.md) 与 [STATUS.md](STATUS.md)。
+Job lease 带 attempt、单调 fence、owner、heartbeat/deadline；只有正确 owner/fence 才能 heartbeat/finish。Watchdog 将过期 lease 标为 `interrupted`，不自动重放可能已产生副作用的工作。Owner 可 `POST /api/v1/jobs/{id}/resolve` 提交 `{ "action":"reconcile", "expected_fence": n }`；只对 `lease_expired` 状态有效，将原 Job 排队复核。投递复用 scheduler/job-ID 幂等消息键：已有 Inbox Run 时关联同一 Run；不存在则仅创建一次。该确认不是外部副作用 exactly-once 保证，仍须复核 Run/Artifact。服务把显式 Job 投递给指定 Agent，并依据 Run 终态完成 Job；这不是定时器或无人值守的持续自主循环。详细边界见 [ADR 0010](adr/0010-p1-goals-leases-and-user-control.md) 与 [STATUS.md](STATUS.md)。
 
 ## 启用原生 Pi
 

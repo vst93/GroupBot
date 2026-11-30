@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -491,4 +492,68 @@ func TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit(t *testing.T) {
 	if _, err = store.CreateJob(ctx, "owner", storage.JobSpec{GroupID: group.ID, AgentID: agent.ID, EventKey: "post-stop", Payload: []byte(`{}`)}); !errors.Is(err, storage.ErrConflict) {
 		t.Fatalf("stopped group accepted a job: %v", err)
 	}
+}
+
+func TestPeriodicWatchdogReapsExpiredSchedulerLeaseWithoutNewEvents(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "watchdog.db")
+	store, err := storage.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	agent, err := store.CreateAgent(ctx, "owner", "watchdog-agent", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := store.CreateGroup(ctx, "owner", "watchdog-group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := store.CreateGoal(ctx, "owner", group.ID, storage.GoalSpec{Title: "watchdog goal", Objective: "expire a dead lease", AcceptanceCriteria: []string{"periodic reap"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = store.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := store.CreateJob(ctx, "owner", storage.JobSpec{GroupID: group.ID, GoalID: goal.ID, AgentID: agent.ID, EventKey: "watchdog-expiry", Payload: []byte(`{}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.TransitionGoal(ctx, "owner", goal.ID, "pause", goal.Revision); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := Start(store, runtime.Mock{}, 1, 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	time.Sleep(100 * time.Millisecond)
+	deadlineValue := time.Now().UTC().Add(-time.Second).Format(time.RFC3339Nano)
+	rawDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rawDB.Close()
+	if _, err = rawDB.ExecContext(ctx, "UPDATE scheduler_jobs SET status='leased',lease_owner='dead-worker',lease_until=? WHERE id=?", deadlineValue, job.ID); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		current, readErr := store.Job(ctx, "owner", job.ID)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if current.Status == "interrupted" {
+			if current.ErrorCode != "lease_expired" {
+				t.Fatalf("watchdog reason: %+v", current)
+			}
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	current, _ := store.Job(ctx, "owner", job.ID)
+	t.Fatalf("periodic watchdog did not reap an expired lease without a new wake event: %+v", current)
 }

@@ -1,10 +1,17 @@
 import type {
   Agent,
+  ApprovalRequest,
+  Artifact,
   Conversation,
+  Drive,
+  Goal,
+  GroupControl,
+  SchedulerJob,
   Event,
   Group,
   Member,
   Memory,
+  Mission,
   Message,
   Model,
   Page,
@@ -12,6 +19,13 @@ import type {
   Task,
   Workspace,
 } from "./types";
+
+export type DrivePatch = {
+  expected_revision: number;
+  initiative_level: number;
+  focus: string;
+  enabled: boolean;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -121,6 +135,136 @@ export const api = {
     }),
   tasks: (groupId: string) =>
     list<Task>(`/api/v1/groups/${encodeURIComponent(groupId)}/tasks?limit=200`),
+  mission: async (groupId: string): Promise<Mission | null> => {
+    try {
+      return await request<Mission | null>(
+        `/api/v1/groups/${encodeURIComponent(groupId)}/mission`,
+      );
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
+  createMission: (
+    groupId: string,
+    body: { title: string; description: string },
+  ) =>
+    request<Mission>(`/api/v1/groups/${encodeURIComponent(groupId)}/mission`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  goals: (groupId: string) =>
+    list<Goal>(`/api/v1/groups/${encodeURIComponent(groupId)}/goals`),
+  drive: (agentId: string) =>
+    request<Drive>(`/api/v1/agents/${encodeURIComponent(agentId)}/drive`),
+  updateDrive: (agentId: string, drive: DrivePatch) =>
+    request<Drive>(`/api/v1/agents/${encodeURIComponent(agentId)}/drive`, {
+      method: "PATCH",
+      body: JSON.stringify(drive),
+    }),
+  createGoal: (
+    groupId: string,
+    body: {
+      title: string;
+      objective: string;
+      acceptance_criteria: string[];
+      mission_id?: string;
+    },
+  ) =>
+    request<Goal>(`/api/v1/groups/${encodeURIComponent(groupId)}/goals`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  transitionGoal: (goal: Goal, action: string) =>
+    request<Goal>(`/api/v1/goals/${encodeURIComponent(goal.id)}/transition`, {
+      method: "POST",
+      body: JSON.stringify({ action, expected_revision: goal.revision }),
+    }),
+  groupControl: (groupId: string) =>
+    request<GroupControl>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/control`,
+    ),
+  setGroupControl: (
+    groupId: string,
+    control: GroupControl,
+    state: "running" | "paused" | "stopped",
+    reason: string,
+  ) =>
+    request<GroupControl>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/control`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          state,
+          reason,
+          expected_revision: control.revision,
+        }),
+      },
+    ),
+  createJob: (
+    groupId: string,
+    body: {
+      goal_id: string;
+      agent_id: string;
+      event_key: string;
+      payload: Record<string, unknown>;
+    },
+  ) =>
+    request<SchedulerJob>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/jobs`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  jobs: (groupId: string) =>
+    list<SchedulerJob>(`/api/v1/groups/${encodeURIComponent(groupId)}/jobs`),
+  resolveExpiredJob: (job: SchedulerJob) =>
+    request<SchedulerJob>(
+      `/api/v1/jobs/${encodeURIComponent(job.id)}/resolve`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          action: "reconcile",
+          expected_fence: job.fence,
+        }),
+      },
+    ),
+  artifacts: (groupId: string) =>
+    list<Artifact>(`/api/v1/groups/${encodeURIComponent(groupId)}/artifacts`),
+  reviewArtifact: (
+    artifact: Artifact,
+    decision: "approve" | "reject",
+    note: string,
+  ) =>
+    request<Artifact>(
+      `/api/v1/artifacts/${encodeURIComponent(artifact.id)}/review`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          decision,
+          note,
+          expected_revision: artifact.revision,
+        }),
+      },
+    ),
+  approvals: (groupId: string) =>
+    list<ApprovalRequest>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/approvals`,
+    ),
+  reviewApproval: (
+    approval: ApprovalRequest,
+    decision: "approve" | "reject",
+    note: string,
+  ) =>
+    request<ApprovalRequest>(
+      `/api/v1/approvals/${encodeURIComponent(approval.id)}/review`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          decision,
+          note,
+          expected_revision: approval.revision,
+        }),
+      },
+    ),
   workspaces: (groupId: string) =>
     list<Workspace>(`/api/v1/groups/${encodeURIComponent(groupId)}/workspaces`),
   createTask: (
@@ -135,6 +279,7 @@ export const api = {
       variant?: string;
       workspace_root_id?: string;
       resource_path?: string;
+      goal_id?: string;
     },
   ) =>
     request<Task>(`/api/v1/groups/${encodeURIComponent(groupId)}/tasks`, {

@@ -151,7 +151,7 @@ func (s *Store) UpdateMission(ctx context.Context, owner, group string, patch Mi
 	if err != nil {
 		return item, err
 	}
-	if patch.ExpectedRevision != item.Revision || patch.Title == nil && patch.Description == nil && patch.Status == nil {
+	if item.Status == "archived" || patch.ExpectedRevision != item.Revision || patch.Title == nil && patch.Description == nil && patch.Status == nil {
 		return item, ErrConflict
 	}
 	if patch.Title != nil {
@@ -167,8 +167,27 @@ func (s *Store) UpdateMission(ctx context.Context, owner, group string, patch Mi
 		}
 	}
 	if patch.Status != nil {
-		if *patch.Status != "active" && *patch.Status != "paused" && *patch.Status != "archived" {
+		if (*patch.Status != "active" && *patch.Status != "paused" && *patch.Status != "archived") || *patch.Status == item.Status {
 			return item, ErrConflict
+		}
+		if *patch.Status == "archived" {
+			var openGoals int
+			if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM goals WHERE mission_id=? AND status NOT IN ('completed','cancelled')", item.ID).Scan(&openGoals); err != nil {
+				return item, err
+			}
+			if openGoals > 0 {
+				return item, ErrConflict
+			}
+		}
+		if *patch.Status != "active" {
+			var active int
+			query := "SELECT (SELECT count(*) FROM scheduler_jobs j JOIN goals g ON g.id=j.goal_id WHERE g.mission_id=? AND j.status='leased') + (SELECT count(*) FROM runs r WHERE r.status IN ('queued','running','interrupted') AND (EXISTS(SELECT 1 FROM tasks t JOIN goals g ON g.id=t.goal_id WHERE g.mission_id=? AND t.claim_run_id=r.id) OR EXISTS(SELECT 1 FROM scheduler_jobs j JOIN goals g ON g.id=j.goal_id WHERE g.mission_id=? AND j.run_id=r.id)))"
+			if err = tx.QueryRowContext(ctx, query, item.ID, item.ID, item.ID).Scan(&active); err != nil {
+				return item, err
+			}
+			if active > 0 {
+				return item, ErrConflict
+			}
 		}
 		item.Status = *patch.Status
 	}
@@ -318,7 +337,7 @@ func (s *Store) UpdateGoal(ctx context.Context, owner, id string, patch GoalPatc
 	}
 	return item, tx.Commit()
 }
-func (s *Store) TransitionGoal(ctx context.Context, owner, id, action string) (Goal, error) {
+func (s *Store) TransitionGoal(ctx context.Context, owner, id, action string, expectedRevision int64) (Goal, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Goal{}, err
@@ -328,11 +347,23 @@ func (s *Store) TransitionGoal(ctx context.Context, owner, id, action string) (G
 	if err != nil {
 		return item, err
 	}
+	if expectedRevision != item.Revision {
+		return item, ErrConflict
+	}
 	status := ""
 	switch action {
 	case "start":
 		if item.Status != "draft" {
 			return item, ErrConflict
+		}
+		if item.MissionID != "" {
+			var missionStatus string
+			if err = tx.QueryRowContext(ctx, "SELECT status FROM missions WHERE id=?", item.MissionID).Scan(&missionStatus); err != nil {
+				return item, err
+			}
+			if missionStatus != "active" {
+				return item, ErrConflict
+			}
 		}
 		status = "active"
 	case "pause":
@@ -340,10 +371,17 @@ func (s *Store) TransitionGoal(ctx context.Context, owner, id, action string) (G
 			return item, ErrConflict
 		}
 		var active int
-		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM tasks t LEFT JOIN runs r ON r.id=t.claim_run_id WHERE t.goal_id=? AND (t.status IN ('claimed','needs_review') OR r.status IN ('queued','running','interrupted'))", id).Scan(&active); err != nil {
+		if err = tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM tasks t LEFT JOIN runs r ON r.id=t.claim_run_id WHERE t.goal_id=? AND (t.status IN ('claimed','needs_review') OR r.status IN ('queued','running','interrupted'))) + (SELECT count(*) FROM scheduler_jobs j JOIN runs r ON r.id=j.run_id WHERE j.goal_id=? AND r.status IN ('queued','running','interrupted'))", id, id).Scan(&active); err != nil {
 			return item, err
 		}
 		if active > 0 {
+			return item, ErrConflict
+		}
+		var leasedJobs int
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM scheduler_jobs WHERE goal_id=? AND status='leased'", id).Scan(&leasedJobs); err != nil {
+			return item, err
+		}
+		if leasedJobs > 0 {
 			return item, ErrConflict
 		}
 		status = "paused"
@@ -351,16 +389,67 @@ func (s *Store) TransitionGoal(ctx context.Context, owner, id, action string) (G
 		if item.Status != "paused" {
 			return item, ErrConflict
 		}
+		if item.MissionID != "" {
+			var missionStatus string
+			if err = tx.QueryRowContext(ctx, "SELECT status FROM missions WHERE id=?", item.MissionID).Scan(&missionStatus); err != nil {
+				return item, err
+			}
+			if missionStatus != "active" {
+				return item, ErrConflict
+			}
+		}
 		status = "active"
+	case "complete":
+		if item.Status != "active" {
+			return item, ErrConflict
+		}
+		var taskCount, incomplete, missingArtifact int
+		if err = tx.QueryRowContext(ctx, "SELECT count(*),COALESCE(sum(CASE WHEN t.status!='completed' THEN 1 ELSE 0 END),0),COALESCE(sum(CASE WHEN NOT EXISTS(SELECT 1 FROM artifacts a WHERE a.task_id=t.id AND a.status='approved') THEN 1 ELSE 0 END),0) FROM tasks t WHERE t.goal_id=?", id).Scan(&taskCount, &incomplete, &missingArtifact); err != nil {
+			return item, err
+		}
+		if taskCount == 0 || incomplete != 0 || missingArtifact != 0 {
+			return item, ErrConflict
+		}
+		var activeRuns int
+		if err = tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM runs r JOIN tasks t ON t.claim_run_id=r.id WHERE t.goal_id=? AND r.status IN ('queued','running','interrupted')) + (SELECT count(*) FROM runs r JOIN scheduler_jobs j ON j.run_id=r.id WHERE j.goal_id=? AND r.status IN ('queued','running','interrupted'))", id, id).Scan(&activeRuns); err != nil {
+			return item, err
+		}
+		if activeRuns != 0 {
+			return item, ErrConflict
+		}
+		var outstandingJobs int
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM scheduler_jobs WHERE goal_id=? AND status IN ('queued','leased','waiting')", id).Scan(&outstandingJobs); err != nil {
+			return item, err
+		}
+		if outstandingJobs != 0 {
+			return item, ErrConflict
+		}
+		if item.MissionID != "" {
+			var missionStatus string
+			if err = tx.QueryRowContext(ctx, "SELECT status FROM missions WHERE id=? AND owner_id=?", item.MissionID, owner).Scan(&missionStatus); err != nil {
+				return item, mapped(err)
+			}
+			if missionStatus != "active" {
+				return item, ErrConflict
+			}
+		}
+		status = "completed"
 	case "cancel":
 		if item.Status == "cancelled" || item.Status == "completed" {
 			return item, ErrConflict
 		}
 		var active int
-		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM tasks t LEFT JOIN runs r ON r.id=t.claim_run_id WHERE t.goal_id=? AND (t.status IN ('claimed','needs_review') OR r.status IN ('queued','running','interrupted'))", id).Scan(&active); err != nil {
+		if err = tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM tasks t LEFT JOIN runs r ON r.id=t.claim_run_id WHERE t.goal_id=? AND (t.status IN ('claimed','needs_review') OR r.status IN ('queued','running','interrupted'))) + (SELECT count(*) FROM scheduler_jobs j JOIN runs r ON r.id=j.run_id WHERE j.goal_id=? AND r.status IN ('queued','running','interrupted'))", id, id).Scan(&active); err != nil {
 			return item, err
 		}
 		if active > 0 {
+			return item, ErrConflict
+		}
+		var leasedJobs int
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM scheduler_jobs WHERE goal_id=? AND status='leased'", id).Scan(&leasedJobs); err != nil {
+			return item, err
+		}
+		if leasedJobs > 0 {
 			return item, ErrConflict
 		}
 		status = "cancelled"
@@ -369,6 +458,9 @@ func (s *Store) TransitionGoal(ctx context.Context, owner, id, action string) (G
 	}
 	if status == "cancelled" {
 		if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status='cancelled',updated_at=? WHERE goal_id=? AND status='pending'", now(), id); err != nil {
+			return item, err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE scheduler_jobs SET status='cancelled',lease_owner='',lease_until=NULL,updated_at=? WHERE goal_id=? AND status IN ('queued','waiting')", now(), id); err != nil {
 			return item, err
 		}
 	}

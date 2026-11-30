@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestMissionGoalTaskLinkAndExplicitGoalTransitions(t *testing.T) {
@@ -45,8 +46,9 @@ func TestMissionGoalTaskLinkAndExplicitGoalTransitions(t *testing.T) {
 	if _, err = s.UpdateGoal(ctx, "owner", goal.ID, GoalPatch{ExpectedRevision: goal.Revision, Title: stringPtr("stale")}); !errors.Is(err, ErrConflict) {
 		t.Fatalf("stale revision accepted: %v", err)
 	}
+	goal = updated
 
-	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start")
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
 	if err != nil || goal.Status != "active" {
 		t.Fatalf("start goal: %+v %v", goal, err)
 	}
@@ -58,13 +60,13 @@ func TestMissionGoalTaskLinkAndExplicitGoalTransitions(t *testing.T) {
 	if got := callTool(s, claimedRun, "goal-task-claim", "claim_task", map[string]any{"task_id": task.ID}); got.Error != "" {
 		t.Fatalf("active goal task not claimable: %+v", got)
 	}
-	if _, err = s.TransitionGoal(ctx, "owner", goal.ID, "pause"); !errors.Is(err, ErrConflict) {
+	if _, err = s.TransitionGoal(ctx, "owner", goal.ID, "pause", goal.Revision); !errors.Is(err, ErrConflict) {
 		t.Fatalf("paused with a claimed Task: %v", err)
 	}
 	if result := callTool(s, claimedRun, "goal-task-release", "update_task", map[string]any{"task_id": task.ID, "action": "release"}); result.Error != "" {
 		t.Fatalf("release task: %+v", result)
 	}
-	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "pause")
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "pause", goal.Revision)
 	if err != nil || goal.Status != "paused" {
 		t.Fatalf("pause goal: %+v %v", goal, err)
 	}
@@ -80,11 +82,11 @@ func TestMissionGoalTaskLinkAndExplicitGoalTransitions(t *testing.T) {
 	if got := callTool(s, newRun, "goal-paused-claim", "claim_task", map[string]any{"task_id": task.ID}); got.Error != "task_unavailable" {
 		t.Fatalf("paused goal task was claimable: %+v", got)
 	}
-	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "resume")
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "resume", goal.Revision)
 	if err != nil || goal.Status != "active" {
 		t.Fatalf("resume goal: %+v %v", goal, err)
 	}
-	if _, err = s.TransitionGoal(ctx, "owner", goal.ID, "start"); !errors.Is(err, ErrConflict) {
+	if _, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision); !errors.Is(err, ErrConflict) {
 		t.Fatalf("invalid state transition accepted: %v", err)
 	}
 
@@ -120,3 +122,56 @@ func TestAgentDriveOwnerRevisionAndBounds(t *testing.T) {
 }
 
 func stringPtr(value string) *string { return &value }
+
+func TestMissionPauseBlocksGoalDispatchUntilExplicitResume(t *testing.T) {
+	s, g, agents := groupFixture(t)
+	ctx := context.Background()
+	mission, err := s.CreateMission(ctx, "owner", g.ID, MissionSpec{Title: "long horizon"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := s.CreateGoal(ctx, "owner", g.ID, GoalSpec{MissionID: mission.ID, Title: "goal", Objective: "respect mission pause", AcceptanceCriteria: []string{"no lease while paused"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := s.CreateJob(ctx, "owner", JobSpec{GroupID: g.ID, GoalID: goal.ID, AgentID: agents[0].ID, EventKey: "mission-hold", Payload: []byte(`{}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paused, err := s.UpdateMission(ctx, "owner", g.ID, MissionPatch{ExpectedRevision: mission.Revision, Status: stringPtr("paused")})
+	if err != nil || paused.Status != "paused" {
+		t.Fatalf("pause Mission: %+v %v", paused, err)
+	}
+	if _, err = s.ClaimJob(ctx, "scheduler", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("paused Mission dispatched Job: %v", err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "pause", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, err := s.UpdateMission(ctx, "owner", g.ID, MissionPatch{ExpectedRevision: paused.Revision, Status: stringPtr("active")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "resume", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := s.ClaimJob(ctx, "scheduler", time.Minute)
+	if err != nil || claimed.ID != job.ID {
+		t.Fatalf("resumed Mission failed to restore queued work: %+v %v", claimed, err)
+	}
+	if _, err = s.TransitionGoal(ctx, "owner", goal.ID, "pause", goal.Revision); !errors.Is(err, ErrConflict) {
+		t.Fatalf("Goal paused while job lease active: %v", err)
+	}
+	if _, err = s.FinishJob(ctx, job.ID, "scheduler", claimed.Fence, "failed", "", "stop test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.UpdateMission(ctx, "owner", g.ID, MissionPatch{ExpectedRevision: active.Revision, Status: stringPtr("archived")}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("archived Mission with open Goal: %v", err)
+	}
+}

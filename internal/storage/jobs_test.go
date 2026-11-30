@@ -15,7 +15,7 @@ func TestDurableJobIdempotencyLeaseFencingAndWatchdog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start")
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,6 +76,23 @@ func TestDurableJobIdempotencyLeaseFencingAndWatchdog(t *testing.T) {
 	if _, err = s.HeartbeatJob(ctx, other.ID, "scheduler-1", leased.Fence, time.Minute); !errors.Is(err, ErrInactive) {
 		t.Fatalf("expired lease heartbeat accepted: %v", err)
 	}
+	resolved, err := s.ResolveExpiredJob(ctx, "owner", other.ID, leased.Fence)
+	if err != nil || resolved.Status != "queued" {
+		t.Fatalf("explicit reconcile request: %+v %v", resolved, err)
+	}
+	if _, err = s.ResolveExpiredJob(ctx, "owner", other.ID, leased.Fence); !errors.Is(err, ErrConflict) {
+		t.Fatalf("duplicate or stale reconcile accepted: %v", err)
+	}
+	reclaimed, err := s.ClaimJob(ctx, "scheduler-1", time.Minute)
+	if err != nil || reclaimed.ID != other.ID || reclaimed.Fence != leased.Fence+1 || reclaimed.Attempt != leased.Attempt+1 {
+		t.Fatalf("fenced reconcile claim: %+v %v", reclaimed, err)
+	}
+	if _, err = s.FinishJob(ctx, other.ID, "scheduler-1", leased.Fence, "completed", "stale", ""); !errors.Is(err, ErrInactive) {
+		t.Fatalf("stale worker finished reconciled job: %v", err)
+	}
+	if _, err = s.FinishJob(ctx, other.ID, "scheduler-1", reclaimed.Fence, "failed", "", "test resolved"); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestGroupPauseIsRevisionedAndCancelsUnstartedJobs(t *testing.T) {
@@ -85,7 +102,7 @@ func TestGroupPauseIsRevisionedAndCancelsUnstartedJobs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start")
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,5 +137,40 @@ func TestGroupPauseIsRevisionedAndCancelsUnstartedJobs(t *testing.T) {
 	}
 	if _, err = s.SetGroupControl(ctx, "owner", g.ID, "running", "", stopped.Revision); !errors.Is(err, ErrConflict) {
 		t.Fatalf("emergency stop reversible without explicit reset: %v", err)
+	}
+}
+
+func TestGoalPauseSuspendsQueuedJobsAndResumeReleasesThem(t *testing.T) {
+	s, g, agents := groupFixture(t)
+	ctx := context.Background()
+	goal, err := s.CreateGoal(ctx, "owner", g.ID, GoalSpec{Title: "goal", Objective: "wait safely", AcceptanceCriteria: []string{"resume dispatches once"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := s.CreateJob(ctx, "owner", JobSpec{GroupID: g.ID, GoalID: goal.ID, AgentID: agents[0].ID, EventKey: "hold-while-paused", Payload: []byte(`{}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "pause", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ClaimJob(ctx, "scheduler", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("paused goal job was claimed: %v", err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "resume", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := s.ClaimJob(ctx, "scheduler", time.Minute)
+	if err != nil || claimed.ID != job.ID {
+		t.Fatalf("resume did not release queued job: %+v %v", claimed, err)
+	}
+	if _, err = s.FinishJob(ctx, job.ID, "scheduler", claimed.Fence, "failed", "", "test complete"); err != nil {
+		t.Fatal(err)
 	}
 }

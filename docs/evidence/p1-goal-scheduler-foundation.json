@@ -1,47 +1,41 @@
 {
   "generatedAt": "2026-12-01",
-  "scope": "P1 foundational local slice: Mission/Goal/Drive persistence; explicit durable group jobs; lease fencing and conservative expiry; owner pause/stop; scheduler dispatch through existing Inbox/Run.",
+  "scope": "P1 staged local implementation: Mission/Goal/Drive persistence; explicit durable group jobs; lease fencing, heartbeat, periodic watchdog and explicit owner reconciliation; goal Artifact and approval records; owner pause/stop and responsive control workspace.",
   "environment": {
     "platform": "linux/amd64",
     "go": "go1.26.3-X:nodwarf5",
     "node": "v26.2.0",
     "npm": "11.14.1",
-    "runtime": "Go service with Mock runtime for API dispatch; no remote model requests"
+    "chromium": "/usr/bin/chromium",
+    "runtime": "Go service; Mock for deterministic API/evidence workflow, local HTTP provider for the existing native Pi regression; remote model requests: 0"
   },
   "verification": [
-    {
-      "command": "go test -race ./...",
-      "result": "passed; all Go packages, including migration, storage, API, service and runtime tests"
-    },
-    {
-      "command": "go vet ./...",
-      "result": "passed"
-    },
-    {
-      "command": "npm run verify:p0",
-      "result": "18/18 checks passed; includes Go race suite, format, vet, Web tests/build, dependency audit, real Go binary + local Mock API and Chromium smoke. This is a regression suite, not complete P1 acceptance."
-    },
-    {
-      "command": "go test ./internal/storage ./internal/api ./internal/service",
-      "result": "passed after changes; includes durable job/lease/watchdog, group control, goal lifecycle, API job dispatch-to-Run terminal reconciliation, and worker cancellation tests"
-    }
+    { "command": "go test -race ./internal/storage ./internal/api ./internal/service", "result": "passed; relevant P1 storage, API and service packages including artifacts, approval, Goal state, lease fencing, watchdog, owner reconcile and group cancellation" },
+    { "command": "go vet ./...", "result": "passed through npm run verify:p0" },
+    { "command": "npm run typecheck && npm test", "result": "passed; 38 Node SDK/worker tests, including explicit Go-backed Artifact and approval tool wiring" },
+    { "command": "npm run typecheck:web && npm run test:web", "result": "passed; 7 frontend tests" },
+    { "command": "npm run verify:p0", "result": "18/18 passed; format, audit, Go race/vet, Node and Web suites/build, real Go binary, local HTTP Pi provider, server and Chromium smoke. This is regression coverage, not full P1 acceptance." },
+    { "command": "node scripts/smoke-web.mjs .tmp/groupbot", "result": "passed; P0 11 browser checks and 3 additional P1 browser checks at 1440x1000 and 390x844, zero browser/page errors, zero remote model requests" },
+    { "command": "node scripts/smoke-server.mjs .tmp/groupbot --pi", "result": "passed; 15 Go API/Node Pi/SDK/local HTTP provider recovery scenarios; 18 local provider requests, 0 remote model requests" }
   ],
   "behaviors_tested": [
-    "Migrations 007 and 008 apply on fresh databases; existing migration/open tests remain green",
-    "Goal lifecycle and revision checks; cross-owner and invalid Goal/Mission/Task links rejected",
-    "Lease owner/fence required for heartbeat and finish; duplicate event key rejected",
-    "Expired lease becomes interrupted and is not automatically replayed",
-    "Explicit scheduler job dispatches to a trusted group mention and settles from a completed Mock Run",
-    "Group pause cancels unstarted jobs and rejects new work; emergency stop cancels an active Run and waits for Worker exit",
-    "Stale group revision rejected; stopped control cannot be resumed through ordinary running transition"
+    "Migrations 007-009 apply; migration integrity and existing store recovery regression tests pass",
+    "Goal/Mission/Drive scope, state transition and expected revision validation; paused Mission/Goal blocks dispatch; pending jobs resume only after explicit resume",
+    "Durable job unique-key conflict, lease owner/fence heartbeat and finish, periodic expiry watchdog, stale fence rejection, explicit Owner reconcile and repeat claim with incremented fence",
+    "Group pause cancels unstarted jobs; emergency stop cancels Run and awaits Worker exit; stopped group cannot be ordinarily resumed",
+    "Agent may register an Artifact only for its own currently claimed Task and active Run; Goal Task cannot complete without Artifact; Owner approval gates Goal completion; rejected Artifact permits safe task reset/rework",
+    "Approval request binds action and canonical JSON hash, exact duplicate conflicts, credential-like argument keys are rejected, Owner revision decision is immutable; approval never executes action or grants permissions",
+    "Owner Web Mission/Goal create, Goal pause/resume, group pause/resume, responsive desktop/mobile layout without horizontal overflow"
   ],
   "limitations": [
-    "No recurring/autonomous scheduler, heartbeat loop for long lease holders, approvals, independent Artifact evidence, or Goal completion proof",
-    "Codex Runtime and independent Pi/Codex group collaboration are not implemented or tested",
-    "No Web control UI, shared checkpoints/blackboard, adaptive heartbeat, or efficiency/long-duration acceptance",
-    "Lease expiry is conservatively interrupted; external side effects are not exactly-once",
-    "Mock/local tests prove protocol and storage flow only, not remote model quality, cost, tool selection, or collaboration"
+    "No periodic autonomy, scheduled exploration, long-lease worker heartbeat renewal, complete budget or loop limits",
+    "Codex runtime and independent Pi/Codex group-member collaboration remain unimplemented and untested",
+    "Artifact summary/URI/hash are unverified claims; owner approval is not an automated test or independent Agent review",
+    "Approval records do not execute actions or grant permissions; no expiry/approval-bound executor",
+    "No shared checkpoint/blackboard, adaptive heartbeat, tool-output governance, budget reservation/background batching, or P1 long-duration benchmarks",
+    "No 72-hour three-group/nine-member test or 24-hour idle-group benchmark yet",
+    "Mock and local HTTP provider prove deterministic protocol/data flow only; no real model quality, cost, cache, or tool-selection claim"
   ],
   "passed": true,
-  "acceptance": "This is a partial P1 implementation slice only. It does not satisfy the P1 task verification contract or declare A10-A14 complete."
+  "acceptance": "Partial P1 implementation slices only. A10-A14 and the P1 task contract remain incomplete; P1 is not declared complete."
 }
