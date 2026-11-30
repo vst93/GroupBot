@@ -1,0 +1,118 @@
+package config
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+type Config struct {
+	Listen            string `json:"listen"`
+	MaxConcurrentRuns int    `json:"max_concurrent_runs"`
+	ContextMaxBytes   int    `json:"context_max_bytes"`
+	DataDir           string `json:"-"`
+	Token             string `json:"-"`
+}
+
+func DefaultDir() (string, error) {
+	if value := os.Getenv("GROUPBOT_DATA_DIR"); value != "" {
+		return filepath.Abs(value)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".groupbot"), nil
+}
+
+// Init never overwrites an existing configuration or credential.
+func Init(root string) error {
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		return err
+	}
+	c := Config{Listen: "127.0.0.1:8080", MaxConcurrentRuns: 4, ContextMaxBytes: 16384}
+	body, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := create(filepath.Join(root, "config.json"), append(body, '\n')); err != nil {
+		return err
+	}
+	token := make([]byte, 32)
+	if _, err := rand.Read(token); err != nil {
+		return err
+	}
+	return create(filepath.Join(root, "owner.token"), []byte(hex.EncodeToString(token)+"\n"))
+}
+
+func create(path string, data []byte) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	if _, err := file.Write(data); err != nil {
+		return err
+	}
+	return file.Sync()
+}
+
+func Load(root string) (Config, error) {
+	c := Config{DataDir: root}
+	file, err := os.Open(filepath.Join(root, "config.json"))
+	if err != nil {
+		return c, fmt.Errorf("read config (run groupbot init first): %w", err)
+	}
+	defer file.Close()
+	decoder := json.NewDecoder(file)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&c); err != nil {
+		return c, fmt.Errorf("invalid config: %w", err)
+	}
+	if value := os.Getenv("GROUPBOT_LISTEN"); value != "" {
+		c.Listen = value
+	}
+	if value := os.Getenv("GROUPBOT_MAX_CONCURRENT_RUNS"); value != "" {
+		c.MaxConcurrentRuns, err = strconv.Atoi(value)
+		if err != nil {
+			return c, errors.New("GROUPBOT_MAX_CONCURRENT_RUNS must be an integer")
+		}
+	}
+	if _, _, err := net.SplitHostPort(c.Listen); err != nil {
+		return c, errors.New("listen must be host:port")
+	}
+	if c.MaxConcurrentRuns < 1 || c.MaxConcurrentRuns > 32 {
+		return c, errors.New("max_concurrent_runs must be 1..32")
+	}
+	if c.ContextMaxBytes < 1024 || c.ContextMaxBytes > 1024*1024 {
+		return c, errors.New("context_max_bytes must be 1024..1048576")
+	}
+	path := filepath.Join(root, "owner.token")
+	info, err := os.Lstat(path)
+	if err != nil {
+		return c, fmt.Errorf("read owner token: %w", err)
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
+		return c, errors.New("owner.token must be a private regular file (0600)")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return c, err
+	}
+	c.Token = strings.TrimSpace(string(data))
+	decoded, err := hex.DecodeString(c.Token)
+	if err != nil || len(decoded) != 32 {
+		return c, errors.New("owner.token must contain a 256-bit hex token")
+	}
+	return c, nil
+}

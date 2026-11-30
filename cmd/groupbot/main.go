@@ -1,0 +1,110 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"groupbot/internal/api"
+	"groupbot/internal/config"
+	"groupbot/internal/runtime"
+	"groupbot/internal/service"
+	"groupbot/internal/storage"
+)
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		slog.Error("groupbot stopped", "error", err)
+		os.Exit(1)
+	}
+}
+func run(args []string) error {
+	if len(args) == 0 {
+		return errors.New("usage: groupbot <init|serve> [--data-dir directory]")
+	}
+	root, err := config.DefaultDir()
+	if err != nil {
+		return err
+	}
+	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
+	flags.StringVar(&root, "data-dir", root, "private configuration and data directory")
+	if err := flags.Parse(args[1:]); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 {
+		return errors.New("unexpected positional arguments")
+	}
+	root, err = filepath.Abs(root)
+	if err != nil {
+		return err
+	}
+	switch args[0] {
+	case "init":
+		if err := config.Init(root); err != nil {
+			return err
+		}
+		if _, err := config.Load(root); err != nil {
+			return err
+		}
+		fmt.Printf("Initialized GroupBot in %s\nOwner token is stored in owner.token; it is not printed.\n", root)
+		return nil
+	case "serve":
+		return serve(root)
+	default:
+		return errors.New("unknown command; use init or serve")
+	}
+}
+func serve(root string) error {
+	cfg, err := config.Load(root)
+	if err != nil {
+		return err
+	}
+	store, err := storage.Open(filepath.Join(root, "data", "groupbot.db"))
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	worker, err := service.Start(store, runtime.Mock{ChunkDelay: 10 * time.Millisecond}, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes)
+	if err != nil {
+		return err
+	}
+	defer worker.Close()
+	listener, err := net.Listen("tcp", cfg.Listen)
+	if err != nil {
+		return err
+	}
+	server := &http.Server{Handler: api.New(worker, cfg.Token), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	result := make(chan error, 1)
+	go func() { result <- server.Serve(listener) }()
+	slog.Info("groupbot listening", "address", listener.Addr().String(), "runtime", "mock")
+	select {
+	case err := <-result:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+	}
+	worker.Close() // Stop scheduling and let authenticated event streams close before HTTP shutdown.
+	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdown); err != nil {
+		_ = server.Close()
+		return err
+	}
+	if err := <-result; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}

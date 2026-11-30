@@ -1,34 +1,45 @@
 # 开发状态
 
-更新时间：2026-11-30。当前阶段：**阶段 0，进行中**。当前切片：受额度限制的真实模型验证入口；等待实际模型配置。尚无产品服务或 Web 界面，阶段 0 及整个项目均未完成。
+更新时间：2026-11-30。当前阶段：**P0 基础开发，进行中**。首个 Go 服务/mock 私聊切片已经可以运行；Pi Worker 接入和 Web 界面尚未交付。
 
-## 本切片已实现
+用户最新指示：“真实模型验证后补，先继续开发”。真实模型基线保留待补验收，不再阻塞不依赖凭证的实现。阶段 0 和 P0 均未宣称整阶段完成。
 
-- 项目本地 Git 仓库、Go/npm 依赖锁定、独立技术探测及检查入口。
-- Pi SDK 1.7.0：28 项确定性离线/本地 HTTP 测试，覆盖流式、自定义工具、Session 保存恢复、取消、不同 Session 并发、资源发现/显式扩展加载、原生工具输出治理、注入/压缩、JSONL 撕裂尾行和两个真正 SIGKILL 故障窗口。
-- 十类基准 fixture 与可运行上下文微基准：100/1000 条历史、三种配置各重复三次；记录信息可用性、请求数、上下文字节与耗时，真实 Token/费用保持未知。
-- Go↔Node：3 项协议故障实验，覆盖双向回调、版本拒绝、stderr 分离、超时取消、崩溃/重启与超大帧拒绝。
-- SQLite：3 项实验，覆盖 WAL/中文 FTS5、事务迁移回滚及重开、16 并发更新与唯一认领。
-- Codex 0.172.0：实际 App Server 握手、未知线程中断拒绝、experimental schema 能力清单；没有发起模型请求。
-- 真实模型入口 `npm run probe:pi`、`.env.example` 和 docs/REAL-MODEL-TESTING.md：显式凭证/请求额度、输出参数校验、网络请求计数、单请求/总超时、禁用重试、流事件脱敏、原始 usage 与 SDK 归一化记录分离。尚未使用远程真实模型。
-- ADR、验收映射、检查原始证据及 Pi 许可证副本。
+## 当前产品切片
 
-## 验证
+- Go CLI：init/serve、严格 JSON 配置、环境覆盖、随机 256 位 owner token、私有文件权限、默认 loopback 监听和优雅退出。
+- SQLite WAL/FULL、嵌入迁移及校验值、数据目录单实例文件锁；消息/Run/事件事务持久化。
+- 单所有者鉴权、Origin 检查、Agent 创建/读取/更新/归档、私聊创建与列表、消息幂等提交、游标分页。
+- mock Runtime 实际执行与 SSE 文本事件；客户端断线不停止执行，重连/服务重启可补发事件并读取最终消息。
+- Session 串行、跨会话全局并发限制、1000 待处理 Run 背压；取消后等待旧执行器退出再复用 Session，禁止迟到结果覆盖取消状态。
+- 固定历史上界与排队用户消息过滤、必要上下文保留、JSON 字节预算、context_batches 和完成游标；mock usage 来源明确，未知 Token/费用保持 NULL。
+- 重启/优雅退出将结果不明的 running Run 标为 interrupted/recovery_required，禁止盲目重放；queued 工作保持持久化。
 
-入口：`node scripts/verify-phase0.mjs`。
+使用说明见 [API.md](API.md)，决策及边界见 [ADR 0002](adr/0002-runnable-service-slice.md)。当前只提供 API，没有 Web 页面；请求 pi Runtime 会明确返回未支持。
 
-证据：`docs/evidence/phase-0-offline.json`。本次 28 项 SDK/本地 HTTP 测试和 6 项 Go 测试通过，完整入口 23 项检查全部通过；Prettier/gofmt、Go race/vet、全部 JavaScript 语法检查、Codex 探测及 npm audit 通过。上下文微基准报告为 `docs/evidence/phase-0-context.json`，只保留窗口的质量失败对照按预期失败，其余配置通过信息可用性 oracle。正式结果以证据文件中的命令、退出状态、环境与输出为准。
+## 本切片验证
 
-已解决的验证问题：旧 Pi npm 包弃用，改用维护方现行包；Go 默认代理网络超时，调用级使用 goproxy.cn 获取后锁定；SDK 测试首次缺少直接 typebox 依赖，已显式声明并复测通过。本轮扩展绑定按实际签名使用 `bindExtensions({})`；撕裂尾行实验确认 SDK 会补换行而非丢失后续追加，已按观察结果修正测试预期。真实流包装最初未等待 SDK 返回的异步流，已修正并通过完整 HTTP 路径复测。当前离线检查无失败项。
+入口：`npm run verify:p0`。证据：`docs/evidence/p0-foundation.json`。
 
-## 待完成与外部条件
+10 项检查通过：Prettier/gofmt、Go vet、20 项 Go 测试（14 项产品测试 + 6 项阶段 0 探测）及 race、二进制构建、脚本语法、真实二进制 HTTP/SSE/重启冒烟。覆盖并发幂等、身份/权限负例、时钟回退时的 Session 排序、排队上下文、取消排空不双活、预算拒绝和恢复状态。
 
-1. 阶段 0 离线切片已覆盖显式 Extension、原生 read 输出控制、Worker SIGKILL 恢复、注入/文件尾行边界及 fixture。真实模型验证入口已完成并通过本地 HTTP 测试，下一步执行有额度约束的真实 Provider 验证；产品级确认协议、权限、调度和其余场景仍须在后续阶段实现。
-2. 真实模型基线尚未执行。连续三轮推进均未获得 GroupBot 测试 Provider/模型、凭证和请求额度；本轮再次确认专用环境变量未配置、`.env`/`.env.local` 不存在，`node scripts/probe-pi.mjs --check` 明确以退出码 2 拒绝运行。请按 docs/REAL-MODEL-TESTING.md 配置四个必填变量；不把当前助手的访问权限等同于产品测试授权。
-3. 用户已授权通过 gh 在本人账号创建公开仓库：已创建 https://github.com/vst93/GroupBot ，配置 `origin`，首次推送 `main` 成功并设置跟踪 `origin/main`。项目许可证已按用户最新决定从 MIT 改为 Apache-2.0，见根目录 `LICENSE`；README 与 npm 项目元数据同步更新。仓库发布不代表阶段 0 或产品验收完成。后续切片继续按检查通过 → commit → push 至 origin/main 的流程交付；提交与推送状态以 Git 记录为准。
-4. P0–P4 等待阶段 0 验证，逐个纵向切片推进；UI 阶段需形成成熟现代化的 Web 视觉系统与响应式交互。原生客户端不在范围内。
-5. 72 小时负载、24 小时空闲组及所有产品 A/E 验收尚未执行，不使用本切片测试替代。
+二进制冒烟实际验证初始化不输出凭证、鉴权资源创建、mock 流式回复与落盘、幂等重试、unknown usage、优雅退出、重启后消息和事件游标不丢失。当前没有失败检查。
 
-## 下一切片
+## 已完成的阶段 0 准备
 
-等待用户配置 GROUPBOT_TEST_PROVIDER、GROUPBOT_TEST_MODEL、GROUPBOT_TEST_API_KEY 和 GROUPBOT_TEST_MAX_REQUESTS；随后执行真实 Pi 基础验证，核对实际接口/usage/缓存表现，再补齐 Provider 专项基线与阶段 0 出口。远端条件已解决；模型条件缺失期间保持阶段 0 未完成，不进入依赖该出口的 P0 产品开发。
+- Pi SDK 1.7.0 锁定及 MIT 许可证核查，28 项 SDK/本地 HTTP 测试；Go↔Node 协议和 SQLite 各 3 项技术实验。
+- 显式 Extension 加载、工具输出钩子边界、真正 SIGKILL 故障窗口、注入确认/JSONL 尾行/压缩结构实验。
+- Codex 0.172.0 的 App Server 握手、schema 能力探测，未启动真实模型 turn。
+- 十类基准 fixture 和 100/1000 条历史上下文微基准；信息可用性 oracle 不冒充真实模型质量或费用。
+- 有限额度真实 Pi 入口 `npm run probe:pi`、`.env.example` 及 [REAL-MODEL-TESTING.md](REAL-MODEL-TESTING.md)。真实模型配置仍未提供，但按用户指示后补，不再据此阻塞开发。
+
+阶段 0 既有证据：`docs/evidence/phase-0-offline.json`、`docs/evidence/phase-0-context.json`；与当前产品切片的证据分开。
+
+## 待完成
+
+1. P0 基础下一切片：TypeScript Pi Worker、Go 生产桥接、模型配置、原生会话/注入确认及取消；使用本地可控 Provider 验证，真实 Provider 验收后补。
+2. P0 后续：小组/子会话、选择性唤醒、Inbox、记忆授权、工作空间冲突控制、完整审计、现代化响应式 Web、部署及备份恢复。
+3. P1–P4 按原里程碑继续推进；72h 负载、24h 空闲组、真实模型成本质量和全部 A/E 出口均保留待验收。
+4. 当前字节预算不冒充模型 Token 预算，mock 重建上下文不冒充真实 Pi 的增量确认。尚无完整沙箱/文件执行能力，不提供未经验证的受限执行模式。
+5. 原生桌面/手机客户端不在本轮范围。
+
+仓库为 https://github.com/vst93/GroupBot ，origin/main，许可证 Apache-2.0。每个切片检查通过后 commit/push，实际提交与同步状态以 Git 记录为准。

@@ -14,7 +14,8 @@
     "format:check": "prettier --check \"workers/pi/*.mjs\" \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" package.json",
     "benchmark:context": "node benchmarks/context.mjs",
     "verify:phase0": "node scripts/verify-phase0.mjs",
-    "probe:pi": "node scripts/probe-pi.mjs"
+    "probe:pi": "node scripts/probe-pi.mjs",
+    "verify:p0": "node scripts/verify-p0.mjs"
   },
   "dependencies": {
     "@earendil-works/pi-ai": "1.7.0",

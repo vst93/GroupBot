@@ -1,0 +1,92 @@
+{
+  "generatedAt": "2026-11-30T09:19:30.408Z",
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "kernel": "7.0.10-2-cachyos"
+  },
+  "scope": "P0 first runnable service slice: mock runtime only. Full P0 and real-model acceptance remain pending.",
+  "checks": [
+    {
+      "command": "go version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 6,
+      "stdout": "go version go1.26.3-X:nodwarf5 linux/amd64\n",
+      "stderr": ""
+    },
+    {
+      "command": "node --version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 6,
+      "stdout": "v26.2.0\n",
+      "stderr": ""
+    },
+    {
+      "command": "npm run format:check",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 449,
+      "stdout": "\n> groupbot@0.0.0 format:check\n> prettier --check \"workers/pi/*.mjs\" \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" package.json\n\nChecking formatting...\nAll matched files use Prettier code style!\n",
+      "stderr": ""
+    },
+    {
+      "command": "gofmt -l cmd internal probes",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 6,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "go vet ./...",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 538,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "go test -count=1 -race -v ./...",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 2439,
+      "stdout": "?   \tgroupbot/cmd/groupbot\t[no test files]\n=== RUN   TestPrivateChatSurvivesStreamDisconnectAndIdempotentRetry\n--- PASS: TestPrivateChatSurvivesStreamDisconnectAndIdempotentRetry (0.09s)\n=== RUN   TestAuthenticationOriginAndIdentityBoundaries\n--- PASS: TestAuthenticationOriginAndIdentityBoundaries (0.03s)\n=== RUN   TestAgentUpdateArchiveAndUnknownResource\n--- PASS: TestAgentUpdateArchiveAndUnknownResource (0.05s)\nPASS\nok  \tgroupbot/internal/api\t1.196s\n=== RUN   TestInitIsPrivateRepeatableAndDoesNotSerializeToken\n--- PASS: TestInitIsPrivateRepeatableAndDoesNotSerializeToken (0.00s)\n=== RUN   TestInvalidConfigAndCredentialSymlinkAreRejected\n--- PASS: TestInvalidConfigAndCredentialSymlinkAreRejected (0.00s)\nPASS\nok  \tgroupbot/internal/config\t1.027s\n=== RUN   TestBudgetRetainsRequiredContextAndMostRecentHistory\n--- PASS: TestBudgetRetainsRequiredContextAndMostRecentHistory (0.00s)\nPASS\nok  \tgroupbot/internal/contextengine\t1.023s\n?   \tgroupbot/internal/runtime\t[no test files]\n=== RUN   TestCancellationWaitsForExecutionExitBeforeReusingSession\n--- PASS: TestCancellationWaitsForExecutionExitBeforeReusingSession (0.12s)\n=== RUN   TestContextBudgetFailureDoesNotCallRuntime\n--- PASS: TestContextBudgetFailureDoesNotCallRuntime (0.05s)\n=== RUN   TestGracefulShutdownPersistsInterruptedRun\n--- PASS: TestGracefulShutdownPersistsInterruptedRun (0.04s)\nPASS\nok  \tgroupbot/internal/service\t1.228s\n=== RUN   TestConcurrentIdempotencyAndOwnership\n--- PASS: TestConcurrentIdempotencyAndOwnership (0.09s)\n=== RUN   TestQueuedContextIncludesPriorReplyButNotFutureUser\n--- PASS: TestQueuedContextIncludesPriorReplyButNotFutureUser (0.07s)\n=== RUN   TestRestartReconcilesUnknownRunAndRetainsQueuedMessages\n--- PASS: TestRestartReconcilesUnknownRunAndRetainsQueuedMessages (0.06s)\n=== RUN   TestMigrationChecksumDetectsUnexpectedSchemaEdit\n--- PASS: TestMigrationChecksumDetectsUnexpectedSchemaEdit (0.03s)\n=== RUN   TestSessionQueueUsesMessageOrderEvenWhenWallClockMovesBack\n--- PASS: TestSessionQueueUsesMessageOrderEvenWhenWallClockMovesBack (0.03s)\nPASS\nok  \tgroupbot/internal/storage\t1.296s\n=== RUN   TestBidirectionalAndVersion\n--- PASS: TestBidirectionalAndVersion (0.05s)\n=== RUN   TestTimeoutCancellationAndRestart\n--- PASS: TestTimeoutCancellationAndRestart (0.10s)\n=== RUN   TestOversizedFrameRejected\n--- PASS: TestOversizedFrameRejected (0.04s)\nPASS\nok  \tgroupbot/probes/protocol\t1.205s\n=== RUN   TestWALChineseSearch\n    sqlite_test.go:52: SQLite 3.54.1; WAL enabled\n--- PASS: TestWALChineseSearch (0.03s)\n=== RUN   TestTransactionalMigrationAndReopen\n--- PASS: TestTransactionalMigrationAndReopen (0.01s)\n=== RUN   TestConcurrentUpdatesAndClaim\n--- PASS: TestConcurrentUpdatesAndClaim (0.05s)\nPASS\nok  \tgroupbot/probes/sqlite\t1.117s\n",
+      "stderr": ""
+    },
+    {
+      "command": "go build -trimpath -o .tmp/groupbot ./cmd/groupbot",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 688,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check scripts/smoke-server.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 24,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check scripts/verify-p0.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 22,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node scripts/smoke-server.mjs .tmp/groupbot",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 4327,
+      "stdout": "{\n  \"passed\": true,\n  \"checks\": [\n    \"private init without credential output\",\n    \"authenticated agent and private conversation creation\",\n    \"real mock runtime streams and persists final reply\",\n    \"idempotent message retry\",\n    \"unknown usage stays null\",\n    \"graceful shutdown and persistent restart\",\n    \"event replay cursor remains valid across restart\"\n  ],\n  \"realModelRequests\": 0\n}\n",
+      "stderr": ""
+    }
+  ],
+  "passed": true
+}

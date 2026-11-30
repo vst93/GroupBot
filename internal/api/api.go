@@ -1,0 +1,409 @@
+package api
+
+import (
+	"bytes"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"mime"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"groupbot/internal/service"
+	"groupbot/internal/storage"
+)
+
+const owner = "owner"
+
+type API struct {
+	service *service.Service
+	token   string
+}
+
+func New(s *service.Service, token string) http.Handler {
+	a := &API{service: s, token: token}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/status", func(w http.ResponseWriter, r *http.Request) {
+		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": []string{"mock"}, "event_transport": "sse", "usage": "unknown for mock", "owner_mode": "single"})
+	})
+	mux.HandleFunc("GET /api/v1/agents", a.agents)
+	mux.HandleFunc("POST /api/v1/agents", a.createAgent)
+	mux.HandleFunc("GET /api/v1/agents/{id}", a.agent)
+	mux.HandleFunc("PATCH /api/v1/agents/{id}", a.updateAgent)
+	mux.HandleFunc("DELETE /api/v1/agents/{id}", a.archiveAgent)
+	mux.HandleFunc("GET /api/v1/conversations", a.conversations)
+	mux.HandleFunc("POST /api/v1/conversations", a.createConversation)
+	mux.HandleFunc("GET /api/v1/conversations/{id}", a.conversation)
+	mux.HandleFunc("GET /api/v1/conversations/{id}/messages", a.messages)
+	mux.HandleFunc("POST /api/v1/conversations/{id}/messages", a.send)
+	mux.HandleFunc("GET /api/v1/conversations/{id}/events", a.events)
+	mux.HandleFunc("GET /api/v1/runs/{id}", a.run)
+	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", a.cancel)
+	mux.HandleFunc("GET /api/v1/runs/{id}/usage", a.usage)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "no-store")
+		if r.Method == http.MethodGet && r.URL.Path == "/healthz" {
+			write(w, 200, map[string]string{"status": "ok"})
+			return
+		}
+		if origin := r.Header.Get("Origin"); origin != "" {
+			u, err := url.Parse(origin)
+			if err != nil || !strings.EqualFold(u.Host, r.Host) || (u.Scheme != "http" && u.Scheme != "https") {
+				problem(w, 403, "origin_rejected", "Origin is not allowed")
+				return
+			}
+		}
+		header := r.Header.Get("Authorization")
+		if !strings.HasPrefix(header, "Bearer ") || token == "" || subtle.ConstantTimeCompare([]byte(strings.TrimPrefix(header, "Bearer ")), []byte(a.token)) != 1 {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			problem(w, 401, "unauthorized", "A valid owner token is required")
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+func write(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+func problem(w http.ResponseWriter, status int, code, message string) {
+	write(w, status, map[string]any{"error": map[string]string{"code": code, "message": message}})
+}
+func failure(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		problem(w, 404, "not_found", "Resource not found")
+	case errors.Is(err, storage.ErrConflict):
+		problem(w, 409, "conflict", "Operation conflicts with current state or idempotency key")
+	case errors.Is(err, storage.ErrQueueFull):
+		problem(w, 429, "queue_full", "Pending run limit reached")
+	default:
+		slog.Error("storage request failed", "error", err)
+		problem(w, 500, "internal_error", "Request could not be completed")
+	}
+}
+func decode(w http.ResponseWriter, r *http.Request, value any) bool {
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		problem(w, 415, "content_type", "Use application/json")
+		return false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 32*1024)
+	data, err := io.ReadAll(r.Body)
+	if err != nil {
+		problem(w, 413, "body_too_large", "Request body exceeds the limit")
+		return false
+	}
+	if !bytes.HasPrefix(bytes.TrimSpace(data), []byte("{")) {
+		problem(w, 400, "invalid_json", "Body must be a JSON object")
+		return false
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(value); err != nil {
+		problem(w, 400, "invalid_json", "Body must be a valid JSON object with supported fields")
+		return false
+	}
+	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+		problem(w, 400, "invalid_json", "Only one JSON object is allowed")
+		return false
+	}
+	return true
+}
+func validName(value string, max int) bool {
+	return strings.TrimSpace(value) != "" && utf8.ValidString(value) && utf8.RuneCountInString(value) <= max
+}
+func validText(value string, max int) bool { return utf8.ValidString(value) && len(value) <= max }
+func page(w http.ResponseWriter, r *http.Request) (int64, int, bool) {
+	after := int64(0)
+	limit := 100
+	var err error
+	if value := r.URL.Query().Get("after"); value != "" {
+		after, err = strconv.ParseInt(value, 10, 64)
+		if err != nil || after < 0 {
+			problem(w, 400, "invalid_cursor", "after must be a nonnegative integer")
+			return 0, 0, false
+		}
+	}
+	if value := r.URL.Query().Get("limit"); value != "" {
+		limit, err = strconv.Atoi(value)
+		if err != nil || limit < 1 || limit > 200 {
+			problem(w, 400, "invalid_limit", "limit must be 1..200")
+			return 0, 0, false
+		}
+	}
+	return after, limit, true
+}
+func (a *API) agents(w http.ResponseWriter, r *http.Request) {
+	items, err := a.service.Store.Agents(r.Context(), owner)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"items": items})
+}
+func (a *API) agent(w http.ResponseWriter, r *http.Request) {
+	item, err := a.service.Store.Agent(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, item)
+}
+func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name         string `json:"name"`
+		Instructions string `json:"instructions"`
+		Runtime      string `json:"runtime"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	body.Name = strings.TrimSpace(body.Name)
+	if body.Runtime == "" {
+		body.Runtime = "mock"
+	}
+	if !validName(body.Name, 80) || !validText(body.Instructions, 8000) {
+		problem(w, 400, "invalid_agent", "name must be 1..80 characters; instructions at most 8000 bytes")
+		return
+	}
+	if body.Runtime != "mock" {
+		problem(w, 422, "runtime_unavailable", "This build currently supports mock runtime only")
+		return
+	}
+	item, err := a.service.Store.CreateAgent(r.Context(), owner, body.Name, body.Instructions, body.Runtime)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 201, item)
+}
+func (a *API) updateAgent(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name         *string `json:"name"`
+		Instructions *string `json:"instructions"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if body.Name != nil {
+		trimmed := strings.TrimSpace(*body.Name)
+		body.Name = &trimmed
+	}
+	if (body.Name == nil && body.Instructions == nil) || (body.Name != nil && !validName(*body.Name, 80)) || (body.Instructions != nil && !validText(*body.Instructions, 8000)) {
+		problem(w, 400, "invalid_agent", "Provide supported fields within their limits")
+		return
+	}
+	item, err := a.service.Store.UpdateAgent(r.Context(), owner, r.PathValue("id"), body.Name, body.Instructions)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, item)
+}
+func (a *API) archiveAgent(w http.ResponseWriter, r *http.Request) {
+	if err := a.service.Store.ArchiveAgent(r.Context(), owner, r.PathValue("id")); err != nil {
+		failure(w, err)
+		return
+	}
+	w.WriteHeader(204)
+}
+func (a *API) conversations(w http.ResponseWriter, r *http.Request) {
+	items, err := a.service.Store.Conversations(r.Context(), owner)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"items": items})
+}
+func (a *API) conversation(w http.ResponseWriter, r *http.Request) {
+	item, err := a.service.Store.Conversation(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, item)
+}
+func (a *API) createConversation(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		AgentID string `json:"agent_id"`
+		Title   string `json:"title"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if body.Title == "" {
+		body.Title = "New conversation"
+	}
+	if !validName(body.Title, 120) {
+		problem(w, 400, "invalid_title", "title must be 1..120 characters")
+		return
+	}
+	item, err := a.service.Store.CreateConversation(r.Context(), owner, body.AgentID, body.Title)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 201, item)
+}
+func (a *API) messages(w http.ResponseWriter, r *http.Request) {
+	after, limit, ok := page(w, r)
+	if !ok {
+		return
+	}
+	items, err := a.service.Store.Messages(r.Context(), owner, r.PathValue("id"), after, limit)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	next := after
+	if len(items) > 0 {
+		next = items[len(items)-1].Seq
+	}
+	write(w, 200, map[string]any{"items": items, "next_cursor": next})
+}
+func (a *API) send(w http.ResponseWriter, r *http.Request) {
+	key := r.Header.Get("Idempotency-Key")
+	if strings.TrimSpace(key) == "" || len(key) > 128 {
+		problem(w, 400, "idempotency_key_required", "Idempotency-Key must be 1..128 bytes")
+		return
+	}
+	var body struct {
+		Content string `json:"content"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if strings.TrimSpace(body.Content) == "" || !validText(body.Content, 8000) {
+		problem(w, 400, "invalid_message", "content must be nonempty and at most 8000 bytes")
+		return
+	}
+	m, run, replayed, err := a.service.Store.Send(r.Context(), owner, r.PathValue("id"), key, body.Content)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	status := http.StatusAccepted
+	if replayed {
+		status = http.StatusOK
+	}
+	write(w, status, map[string]any{"message": m, "run": run, "replayed": replayed})
+}
+func (a *API) run(w http.ResponseWriter, r *http.Request) {
+	item, err := a.service.Store.Run(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, item)
+}
+func (a *API) cancel(w http.ResponseWriter, r *http.Request) {
+	item, err := a.service.Cancel(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, item)
+}
+func (a *API) usage(w http.ResponseWriter, r *http.Request) {
+	item, err := a.service.Store.Usage(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, item)
+}
+func (a *API) events(w http.ResponseWriter, r *http.Request) {
+	after, limit, ok := page(w, r)
+	if !ok {
+		return
+	}
+	conversation := r.PathValue("id")
+	if _, err := a.service.Store.Conversation(r.Context(), owner, conversation); err != nil {
+		failure(w, err)
+		return
+	}
+	if !strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
+		items, err := a.service.Store.Events(r.Context(), owner, conversation, after, limit)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		next := after
+		if len(items) > 0 {
+			next = items[len(items)-1].Cursor
+		}
+		write(w, 200, map[string]any{"items": items, "next_cursor": next})
+		return
+	}
+	if header := r.Header.Get("Last-Event-ID"); header != "" && r.URL.Query().Get("after") == "" {
+		value, err := strconv.ParseInt(header, 10, 64)
+		if err != nil || value < 0 {
+			problem(w, 400, "invalid_cursor", "Last-Event-ID must be a nonnegative integer")
+			return
+		}
+		after = value
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		problem(w, 500, "stream_unavailable", "Streaming is unavailable")
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("X-Accel-Buffering", "no")
+	controller := http.NewResponseController(w)
+	flush := func(text string) bool {
+		_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if _, err := io.WriteString(w, text); err != nil {
+			return false
+		}
+		flusher.Flush()
+		return true
+	}
+	if !flush(": connected\n\n") {
+		return
+	}
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+	for {
+		changed := a.service.EventSignal()
+		items, err := a.service.Store.Events(r.Context(), owner, conversation, after, limit)
+		if err != nil {
+			return
+		}
+		for _, item := range items {
+			body, err := json.Marshal(item)
+			if err != nil {
+				return
+			}
+			if !flush(fmt.Sprintf("id: %d\nevent: %s\ndata: %s\n\n", item.Cursor, item.Type, body)) {
+				return
+			}
+			after = item.Cursor
+		}
+		if len(items) == limit {
+			continue
+		}
+		select {
+		case <-r.Context().Done():
+			return
+		case <-a.service.Done():
+			return
+		case <-changed:
+		case <-ticker.C:
+			if !flush(": heartbeat\n\n") {
+				return
+			}
+		}
+	}
+}

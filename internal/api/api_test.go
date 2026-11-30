@@ -1,0 +1,287 @@
+package api
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"groupbot/internal/runtime"
+	"groupbot/internal/service"
+	"groupbot/internal/storage"
+)
+
+const testToken = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+type runtimeFunc func(context.Context, runtime.Request, func(string) error) (string, error)
+
+func (f runtimeFunc) Run(ctx context.Context, r runtime.Request, emit func(string) error) (string, error) {
+	return f(ctx, r, emit)
+}
+
+type fixture struct {
+	server  *httptest.Server
+	service *service.Service
+	store   *storage.Store
+}
+
+func setup(t *testing.T, worker runtime.Runtime) *fixture {
+	t.Helper()
+	store, err := storage.Open(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := service.Start(store, worker, 2, 16384)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(New(s, testToken))
+	t.Cleanup(func() { s.Close(); server.Close(); store.Close() })
+	return &fixture{server, s, store}
+}
+func (f *fixture) request(t *testing.T, method, path string, body any, key string) (int, []byte) {
+	t.Helper()
+	var data []byte
+	if body != nil {
+		var err error
+		data, err = json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := http.NewRequest(method, f.server.URL+path, bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	r.Header.Set("Content-Type", "application/json")
+	if key != "" {
+		r.Header.Set("Idempotency-Key", key)
+	}
+	resp, err := f.server.Client().Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	result, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, result
+}
+func decodeInto[T any](t *testing.T, body []byte) T {
+	t.Helper()
+	var value T
+	if err := json.Unmarshal(body, &value); err != nil {
+		t.Fatalf("decode: %v %s", err, body)
+	}
+	return value
+}
+func (f *fixture) conversation(t *testing.T) (storage.Agent, storage.Conversation) {
+	t.Helper()
+	status, body := f.request(t, "POST", "/api/v1/agents", map[string]any{"name": "测试 Agent", "runtime": "mock"}, "")
+	if status != 201 {
+		t.Fatalf("create agent: %d %s", status, body)
+	}
+	a := decodeInto[storage.Agent](t, body)
+	status, body = f.request(t, "POST", "/api/v1/conversations", map[string]any{"agent_id": a.ID, "title": "私聊"}, "")
+	if status != 201 {
+		t.Fatalf("create conversation: %d %s", status, body)
+	}
+	return a, decodeInto[storage.Conversation](t, body)
+}
+func (f *fixture) wait(t *testing.T, id, status string) {
+	t.Helper()
+	timer := time.NewTimer(3 * time.Second)
+	defer timer.Stop()
+	for {
+		signal := f.service.EventSignal()
+		r, err := f.store.Run(context.Background(), owner, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Status == status {
+			return
+		}
+		select {
+		case <-signal:
+		case <-timer.C:
+			t.Fatalf("run remained %s", r.Status)
+		}
+	}
+}
+func (f *fixture) streamUntil(t *testing.T, conversation string, cursor int64, kind string) []storage.Event {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	r, err := http.NewRequestWithContext(ctx, "GET", f.server.URL+"/api/v1/conversations/"+conversation+"/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	r.Header.Set("Accept", "text/event-stream")
+	if cursor > 0 {
+		value, _ := json.Marshal(cursor)
+		r.Header.Set("Last-Event-ID", string(value))
+	}
+	resp, err := f.server.Client().Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatalf("SSE: %d", resp.StatusCode)
+	}
+	scanner := bufio.NewScanner(resp.Body)
+	items := []storage.Event{}
+	for scanner.Scan() {
+		line := scanner.Text()
+		if !strings.HasPrefix(line, "data: ") {
+			continue
+		}
+		e := decodeInto[storage.Event](t, []byte(strings.TrimPrefix(line, "data: ")))
+		if e.Cursor <= cursor {
+			t.Fatal("SSE replayed a confirmed event")
+		}
+		items = append(items, e)
+		if e.Type == kind {
+			return items
+		}
+	}
+	t.Fatalf("stream ended before %s: %v", kind, scanner.Err())
+	return nil
+}
+
+func TestPrivateChatSurvivesStreamDisconnectAndIdempotentRetry(t *testing.T) {
+	release := make(chan struct{})
+	var once sync.Once
+	f := setup(t, runtimeFunc(func(ctx context.Context, _ runtime.Request, emit func(string) error) (string, error) {
+		if err := emit("reply-你好"); err != nil {
+			return "", err
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-release:
+			return "reply-你好", nil
+		}
+	}))
+	t.Cleanup(func() { once.Do(func() { close(release) }) })
+	_, c := f.conversation(t)
+	path := "/api/v1/conversations/" + c.ID + "/messages"
+	status, body := f.request(t, "POST", path, map[string]string{"content": "你好"}, "message-key")
+	if status != 202 {
+		t.Fatalf("send: %d %s", status, body)
+	}
+	type sent struct {
+		Message  storage.Message `json:"message"`
+		Run      storage.Run     `json:"run"`
+		Replayed bool            `json:"replayed"`
+	}
+	initial := decodeInto[sent](t, body)
+	events := f.streamUntil(t, c.ID, 0, "run.delta")
+	cursor := events[len(events)-1].Cursor
+	// streamUntil closes the HTTP connection. Server execution must continue independently.
+	once.Do(func() { close(release) })
+	f.wait(t, initial.Run.ID, "completed")
+	replayed := f.streamUntil(t, c.ID, cursor, "run.completed")
+	if len(replayed) != 2 {
+		t.Fatalf("expected final message and completion, got %+v", replayed)
+	}
+	status, body = f.request(t, "GET", path, nil, "")
+	messages := decodeInto[struct {
+		Items []storage.Message `json:"items"`
+	}](t, body)
+	if status != 200 || len(messages.Items) != 2 || messages.Items[1].Content != "reply-你好" {
+		t.Fatalf("durable messages: %d %s", status, body)
+	}
+	status, body = f.request(t, "POST", path, map[string]string{"content": "你好"}, "message-key")
+	retry := decodeInto[sent](t, body)
+	if status != 200 || !retry.Replayed || retry.Run.ID != initial.Run.ID || retry.Message.ID != initial.Message.ID {
+		t.Fatalf("duplicate send: %d %s", status, body)
+	}
+	if status, _ := f.request(t, "POST", path, map[string]string{"content": "changed"}, "message-key"); status != 409 {
+		t.Fatalf("payload conflict status %d", status)
+	}
+	status, body = f.request(t, "GET", "/api/v1/runs/"+initial.Run.ID+"/usage", nil, "")
+	usage := decodeInto[storage.Usage](t, body)
+	if status != 200 || usage.Source != "mock" || usage.CostUSD != nil || usage.InputTokens != nil {
+		t.Fatalf("usage: %d %s", status, body)
+	}
+}
+
+func TestAuthenticationOriginAndIdentityBoundaries(t *testing.T) {
+	f := setup(t, runtime.Mock{})
+	resp, err := http.Get(f.server.URL + "/api/v1/agents")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 401 {
+		t.Fatal("unauthenticated API accepted")
+	}
+	r, err := http.NewRequest("GET", f.server.URL+"/api/v1/agents", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Authorization", "Bearer "+testToken)
+	r.Header.Set("Origin", "https://foreign.example")
+	resp, err = f.server.Client().Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 403 {
+		t.Fatal("foreign origin accepted")
+	}
+	if status, _ := f.request(t, "POST", "/api/v1/agents", map[string]string{"name": "Imposter", "owner_id": "other"}, ""); status != 400 {
+		t.Fatal("client-selected identity accepted")
+	}
+	if status, _ := f.request(t, "POST", "/api/v1/agents", map[string]string{"name": "Native", "runtime": "pi"}, ""); status != 422 {
+		t.Fatal("unimplemented runtime advertised")
+	}
+	other, err := f.store.CreateAgent(context.Background(), "other", "Private", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := f.request(t, "GET", "/api/v1/agents/"+other.ID, nil, ""); status != 404 {
+		t.Fatal("other owner agent visible")
+	}
+	_, c := f.conversation(t)
+	if status, _ := f.request(t, "POST", "/api/v1/conversations/"+c.ID+"/messages", map[string]string{"content": "without key"}, ""); status != 400 {
+		t.Fatal("missing idempotency key accepted")
+	}
+	if status, _ := f.request(t, "GET", "/api/v1/conversations/"+c.ID+"/events?after=-1", nil, ""); status != 400 {
+		t.Fatal("invalid event cursor accepted")
+	}
+}
+
+func TestAgentUpdateArchiveAndUnknownResource(t *testing.T) {
+	f := setup(t, runtime.Mock{})
+	a, c := f.conversation(t)
+	status, body := f.request(t, "PATCH", "/api/v1/agents/"+a.ID, map[string]string{"name": "Renamed", "instructions": "Be precise"}, "")
+	updated := decodeInto[storage.Agent](t, body)
+	if status != 200 || updated.Name != "Renamed" || updated.Instructions != "Be precise" {
+		t.Fatalf("agent update: %s", body)
+	}
+	if status, _ := f.request(t, "DELETE", "/api/v1/agents/"+a.ID, nil, ""); status != 204 {
+		t.Fatalf("archive status %d", status)
+	}
+	if status, _ := f.request(t, "GET", "/api/v1/agents/"+a.ID, nil, ""); status != 404 {
+		t.Fatal("archived agent still active")
+	}
+	if status, _ := f.request(t, "POST", "/api/v1/conversations/"+c.ID+"/messages", map[string]string{"content": "archived"}, "archived"); status != 409 {
+		t.Fatal("archived agent received new work")
+	}
+	if status, _ := f.request(t, "GET", "/api/v1/runs/missing", nil, ""); status != 404 {
+		t.Fatal("unknown run not rejected")
+	}
+}

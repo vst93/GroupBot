@@ -2,9 +2,22 @@
 
 Autonomous agents, working together.
 
-基于 Go、SQLite 和 Pi SDK 的自托管多 Agent 群聊协作平台。当前处于**阶段 0 技术验证**，尚无可运行的产品服务或 Web 界面。完整设计见 [plan/README.md](plan/README.md)，进度见 [docs/STATUS.md](docs/STATUS.md)。
+基于 Go、SQLite 和 Pi SDK 的自托管多 Agent 群聊协作平台。当前进入 **P0 基础开发**：Go 服务和 mock 私聊 API 已可运行，Pi Worker 和 Web 界面仍在开发。完整设计见 [plan/README.md](plan/README.md)，进度见 [docs/STATUS.md](docs/STATUS.md)。
 
-## 当前可运行内容
+用户已确认真实模型验证后补；后续开发继续推进，真实模型验收不会被 mock 结果替代。
+
+## 启动当前服务
+
+```sh
+mkdir -p .tmp
+go build -o .tmp/groupbot ./cmd/groupbot
+.tmp/groupbot init
+.tmp/groupbot serve
+```
+
+默认监听 `127.0.0.1:8080`，配置和私有 owner token 位于 `~/.groupbot`。当前支持鉴权 Agent/私聊管理、幂等发送、mock 流式回复、停止和事件游标补发；重启保留历史及队列。使用方法和限制见 [docs/API.md](docs/API.md)。本切片不需要模型凭证，也没有 Web 页面。
+
+## 技术验证内容
 
 - 真正嵌入 Pi SDK 的离线测试：流式输出、自定义工具、保存恢复、取消、并发会话、显式扩展加载、工具输出控制、增量注入和压缩后的上下文重建。
 - 真正杀死 Worker 子进程的恢复实验，以及 100/1000 条历史的可重复上下文微基准。
@@ -13,7 +26,7 @@ Autonomous agents, working together.
 - 本机 Codex App Server 握手与协议能力探测，不发起模型调用。
 - 受请求额度和超时限制的真实 Pi 验证入口；已通过本地 HTTP 模拟测试，远程模型运行尚待配置。
 
-这些是技术实验，不是生产 Runtime 或安全沙箱。Mock usage 不代表真实费用，权限与故障原型不等同于产品验收通过。
+以上技术实验与产品服务的验收分开。Mock usage 不代表真实费用，进程隔离不等于安全沙箱，当前服务切片不代表完整 P0 已验收。
 
 ## 运行验证
 
@@ -28,9 +41,10 @@ go vet ./...
 npm run probe:codex
 npm run benchmark:context
 npm run verify:phase0
+npm run verify:p0
 ```
 
-最后一条命令运行格式化/静态检查、离线测试和微基准，并写入 `docs/evidence/phase-0-offline.json`。基准范围与质量负对照见 [benchmarks/README.md](benchmarks/README.md)。Codex 探测要求 `codex` 在 PATH 中；缺少时会如实失败，不以跳过冒充通过。Go 默认代理无法连接时可由调用方选择可用镜像，例如 `GOPROXY=https://goproxy.cn go mod download`；项目不修改全局 Go 配置。
+`verify:phase0` 运行技术实验和微基准，写入 `docs/evidence/phase-0-offline.json`；`verify:p0` 运行 Go 格式/静态/race 检查、产品测试及真实二进制冒烟，写入 `docs/evidence/p0-foundation.json`。基准范围与质量负对照见 [benchmarks/README.md](benchmarks/README.md)。Codex 探测要求 `codex` 在 PATH 中；缺少时会如实失败，不以跳过冒充通过。Go 默认代理无法连接时可由调用方选择可用镜像，例如 `GOPROXY=https://goproxy.cn go mod download`；项目不修改全局 Go 配置。
 
 真实模型配置与运行方式见 [docs/REAL-MODEL-TESTING.md](docs/REAL-MODEL-TESTING.md)。`npm run probe:pi -- --check` 只校验配置；正式探测须明确模型、凭证和最大请求次数，不包含在离线检查命令中。
 
@@ -38,7 +52,7 @@ npm run verify:phase0
 
 阶段 0 → P0 群聊 MVP → P1 自主协作 → P2 成长治理 → P3 生态 → P4 高级增强。客户端当前仅 Web/PWA，要求成熟现代化视觉与完整响应式体验；原生桌面和手机客户端不在本轮范围。每个验收切片完成后提交并推送代码。
 
-依赖选择与已知限制见 [ADR 0001](docs/adr/0001-phase-0-runtime-and-storage.md)。真实模型基线、完整验收与产品开发尚未完成。
+依赖与 Runtime 实验见 [ADR 0001](docs/adr/0001-phase-0-runtime-and-storage.md)，当前服务架构见 [ADR 0002](docs/adr/0002-runnable-service-slice.md)。真实模型基线、完整验收与产品开发尚未完成。
 
 ## 许可证
 

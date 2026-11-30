@@ -1,0 +1,342 @@
+package storage
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/google/uuid"
+	_ "modernc.org/sqlite"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+var (
+	ErrNotFound  = errors.New("not found")
+	ErrConflict  = errors.New("conflict")
+	ErrInactive  = errors.New("run is not active")
+	ErrQueueFull = errors.New("queue is full")
+)
+
+type Store struct {
+	db   *sql.DB
+	lock *os.File
+}
+
+type Agent struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Instructions string `json:"instructions"`
+	Runtime      string `json:"runtime"`
+	CreatedAt    string `json:"created_at"`
+}
+type Conversation struct {
+	ID        string `json:"id"`
+	AgentID   string `json:"agent_id"`
+	Title     string `json:"title"`
+	CreatedAt string `json:"created_at"`
+}
+type Message struct {
+	ID             string `json:"id"`
+	ConversationID string `json:"conversation_id"`
+	Seq            int64  `json:"seq"`
+	Role           string `json:"role"`
+	Content        string `json:"content"`
+	CreatedAt      string `json:"created_at"`
+}
+type Run struct {
+	ID              string  `json:"id"`
+	SessionID       string  `json:"session_id"`
+	ConversationID  string  `json:"conversation_id"`
+	MessageID       string  `json:"message_id"`
+	Runtime         string  `json:"runtime"`
+	Status          string  `json:"status"`
+	InputSeq        int64   `json:"input_seq"`
+	ContextUpperSeq int64   `json:"context_upper_seq"`
+	ErrorCode       *string `json:"error_code"`
+	CreatedAt       string  `json:"created_at"`
+	FinishedAt      *string `json:"finished_at"`
+}
+type Event struct {
+	Cursor         int64           `json:"cursor"`
+	ConversationID string          `json:"conversation_id"`
+	Type           string          `json:"type"`
+	Data           json.RawMessage `json:"data"`
+	OccurredAt     string          `json:"occurred_at"`
+}
+type Usage struct {
+	RunID        string   `json:"run_id"`
+	Source       string   `json:"source"`
+	InputBytes   int      `json:"input_bytes"`
+	OutputBytes  int      `json:"output_bytes"`
+	InputTokens  *int64   `json:"input_tokens"`
+	OutputTokens *int64   `json:"output_tokens"`
+	CostUSD      *float64 `json:"cost_usd"`
+}
+
+func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
+func id() string  { return uuid.NewString() }
+
+func Open(path string) (_ *Store, err error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	lock, err := acquireLock(path + ".lock")
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			lock.Close()
+		}
+	}()
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	file.Close()
+	u := url.URL{Scheme: "file", Path: path}
+	db, err := sql.Open("sqlite", u.String()+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
+	if err != nil {
+		return nil, err
+	}
+	// Serialize short DB operations; runtime work always happens outside a transaction.
+	db.SetMaxOpenConns(1)
+	s := &Store{db: db, lock: lock}
+	defer func() {
+		if err != nil {
+			db.Close()
+		}
+	}()
+	if _, err = db.Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL"); err != nil {
+		return nil, err
+	}
+	if err = s.migrate(); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+func (s *Store) Close() error {
+	err := s.db.Close()
+	if e := s.lock.Close(); err == nil {
+		err = e
+	}
+	return err
+}
+
+func (s *Store) migrate() error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("CREATE TABLE IF NOT EXISTS schema_migrations(version TEXT PRIMARY KEY, checksum TEXT NOT NULL)"); err != nil {
+		return err
+	}
+	files, err := migrations.ReadDir("migrations")
+	if err != nil {
+		return err
+	}
+	for _, file := range files {
+		body, err := migrations.ReadFile("migrations/" + file.Name())
+		if err != nil {
+			return err
+		}
+		digest := sha256.Sum256(body)
+		checksum := hex.EncodeToString(digest[:])
+		var previous string
+		err = tx.QueryRow("SELECT checksum FROM schema_migrations WHERE version=?", file.Name()).Scan(&previous)
+		if err == nil {
+			if previous != checksum {
+				return fmt.Errorf("migration checksum mismatch: %s", file.Name())
+			}
+			continue
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if _, err = tx.Exec(string(body)); err != nil {
+			return fmt.Errorf("migration %s: %w", file.Name(), err)
+		}
+		if _, err = tx.Exec("INSERT INTO schema_migrations VALUES(?,?)", file.Name(), checksum); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func mapped(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	return err
+}
+func event(ctx context.Context, tx *sql.Tx, conversation, kind string, data any) error {
+	body, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO events(conversation_id,type,data,occurred_at) VALUES(?,?,?,?)", conversation, kind, string(body), now())
+	return err
+}
+
+func (s *Store) CreateAgent(ctx context.Context, owner, name, instructions, runtime string) (Agent, error) {
+	a := Agent{ID: id(), Name: name, Instructions: instructions, Runtime: runtime, CreatedAt: now()}
+	_, err := s.db.ExecContext(ctx, "INSERT INTO agents(id,owner_id,name,instructions,runtime,created_at) VALUES(?,?,?,?,?,?)", a.ID, owner, a.Name, a.Instructions, a.Runtime, a.CreatedAt)
+	return a, err
+}
+func scanAgent(row interface{ Scan(...any) error }) (Agent, error) {
+	var a Agent
+	err := row.Scan(&a.ID, &a.Name, &a.Instructions, &a.Runtime, &a.CreatedAt)
+	return a, mapped(err)
+}
+func (s *Store) Agent(ctx context.Context, owner, id string) (Agent, error) {
+	return scanAgent(s.db.QueryRowContext(ctx, "SELECT id,name,instructions,runtime,created_at FROM agents WHERE id=? AND owner_id=? AND archived=0", id, owner))
+}
+func (s *Store) Agents(ctx context.Context, owner string) ([]Agent, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT id,name,instructions,runtime,created_at FROM agents WHERE owner_id=? AND archived=0 ORDER BY created_at,id LIMIT 500", owner)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Agent{}
+	for rows.Next() {
+		a, err := scanAgent(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+func (s *Store) UpdateAgent(ctx context.Context, owner, agentID string, name, instructions *string) (Agent, error) {
+	result, err := s.db.ExecContext(ctx, "UPDATE agents SET name=COALESCE(?,name),instructions=COALESCE(?,instructions) WHERE id=? AND owner_id=? AND archived=0", name, instructions, agentID, owner)
+	if err != nil {
+		return Agent{}, err
+	}
+	n, _ := result.RowsAffected()
+	if n == 0 {
+		return Agent{}, ErrNotFound
+	}
+	return s.Agent(ctx, owner, agentID)
+}
+func (s *Store) ArchiveAgent(ctx context.Context, owner, agentID string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var exists int
+	if err = tx.QueryRowContext(ctx, "SELECT 1 FROM agents WHERE id=? AND owner_id=? AND archived=0", agentID, owner).Scan(&exists); err != nil {
+		return mapped(err)
+	}
+	var busy int
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM runs r JOIN sessions s ON s.id=r.session_id WHERE s.agent_id=? AND r.status IN ('queued','running','interrupted')", agentID).Scan(&busy); err != nil {
+		return err
+	}
+	if busy > 0 {
+		return ErrConflict
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE agents SET archived=1 WHERE id=?", agentID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+func (s *Store) CreateConversation(ctx context.Context, owner, agentID, title string) (Conversation, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Conversation{}, err
+	}
+	defer tx.Rollback()
+	var exists int
+	if err = tx.QueryRowContext(ctx, "SELECT 1 FROM agents WHERE id=? AND owner_id=? AND archived=0", agentID, owner).Scan(&exists); err != nil {
+		return Conversation{}, mapped(err)
+	}
+	c := Conversation{ID: id(), AgentID: agentID, Title: title, CreatedAt: now()}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO conversations VALUES(?,?,?,?,?)", c.ID, owner, c.AgentID, c.Title, c.CreatedAt); err != nil {
+		return c, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO sessions(id,conversation_id,agent_id) VALUES(?,?,?)", id(), c.ID, c.AgentID); err != nil {
+		return c, err
+	}
+	return c, tx.Commit()
+}
+func scanConversation(row interface{ Scan(...any) error }) (Conversation, error) {
+	var c Conversation
+	err := row.Scan(&c.ID, &c.AgentID, &c.Title, &c.CreatedAt)
+	return c, mapped(err)
+}
+func (s *Store) Conversation(ctx context.Context, owner, id string) (Conversation, error) {
+	return scanConversation(s.db.QueryRowContext(ctx, "SELECT id,agent_id,title,created_at FROM conversations WHERE id=? AND owner_id=?", id, owner))
+}
+func (s *Store) Conversations(ctx context.Context, owner string) ([]Conversation, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT id,agent_id,title,created_at FROM conversations WHERE owner_id=? ORDER BY created_at DESC,id LIMIT 500", owner)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Conversation{}
+	for rows.Next() {
+		c, err := scanConversation(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
+	var m Message
+	err := row.Scan(&m.ID, &m.ConversationID, &m.Seq, &m.Role, &m.Content, &m.CreatedAt)
+	return m, mapped(err)
+}
+func (s *Store) Messages(ctx context.Context, owner, conversation string, after int64, limit int) ([]Message, error) {
+	if _, err := s.Conversation(ctx, owner, conversation); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT id,conversation_id,seq,role,content,created_at FROM messages WHERE conversation_id=? AND seq>? ORDER BY seq LIMIT ?", conversation, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Message{}
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+func (s *Store) Events(ctx context.Context, owner, conversation string, after int64, limit int) ([]Event, error) {
+	if _, err := s.Conversation(ctx, owner, conversation); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT cursor,conversation_id,type,data,occurred_at FROM events WHERE conversation_id=? AND cursor>? ORDER BY cursor LIMIT ?", conversation, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Event{}
+	for rows.Next() {
+		var e Event
+		var data string
+		if err := rows.Scan(&e.Cursor, &e.ConversationID, &e.Type, &data, &e.OccurredAt); err != nil {
+			return nil, err
+		}
+		e.Data = json.RawMessage(data)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
