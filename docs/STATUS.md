@@ -24,7 +24,7 @@
 
 1. 阶段 0 离线切片已覆盖显式 Extension、原生 read 输出控制、Worker SIGKILL 恢复、注入/文件尾行边界及 fixture。接下来准备真实模型验证入口，执行有额度约束的真实 Provider 验证；产品级确认协议、权限、调度和其余场景仍须在后续阶段实现。
 2. 真实模型基线尚未执行。常用模型 API key 与 GroupBot 测试模型环境变量均未配置；需要用户明确测试 Provider/模型、通过安全配置提供凭证或现有凭证路径，并给出本次调用/费用上限。不把当前助手的访问权限等同于产品测试授权。
-3. 用户已授权通过 gh 在本人账号创建公开 MIT 仓库：已创建 https://github.com/vst93/GroupBot ，配置 `origin`，首次推送 `main` 成功并设置跟踪 `origin/main`。项目许可证为根目录 `LICENSE` 中的 MIT；规划中 Apache-2.0 建议由本次用户决定覆盖。仓库发布不代表阶段 0 或产品验收完成。后续切片继续按检查通过 → commit → push 至 origin/main 的流程交付；提交与推送状态以 Git 记录为准。
+3. 用户已授权通过 gh 在本人账号创建公开仓库：已创建 https://github.com/vst93/GroupBot ，配置 `origin`，首次推送 `main` 成功并设置跟踪 `origin/main`。项目许可证已按用户最新决定从 MIT 改为 Apache-2.0，见根目录 `LICENSE`；README 与 npm 项目元数据同步更新。仓库发布不代表阶段 0 或产品验收完成。后续切片继续按检查通过 → commit → push 至 origin/main 的流程交付；提交与推送状态以 Git 记录为准。
 4. P0–P4 等待阶段 0 验证，逐个纵向切片推进；UI 阶段需形成成熟现代化的 Web 视觉系统与响应式交互。原生客户端不在范围内。
 5. 72 小时负载、24 小时空闲组及所有产品 A/E 验收尚未执行，不使用本切片测试替代。
 

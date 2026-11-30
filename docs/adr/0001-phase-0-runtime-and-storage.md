@@ -6,7 +6,7 @@
 
 2026-11-30 在 Linux amd64 上检查 npm 实际发布包、安装后的类型定义及实现。旧 `@mariozechner/pi-*` 0.73.1 包已在 npm 标记弃用，指向 `@earendil-works/pi-*`。锁定 `@earendil-works/pi-coding-agent` 和 `@earendil-works/pi-ai` **1.7.0**，不依赖宿主机 Pi CLI。`typebox` **1.3.27** 用于 SDK 自定义工具的参数 schema。所有直接/传递依赖由 package-lock.json 锁定。
 
-SDK 包元数据声明 MIT；已核对上游 v1.7.0 标签的 LICENSE，副本见 `docs/licenses/pi-1.7.0-MIT.txt`。这是 Pi 许可证核查，不是全部发行依赖许可证审计。当前 npm audit 为零已知漏洞，审计只代表本次数据源结果。项目整体许可证已按用户决定采用 MIT（见根目录 LICENSE）；完整发行依赖清单仍须在产品发布前核查。
+SDK 包元数据声明 MIT；已核对上游 v1.7.0 标签的 LICENSE，副本见 `docs/licenses/pi-1.7.0-MIT.txt`。这是 Pi 许可证核查，不是全部发行依赖许可证审计。当前 npm audit 为零已知漏洞，审计只代表本次数据源结果。项目整体许可证已按用户最新决定改用 Apache-2.0（见根目录 LICENSE）；完整发行依赖清单仍须在产品发布前核查。
 
 SQLite 使用 `modernc.org/sqlite` **v1.63.0**，实测 SQLite **3.54.1**，支持纯 Go、WAL、FTS5。直接使用 database/sql；目前实验不足以证明需要 sqlc 或迁移框架。版本由 go.mod/go.sum 锁定。协议原型和 SDK 实验使用独立 probes/ 与 JavaScript 脚本，生产 Worker 在 P0 使用 TypeScript。
 

@@ -39,6 +39,8 @@ npm run verify:phase0
 
 ## 许可证
 
-本项目采用 [MIT License](LICENSE)。第三方依赖保留各自许可证；已收录的许可证副本见 [docs/licenses](docs/licenses)。
+Copyright (c) 2026 vst93。
+
+本项目采用 [Apache License 2.0](LICENSE)。第三方依赖保留各自许可证；已收录的许可证副本见 [docs/licenses](docs/licenses)。
 
 公开仓库：https://github.com/vst93/GroupBot 。
