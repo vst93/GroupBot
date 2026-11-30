@@ -16,6 +16,8 @@ const providerKey = "local-smoke-credential-no-remote-access";
 const providerRequests = [];
 let provider;
 let workspaceRoot;
+let backupArchive;
+let restoredRoot;
 let nativeConversation;
 let nativeAgent;
 let nativeFirst;
@@ -169,8 +171,8 @@ try {
   });
   checks.push("private init without credential output");
 
-  async function start() {
-    const child = spawn(binary, ["serve", "--data-dir", root], {
+  async function start(dataRoot = root) {
+    const child = spawn(binary, ["serve", "--data-dir", dataRoot], {
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, GROUPBOT_MODEL_SMOKE: providerKey },
     });
@@ -264,7 +266,13 @@ try {
       await reader.cancel();
     }
   }
-  async function waitNative(server, conversation, run, multiplier = 1) {
+  async function waitNative(
+    server,
+    conversation,
+    run,
+    multiplier = 1,
+    dataRoot = root,
+  ) {
     await waitCompleted(server, conversation, run);
     const usage = await request(server, "GET", `/api/v1/runs/${run.id}/usage`);
     assert.equal(usage.body.source, "provider-stream");
@@ -273,7 +281,13 @@ try {
     assert.equal(usage.body.cost_usd, null);
     return JSON.parse(
       await readFile(
-        join(root, "runtimes", "pi", run.session_id, `${run.id}.receipt.json`),
+        join(
+          dataRoot,
+          "runtimes",
+          "pi",
+          run.session_id,
+          `${run.id}.receipt.json`,
+        ),
         "utf8",
       ),
     );
@@ -284,6 +298,7 @@ try {
     key,
     content,
     multiplier = 1,
+    dataRoot = root,
   ) {
     const sent = await request(
       server,
@@ -298,6 +313,7 @@ try {
       conversation,
       sent.body.run,
       multiplier,
+      dataRoot,
     );
     return { run: sent.body.run, receipt };
   }
@@ -751,8 +767,52 @@ try {
       "owner-approved scoped memory enters native context, export stays scoped, and archive forces a snapshot rebuild",
     );
     await stop(recovered);
+    backupArchive = `${root}.backup.tar.gz`;
+    restoredRoot = `${root}.restored`;
+    const backupOutput = execFileSync(
+      binary,
+      ["backup", "--data-dir", root, "--output", backupArchive],
+      { encoding: "utf8", timeout: 10000 },
+    );
+    assert.ok(backupOutput.includes("1 external workspaces excluded"));
+    const restoreOutput = execFileSync(
+      binary,
+      ["restore", "--data-dir", restoredRoot, "--input", backupArchive],
+      { encoding: "utf8", timeout: 10000 },
+    );
+    assert.ok(restoreOutput.includes("1 external workspaces remain external"));
+    assert.equal(
+      await readFile(join(restoredRoot, "owner.token"), "utf8"),
+      `${token}\n`,
+    );
+    const restoredServer = await start(restoredRoot);
+    const restoredMessages = await request(
+      restoredServer,
+      "GET",
+      path + "/messages",
+    );
+    assert.deepEqual(restoredMessages.body.items, messages.body.items);
+    const restoredMemory = await request(
+      restoredServer,
+      "GET",
+      `/api/v1/memories/${memory.body.id}`,
+    );
+    assert.equal(restoredMemory.body.status, "archived");
+    assert.equal(restoredMemory.body.content, "SMOKE_MEMORY_CANARY");
+    const restoredNative = await nativeTurn(
+      restoredServer,
+      group.body.main_conversation_id,
+      "backup-runtime-restore",
+      "BACKUP_RUNTIME_CHECK",
+      1,
+      restoredRoot,
+    );
+    assert.equal(restoredNative.receipt.result.receipt.restored, true);
+    assert.equal(providerRequests.length, 18);
+    await stop(restoredServer);
     checks.push(
       "SIGKILL marks uncertain Pi Run interrupted, blocks queued work, and resumes committed native state after explicit acknowledgement",
+      "offline backup and atomic restore preserve messages, scoped memory, owner credentials, and native Pi state while excluding external workspace content",
     );
   } else {
     await stop(restarted);
@@ -785,5 +845,7 @@ try {
     await new Promise((resolve) => provider.close(resolve));
   }
   await rm(root, { recursive: true, force: true });
+  if (backupArchive) await rm(backupArchive, { force: true });
+  if (restoredRoot) await rm(restoredRoot, { recursive: true, force: true });
   if (workspaceRoot) await rm(workspaceRoot, { recursive: true, force: true });
 }

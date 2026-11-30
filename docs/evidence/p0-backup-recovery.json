@@ -1,0 +1,116 @@
+{
+  "generatedAt": "2026-11-30T12:57:50.916Z",
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "kernel": "7.0.10-2-cachyos"
+  },
+  "scope": "P0 offline consistency and recovery: locked WAL checkpoint, manifest and hash verified private archive, atomic restore, message/memory/native Pi round trip, and explicit external workspace exclusion. Web/deployment and remote model acceptance remain pending.",
+  "checks": [
+    {
+      "command": "go version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 4,
+      "stdout": "go version go1.26.3-X:nodwarf5 linux/amd64\n",
+      "stderr": ""
+    },
+    {
+      "command": "node --version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 6,
+      "stdout": "v26.2.0\n",
+      "stderr": ""
+    },
+    {
+      "command": "npm run format:check",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 654,
+      "stdout": "\n> groupbot@0.0.0 format:check\n> prettier --check \"workers/pi/*.mjs\" \"workers/pi/src/*.ts\" \"workers/pi/tsconfig.json\" \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" package.json\n\nChecking formatting...\nAll matched files use Prettier code style!\n",
+      "stderr": ""
+    },
+    {
+      "command": "npm run typecheck",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 371,
+      "stdout": "\n> groupbot@0.0.0 typecheck\n> tsc -p workers/pi/tsconfig.json --noEmit\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "npm test",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 24851,
+      "stdout": "\n> groupbot@0.0.0 test\n> npm run build:worker && node --test workers/pi/*.test.mjs\n\n\n> groupbot@0.0.0 build:worker\n> tsc -p workers/pi/tsconfig.json\n\n✔ SIGKILL at provider-pending preserves history without replaying unknown effects (1604.392147ms)\n✔ SIGKILL at tool-effect preserves history without replaying unknown effects (1319.203888ms)\n✔ only explicitly approved TypeScript extension loads with discovery disabled (303.10431ms)\n✔ tool_result hook bounds native read output while retaining errors and full source (65.041696ms)\n✔ tool_result hook preserves error status when changing result text (21.463781ms)\n✔ a failing output hook reports an error but leaves original output available (23.341033ms)\n✔ live probe requires explicit credentials, model and request authorization (2.268656ms)\n✔ wire usage preserves unknowns and replaces cumulative fields without summing (1.065041ms)\n✔ real SDK HTTP path runs four samples within five requests and strips secrets (291.662194ms)\n✔ request cap blocks the next SDK round trip before any second HTTP request (37.179936ms)\n✔ provider rate limit is not retried and the error body is not retained (32.84524ms)\n✔ missing provider usage remains unknown even when SDK normalizes it to zero (67.455857ms)\n✔ unresponsive provider is cancelled by the request timeout (169.901335ms)\n✔ HTTP redirects are rejected without forwarding authorization (16.369164ms)\n✔ openai-responses HTTP adapter respects request/output limits and exposes raw usage (30.266039ms)\n✔ anthropic-messages HTTP adapter respects request/output limits and exposes raw usage (98.701306ms)\n✔ correct text without the requested tool call does not pass tool acceptance (45.155919ms)\n✔ total deadline cancels an in-flight request before its longer request timeout (155.175345ms)\n✔ credential echoed by a provider is redacted before entering SDK transcript state (25.083669ms)\n✔ CLI check rejects absent configuration and never prints a configured credential (1242.439706ms)\n✔ SDK embeds, streams, persists and restores incremental context and synthetic usage (68.369231ms)\n✔ SDK invokes an explicit custom tool through the real agent loop (27.187982ms)\n✔ SDK cancels an active provider and rejects an ambiguous overlapping prompt (24.904796ms)\n✔ separate SDK sessions do not share conversation context (63.60481ms)\n✔ explicit resource loader does not discover workspace extensions or instructions (23.924905ms)\n✔ custom injection is queryable after persistence but SDK does not deduplicate batch IDs (24.065769ms)\n✔ persisted compaction rebuilds bounded context while retaining raw history (35.567732ms)\n✔ SDK skips a torn trailing line and separates subsequent appends (18.708201ms)\n✔ native worker uses openai-completions, observes usage and restores a committed snapshot (2494.413241ms)\n✔ native worker uses openai-responses, observes usage and restores a committed snapshot (2236.533404ms)\n✔ native worker uses anthropic-messages, observes usage and restores a committed snapshot (2924.983335ms)\n✔ uncommitted native work cannot enter later context; conflicts and budget reject before HTTP (3924.990205ms)\n✔ provider-reflected keys are redacted across chunks and before native persistence; no implicit extensions (1034.26543ms)\n✔ native restore appends new authorized context once and rebuilds when the confirmed prefix changes (3072.027553ms)\n✔ native openai-completions tool callback, aggregate usage, redaction and committed tool history (2886.802397ms)\n✔ native openai-responses tool callback, aggregate usage, redaction and committed tool history (2889.180397ms)\n✔ native anthropic-messages tool callback, aggregate usage, redaction and committed tool history (2775.037471ms)\nℹ tests 37\nℹ suites 0\nℹ pass 37\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 24356.964082\n",
+      "stderr": ""
+    },
+    {
+      "command": "npm audit --audit-level=high",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 3156,
+      "stdout": "found 0 vulnerabilities\n",
+      "stderr": ""
+    },
+    {
+      "command": "gofmt -l cmd internal probes",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 27,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "go vet ./...",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 364,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "go test -count=1 -race -v ./...",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 18213,
+      "stdout": "?   \tgroupbot/cmd/groupbot\t[no test files]\n=== RUN   TestPrivateChatSurvivesStreamDisconnectAndIdempotentRetry\n--- PASS: TestPrivateChatSurvivesStreamDisconnectAndIdempotentRetry (0.81s)\n=== RUN   TestAuthenticationOriginAndIdentityBoundaries\n--- PASS: TestAuthenticationOriginAndIdentityBoundaries (0.98s)\n=== RUN   TestAgentUpdateArchiveAndUnknownResource\n--- PASS: TestAgentUpdateArchiveAndUnknownResource (0.94s)\n=== RUN   TestNativeModelCatalogAndSelection\n--- PASS: TestNativeModelCatalogAndSelection (0.77s)\n=== RUN   TestGroupAPIThreadInboxAndSilentCompletion\n--- PASS: TestGroupAPIThreadInboxAndSilentCompletion (0.94s)\n=== RUN   TestWorkspaceAndExactTaskOwnerAPI\n--- PASS: TestWorkspaceAndExactTaskOwnerAPI (0.83s)\n=== RUN   TestMemoryCRUDRevisionAuditAndMarkdownAPI\n--- PASS: TestMemoryCRUDRevisionAuditAndMarkdownAPI (0.79s)\nPASS\nok  \tgroupbot/internal/api\t7.066s\n=== RUN   TestBackupRestorePreservesAuthorityAndExcludesWorkspaces\n--- PASS: TestBackupRestorePreservesAuthorityAndExcludesWorkspaces (1.39s)\n=== RUN   TestBackupRequiresExclusiveStoreAndRejectsRuntimeSymlink\n--- PASS: TestBackupRequiresExclusiveStoreAndRejectsRuntimeSymlink (0.97s)\n=== RUN   TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase\n=== RUN   TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/traversal\n=== RUN   TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/symlink\n=== RUN   TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/checksum\n=== RUN   TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/corrupt-database\n--- PASS: TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase (0.06s)\n    --- PASS: TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/traversal (0.02s)\n    --- PASS: TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/symlink (0.01s)\n    --- PASS: TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/checksum (0.01s)\n    --- PASS: TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/corrupt-database (0.02s)\nPASS\nok  \tgroupbot/internal/backup\t3.461s\n=== RUN   TestInitIsPrivateRepeatableAndDoesNotSerializeToken\n--- PASS: TestInitIsPrivateRepeatableAndDoesNotSerializeToken (0.00s)\n=== RUN   TestRestoreValidationIgnoresEnvironmentAndMachineLocalWorker\n--- PASS: TestRestoreValidationIgnoresEnvironmentAndMachineLocalWorker (0.00s)\n=== RUN   TestInvalidConfigAndCredentialSymlinkAreRejected\n--- PASS: TestInvalidConfigAndCredentialSymlinkAreRejected (0.00s)\nPASS\nok  \tgroupbot/internal/config\t1.032s\n=== RUN   TestBudgetRetainsRequiredContextAndMostRecentHistory\n--- PASS: TestBudgetRetainsRequiredContextAndMostRecentHistory (0.00s)\n=== RUN   TestMemoryInjectionIsBoundedStructuredAndUntrusted\n--- PASS: TestMemoryInjectionIsBoundedStructuredAndUntrusted (0.00s)\nPASS\nok  \tgroupbot/internal/contextengine\t1.030s\n=== RUN   TestPiBridgeAuthenticatesAndRecordsProviderUsage\n--- PASS: TestPiBridgeAuthenticatesAndRecordsProviderUsage (4.53s)\n=== RUN   TestPiBridgeCancellationAbortsHTTP\n--- PASS: TestPiBridgeCancellationAbortsHTTP (1.97s)\n=== RUN   TestPiBridgeRefusesRedirectWithoutRetryOrSecretPropagation\n--- PASS: TestPiBridgeRefusesRedirectWithoutRetryOrSecretPropagation (1.74s)\n=== RUN   TestPiBridgeBindsGoToolCallbackAndRejectsProtocolForgery\n--- PASS: TestPiBridgeBindsGoToolCallbackAndRejectsProtocolForgery (0.12s)\n=== RUN   TestPiBridgeKillsUnresponsiveWorkerAndReportsUncertainOutcome\n--- PASS: TestPiBridgeKillsUnresponsiveWorkerAndReportsUncertainOutcome (2.21s)\n=== RUN   TestModelConfigurationRejectsUnsafeEndpointAndAmbientCredential\n--- PASS: TestModelConfigurationRejectsUnsafeEndpointAndAmbientCredential (0.00s)\n=== RUN   TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames\n=== RUN   TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/version\n=== RUN   TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/wrong_run\n=== RUN   TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/oversized\n=== RUN   TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/crash\n--- PASS: TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames (0.18s)\n    --- PASS: TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/version (0.04s)\n    --- PASS: TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/wrong_run (0.04s)\n    --- PASS: TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/oversized (0.06s)\n    --- PASS: TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/crash (0.05s)\nPASS\nok  \tgroupbot/internal/runtime\t11.790s\n=== RUN   TestCancellationWaitsForExecutionExitBeforeReusingSession\n--- PASS: TestCancellationWaitsForExecutionExitBeforeReusingSession (1.47s)\n=== RUN   TestContextBudgetFailureDoesNotCallRuntime\n--- PASS: TestContextBudgetFailureDoesNotCallRuntime (1.05s)\n=== RUN   TestGracefulShutdownPersistsInterruptedRun\n--- PASS: TestGracefulShutdownPersistsInterruptedRun (0.87s)\n=== RUN   TestAgentAndGroupCapsSkipBlockedQueues\n--- PASS: TestAgentAndGroupCapsSkipBlockedQueues (1.34s)\n=== RUN   TestSameAgentRunsInTwoGroupsAndPrivateWithIsolatedContext\n--- PASS: TestSameAgentRunsInTwoGroupsAndPrivateWithIsolatedContext (1.02s)\n=== RUN   TestFiveMemberMessagesInvokeOnlyTheirRoutedRuntime\n    service_test.go:345: five-member fixture: ordinary=1 runtime call, explicit mention=1; replies enqueue zero additional runs; model costs unknown\n--- PASS: TestFiveMemberMessagesInvokeOnlyTheirRoutedRuntime (0.91s)\n=== RUN   TestRevocationWaitsForCancelledWorkerExit\n--- PASS: TestRevocationWaitsForCancelledWorkerExit (0.69s)\n=== RUN   TestTaskResolutionWaitsForCancelledWorkerExit\n--- PASS: TestTaskResolutionWaitsForCancelledWorkerExit (0.72s)\nPASS\nok  \tgroupbot/internal/service\t9.102s\n=== RUN   TestFiveMemberRoutingAndConcurrentFanoutIdempotency\n--- PASS: TestFiveMemberRoutingAndConcurrentFanoutIdempotency (1.51s)\n=== RUN   TestGroupOwnershipMembershipAndSessionBoundaries\n--- PASS: TestGroupOwnershipMembershipAndSessionBoundaries (1.17s)\n=== RUN   TestGroupContextUsesBoundedUnreadWindowAndAcknowledgedProjection\n--- PASS: TestGroupContextUsesBoundedUnreadWindowAndAcknowledgedProjection (2.27s)\n=== RUN   TestNewMemberReceivesBoundedExistingConversationWithoutWaking\n--- PASS: TestNewMemberReceivesBoundedExistingConversationWithoutWaking (1.44s)\n=== RUN   TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage\n--- PASS: TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage (0.89s)\n=== RUN   TestConcurrentMemoryRevisionHasOneWinnerAndAuditedHistory\n--- PASS: TestConcurrentMemoryRevisionHasOneWinnerAndAuditedHistory (0.65s)\n=== RUN   TestAgentMemoryProposalSearchRevisionOriginAndRevocation\n--- PASS: TestAgentMemoryProposalSearchRevisionOriginAndRevocation (0.75s)\n=== RUN   TestMemorySourcesDeleteAndMarkdownExportStayScoped\n--- PASS: TestMemorySourcesDeleteAndMarkdownExportStayScoped (0.40s)\n=== RUN   TestMemoryContextBatchPinsRevision\n--- PASS: TestMemoryContextBatchPinsRevision (0.42s)\n=== RUN   TestLiveMemoryDeduplicationIsScopeAndOriginAware\n--- PASS: TestLiveMemoryDeduplicationIsScopeAndOriginAware (0.31s)\n=== RUN   TestConcurrentIdempotencyAndOwnership\n--- PASS: TestConcurrentIdempotencyAndOwnership (0.34s)\n=== RUN   TestQueuedContextIncludesPriorReplyButNotFutureUser\n--- PASS: TestQueuedContextIncludesPriorReplyButNotFutureUser (0.35s)\n=== RUN   TestRestartReconcilesUnknownRunAndRetainsQueuedMessages\n--- PASS: TestRestartReconcilesUnknownRunAndRetainsQueuedMessages (0.34s)\n=== RUN   TestMigrationChecksumDetectsUnexpectedSchemaEdit\n--- PASS: TestMigrationChecksumDetectsUnexpectedSchemaEdit (0.31s)\n=== RUN   TestSessionQueueUsesMessageOrderEvenWhenWallClockMovesBack\n--- PASS: TestSessionQueueUsesMessageOrderEvenWhenWallClockMovesBack (0.30s)\n=== RUN   TestUpgradeFromOriginalSchemaPreservesReferencesAndUsage\n--- PASS: TestUpgradeFromOriginalSchemaPreservesReferencesAndUsage (0.31s)\n=== RUN   TestNativeCompletionRequiresMatchingReceipt\n--- PASS: TestNativeCompletionRequiresMatchingReceipt (0.28s)\n=== RUN   TestGroupMigrationPreservesNativeCommitChain\n--- PASS: TestGroupMigrationPreservesNativeCommitChain (0.31s)\n=== RUN   TestToolsBindIdentityScopeSnapshotAndBoundedOriginals\n--- PASS: TestToolsBindIdentityScopeSnapshotAndBoundedOriginals (0.42s)\n=== RUN   TestHandoffConcurrentReplayCancellationAndRecovery\n--- PASS: TestHandoffConcurrentReplayCancellationAndRecovery (0.46s)\n=== RUN   TestHandoffSemanticDeduplicationLoopAndDepthBudgets\n--- PASS: TestHandoffSemanticDeduplicationLoopAndDepthBudgets (0.44s)\n=== RUN   TestHandoffRootFanoutBudgetAndAtomicRollback\n--- PASS: TestHandoffRootFanoutBudgetAndAtomicRollback (0.53s)\n=== RUN   TestExactTaskFingerprintConcurrentClaimAndIndependentReview\n--- PASS: TestExactTaskFingerprintConcurrentClaimAndIndependentReview (0.36s)\n=== RUN   TestResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock\n--- PASS: TestResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock (0.44s)\n=== RUN   TestWorkspaceTraversalSymlinkAndCrossOwnerBoundaries\n--- PASS: TestWorkspaceTraversalSymlinkAndCrossOwnerBoundaries (0.37s)\n=== RUN   TestPreparedResourceWriteRecoveryRequiresOwnerResolution\n--- PASS: TestPreparedResourceWriteRecoveryRequiresOwnerResolution (0.35s)\nPASS\nok  \tgroupbot/internal/storage\t16.729s\n=== RUN   TestBidirectionalAndVersion\n--- PASS: TestBidirectionalAndVersion (0.11s)\n=== RUN   TestTimeoutCancellationAndRestart\n--- PASS: TestTimeoutCancellationAndRestart (0.29s)\n=== RUN   TestOversizedFrameRejected\n--- PASS: TestOversizedFrameRejected (0.10s)\nPASS\nok  \tgroupbot/probes/protocol\t1.522s\n=== RUN   TestWALChineseSearch\n    sqlite_test.go:52: SQLite 3.54.1; WAL enabled\n--- PASS: TestWALChineseSearch (0.11s)\n=== RUN   TestTransactionalMigrationAndReopen\n--- PASS: TestTransactionalMigrationAndReopen (0.04s)\n=== RUN   TestConcurrentUpdatesAndClaim\n--- PASS: TestConcurrentUpdatesAndClaim (0.18s)\nPASS\nok  \tgroupbot/probes/sqlite\t1.353s\n",
+      "stderr": ""
+    },
+    {
+      "command": "go build -trimpath -o .tmp/groupbot ./cmd/groupbot",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 820,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check scripts/smoke-server.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 34,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check scripts/verify-p0.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 29,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node scripts/smoke-server.mjs .tmp/groupbot --pi",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 25600,
+      "stdout": "{\n  \"passed\": true,\n  \"checks\": [\n    \"private init without credential output\",\n    \"authenticated agent and private conversation creation\",\n    \"real mock runtime streams and persists final reply\",\n    \"idempotent message retry\",\n    \"unknown usage stays null\",\n    \"Go API to real Pi SDK to local HTTP provider, including usage and durable receipt\",\n    \"native Session restore after full Go service restart\",\n    \"group default/mention routing, peer-context incremental native injection, and private/main/thread isolation\",\n    \"native Pi tool callback performs one audited durable handoff to a scoped teammate without implicit identity\",\n    \"native Pi claims exact work, holds a canonical workspace lock, atomically writes an owner-granted file, and completes with evidence\",\n    \"owner-approved scoped memory enters native context, export stays scoped, and archive forces a snapshot rebuild\",\n    \"SIGKILL marks uncertain Pi Run interrupted, blocks queued work, and resumes committed native state after explicit acknowledgement\",\n    \"offline backup and atomic restore preserve messages, scoped memory, owner credentials, and native Pi state while excluding external workspace content\",\n    \"graceful shutdown and persistent restart\",\n    \"event replay cursor remains valid across restart\"\n  ],\n  \"realModelRequests\": 0,\n  \"localProviderRequests\": 18\n}\n",
+      "stderr": ""
+    }
+  ],
+  "passed": true
+}

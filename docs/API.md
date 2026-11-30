@@ -11,7 +11,7 @@ go build -o .tmp/groupbot ./cmd/groupbot
 .tmp/groupbot serve
 ```
 
-默认目录 `~/.groupbot`，默认监听 `127.0.0.1:8080`。可在 init 和 serve 中都传入 `--data-dir /absolute/path`，或设置 `GROUPBOT_DATA_DIR`。初始化不会覆盖已有配置/token，不会打印 token。
+默认目录 `~/.groupbot`，默认监听 `127.0.0.1:8080`。可在 init、serve、backup 和 restore 中传入 `--data-dir /absolute/path`，或设置 `GROUPBOT_DATA_DIR`。初始化不会覆盖已有配置/token，不会打印 token。
 
 `config.json`：
 
@@ -71,6 +71,21 @@ export GROUPBOT_MODEL_CHAT_KEY
 创建 Pi Agent 请求：`{ "name": "助手", "runtime": "pi", "model_id": "chat" }`，其余会话/消息/停止接口与 mock 相同。`max_requests_per_run` 默认为 1、范围 1–8；默认不注册团队工具。显式设为至少 2 后，群聊可使用 Go 授权团队工具，每次请求仍禁止重定向和自动重试。最大输出 Token 为 1–4096，整体超时为 100–120000ms（包含 Worker 启动和工具循环）。请求次数和 Token 限制不是金额硬上限。
 
 当前原生对话不暴露 shell、文件工具、隐式扩展或技能。只有数据库确认过的原生快照能恢复；授权历史保留原确认前缀时只追加新消息，前缀裁剪或配置改变时有界重建。该模式不是 OS 文件沙箱。
+
+## 备份与恢复
+
+备份要求先停止服务；命令不会自动终止活跃 Run。服务仍持有数据目录锁时，backup 明确失败：
+
+```sh
+groupbot backup --data-dir ~/.groupbot --output /secure/backups/groupbot-2026-11-30.tar.gz
+groupbot restore --input /secure/backups/groupbot-2026-11-30.tar.gz --data-dir /srv/groupbot-restored
+```
+
+backup 执行 WAL checkpoint 和 SQLite 完整性检查，在持锁窗口内归档配置、0600 owner token、数据库及 `runtimes/` 原生状态。输出使用版本化 manifest，逐文件记录大小与 SHA-256，经 0600 临时文件、fsync 和原子 rename 发布；输出必须在数据目录之外且不能覆盖已有文件。
+
+restore 只接受不存在的目标目录。归档先进入同级 0700 staging，拒绝路径穿越、绝对/重复/未声明路径、symlink/hardlink/设备、大小或 checksum 不匹配及损坏数据库；配置、凭证、迁移和数据库完整性全部通过后才原子安装。恢复保留原 owner token，备份本身包含高敏感数据且当前没有内置加密。
+
+外部 workspace 内容明确不纳入备份；SQLite 中的授权记录和路径会恢复，manifest 记录排除数量。恢复后若外部目录缺失或物理身份变化，既有资源保护会拒绝写入。Pi Worker 构建物、Provider 环境凭证、源码和日志也不纳入数据归档。配置中的 worker 路径保留，但正常启动仍要求目标机器上存在对应文件。
 
 ## 资源路由
 
@@ -210,4 +225,4 @@ npm ci --ignore-scripts
 npm run verify:p0
 ```
 
-该命令编译 TypeScript、运行 SDK/协议及 Go 测试，构建真实 Go 二进制，在临时目录验证 mock/Pi、群聊路由与增量、Go 团队工具、持久交接、记忆注入/归档快照重建、精确认领与工作空间原子写入、会话隔离、SSE、幂等、原生恢复、真正 SIGKILL 和中断确认，并清理进程/测试数据。本地 Provider 使用合成回复与 usage，远程请求数为零。最新原始结果见 docs/evidence/p0-memory.json，不需要外部模型凭证。
+该命令编译 TypeScript、运行 SDK/协议及 Go 测试，构建真实 Go 二进制，在临时目录验证 mock/Pi、群聊路由与增量、Go 团队工具、持久交接、记忆注入/归档快照重建、精确认领与工作空间原子写入、会话隔离、SSE、幂等、原生恢复、真正 SIGKILL、中断确认以及停机备份到全新目录后的服务/Pi 恢复，并清理进程/测试数据。本地 Provider 使用合成回复与 usage，远程请求数为零。最新原始结果见 docs/evidence/p0-backup-recovery.json，不需要外部模型凭证。

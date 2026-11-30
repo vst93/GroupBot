@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"groupbot/internal/api"
+	"groupbot/internal/backup"
 	"groupbot/internal/config"
 	"groupbot/internal/runtime"
 	"groupbot/internal/service"
@@ -30,7 +31,7 @@ func main() {
 }
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: groupbot <init|serve> [--data-dir directory]")
+		return errors.New("usage: groupbot <init|serve|backup|restore> [options]")
 	}
 	root, err := config.DefaultDir()
 	if err != nil {
@@ -38,6 +39,13 @@ func run(args []string) error {
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.StringVar(&root, "data-dir", root, "private configuration and data directory")
+	var input, output string
+	if args[0] == "backup" {
+		flags.StringVar(&output, "output", "", "new backup archive path")
+	}
+	if args[0] == "restore" {
+		flags.StringVar(&input, "input", "", "backup archive path")
+	}
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -60,8 +68,28 @@ func run(args []string) error {
 		return nil
 	case "serve":
 		return serve(root)
+	case "backup":
+		if output == "" {
+			return errors.New("backup requires --output")
+		}
+		report, err := backup.Create(context.Background(), root, output)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Backup created at %s (%d files); %d external workspaces excluded.\n", report.Path, report.FileCount, report.ExternalWorkspaceCount)
+		return nil
+	case "restore":
+		if input == "" {
+			return errors.New("restore requires --input")
+		}
+		report, err := backup.Restore(context.Background(), input, root)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Backup restored to %s (%d files); %d external workspaces remain external and were not restored.\n", report.Path, report.FileCount, report.ExternalWorkspaceCount)
+		return nil
 	default:
-		return errors.New("unknown command; use init or serve")
+		return errors.New("unknown command; use init, serve, backup, or restore")
 	}
 }
 func serve(root string) error {

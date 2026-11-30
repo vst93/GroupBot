@@ -72,7 +72,16 @@ func create(path string, data []byte) error {
 	return file.Sync()
 }
 
-func Load(root string) (Config, error) {
+func Load(root string) (Config, error) { return load(root, true, true) }
+
+// ValidateRestore checks persisted configuration and credentials without applying
+// environment overrides or requiring machine-local executables to exist.
+func ValidateRestore(root string) error {
+	_, err := load(root, false, false)
+	return err
+}
+
+func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 	c := Config{DataDir: root, MaxAgentRuns: 3, MaxGroupRuns: 4}
 	file, err := os.Open(filepath.Join(root, "config.json"))
 	if err != nil {
@@ -84,13 +93,15 @@ func Load(root string) (Config, error) {
 	if err := decoder.Decode(&c); err != nil {
 		return c, fmt.Errorf("invalid config: %w", err)
 	}
-	if value := os.Getenv("GROUPBOT_LISTEN"); value != "" {
-		c.Listen = value
-	}
-	if value := os.Getenv("GROUPBOT_MAX_CONCURRENT_RUNS"); value != "" {
-		c.MaxConcurrentRuns, err = strconv.Atoi(value)
-		if err != nil {
-			return c, errors.New("GROUPBOT_MAX_CONCURRENT_RUNS must be an integer")
+	if applyEnvironment {
+		if value := os.Getenv("GROUPBOT_LISTEN"); value != "" {
+			c.Listen = value
+		}
+		if value := os.Getenv("GROUPBOT_MAX_CONCURRENT_RUNS"); value != "" {
+			c.MaxConcurrentRuns, err = strconv.Atoi(value)
+			if err != nil {
+				return c, errors.New("GROUPBOT_MAX_CONCURRENT_RUNS must be an integer")
+			}
 		}
 	}
 	if _, _, err := net.SplitHostPort(c.Listen); err != nil {
@@ -106,17 +117,21 @@ func Load(root string) (Config, error) {
 		return c, errors.New("context_max_bytes must be 1024..1048576")
 	}
 
-	if value := os.Getenv("GROUPBOT_PI_WORKER"); value != "" {
-		c.PiWorker = value
+	if applyEnvironment {
+		if value := os.Getenv("GROUPBOT_PI_WORKER"); value != "" {
+			c.PiWorker = value
+		}
 	}
 	if c.PiWorker != "" {
 		c.PiWorker, err = filepath.Abs(c.PiWorker)
 		if err != nil {
 			return c, errors.New("invalid pi_worker path")
 		}
-		info, err := os.Stat(c.PiWorker)
-		if err != nil || !info.Mode().IsRegular() {
-			return c, errors.New("pi_worker must be a built regular worker file")
+		if requireWorker {
+			info, statErr := os.Stat(c.PiWorker)
+			if statErr != nil || !info.Mode().IsRegular() {
+				return c, errors.New("pi_worker must be a built regular worker file")
+			}
 		}
 	}
 	ids := map[string]bool{}

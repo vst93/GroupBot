@@ -22,7 +22,7 @@ const report = {
   generatedAt: new Date().toISOString(),
   environment: { platform: platform(), arch: arch(), kernel: release() },
   scope:
-    "P0 five-scope memory: optimistic CRUD, provenance, exact authorization before retrieval, bounded untrusted context injection, Pi snapshot revocation, Markdown export and audit. Artifact verification, Web and remote model acceptance remain pending.",
+    "P0 offline consistency and recovery: locked WAL checkpoint, manifest and hash verified private archive, atomic restore, message/memory/native Pi round trip, and explicit external workspace exclusion. Web/deployment and remote model acceptance remain pending.",
   checks: [],
 };
 for (const [command, args, emptyStdout] of commands) {
@@ -53,7 +53,7 @@ report.passed =
   report.checks.every((check) => check.passed);
 await mkdir("docs/evidence", { recursive: true });
 await writeFile(
-  "docs/evidence/p0-memory.json",
+  "docs/evidence/p0-backup-recovery.json",
   `${JSON.stringify(report, null, 2)}\n`,
 );
 if (!report.passed) process.exitCode = 1;

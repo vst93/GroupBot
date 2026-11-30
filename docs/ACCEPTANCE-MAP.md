@@ -6,7 +6,7 @@
 |---|---|---|---|
 | P0 服务与 Pi 会话 | A01（与部署共同验收）、A02、A04、E03、E04、E06 | 配置鉴权、Agent、私聊、流式、Session、上下文预算、usage | mock/原生 Pi 本地 HTTP 集成已验证；远程模型及跨能力整项验收待补 |
 | P0 协作与可靠性 | A03、A05–A09、E01、E02、E05 | 群聊/子会话、@、记忆、消息恢复、权限、资源锁、认领 | 小组/Inbox/路由/隔离、团队工具/交接、精确认领、基本写锁及五作用域记忆已验证；完整 Artifact 待补 |
-| P0 Web 与交付 | A01、A06、A21，完整复核 P0 A/E | 现代化响应式聊天与管理页面、重连、Docker/systemd、备份恢复 | 待实现/验收 |
+| P0 Web 与交付 | A01、A06、A21，完整复核 P0 A/E | 现代化响应式聊天与管理页面、重连、Docker/systemd、备份恢复 | 停机一致性备份/原子恢复已验证；Web、部署及整项验收待补 |
 | P1 自主协作 | A10–A14、E07–E11 | Goal/Task/Drive、Inbox、持久调度、Codex、审批/停止、检查点、黑板、预算 | 待实现/验收 |
 | P1 长期稳定与效率 | A15、E12，完整复核 P1 A/E | 72h 三组九成员模拟负载、24h 空闲组基准、真实模型抽样及成本质量报告 | 待实现/验收 |
 | P2 成长治理 | A16–A18、E13 | 晋升、Reflection、技能版本、Proposal/Charter、Human Inbox、独立评审、能力发现 | 待实现/验收 |
@@ -52,6 +52,14 @@
 Context Engine 将授权 active + normal 记忆作为带 ID/revision/source 的不可信 JSON，在必要身份/指令/触发消息之后按统一字节预算装配；context batch 固定实际版本，并在 Runtime 启动前再次核验。真实二进制本地 Provider 冒烟证明激活记忆进入 Pi system context，归档后 system lineage 改变、原生快照重建且旧 canary 不再发送。Markdown 导出按单一精确作用域完整分页，正文引用化且不含其他组记录；审计不复制正文。
 
 该证据为本地确定性 Provider、0 次远程请求，不能证明真实模型的记忆选择、候选质量或收益。A05 的跨会话产品流程仍需 Web 验收；Embedding、关联图和自动晋升属于后续阶段，不在本切片通过结论内。
+
+## 备份恢复证据
+
+`docs/evidence/p0-backup-recovery.json` 增补 A21：CLI 在服务停止后获取单实例锁、checkpoint WAL、执行 integrity check，并归档配置、0600 owner token、SQLite 和 Pi Runtime。版本化 manifest 固定相对路径、大小、SHA-256 及外部 workspace 排除数量；恢复经过同级 staging、配置/凭证/迁移/完整性核验后原子安装，不覆盖现有数据目录。
+
+测试包含消息、五作用域记忆、workspace 授权记录和原生 receipt 的往返；活跃服务锁、runtime symlink、路径穿越、tar link、checksum 篡改、损坏数据库及失败不落目标等负例。真实二进制从恢复目录重启并继续已提交 Pi Session。外部 workspace 内容、Worker 构建物、Provider 环境凭证、源码和日志明确不纳入数据备份；workspace 授权路径保留，缺失或身份变化时由既有写保护拒绝。
+
+该证据完成 A21 的服务端停机快照实现，但 A01 Docker/systemd、Web 恢复入口/文档体验及干净环境最终复核仍在 P0 Web 切片。当前无在线热备或内置归档加密，不将本地恢复冒充生产灾备。
 
 ## 横跨阶段的约束
 
