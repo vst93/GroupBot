@@ -177,3 +177,39 @@ func TestGoalPauseSuspendsQueuedJobsAndResumeReleasesThem(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTaskOnlySchedulerJobInheritsGoalPauseScope(t *testing.T) {
+	s, g, agents := groupFixture(t)
+	ctx := context.Background()
+	goal, err := s.CreateGoal(ctx, "owner", g.ID, GoalSpec{Title: "task goal", Objective: "keep task jobs inside their goal state", AcceptanceCriteria: []string{"paused goal blocks task dispatch"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := s.CreateTask(ctx, "owner", g.ID, "", TaskSpec{Title: "goal task", WorkType: "implementation", Target: "goal", TargetVersion: "v1", Lane: "execute", GoalID: goal.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := s.CreateJob(ctx, "owner", JobSpec{GroupID: g.ID, TaskID: task.ID, AgentID: agents[0].ID, EventKey: "task-only-linked-goal", Payload: json.RawMessage(`{}`)})
+	if err != nil || job.GoalID != goal.ID {
+		t.Fatalf("task job did not inherit Goal scope: %+v %v", job, err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "pause", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ClaimJob(ctx, "scheduler", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("task-only job escaped paused Goal: %v", err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "resume", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := s.ClaimJob(ctx, "scheduler", time.Minute)
+	if err != nil || claimed.ID != job.ID || claimed.GoalID != goal.ID {
+		t.Fatalf("resume did not restore task job: %+v %v", claimed, err)
+	}
+}

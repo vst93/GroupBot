@@ -64,7 +64,8 @@ P0 Web/PWA commit/push：`b2d455757b8dca56f3b2dd7c7dd7f8d580e2367c`，`git push 
 - 后续 P1 切片已增加 Agent `register_artifact`/`request_approval`、Owner 成果复核/审批 API 与响应式 Goals 控制页。Goal 完成要求所有关联 Task 完成、每项 Task 有 Owner 批准 Artifact、无活跃 Run/Job，且可选 Mission 为 active；拒绝 Artifact 可由 Owner reset Task 重做。过期 lease 只有在 Owner 按 fence 显式核对后才恢复排队，沿用相同 Job 幂等键；仍不自动重放未知副作用。
 - Codex Runtime 切片已实现实验性 App Server adapter、Codex model/runtime 配置与 Agent Web 选择、Go 动态工具回调、read-only policy fail-closed 校验、临时线程及取消不确定性处理。验收中 `npm run verify:p0` 18/18、全 Go race 98 项、go vet、Node 检查、Web typecheck/Vitest 8/8/production build、真实 Go+Pi local-provider server 与 Chromium smoke 均通过；单独 `node scripts/probe-codex.mjs` 对实际 CLI 0 模型 turn 通过。详细边界见 `docs/evidence/p1-codex-runtime-local.json` 与 `p1-codex-protocol.json`。API、ADR 0013 与 model UI 说明已更新；此为本地 Runtime adapter 切片验收，不等同真实模型或 A13 完整验收。
 
-- 新发现并修复 lease fencing 边界：`FinishJob` 在 Watchdog reaper 尚未运行时也拒绝已过期 deadline 的持有者，避免 TTL 到期与 1s watchdog 先后顺序影响旧 worker 的终态写入。回归验证过期立即 finish 拒绝、显式 owner reconcile 后旧 fence 拒绝、新 fence 可完成；证据 `docs/evidence/p1-lease-expiry-fencing.json`。相关 Go race/vet、格式与完整 `npm run verify:p0` 18/18 回归通过，本切片待提交推送。
+- 已修复 lease fencing 边界：`FinishJob` 在 Watchdog reaper 尚未运行时也拒绝已过期 deadline 的持有者，避免 TTL 到期与 1s watchdog 先后顺序影响旧 worker 的终态写入。回归验证过期立即 finish 拒绝、显式 owner reconcile 后旧 fence 拒绝、新 fence 可完成；证据 `docs/evidence/p1-lease-expiry-fencing.json`，提交 `0a5d9c4` 已 push。
+- 新发现并修复 task-only Job 绕过 Goal pause 的 scope 缺口：若 Task 关联 Goal，即使 CreateJob 调用省略 GoalID，也会继承并校验 Goal 的 active 状态；pause 阻止认领，resume 恢复原排队 Job。race 回归在 `docs/evidence/p1-task-goal-job-scope.json`；完整 `npm run verify:p0` 18/18 与相关 Race/vet 通过，本切片待提交推送。
 - **明确未完成**：定时/持续自主探索、对长时间外部 lease holder 的 heartbeat 续租、完整预算/循环限制、独立 Agent 评审/测试执行验证、Codex 真实 Runtime/A13 Pi-Codex 独立成员协作实测、共享检查点/黑板、自适应心跳、工具输出治理、预算预留/后台批处理、72 小时与 24 小时稳定性基准。当前仍不宣称 A10–A14 或 P1 完成。细节见 ADR 0010/0011/0012 与 [API.md](API.md)。
 
 ## P1 Codex App Server 前置协议复核（非 Runtime 集成）

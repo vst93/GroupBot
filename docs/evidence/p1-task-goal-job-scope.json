@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Task-only scheduler jobs inherit linked Goal scope so Goal/Mission pause gating cannot be bypassed by omitting goal_id.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/storage ./internal/service ./internal/api",
+      "result": "passed"
+    },
+    {
+      "command": "go vet ./...",
+      "result": "passed through npm run verify:p0"
+    }
+  ],
+  "scenario": [
+    "Create an active Goal and pending Goal-linked Task.",
+    "Create scheduler Job specifying only task_id; returned and persisted Job inherits the Goal ID.",
+    "Pause Goal and verify ClaimJob returns not-found; no queued task-only Job escapes pause gating.",
+    "Resume Goal and verify the exact queued Job becomes claimable."
+  ],
+  "limits": [
+    "This is deterministic SQLite state-machine evidence, not an Agent model behavior or cost result.",
+    "Unknown external side effects still require explicit reconciliation; no automatic lease replay is added."
+  ]
+}

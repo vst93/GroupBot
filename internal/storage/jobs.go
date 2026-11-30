@@ -137,15 +137,6 @@ func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (Sche
 	if member != 1 {
 		return SchedulerJob{}, ErrNotFound
 	}
-	if spec.GoalID != "" {
-		var status string
-		if err = tx.QueryRowContext(ctx, "SELECT status FROM goals WHERE id=? AND owner_id=? AND group_id=?", spec.GoalID, owner, spec.GroupID).Scan(&status); err != nil {
-			return SchedulerJob{}, mapped(err)
-		}
-		if status != "active" {
-			return SchedulerJob{}, ErrConflict
-		}
-	}
 	if spec.TaskID != "" {
 		var status string
 		var taskGoal string
@@ -156,6 +147,18 @@ func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (Sche
 			return SchedulerJob{}, ErrConflict
 		}
 		if spec.GoalID != "" && taskGoal != spec.GoalID {
+			return SchedulerJob{}, ErrConflict
+		}
+		if spec.GoalID == "" {
+			spec.GoalID = taskGoal
+		}
+	}
+	if spec.GoalID != "" {
+		var status string
+		if err = tx.QueryRowContext(ctx, "SELECT status FROM goals WHERE id=? AND owner_id=? AND group_id=?", spec.GoalID, owner, spec.GroupID).Scan(&status); err != nil {
+			return SchedulerJob{}, mapped(err)
+		}
+		if status != "active" {
 			return SchedulerJob{}, ErrConflict
 		}
 	}
