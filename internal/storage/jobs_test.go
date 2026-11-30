@@ -217,3 +217,40 @@ func TestTaskOnlySchedulerJobInheritsGoalPauseScope(t *testing.T) {
 		t.Fatalf("resume did not restore task job: %+v %v", claimed, err)
 	}
 }
+
+func TestCreateJobRollsBackWhenQueuedEventInsertFails(t *testing.T) {
+	s, g, agents := groupFixture(t)
+	ctx := context.Background()
+	goal, err := s.CreateGoal(ctx, "owner", g.ID, GoalSpec{Title: "transactional goal", Objective: "ensure scheduler state and wakeup commit atomically", AcceptanceCriteria: []string{"either both records or neither"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.ExecContext(ctx, `CREATE TRIGGER fail_scheduler_event BEFORE INSERT ON events WHEN NEW.type='scheduler.job_queued' BEGIN SELECT RAISE(ABORT,'injected event write failure'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	spec := JobSpec{GroupID: g.ID, GoalID: goal.ID, AgentID: agents[0].ID, EventKey: "transaction-fault", Payload: json.RawMessage(`{"source":"test"}`)}
+	if _, err = s.CreateJob(ctx, "owner", spec); err == nil {
+		t.Fatal("expected scheduler event insertion failure")
+	}
+	var jobs, events int
+	if err = s.db.QueryRowContext(ctx, "SELECT count(*) FROM scheduler_jobs WHERE group_id=? AND event_key=?", g.ID, spec.EventKey).Scan(&jobs); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.db.QueryRowContext(ctx, "SELECT count(*) FROM events WHERE conversation_id=? AND type='scheduler.job_queued'", g.MainConversationID).Scan(&events); err != nil {
+		t.Fatal(err)
+	}
+	if jobs != 0 || events != 0 {
+		t.Fatalf("partial enqueue persisted: jobs=%d events=%d", jobs, events)
+	}
+	if _, err = s.db.ExecContext(ctx, "DROP TRIGGER fail_scheduler_event"); err != nil {
+		t.Fatal(err)
+	}
+	created, err := s.CreateJob(ctx, "owner", spec)
+	if err != nil || created.Status != "queued" {
+		t.Fatalf("retry after rolled-back transaction: %+v %v", created, err)
+	}
+}
