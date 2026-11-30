@@ -361,3 +361,46 @@ func TestGroupAPIThreadInboxAndSilentCompletion(t *testing.T) {
 		t.Fatalf("remove member %d", status)
 	}
 }
+
+func TestWorkspaceAndExactTaskOwnerAPI(t *testing.T) {
+	f := setup(t, runtime.Mock{})
+	status, body := f.request(t, "POST", "/api/v1/agents", map[string]any{"name": "Worker", "runtime": "mock"}, "")
+	if status != 201 {
+		t.Fatalf("agent: %d %s", status, body)
+	}
+	agent := decodeInto[storage.Agent](t, body)
+	status, body = f.request(t, "POST", "/api/v1/groups", map[string]any{"name": "Work", "member_ids": []string{agent.ID}}, "")
+	if status != 201 {
+		t.Fatalf("group: %d %s", status, body)
+	}
+	group := decodeInto[storage.Group](t, body)
+	rootPath := t.TempDir()
+	status, body = f.request(t, "POST", "/api/v1/groups/"+group.ID+"/workspaces", map[string]any{"name": "Repository", "path": rootPath}, "")
+	if status != 201 {
+		t.Fatalf("workspace: %d %s", status, body)
+	}
+	root := decodeInto[storage.WorkspaceRoot](t, body)
+	spec := map[string]any{"title": "Change auth", "work_type": "code-change", "target": "auth", "target_version": "commit-a", "lane": "execute", "workspace_root_id": root.ID, "resource_path": "result.txt"}
+	status, body = f.request(t, "POST", "/api/v1/groups/"+group.ID+"/tasks", spec, "")
+	if status != 201 {
+		t.Fatalf("task: %d %s", status, body)
+	}
+	task := decodeInto[storage.Task](t, body)
+	if task.ConversationID != group.MainConversationID || task.Status != "pending" || len(task.Fingerprint) != 64 {
+		t.Fatalf("bad task: %+v", task)
+	}
+	if status, _ = f.request(t, "POST", "/api/v1/groups/"+group.ID+"/tasks", spec, ""); status != 409 {
+		t.Fatalf("duplicate exact task status %d", status)
+	}
+	status, body = f.request(t, "GET", "/api/v1/groups/"+group.ID+"/tasks", nil, "")
+	if status != 200 || !bytes.Contains(body, []byte(task.ID)) || bytes.Contains(body, []byte("owner_id")) {
+		t.Fatalf("task list: %d %s", status, body)
+	}
+	status, body = f.request(t, "GET", "/api/v1/groups/"+group.ID+"/workspaces", nil, "")
+	if status != 200 || !bytes.Contains(body, []byte(rootPath)) {
+		t.Fatalf("workspace list: %d %s", status, body)
+	}
+	if status, _ = f.request(t, "POST", "/api/v1/groups/"+group.ID+"/workspaces", map[string]any{"name": "Bad", "path": filepath.Join(rootPath, "missing")}, ""); status != 409 {
+		t.Fatalf("missing workspace accepted: %d", status)
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,8 +32,10 @@ var (
 )
 
 type Store struct {
-	db   *sql.DB
-	lock *os.File
+	db          *sql.DB
+	lock        *os.File
+	privateRoot string
+	resourceMu  sync.Mutex
 }
 
 type Agent struct {
@@ -123,7 +126,11 @@ func Open(path string) (_ *Store, err error) {
 	}
 	// Serialize short DB operations; runtime work always happens outside a transaction.
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, lock: lock}
+	privateRoot, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{db: db, lock: lock, privateRoot: filepath.Clean(privateRoot)}
 	defer func() {
 		if err != nil {
 			db.Close()
@@ -281,6 +288,12 @@ func (s *Store) ArchiveAgent(ctx context.Context, owner, agentID string) error {
 	}
 	var busy int
 	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM runs r JOIN sessions s ON s.id=r.session_id WHERE s.agent_id=? AND r.status IN ('queued','running','interrupted')", agentID).Scan(&busy); err != nil {
+		return err
+	}
+	if busy > 0 {
+		return ErrConflict
+	}
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM tasks WHERE claimed_by=? AND status IN ('claimed','needs_review')", agentID).Scan(&busy); err != nil {
 		return err
 	}
 	if busy > 0 {

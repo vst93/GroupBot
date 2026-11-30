@@ -92,6 +92,12 @@ export GROUPBOT_MODEL_CHAT_KEY
 | PUT /api/v1/groups/{id}/members/{agent} | bearer，无需 body | 204，添加同所有者 Agent |
 | DELETE /api/v1/groups/{id}/members/{agent} | bearer，无需 body | 204；未完成工作或未退出进程阻止撤员 |
 | POST /api/v1/groups/{id}/conversations | title | 201 子会话，parent_id 指向主会话 |
+| GET /api/v1/groups/{id}/workspaces | bearer | owner 授权的工作目录；返回绝对路径仅供 owner 管理，不注入模型 |
+| POST /api/v1/groups/{id}/workspaces | name、path | 注册已存在绝对目录；拒绝 GroupBot 私有数据目录及其父/子目录 |
+| GET /api/v1/groups/{id}/tasks | after、limit | Task 分页，after 为 Task cursor |
+| POST /api/v1/groups/{id}/tasks | 精确工作字段，见下节 | 创建 pending Task；相同指纹返回 409 |
+| GET /api/v1/tasks/{id} | bearer | Task、认领状态、精确指纹及相对资源 |
+| POST /api/v1/tasks/{id}/resolve | action=reset/cancel | owner 解决 claimed/needs_review Task 并释放资源锁 |
 | GET /api/v1/agents/{id}/inbox | after、limit | 按 Session 投递的 Inbox 分页；after 为 Inbox ID |
 | POST /api/v1/conversations | agent_id、可选 title | 201 私聊；当前每个会话绑定一个 Agent |
 | GET /api/v1/conversations | bearer | `{ "items": [...] }`，至多 500 项 |
@@ -134,7 +140,21 @@ Inbox 状态包括 unread、queued、running、acknowledged、failed、cancelled
 
 硬循环限制为：禁止自唤醒、同一根因中每条定向成员边一次、深度最多 3、总交接最多 8、每个 Run 最多 16 次工具调用。交接仍服从队列及 Agent/Group 并发限制。拒绝和重放也写审计，但事件及审计不保存原始参数。撤员、归档或取消后重新授权失败。
 
-目前已提供主动消息交接和基础状态/历史查询；尚无任务认领、Artifact、五作用域记忆或资源写锁。
+目前已提供主动消息交接、基础状态/历史查询、精确 Task 认领和基本资源写锁；Artifact、五作用域记忆及完整任务调度仍未实现。
+
+## Task 与工作空间
+
+创建 Task 的 JSON 字段：`title`、`work_type`、`target`、`target_version`、`lane`，可选 `conversation_id`、`variant`、`workspace_root_id`、`resource_path`。conversation 默认小组主会话。lane 为 execute、review、experiment；experiment 必须提供显式 variant，其他 lane 禁止 variant。
+
+服务端指纹包含 Group、类型、目标、目标版本、lane、variant 和资源。完全相同工作只能创建一次；execute 与 review 是独立工作，显式不同 variant 的 experiment 也保持独立。Task 状态为 pending、claimed、completed、cancelled、needs_review。
+
+群聊 Pi 另有 `list_tasks`、`claim_task`、`update_task` 和 `write_resource`。claim_task 使用事务条件更新，只有一个并发成员成功。若 execute/experiment 绑定资源，同时获取按规范物理路径建立的锁；即使不同组或嵌套 workspace root 指向同一文件也会返回 resource_locked。review 不获取写锁，也不能写。
+
+workspace path 必须是 owner 明确注册的现有绝对目录；模型只看到 root ID 和 Task 相对路径。绝对资源路径、`..`、`.`、目标 symlink、注册后被替换的 root，以及 GroupBot 数据目录边界均拒绝。当前没有 workspace revoke；有持锁工作时也不能撤员或归档认领者。
+
+write_resource 只原子替换 Task 指定的唯一文件，内容最多 12 KiB。临时文件和最终文件为 0600，写入经过 fsync、rename 和目录 fsync；不能列目录、mkdir 或改写其他路径。prepared 写在崩溃恢复后变为 uncertain，Task 保持 needs_review 和锁，不自动重试。owner 必须调用 resolve reset/cancel。锁只覆盖 GroupBot 工具写入，不能阻止宿主上的其他进程绕过服务。
+
+update_task complete 要求非空结果说明，但说明仍是执行者自报，不代表测试或独立评审通过。Artifact、证据关联、依赖、租约和 Watchdog 尚未实现。
 
 ## SSE 与断线恢复
 
@@ -148,7 +168,7 @@ event: run.delta
 data: {"cursor":12,"conversation_id":"...","type":"run.delta","data":{"run_id":"...","text":"Mock reply: "},"occurred_at":"..."}
 ```
 
-事件类型包括 message.created、run.queued、run.started、run.delta、run.completed、run.failed、run.cancelled、run.interrupted、tool.completed、collaboration.handoff，以及主会话上的 group.created、group.updated、group.members_changed、conversation.created。服务器每 15 秒发送心跳注释；心跳不是业务事件。默认保留所有事件，本切片未启用游标过期/压缩策略。
+事件类型包括 message.created、Run 状态、tool.completed、collaboration.handoff、Task 状态、resource.write_uncertain，以及主会话上的 Group/Membership/Conversation 事件。服务器每 15 秒发送心跳注释；心跳不是业务事件。默认保留所有事件，本切片未启用游标过期/压缩策略。
 
 使用 fetch 流或 curl 的自定义 Authorization 头；不要把 token 放在 URL 查询参数中。客户端断开事件流不停止 Run。重连从最后处理的 cursor 继续，消息历史也可独立分页查询。
 
@@ -162,7 +182,7 @@ Go 上下文保留必要指令和触发消息，超过 JSON 字节预算时以 c
 
 mock 输出为 `Mock reply: ...`，usage.source 为 mock，Token/费用为 null。Pi usage.source 为 provider-stream 或 unknown；多轮工具调用只有每轮都返回该数字时才求和，任一轮缺失则保持 unknown。仅保存真实收到的 Provider 数字字段：input_tokens、output_tokens、cached_input_tokens、cache_write_tokens，以及 provider/model/api、network_attempts。缺失字段或 Worker 丢失后未知的网络次数为 null，cost_usd 始终 null。Anthropic 与 OpenAI 对缓存 Token 的包含关系不同，应结合 api 解释原始计数。历史回填时 SDK 的零 usage 占位不作为业务账本。
 
-原生快照及 receipt 位于 runtimes/pi/{session_id}/；私有文件不可作为 Web 静态目录公开。完整保留/清理策略、任务认领、记忆及其他 Runtime 尚未交付。
+原生快照及 receipt 位于 runtimes/pi/{session_id}/；私有文件不可作为 Web 静态目录公开。完整保留/清理策略、Artifact、记忆及其他 Runtime 尚未交付。
 
 ## 可重复验证
 
@@ -171,4 +191,4 @@ npm ci --ignore-scripts
 npm run verify:p0
 ```
 
-该命令编译 TypeScript、运行 SDK/协议及 Go 测试，构建真实 Go 二进制，在临时目录验证 mock/Pi、群聊路由与增量、Go 团队工具与持久交接、私聊/主群聊/子会话隔离、SSE、幂等、原生恢复、真正 SIGKILL 和中断确认，并清理进程/测试数据。本地 Provider 使用合成回复与 usage，远程请求数为零。原始结果见 docs/evidence/p0-team-tools.json，不需要外部模型凭证。
+该命令编译 TypeScript、运行 SDK/协议及 Go 测试，构建真实 Go 二进制，在临时目录验证 mock/Pi、群聊路由与增量、Go 团队工具、持久交接、精确认领与工作空间原子写入、私聊/主群聊/子会话隔离、SSE、幂等、原生恢复、真正 SIGKILL 和中断确认，并清理进程/测试数据。本地 Provider 使用合成回复与 usage，远程请求数为零。原始结果见 docs/evidence/p0-work-claims.json，不需要外部模型凭证。

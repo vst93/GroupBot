@@ -5,8 +5,17 @@ package storage
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"syscall"
 )
+
+func fileIdentity(info os.FileInfo) (string, string, bool) {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return "", "", false
+	}
+	return strconv.FormatUint(uint64(stat.Dev), 10), strconv.FormatUint(uint64(stat.Ino), 10), true
+}
 
 func acquireLock(path string) (*os.File, error) {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)

@@ -26,6 +26,21 @@ func (s *Service) SetMember(ctx context.Context, owner, group, agent string, pre
 	s.Changed()
 	return nil
 }
+func (s *Service) ResolveTask(ctx context.Context, owner, taskID, action string) (storage.Task, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	task, err := s.Store.Task(ctx, owner, taskID)
+	if err != nil {
+		return task, err
+	}
+	for _, active := range s.active {
+		if active.groupID == task.GroupID && active.agentID == task.ClaimedBy {
+			return task, storage.ErrConflict
+		}
+	}
+	return s.Store.ResolveTask(ctx, owner, taskID, action)
+}
+
 func (s *Service) ArchiveAgent(ctx context.Context, owner, agent string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

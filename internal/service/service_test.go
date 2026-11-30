@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -383,5 +384,58 @@ func TestRevocationWaitsForCancelledWorkerExit(t *testing.T) {
 	s.Close()
 	if err = s.SetMember(ctx, "owner", g.ID, a.ID, false); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTaskResolutionWaitsForCancelledWorkerExit(t *testing.T) {
+	store, a, _ := setup(t)
+	ctx := context.Background()
+	group, err := store.CreateGroup(ctx, "owner", "Task guard", []string{a.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := store.CreateTask(ctx, "owner", group.ID, "", storage.TaskSpec{Title: "Guard cancellation", WorkType: "test", Target: "worker", TargetVersion: "v1", Lane: "execute"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := make(chan struct{})
+	drained := make(chan struct{})
+	var once sync.Once
+	s, err := Start(store, runtimeFunc(func(ctx context.Context, request runtime.Request, _ func(string) error) (runtime.Result, error) {
+		body, _ := json.Marshal(map[string]any{"task_id": task.ID})
+		result := request.HandleTool(ctx, runtime.ToolCall{CallID: "claim", Name: "claim_task", Arguments: body})
+		if result.Error != "" {
+			t.Errorf("claim failed: %+v", result)
+		}
+		close(started)
+		<-ctx.Done()
+		<-drained
+		return runtime.Result{}, ctx.Err()
+	}), 1, 16384)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { once.Do(func() { close(drained) }); s.Close(); store.Close() })
+	_, runs, _, err := store.SendMessage(ctx, "owner", group.MainConversationID, "task", "work", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Changed()
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("worker did not claim task")
+	}
+	if _, err = s.Cancel(ctx, "owner", runs[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ResolveTask(ctx, "owner", task.ID, "reset"); !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("task lock released while worker was live: %v", err)
+	}
+	once.Do(func() { close(drained) })
+	s.Close()
+	resolved, err := s.ResolveTask(ctx, "owner", task.ID, "reset")
+	if err != nil || resolved.Status != "pending" {
+		t.Fatalf("task not reset after drain: %+v %v", resolved, err)
 	}
 }

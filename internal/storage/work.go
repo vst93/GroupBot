@@ -1,0 +1,441 @@
+package storage
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"unicode/utf8"
+
+	"groupbot/internal/runtime"
+)
+
+type WorkspaceRoot struct {
+	ID        string `json:"id"`
+	GroupID   string `json:"group_id"`
+	Name      string `json:"name"`
+	RootPath  string `json:"root_path"`
+	CreatedAt string `json:"created_at"`
+}
+type Task struct {
+	Cursor          int64  `json:"cursor"`
+	ID              string `json:"id"`
+	GroupID         string `json:"group_id"`
+	ConversationID  string `json:"conversation_id"`
+	Title           string `json:"title"`
+	WorkType        string `json:"work_type"`
+	Target          string `json:"target"`
+	TargetVersion   string `json:"target_version"`
+	Lane            string `json:"lane"`
+	Variant         string `json:"variant"`
+	Fingerprint     string `json:"fingerprint"`
+	WorkspaceRootID string `json:"workspace_root_id"`
+	ResourcePath    string `json:"resource_path"`
+	Status          string `json:"status"`
+	ClaimedBy       string `json:"claimed_by"`
+	ClaimRunID      string `json:"claim_run_id"`
+	CreatedByRunID  string `json:"created_by_run_id"`
+	ResultNote      string `json:"result_note"`
+	CreatedAt       string `json:"created_at"`
+	UpdatedAt       string `json:"updated_at"`
+}
+type TaskSpec struct{ Title, WorkType, Target, TargetVersion, Lane, Variant, WorkspaceRootID, ResourcePath string }
+
+const taskColumns = "t.rowid,t.id,t.group_id,t.conversation_id,t.title,t.work_type,t.target,t.target_version,t.lane,t.variant,t.fingerprint,COALESCE(t.workspace_root_id,''),t.resource_path,t.status,COALESCE(t.claimed_by,''),COALESCE(t.claim_run_id,''),COALESCE(t.created_by_run_id,''),t.result_note,t.created_at,t.updated_at"
+
+func scanTask(row interface{ Scan(...any) error }) (Task, error) {
+	var t Task
+	err := row.Scan(&t.Cursor, &t.ID, &t.GroupID, &t.ConversationID, &t.Title, &t.WorkType, &t.Target, &t.TargetVersion, &t.Lane, &t.Variant, &t.Fingerprint, &t.WorkspaceRootID, &t.ResourcePath, &t.Status, &t.ClaimedBy, &t.ClaimRunID, &t.CreatedByRunID, &t.ResultNote, &t.CreatedAt, &t.UpdatedAt)
+	return t, mapped(err)
+}
+func mappedConstraint(err error) error {
+	if err != nil && strings.Contains(strings.ToLower(err.Error()), "constraint") {
+		return ErrConflict
+	}
+	return err
+}
+func validWorkText(value string, max int) bool {
+	return strings.TrimSpace(value) != "" && utf8.ValidString(value) && len(value) <= max
+}
+func canonicalResource(value string) (string, bool) {
+	if value == "" || !filepath.IsLocal(value) {
+		return "", false
+	}
+	clean := filepath.Clean(value)
+	if clean == "." || clean == string(filepath.Separator) || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return clean, true
+}
+func workFingerprint(group string, s TaskSpec, resourceIdentity string) string {
+	sum := sha256.Sum256([]byte(strings.Join([]string{group, s.WorkType, s.Target, s.TargetVersion, s.Lane, s.Variant, resourceIdentity}, "\x00")))
+	return hex.EncodeToString(sum[:])
+}
+
+func pathWithin(base, target string) bool {
+	relative, err := filepath.Rel(base, target)
+	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) && !filepath.IsAbs(relative)
+}
+
+func (s *Store) CreateWorkspaceRoot(ctx context.Context, owner, group, name, path string) (WorkspaceRoot, error) {
+	if !validWorkText(name, 120) || !filepath.IsAbs(path) {
+		return WorkspaceRoot{}, ErrConflict
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return WorkspaceRoot{}, ErrConflict
+	}
+	resolved, err = filepath.Abs(resolved)
+	if err != nil {
+		return WorkspaceRoot{}, ErrConflict
+	}
+	info, err := os.Stat(resolved)
+	if err != nil || !info.IsDir() || pathWithin(resolved, s.privateRoot) || pathWithin(s.privateRoot, resolved) {
+		return WorkspaceRoot{}, ErrConflict
+	}
+	device, inode, identified := fileIdentity(info)
+	if !identified {
+		return WorkspaceRoot{}, ErrConflict
+	}
+	if _, err = s.Group(ctx, owner, group); err != nil {
+		return WorkspaceRoot{}, err
+	}
+	root := WorkspaceRoot{ID: id(), GroupID: group, Name: name, RootPath: resolved, CreatedAt: now()}
+	_, err = s.db.ExecContext(ctx, "INSERT INTO workspace_roots(id,owner_id,group_id,name,root_path,root_device,root_inode,created_at) VALUES(?,?,?,?,?,?,?,?)", root.ID, owner, group, name, resolved, device, inode, root.CreatedAt)
+	if err != nil {
+		return WorkspaceRoot{}, mappedConstraint(err)
+	}
+	return root, nil
+}
+func (s *Store) WorkspaceRoots(ctx context.Context, owner, group string) ([]WorkspaceRoot, error) {
+	if _, err := s.Group(ctx, owner, group); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT id,group_id,name,root_path,created_at FROM workspace_roots WHERE owner_id=? AND group_id=? ORDER BY created_at,id", owner, group)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkspaceRoot{}
+	for rows.Next() {
+		var item WorkspaceRoot
+		if err = rows.Scan(&item.ID, &item.GroupID, &item.Name, &item.RootPath, &item.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+func createTaskTx(ctx context.Context, tx *sql.Tx, owner, group, conversation, createdBy string, spec TaskSpec) (Task, error) {
+	if !validWorkText(spec.Title, 300) || !validWorkText(spec.WorkType, 100) || !validWorkText(spec.Target, 500) || !validWorkText(spec.TargetVersion, 200) || !utf8.ValidString(spec.Variant) || len(spec.Variant) > 200 {
+		return Task{}, ErrConflict
+	}
+	if spec.Lane != "execute" && spec.Lane != "review" && spec.Lane != "experiment" {
+		return Task{}, ErrConflict
+	}
+	if spec.Lane == "experiment" && strings.TrimSpace(spec.Variant) == "" {
+		return Task{}, ErrConflict
+	}
+	if spec.Lane != "experiment" && spec.Variant != "" {
+		return Task{}, ErrConflict
+	}
+	var main string
+	if err := tx.QueryRowContext(ctx, "SELECT main_conversation_id FROM groups WHERE id=? AND owner_id=?", group, owner).Scan(&main); err != nil {
+		return Task{}, mapped(err)
+	}
+	if conversation == "" {
+		conversation = main
+	}
+	var valid int
+	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM conversations WHERE id=? AND group_id=?", conversation, group).Scan(&valid); err != nil || valid != 1 {
+		return Task{}, ErrNotFound
+	}
+	resourceIdentity := ""
+	if spec.WorkspaceRootID == "" {
+		if spec.ResourcePath != "" {
+			return Task{}, ErrConflict
+		}
+	} else {
+		resource, ok := canonicalResource(spec.ResourcePath)
+		if !ok {
+			return Task{}, ErrConflict
+		}
+		spec.ResourcePath = resource
+		var rootPath string
+		if err := tx.QueryRowContext(ctx, "SELECT root_path FROM workspace_roots WHERE id=? AND owner_id=? AND group_id=?", spec.WorkspaceRootID, owner, group).Scan(&rootPath); err != nil {
+			return Task{}, mapped(err)
+		}
+		resourceIdentity = filepath.Join(rootPath, resource)
+	}
+	stamp := now()
+	task := Task{ID: id(), GroupID: group, ConversationID: conversation, Title: spec.Title, WorkType: spec.WorkType, Target: spec.Target, TargetVersion: spec.TargetVersion, Lane: spec.Lane, Variant: spec.Variant, WorkspaceRootID: spec.WorkspaceRootID, ResourcePath: spec.ResourcePath, CreatedByRunID: createdBy, Status: "pending", CreatedAt: stamp, UpdatedAt: stamp}
+	task.Fingerprint = workFingerprint(group, spec, resourceIdentity)
+	_, err := tx.ExecContext(ctx, `INSERT INTO tasks(id,group_id,conversation_id,title,work_type,target,target_version,lane,variant,fingerprint,workspace_root_id,resource_path,created_by_run_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),?,NULLIF(?,''),?,?)`, task.ID, group, conversation, task.Title, task.WorkType, task.Target, task.TargetVersion, task.Lane, task.Variant, task.Fingerprint, task.WorkspaceRootID, task.ResourcePath, createdBy, stamp, stamp)
+	if err != nil {
+		return Task{}, mappedConstraint(err)
+	}
+	if err = event(ctx, tx, conversation, "task.created", task); err != nil {
+		return Task{}, err
+	}
+	return task, nil
+}
+func (s *Store) CreateTask(ctx context.Context, owner, group, conversation string, spec TaskSpec) (Task, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Task{}, err
+	}
+	defer tx.Rollback()
+	task, err := createTaskTx(ctx, tx, owner, group, conversation, "", spec)
+	if err != nil {
+		return task, err
+	}
+	return task, tx.Commit()
+}
+func (s *Store) Tasks(ctx context.Context, owner, group string, after int64, limit int) ([]Task, error) {
+	if _, err := s.Group(ctx, owner, group); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT "+taskColumns+" FROM tasks t WHERE group_id=? AND t.rowid>? ORDER BY t.rowid LIMIT ?", group, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Task{}
+	for rows.Next() {
+		item, err := scanTask(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+func (s *Store) Task(ctx context.Context, owner, id string) (Task, error) {
+	return scanTask(s.db.QueryRowContext(ctx, "SELECT "+taskColumns+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=?", id, owner))
+}
+func (s *Store) ResolveTask(ctx context.Context, owner, id, action string) (Task, error) {
+	s.resourceMu.Lock()
+	defer s.resourceMu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Task{}, err
+	}
+	defer tx.Rollback()
+	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+taskColumns+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=?", id, owner))
+	if err != nil {
+		return task, err
+	}
+	if task.Status != "needs_review" && task.Status != "claimed" {
+		return task, ErrConflict
+	}
+	if task.Status == "claimed" {
+		var runStatus string
+		if err = tx.QueryRowContext(ctx, "SELECT status FROM runs WHERE id=?", task.ClaimRunID).Scan(&runStatus); err != nil {
+			return task, err
+		}
+		if runStatus == "queued" || runStatus == "running" || runStatus == "interrupted" {
+			return task, ErrConflict
+		}
+	}
+	status := "pending"
+	if action == "cancel" {
+		status = "cancelled"
+	} else if action != "reset" {
+		return task, ErrConflict
+	}
+	if _, err = tx.ExecContext(ctx, "DELETE FROM resource_locks WHERE task_id=?", id); err != nil {
+		return task, err
+	}
+	stamp := now()
+	if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status=?,claimed_by=NULL,claim_run_id=NULL,updated_at=? WHERE id=?", status, stamp, id); err != nil {
+		return task, err
+	}
+	task.Status = status
+	task.ClaimedBy = ""
+	task.ClaimRunID = ""
+	task.UpdatedAt = stamp
+	if err = event(ctx, tx, task.ConversationID, "task.resolved", task); err != nil {
+		return task, err
+	}
+	return task, tx.Commit()
+}
+
+func listTasksTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.ToolResult {
+	var args struct {
+		After  int64  `json:"after"`
+		Status string `json:"status"`
+	}
+	if !arguments(raw, &args) || args.After < 0 {
+		return toolError("invalid_tool_arguments")
+	}
+	query := "SELECT " + taskColumns + " FROM tasks t WHERE group_id=? AND t.rowid>?"
+	values := []any{r.GroupID, args.After}
+	if args.Status != "" {
+		switch args.Status {
+		case "pending", "claimed", "completed", "cancelled", "needs_review":
+		default:
+			return toolError("invalid_tool_arguments")
+		}
+		query += " AND status=?"
+		values = append(values, args.Status)
+	}
+	query += " ORDER BY t.rowid LIMIT 8"
+	rows, err := tx.QueryContext(ctx, query, values...)
+	if err != nil {
+		return toolError("tool_storage_error")
+	}
+	defer rows.Close()
+	items := []Task{}
+	next := args.After
+	for rows.Next() {
+		item, err := scanTask(rows)
+		if err != nil {
+			return toolError("tool_storage_error")
+		}
+		items = append(items, item)
+		next = item.Cursor
+	}
+	if rows.Err() != nil {
+		return toolError("tool_storage_error")
+	}
+	return toolOutput(map[string]any{"items": items, "next_cursor": next})
+}
+func claimTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.ToolResult {
+	var args struct {
+		TaskID string `json:"task_id"`
+	}
+	if !arguments(raw, &args) || args.TaskID == "" {
+		return toolError("invalid_tool_arguments")
+	}
+	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+taskColumns+" FROM tasks t WHERE id=? AND group_id=?", args.TaskID, r.GroupID))
+	if errors.Is(err, ErrNotFound) {
+		return toolError("task_not_found")
+	}
+	if err != nil {
+		return toolError("tool_storage_error")
+	}
+	if task.Status != "pending" {
+		return toolError("task_unavailable")
+	}
+	stamp := now()
+	result, err := tx.ExecContext(ctx, "UPDATE tasks SET status='claimed',claimed_by=?,claim_run_id=?,updated_at=? WHERE id=? AND status='pending'", r.AgentID, r.ID, stamp, task.ID)
+	if err != nil {
+		return toolError("tool_storage_error")
+	}
+	n, _ := result.RowsAffected()
+	if n != 1 {
+		return toolError("task_unavailable")
+	}
+	if task.WorkspaceRootID != "" && (task.Lane == "execute" || task.Lane == "experiment") {
+		var rootPath string
+		if err = tx.QueryRowContext(ctx, "SELECT root_path FROM workspace_roots WHERE id=?", task.WorkspaceRootID).Scan(&rootPath); err != nil {
+			return toolError("tool_storage_error")
+		}
+		key := filepath.Join(rootPath, task.ResourcePath)
+		if _, err = tx.ExecContext(ctx, "INSERT INTO resource_locks(resource_key,task_id,group_id,agent_id,claim_run_id,acquired_at) VALUES(?,?,?,?,?,?)", key, task.ID, r.GroupID, r.AgentID, r.ID, stamp); err != nil {
+			if errors.Is(mappedConstraint(err), ErrConflict) {
+				return toolError("resource_locked")
+			}
+			return toolError("tool_storage_error")
+		}
+	}
+	task.Status = "claimed"
+	task.ClaimedBy = r.AgentID
+	task.ClaimRunID = r.ID
+	task.UpdatedAt = stamp
+	if err = event(ctx, tx, task.ConversationID, "task.claimed", task); err != nil {
+		return toolError("tool_storage_error")
+	}
+	return toolOutput(task)
+}
+func updateTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.ToolResult {
+	var args struct {
+		TaskID string `json:"task_id"`
+		Action string `json:"action"`
+		Note   string `json:"note"`
+	}
+	if !arguments(raw, &args) || args.TaskID == "" || !utf8.ValidString(args.Note) || len(args.Note) > 2000 {
+		return toolError("invalid_tool_arguments")
+	}
+	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+taskColumns+" FROM tasks t WHERE id=? AND group_id=?", args.TaskID, r.GroupID))
+	if errors.Is(err, ErrNotFound) {
+		return toolError("task_not_found")
+	}
+	if err != nil {
+		return toolError("tool_storage_error")
+	}
+	if task.Status != "claimed" || task.ClaimedBy != r.AgentID {
+		return toolError("task_denied")
+	}
+	status := "completed"
+	eventType := "task.completed"
+	if args.Action == "release" {
+		status = "pending"
+		eventType = "task.released"
+	} else if args.Action != "complete" {
+		return toolError("invalid_tool_arguments")
+	}
+	if status == "completed" && strings.TrimSpace(args.Note) == "" {
+		return toolError("task_evidence_required")
+	}
+	if _, err = tx.ExecContext(ctx, "DELETE FROM resource_locks WHERE task_id=?", task.ID); err != nil {
+		return toolError("tool_storage_error")
+	}
+	stamp := now()
+	var claimed any = r.AgentID
+	var claimRun any = r.ID
+	if status == "pending" {
+		claimed = nil
+		claimRun = nil
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status=?,claimed_by=?,claim_run_id=?,result_note=?,updated_at=? WHERE id=?", status, claimed, claimRun, args.Note, stamp, task.ID); err != nil {
+		return toolError("tool_storage_error")
+	}
+	task.Status = status
+	task.ResultNote = args.Note
+	task.UpdatedAt = stamp
+	if status == "pending" {
+		task.ClaimedBy = ""
+		task.ClaimRunID = ""
+	}
+	if err = event(ctx, tx, task.ConversationID, eventType, task); err != nil {
+		return toolError("tool_storage_error")
+	}
+	return toolOutput(task)
+}
+
+func markRunTasksNeedsReview(ctx context.Context, tx *sql.Tx, runID, reason string) error {
+	rows, err := tx.QueryContext(ctx, "SELECT id,conversation_id FROM tasks WHERE claim_run_id=? AND status='claimed'", runID)
+	if err != nil {
+		return err
+	}
+	type item struct{ id, conversation string }
+	items := []item{}
+	for rows.Next() {
+		var value item
+		if err = rows.Scan(&value.id, &value.conversation); err != nil {
+			rows.Close()
+			return err
+		}
+		items = append(items, value)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	stamp := now()
+	for _, value := range items {
+		if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status='needs_review',updated_at=? WHERE id=? AND status='claimed'", stamp, value.id); err != nil {
+			return err
+		}
+		if err = event(ctx, tx, value.conversation, "task.needs_review", map[string]any{"task_id": value.id, "run_id": runID, "reason": reason}); err != nil {
+			return err
+		}
+	}
+	return nil
+}

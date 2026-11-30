@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"groupbot/internal/runtime"
+	"os"
 	"strings"
+
+	"groupbot/internal/runtime"
 )
 
 const runColumns = "r.id,r.session_id,r.conversation_id,r.message_id,r.runtime,r.status,r.input_seq,r.context_upper_seq,r.error_code,r.created_at,r.finished_at,r.model_id,r.agent_id,COALESCE(r.group_id,''),COALESCE(r.root_message_id,r.message_id),COALESCE(r.parent_run_id,''),r.handoff_depth"
@@ -273,6 +275,8 @@ func (s *Store) fail(ctx context.Context, r Run, code, status string) error {
 	return tx.Commit()
 }
 func (s *Store) Cancel(ctx context.Context, owner, runID string) (Run, error) {
+	s.resourceMu.Lock()
+	defer s.resourceMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Run{}, err
@@ -295,6 +299,9 @@ func (s *Store) Cancel(ctx context.Context, owner, runID string) (Run, error) {
 		return r, err
 	}
 	if err = event(ctx, tx, r.ConversationID, "run.cancelled", r); err != nil {
+		return r, err
+	}
+	if err = markRunTasksNeedsReview(ctx, tx, r.ID, "run_cancelled"); err != nil {
 		return r, err
 	}
 	return r, tx.Commit()
@@ -336,8 +343,52 @@ func (s *Store) Recover(ctx context.Context) error {
 		if err = event(ctx, tx, r.ConversationID, "run.interrupted", r); err != nil {
 			return err
 		}
+		if err = markRunTasksNeedsReview(ctx, tx, r.ID, "run_interrupted"); err != nil {
+			return err
+		}
 	}
-	return tx.Commit()
+	type abandonedWrite struct{ root, temporary string }
+	abandoned := []abandonedWrite{}
+	rows, err = tx.QueryContext(ctx, `SELECT w.id,w.task_id,w.temp_path,wr.root_path,t.conversation_id FROM resource_writes w JOIN tasks t ON t.id=w.task_id JOIN workspace_roots wr ON wr.id=t.workspace_root_id WHERE w.status='prepared'`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var writeID, taskID, temporary, root, conversation string
+		if err = rows.Scan(&writeID, &taskID, &temporary, &root, &conversation); err != nil {
+			rows.Close()
+			return err
+		}
+		finished := now()
+		if _, err = tx.ExecContext(ctx, "UPDATE resource_writes SET status='uncertain',error_code='recovery_required',finished_at=? WHERE id=?", finished, writeID); err != nil {
+			rows.Close()
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status='needs_review',updated_at=? WHERE id=? AND status='claimed'", finished, taskID); err != nil {
+			rows.Close()
+			return err
+		}
+		if err = event(ctx, tx, conversation, "resource.write_uncertain", map[string]any{"write_id": writeID, "task_id": taskID, "error_code": "recovery_required"}); err != nil {
+			rows.Close()
+			return err
+		}
+		abandoned = append(abandoned, abandonedWrite{root, temporary})
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	for _, item := range abandoned {
+		if root, openErr := os.OpenRoot(item.root); openErr == nil {
+			_ = root.Remove(item.temporary)
+			_ = root.Close()
+		}
+	}
+	return nil
 }
 func (s *Store) Usage(ctx context.Context, owner, runID string) (Usage, error) {
 	if _, err := s.Run(ctx, owner, runID); err != nil {

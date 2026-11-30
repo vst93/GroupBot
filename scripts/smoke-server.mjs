@@ -15,6 +15,7 @@ const withPi = process.argv.includes("--pi");
 const providerKey = "local-smoke-credential-no-remote-access";
 const providerRequests = [];
 let provider;
+let workspaceRoot;
 let nativeConversation;
 let nativeAgent;
 let nativeFirst;
@@ -51,10 +52,14 @@ try {
             JSON.stringify(["read_message", "search_messages"]) ||
             JSON.stringify(names) ===
               JSON.stringify([
+                "claim_task",
                 "get_group_state",
+                "list_tasks",
                 "read_message",
                 "search_messages",
                 "send_message",
+                "update_task",
+                "write_resource",
               ]),
         );
       } else assert.equal(payload.tools, undefined);
@@ -64,18 +69,57 @@ try {
         holdEntered();
         return;
       }
-      const serialized = JSON.stringify(payload);
-      const hasToolResult = payload.messages?.some(
-        (message) => message.role === "tool",
-      );
-      if (serialized.includes("TOOL_HANDOFF") && !hasToolResult) {
-        const argumentsText = JSON.stringify({
-          agent_id: mockAgentID,
-          content: "Review the durable handoff",
-          key: "smoke-review",
-        });
+      const latestUser = [...(payload.messages ?? [])]
+        .reverse()
+        .find((message) => message.role === "user")?.content;
+      const hasToolResult = payload.messages?.at(-1)?.role === "tool";
+      const latestUserText =
+        typeof latestUser === "string"
+          ? latestUser
+          : JSON.stringify(latestUser);
+      let requestedTool;
+      if (latestUserText && !hasToolResult) {
+        if (latestUserText.includes("TOOL_HANDOFF"))
+          requestedTool = {
+            name: "send_message",
+            arguments: {
+              agent_id: mockAgentID,
+              content: "Review the durable handoff",
+              key: "smoke-review",
+            },
+          };
+        else {
+          const claim = latestUserText.match(/CLAIM_TASK:([a-f0-9-]+)/);
+          const write = latestUserText.match(/WRITE_TASK:([a-f0-9-]+)/);
+          const complete = latestUserText.match(/COMPLETE_TASK:([a-f0-9-]+)/);
+          if (claim)
+            requestedTool = {
+              name: "claim_task",
+              arguments: { task_id: claim[1] },
+            };
+          else if (write)
+            requestedTool = {
+              name: "write_resource",
+              arguments: {
+                task_id: write[1],
+                content: "durable workspace content",
+              },
+            };
+          else if (complete)
+            requestedTool = {
+              name: "update_task",
+              arguments: {
+                task_id: complete[1],
+                action: "complete",
+                note: "local provider requested and observed the committed write",
+              },
+            };
+        }
+      }
+      if (requestedTool) {
+        const argumentsText = JSON.stringify(requestedTool.arguments);
         res.write(
-          `data: ${JSON.stringify({ id: "smoke-tool", choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: "smoke-call", type: "function", function: { name: "send_message", arguments: argumentsText } }] }, finish_reason: null }] })}\n\n`,
+          `data: ${JSON.stringify({ id: "smoke-tool", choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: "smoke-call", type: "function", function: { name: requestedTool.name, arguments: argumentsText } }] }, finish_reason: null }] })}\n\n`,
         );
         res.end(
           'data: {"id":"smoke-tool","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":20,"completion_tokens":4,"prompt_tokens_details":{"cached_tokens":3}}}\n\ndata: [DONE]\n\n',
@@ -223,7 +267,13 @@ try {
       ),
     );
   }
-  async function nativeTurn(server, conversation, key, content) {
+  async function nativeTurn(
+    server,
+    conversation,
+    key,
+    content,
+    multiplier = 1,
+  ) {
     const sent = await request(
       server,
       "POST",
@@ -232,7 +282,12 @@ try {
       key,
     );
     assert.equal(sent.status, 202);
-    const receipt = await waitNative(server, conversation, sent.body.run);
+    const receipt = await waitNative(
+      server,
+      conversation,
+      sent.body.run,
+      multiplier,
+    );
     return { run: sent.body.run, receipt };
   }
   const server = await start();
@@ -555,9 +610,85 @@ try {
     assert.equal(durable.author_agent_id, nativeAgent);
     assert.equal(durable.source_run_id, handed.body.run.id);
     assert.equal(providerRequests.length, 9);
+    workspaceRoot = await mkdtemp(join(tmpdir(), "groupbot-workspace-"));
+    const workspacePath = workspaceRoot;
+    const workspace = await request(
+      recovered,
+      "POST",
+      `/api/v1/groups/${group.body.id}/workspaces`,
+      { name: "Smoke workspace", path: workspacePath },
+    );
+    assert.equal(workspace.status, 201);
+    const task = await request(
+      recovered,
+      "POST",
+      `/api/v1/groups/${group.body.id}/tasks`,
+      {
+        title: "Write verified smoke artifact",
+        work_type: "integration",
+        target: "workspace-result",
+        target_version: "smoke-v1",
+        lane: "execute",
+        workspace_root_id: workspace.body.id,
+        resource_path: "result.txt",
+      },
+    );
+    assert.equal(task.status, 201);
+    const claim = await nativeTurn(
+      recovered,
+      group.body.main_conversation_id,
+      "task-claim",
+      `CLAIM_TASK:${task.body.id}`,
+      2,
+    );
+    assert.equal(claim.run.agent_id, nativeAgent);
+    const claimedTask = await request(
+      recovered,
+      "GET",
+      `/api/v1/tasks/${task.body.id}`,
+    );
+    const claimAudit = await request(
+      recovered,
+      "GET",
+      `/api/v1/runs/${claim.run.id}/tools`,
+    );
+    assert.equal(
+      claimedTask.body.status,
+      "claimed",
+      JSON.stringify({
+        audit: claimAudit.body,
+        requests: providerRequests.slice(-2),
+      }),
+    );
+    await nativeTurn(
+      recovered,
+      group.body.main_conversation_id,
+      "task-write",
+      `WRITE_TASK:${task.body.id}`,
+      2,
+    );
+    assert.equal(
+      await readFile(join(workspacePath, "result.txt"), "utf8"),
+      "durable workspace content",
+    );
+    await nativeTurn(
+      recovered,
+      group.body.main_conversation_id,
+      "task-complete",
+      `COMPLETE_TASK:${task.body.id}`,
+      2,
+    );
+    const completedTask = await request(
+      recovered,
+      "GET",
+      `/api/v1/tasks/${task.body.id}`,
+    );
+    assert.equal(completedTask.body.status, "completed");
+    assert.equal(providerRequests.length, 15);
     checks.push(
       "group default/mention routing, peer-context incremental native injection, and private/main/thread isolation",
       "native Pi tool callback performs one audited durable handoff to a scoped teammate without implicit identity",
+      "native Pi claims exact work, holds a canonical workspace lock, atomically writes an owner-granted file, and completes with evidence",
     );
     await stop(recovered);
     checks.push(
@@ -594,4 +725,5 @@ try {
     await new Promise((resolve) => provider.close(resolve));
   }
   await rm(root, { recursive: true, force: true });
+  if (workspaceRoot) await rm(workspaceRoot, { recursive: true, force: true });
 }

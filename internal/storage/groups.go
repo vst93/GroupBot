@@ -140,6 +140,12 @@ func (s *Store) SetMember(ctx context.Context, owner, group, agent string, prese
 		if busy > 0 {
 			return ErrConflict
 		}
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM tasks WHERE group_id=? AND claimed_by=? AND status IN ('claimed','needs_review')", group, agent).Scan(&busy); err != nil {
+			return err
+		}
+		if busy > 0 {
+			return ErrConflict
+		}
 		if _, err = tx.ExecContext(ctx, "UPDATE groups SET leader_id=NULL WHERE id=? AND leader_id=?", group, agent); err != nil {
 			return err
 		}

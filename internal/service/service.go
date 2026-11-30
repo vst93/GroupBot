@@ -167,7 +167,7 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 		var output runtime.Result
 		tools := []string{"read_message", "search_messages"}
 		if r.GroupID != "" {
-			tools = []string{"get_group_state", "read_message", "search_messages", "send_message"}
+			tools = []string{"claim_task", "get_group_state", "list_tasks", "read_message", "search_messages", "send_message", "update_task", "write_resource"}
 		}
 		handleTool := func(toolCtx context.Context, call runtime.ToolCall) runtime.ToolResult {
 			result := s.Store.ExecuteTool(toolCtx, r.ID, call)

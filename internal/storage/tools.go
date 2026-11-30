@@ -32,7 +32,7 @@ func toolOutput(value any) runtime.ToolResult {
 func toolError(code string) runtime.ToolResult { return runtime.ToolResult{Error: code} }
 func toolName(name string) string {
 	switch name {
-	case "get_group_state", "search_messages", "read_message", "send_message":
+	case "get_group_state", "search_messages", "read_message", "send_message", "list_tasks", "claim_task", "update_task", "write_resource":
 		return name
 	}
 	return "unsupported"
@@ -42,6 +42,13 @@ func toolName(name string) string {
 // Effects, deduplication, result and audit share a transaction. Denials survive
 // an expired execution context, while cancelled requests cannot commit effects.
 func (s *Store) ExecuteTool(ctx context.Context, runID string, call runtime.ToolCall) runtime.ToolResult {
+	if call.Name == "claim_task" || call.Name == "update_task" || call.Name == "write_resource" {
+		s.resourceMu.Lock()
+		defer s.resourceMu.Unlock()
+	}
+	if call.Name == "write_resource" {
+		return s.executeWriteTool(ctx, runID, call)
+	}
 	dbctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()
 	tx, err := s.db.BeginTx(dbctx, nil)
@@ -117,6 +124,12 @@ func (s *Store) ExecuteTool(ctx context.Context, runID string, call runtime.Tool
 					result = readMessageTool(ctx, tx, r, call.Arguments)
 				case "send_message":
 					result = handoffTool(ctx, tx, r, call.Arguments)
+				case "list_tasks":
+					result = listTasksTool(ctx, tx, r, call.Arguments)
+				case "claim_task":
+					result = claimTaskTool(ctx, tx, r, call.Arguments)
+				case "update_task":
+					result = updateTaskTool(ctx, tx, r, call.Arguments)
 				default:
 					result = toolError("tool_not_available")
 				}
