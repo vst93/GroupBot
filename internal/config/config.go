@@ -15,6 +15,8 @@ import (
 )
 
 type Config struct {
+	MaxAgentRuns      int             `json:"max_agent_runs"`
+	MaxGroupRuns      int             `json:"max_group_runs"`
 	PiWorker          string          `json:"pi_worker,omitempty"`
 	Models            []runtime.Model `json:"models,omitempty"`
 	Listen            string          `json:"listen"`
@@ -40,7 +42,7 @@ func Init(root string) error {
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return err
 	}
-	c := Config{Listen: "127.0.0.1:8080", MaxConcurrentRuns: 4, ContextMaxBytes: 16384}
+	c := Config{MaxAgentRuns: 3, MaxGroupRuns: 4, Listen: "127.0.0.1:8080", MaxConcurrentRuns: 4, ContextMaxBytes: 16384}
 	body, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
@@ -71,7 +73,7 @@ func create(path string, data []byte) error {
 }
 
 func Load(root string) (Config, error) {
-	c := Config{DataDir: root}
+	c := Config{DataDir: root, MaxAgentRuns: 3, MaxGroupRuns: 4}
 	file, err := os.Open(filepath.Join(root, "config.json"))
 	if err != nil {
 		return c, fmt.Errorf("read config (run groupbot init first): %w", err)
@@ -93,6 +95,9 @@ func Load(root string) (Config, error) {
 	}
 	if _, _, err := net.SplitHostPort(c.Listen); err != nil {
 		return c, errors.New("listen must be host:port")
+	}
+	if c.MaxAgentRuns < 1 || c.MaxAgentRuns > 32 || c.MaxGroupRuns < 1 || c.MaxGroupRuns > 32 {
+		return c, errors.New("max_agent_runs and max_group_runs must be 1..32")
 	}
 	if c.MaxConcurrentRuns < 1 || c.MaxConcurrentRuns > 32 {
 		return c, errors.New("max_concurrent_runs must be 1..32")

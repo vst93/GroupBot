@@ -1,0 +1,120 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+)
+
+func (a *API) groups(w http.ResponseWriter, r *http.Request) {
+	items, err := a.service.Store.Groups(r.Context(), owner)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"items": items})
+}
+func (a *API) group(w http.ResponseWriter, r *http.Request) {
+	item, err := a.service.Store.Group(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, item)
+}
+func (a *API) createGroup(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name    string   `json:"name"`
+		Members []string `json:"member_ids"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	body.Name = strings.TrimSpace(body.Name)
+	if !validName(body.Name, 120) || len(body.Members) > 32 {
+		problem(w, 400, "invalid_group", "Provide a name up to 120 characters and at most 32 members")
+		return
+	}
+	item, err := a.service.Store.CreateGroup(r.Context(), owner, body.Name, body.Members)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	write(w, 201, item)
+}
+func (a *API) updateGroup(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name   *string `json:"name"`
+		Leader *string `json:"leader_id"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if body.Name != nil {
+		trimmed := strings.TrimSpace(*body.Name)
+		body.Name = &trimmed
+	}
+	if body.Name == nil && body.Leader == nil || body.Name != nil && !validName(*body.Name, 120) {
+		problem(w, 400, "invalid_group", "Provide a valid name or leader_id; empty leader_id clears the leader")
+		return
+	}
+	item, err := a.service.Store.UpdateGroup(r.Context(), owner, r.PathValue("id"), body.Name, body.Leader)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	write(w, 200, item)
+}
+func (a *API) members(w http.ResponseWriter, r *http.Request) {
+	items, err := a.service.Store.Members(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"items": items})
+}
+func (a *API) setMember(w http.ResponseWriter, r *http.Request) {
+	if err := a.service.SetMember(r.Context(), owner, r.PathValue("id"), r.PathValue("agent"), r.Method == http.MethodPut); err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	w.WriteHeader(204)
+}
+func (a *API) createThread(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Title string `json:"title"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	body.Title = strings.TrimSpace(body.Title)
+	if !validName(body.Title, 120) {
+		problem(w, 400, "invalid_title", "Provide a title up to 120 characters")
+		return
+	}
+	item, err := a.service.Store.CreateThread(r.Context(), owner, r.PathValue("id"), body.Title)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	write(w, 201, item)
+}
+func (a *API) inbox(w http.ResponseWriter, r *http.Request) {
+	after, limit, ok := page(w, r)
+	if !ok {
+		return
+	}
+	items, err := a.service.Store.Inbox(r.Context(), owner, r.PathValue("id"), after, limit)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	next := after
+	if len(items) > 0 {
+		next = items[len(items)-1].ID
+	}
+	write(w, 200, map[string]any{"items": items, "next_cursor": next})
+}

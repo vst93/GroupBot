@@ -50,6 +50,15 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single"})
 	})
 	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
+	mux.HandleFunc("GET /api/v1/groups", a.groups)
+	mux.HandleFunc("POST /api/v1/groups", a.createGroup)
+	mux.HandleFunc("GET /api/v1/groups/{id}", a.group)
+	mux.HandleFunc("PATCH /api/v1/groups/{id}", a.updateGroup)
+	mux.HandleFunc("GET /api/v1/groups/{id}/members", a.members)
+	mux.HandleFunc("PUT /api/v1/groups/{id}/members/{agent}", a.setMember)
+	mux.HandleFunc("DELETE /api/v1/groups/{id}/members/{agent}", a.setMember)
+	mux.HandleFunc("POST /api/v1/groups/{id}/conversations", a.createThread)
+	mux.HandleFunc("GET /api/v1/agents/{id}/inbox", a.inbox)
 	mux.HandleFunc("GET /api/v1/agents", a.agents)
 	mux.HandleFunc("POST /api/v1/agents", a.createAgent)
 	mux.HandleFunc("GET /api/v1/agents/{id}", a.agent)
@@ -101,6 +110,8 @@ func failure(w http.ResponseWriter, err error) {
 		problem(w, 404, "not_found", "Resource not found")
 	case errors.Is(err, storage.ErrConflict):
 		problem(w, 409, "conflict", "Operation conflicts with current state or idempotency key")
+	case errors.Is(err, storage.ErrNoResponder):
+		problem(w, 409, "group_empty", "Add an active member before sending a group message")
 	case errors.Is(err, storage.ErrQueueFull):
 		problem(w, 429, "queue_full", "Pending run limit reached")
 	default:
@@ -246,7 +257,7 @@ func (a *API) updateAgent(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, item)
 }
 func (a *API) archiveAgent(w http.ResponseWriter, r *http.Request) {
-	if err := a.service.Store.ArchiveAgent(r.Context(), owner, r.PathValue("id")); err != nil {
+	if err := a.service.ArchiveAgent(r.Context(), owner, r.PathValue("id")); err != nil {
 		failure(w, err)
 		return
 	}
@@ -313,16 +324,17 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Content string `json:"content"`
+		Content  string   `json:"content"`
+		Mentions []string `json:"mentions"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
-	if strings.TrimSpace(body.Content) == "" || !validText(body.Content, 8000) {
+	if strings.TrimSpace(body.Content) == "" || !validText(body.Content, 8000) || len(body.Mentions) > 32 {
 		problem(w, 400, "invalid_message", "content must be nonempty and at most 8000 bytes")
 		return
 	}
-	m, run, replayed, err := a.service.Store.Send(r.Context(), owner, r.PathValue("id"), key, body.Content)
+	m, runs, replayed, err := a.service.Store.SendMessage(r.Context(), owner, r.PathValue("id"), key, body.Content, body.Mentions)
 	if err != nil {
 		failure(w, err)
 		return
@@ -332,7 +344,11 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 	if replayed {
 		status = http.StatusOK
 	}
-	write(w, status, map[string]any{"message": m, "run": run, "replayed": replayed})
+	var run *storage.Run
+	if len(runs) == 1 {
+		run = &runs[0]
+	}
+	write(w, status, map[string]any{"message": m, "run": run, "runs": runs, "replayed": replayed})
 }
 func (a *API) run(w http.ResponseWriter, r *http.Request) {
 	item, err := a.service.Store.Run(r.Context(), owner, r.PathValue("id"))

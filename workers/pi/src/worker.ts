@@ -73,6 +73,7 @@ interface Receipt {
   fingerprint: string;
   lineage: string;
   after: string;
+  after_hashes?: string[];
   result: Result;
 }
 class Failure extends Error {}
@@ -279,11 +280,16 @@ async function run(request: Request): Promise<Result> {
     .map(({ role, content }) => ({ role, content }));
   let manager: SessionManager;
   let restored = false;
-  if (
-    previous &&
-    previous.lineage === lineage &&
-    previous.after === hash(history)
-  ) {
+  const historyHashes = history.map(hash);
+  const prefixLength = previous?.after_hashes?.length ?? history.length;
+  const compatible = previous?.after_hashes
+    ? prefixLength <= history.length &&
+      previous.after_hashes.every(
+        (value, index) => value === historyHashes[index],
+      )
+    : previous?.after === hash(history);
+  let additions = history;
+  if (previous && previous.lineage === lineage && compatible) {
     const oldFile = previous.result.receipt.native_file;
     if (!oldFile || basename(oldFile) !== oldFile)
       throw new Failure("native_state_invalid");
@@ -291,32 +297,33 @@ async function run(request: Request): Promise<Result> {
     await copyFile(join(root, oldFile), newFile);
     manager = SessionManager.open(newFile);
     restored = true;
+    additions = history.slice(prefixLength);
   } else {
     manager = SessionManager.create(root, root);
-    for (const message of history) {
-      if (message.role === "user")
-        manager.appendMessage({
-          role: "user",
-          content: message.content.replaceAll(model.api_key, "[redacted]"),
-          timestamp: Date.now(),
-        });
-      else
-        manager.appendMessage({
-          role: "assistant",
-          content: [
-            {
-              type: "text",
-              text: message.content.replaceAll(model.api_key, "[redacted]"),
-            },
-          ],
-          api: model.api,
-          provider: model.provider,
-          model: model.model,
-          usage: structuredClone(zeroUsage),
-          stopReason: "stop",
-          timestamp: Date.now(),
-        });
-    }
+  }
+  for (const message of additions) {
+    if (message.role === "user")
+      manager.appendMessage({
+        role: "user",
+        content: message.content.replaceAll(model.api_key, "[redacted]"),
+        timestamp: Date.now(),
+      });
+    else
+      manager.appendMessage({
+        role: "assistant",
+        content: [
+          {
+            type: "text",
+            text: message.content.replaceAll(model.api_key, "[redacted]"),
+          },
+        ],
+        api: model.api,
+        provider: model.provider,
+        model: model.model,
+        usage: structuredClone(zeroUsage),
+        stopReason: "stop",
+        timestamp: Date.now(),
+      });
   }
   manager.appendCustomEntry("groupbot.context_batch", {
     run_id: request.run_id,
@@ -535,14 +542,15 @@ async function run(request: Request): Promise<Result> {
         replayed: false,
       },
     };
-    const after = hash([
+    const afterMessages = [
       ...context.messages.map(({ role, content }) => ({ role, content })),
       { role: "assistant", content: text },
-    ]);
+    ];
     await durable(receiptPath, {
       fingerprint,
       lineage,
-      after,
+      after: hash(afterMessages),
+      after_hashes: afterMessages.map(hash),
       result,
     } satisfies Receipt);
     return result;

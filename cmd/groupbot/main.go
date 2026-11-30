@@ -82,7 +82,7 @@ func serve(root string) error {
 		}
 		router.Pi = &runtime.Pi{NodePath: node, WorkerPath: cfg.PiWorker, DataDir: filepath.Join(root, "runtimes", "pi")}
 	}
-	worker, err := service.Start(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes)
+	worker, err := service.Start(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes, service.Limits{PerAgent: cfg.MaxAgentRuns, PerGroup: cfg.MaxGroupRuns})
 	if err != nil {
 		return err
 	}

@@ -16,6 +16,7 @@ const providerKey = "local-smoke-credential-no-remote-access";
 const providerRequests = [];
 let provider;
 let nativeConversation;
+let nativeAgent;
 let nativeFirst;
 let holdEntered;
 let holdSignal = new Promise((resolve) => {
@@ -135,7 +136,7 @@ try {
     });
     return { status: response.status, body: await response.json() };
   }
-  async function waitNative(server, conversation, run) {
+  async function waitCompleted(server, conversation, run) {
     const response = await fetch(
       `${server.url}/api/v1/conversations/${conversation}/events`,
       {
@@ -171,6 +172,9 @@ try {
     } finally {
       await reader.cancel();
     }
+  }
+  async function waitNative(server, conversation, run) {
+    await waitCompleted(server, conversation, run);
     const usage = await request(server, "GET", `/api/v1/runs/${run.id}/usage`);
     assert.equal(usage.body.source, "provider-stream");
     assert.equal(usage.body.input_tokens, 20);
@@ -290,6 +294,7 @@ try {
     });
     assert.equal(chat.status, 201);
     nativeConversation = chat.body.id;
+    nativeAgent = agent.body.id;
     nativeFirst = await nativeTurn(
       server,
       nativeConversation,
@@ -373,16 +378,103 @@ try {
       `/api/v1/runs/${held.body.run.id}/cancel`,
     );
     assert.equal(acknowledged.body.status, "cancelled");
-    const rebuilt = await waitNative(
+    const resumed = await waitNative(
       recovered,
       nativeConversation,
       queued.body.run,
     );
-    assert.equal(rebuilt.result.receipt.restored, false);
+    assert.equal(resumed.result.receipt.restored, true);
+    const recoveredNative = await readFile(
+      join(
+        root,
+        "runtimes",
+        "pi",
+        queued.body.run.session_id,
+        resumed.result.receipt.native_file,
+      ),
+      "utf8",
+    );
+    const recoveredEntries = recoveredNative
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    assert.ok(
+      !recoveredEntries.some(
+        (entry) =>
+          entry.type === "message" &&
+          entry.message.role === "assistant" &&
+          ["aborted", "error"].includes(entry.message.stopReason),
+      ),
+    );
     assert.equal(providerRequests.length, 4);
+    const group = await request(recovered, "POST", "/api/v1/groups", {
+      name: "Native team",
+      member_ids: [nativeAgent, agent.body.id],
+    });
+    assert.equal(group.status, 201);
+    const main = await nativeTurn(
+      recovered,
+      group.body.main_conversation_id,
+      "group-first",
+      "GROUP_MAIN_CANARY",
+    );
+    assert.notEqual(main.run.session_id, nativeFirst.run.session_id);
+    assert.equal(main.receipt.result.receipt.restored, false);
+    assert.ok(
+      !JSON.stringify(providerRequests[4]).includes(
+        "First persisted native message",
+      ),
+    );
+    const peer = await request(
+      recovered,
+      "POST",
+      `/api/v1/conversations/${group.body.main_conversation_id}/messages`,
+      { content: "PEER_CONTEXT", mentions: [agent.body.id] },
+      "group-peer",
+    );
+    assert.equal(peer.status, 202);
+    assert.equal(peer.body.runs.length, 1);
+    assert.equal(peer.body.run.agent_id, agent.body.id);
+    await waitCompleted(
+      recovered,
+      group.body.main_conversation_id,
+      peer.body.run,
+    );
+    const incremental = await nativeTurn(
+      recovered,
+      group.body.main_conversation_id,
+      "group-next",
+      "Continue with the new peer context",
+    );
+    assert.equal(incremental.receipt.result.receipt.restored, true);
+    const groupPayload = JSON.stringify(providerRequests[5]);
+    assert.ok(groupPayload.includes("PEER_CONTEXT"));
+    assert.equal(groupPayload.split("GROUP_MAIN_CANARY").length - 1, 1);
+    const thread = await request(
+      recovered,
+      "POST",
+      `/api/v1/groups/${group.body.id}/conversations`,
+      { title: "Isolated discussion" },
+    );
+    assert.equal(thread.status, 201);
+    const isolated = await nativeTurn(
+      recovered,
+      thread.body.id,
+      "thread-first",
+      "THREAD_ONLY",
+    );
+    assert.notEqual(isolated.run.session_id, main.run.session_id);
+    const threadPayload = JSON.stringify(providerRequests[6]);
+    assert.ok(threadPayload.includes("THREAD_ONLY"));
+    assert.ok(!threadPayload.includes("GROUP_MAIN_CANARY"));
+    assert.ok(!threadPayload.includes("First persisted native message"));
+    assert.equal(providerRequests.length, 7);
+    checks.push(
+      "group default/mention routing, peer-context incremental native injection, and private/main/thread isolation",
+    );
     await stop(recovered);
     checks.push(
-      "SIGKILL marks uncertain Pi Run interrupted, blocks queued work, and rebuilds after explicit acknowledgement",
+      "SIGKILL marks uncertain Pi Run interrupted, blocks queued work, and resumes committed native state after explicit acknowledgement",
     );
   } else {
     await stop(restarted);

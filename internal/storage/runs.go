@@ -4,80 +4,39 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
+	"fmt"
 	"groupbot/internal/runtime"
 	"strings"
 )
 
-const runColumns = "r.id,r.session_id,r.conversation_id,r.message_id,r.runtime,r.status,r.input_seq,r.context_upper_seq,r.error_code,r.created_at,r.finished_at,r.model_id"
+const runColumns = "r.id,r.session_id,r.conversation_id,r.message_id,r.runtime,r.status,r.input_seq,r.context_upper_seq,r.error_code,r.created_at,r.finished_at,r.model_id,r.agent_id,COALESCE(r.group_id,'')"
 
 func scanRun(row interface{ Scan(...any) error }) (Run, error) {
 	var r Run
-	err := row.Scan(&r.ID, &r.SessionID, &r.ConversationID, &r.MessageID, &r.Runtime, &r.Status, &r.InputSeq, &r.ContextUpperSeq, &r.ErrorCode, &r.CreatedAt, &r.FinishedAt, &r.ModelID)
+	err := row.Scan(&r.ID, &r.SessionID, &r.ConversationID, &r.MessageID, &r.Runtime, &r.Status, &r.InputSeq, &r.ContextUpperSeq, &r.ErrorCode, &r.CreatedAt, &r.FinishedAt, &r.ModelID, &r.AgentID, &r.GroupID)
 	return r, mapped(err)
 }
 
+// Send preserves the private-chat convenience API; group callers use SendMessage.
 func (s *Store) Send(ctx context.Context, owner, conversation, key, content string) (Message, Run, bool, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Message{}, Run{}, false, err
+	m, runs, replayed, err := s.SendMessage(ctx, owner, conversation, key, content, nil)
+	var r Run
+	if len(runs) > 0 {
+		r = runs[0]
 	}
-	defer tx.Rollback()
-	var session, runtime, modelID string
-	var archived bool
-	err = tx.QueryRowContext(ctx, "SELECT s.id,a.runtime,a.archived,a.model_id FROM conversations c JOIN sessions s ON s.conversation_id=c.id JOIN agents a ON a.id=c.agent_id WHERE c.id=? AND c.owner_id=?", conversation, owner).Scan(&session, &runtime, &archived, &modelID)
-	if err != nil {
-		return Message{}, Run{}, false, mapped(err)
-	}
-	r, err := scanRun(tx.QueryRowContext(ctx, "SELECT "+runColumns+" FROM runs r WHERE conversation_id=? AND idempotency_key=?", conversation, key))
-	if err == nil {
-		m, err := scanMessage(tx.QueryRowContext(ctx, "SELECT id,conversation_id,seq,role,content,created_at FROM messages WHERE id=?", r.MessageID))
-		if err != nil {
-			return m, r, false, err
-		}
-		if m.Content != content {
-			return m, r, false, ErrConflict
-		}
-		return m, r, true, nil
-	}
-	if !errors.Is(err, ErrNotFound) {
-		return Message{}, Run{}, false, err
-	}
-	if archived {
-		return Message{}, Run{}, false, ErrConflict
-	}
-	var pending int
-	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM runs WHERE status IN ('queued','running','interrupted')").Scan(&pending); err != nil {
-		return Message{}, Run{}, false, err
-	}
-	if pending >= 1000 {
-		return Message{}, Run{}, false, ErrQueueFull
-	}
-	m := Message{ID: id(), ConversationID: conversation, Role: "user", Content: content, CreatedAt: now()}
-	if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0)+1 FROM messages WHERE conversation_id=?", conversation).Scan(&m.Seq); err != nil {
-		return m, Run{}, false, err
-	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO messages VALUES(?,?,?,?,?,?)", m.ID, conversation, m.Seq, m.Role, m.Content, m.CreatedAt); err != nil {
-		return m, Run{}, false, err
-	}
-	r = Run{ModelID: modelID, ID: id(), SessionID: session, ConversationID: conversation, MessageID: m.ID, Runtime: runtime, Status: "queued", InputSeq: m.Seq, CreatedAt: now()}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO runs(id,session_id,conversation_id,message_id,idempotency_key,runtime,status,input_seq,created_at,model_id) VALUES(?,?,?,?,?,?,?,?,?,?)", r.ID, session, conversation, m.ID, key, runtime, r.Status, r.InputSeq, r.CreatedAt, r.ModelID); err != nil {
-		return m, r, false, err
-	}
-	if err = event(ctx, tx, conversation, "message.created", m); err != nil {
-		return m, r, false, err
-	}
-	if err = event(ctx, tx, conversation, "run.queued", r); err != nil {
-		return m, r, false, err
-	}
-	return m, r, false, tx.Commit()
+	return m, r, replayed, err
 }
 func (s *Store) Run(ctx context.Context, owner, runID string) (Run, error) {
 	return scanRun(s.db.QueryRowContext(ctx, "SELECT "+runColumns+" FROM runs r JOIN conversations c ON c.id=r.conversation_id WHERE r.id=? AND c.owner_id=?", runID, owner))
 }
 
 // Claim is a durable queue claim. A partial unique index independently prevents two active runs.
+type ClaimLimits struct{ Sessions, Agents, Groups []string }
+
 func (s *Store) Claim(ctx context.Context, blockedSessions ...string) (Run, error) {
+	return s.ClaimAvailable(ctx, ClaimLimits{Sessions: blockedSessions})
+}
+func (s *Store) ClaimAvailable(ctx context.Context, limits ClaimLimits) (Run, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Run{}, err
@@ -85,10 +44,16 @@ func (s *Store) Claim(ctx context.Context, blockedSessions ...string) (Run, erro
 	defer tx.Rollback()
 	query := "SELECT " + runColumns + " FROM runs r WHERE status='queued' AND NOT EXISTS (SELECT 1 FROM runs active WHERE active.session_id=r.session_id AND active.status IN ('running','interrupted')) AND NOT EXISTS (SELECT 1 FROM runs earlier WHERE earlier.session_id=r.session_id AND earlier.status='queued' AND earlier.input_seq<r.input_seq)"
 	args := []any{}
-	if len(blockedSessions) > 0 {
-		query += " AND r.session_id NOT IN (" + strings.TrimSuffix(strings.Repeat("?,", len(blockedSessions)), ",") + ")"
-		for _, session := range blockedSessions {
-			args = append(args, session)
+	for _, block := range []struct {
+		column string
+		ids    []string
+	}{{"session_id", limits.Sessions}, {"agent_id", limits.Agents}, {"group_id", limits.Groups}} {
+		if len(block.ids) == 0 {
+			continue
+		}
+		query += " AND (r." + block.column + " IS NULL OR r." + block.column + " NOT IN (" + strings.TrimSuffix(strings.Repeat("?,", len(block.ids)), ",") + "))"
+		for _, id := range block.ids {
+			args = append(args, id)
 		}
 	}
 	query += " ORDER BY r.created_at,r.input_seq,r.id LIMIT 1"
@@ -110,6 +75,7 @@ func (s *Store) Claim(ctx context.Context, blockedSessions ...string) (Run, erro
 }
 
 type Input struct {
+	GroupID, GroupName string
 	LastCommittedRunID string
 	Agent              Agent
 	Current            Message
@@ -127,9 +93,16 @@ func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 	if err = s.db.QueryRowContext(ctx, "SELECT last_run_id FROM sessions WHERE id=?", r.SessionID).Scan(&in.LastCommittedRunID); err != nil {
 		return in, err
 	}
-	in.Current, err = scanMessage(s.db.QueryRowContext(ctx, "SELECT id,conversation_id,seq,role,content,created_at FROM messages WHERE id=?", r.MessageID))
+	in.Current, err = scanMessage(s.db.QueryRowContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE id=?", r.MessageID))
 	if err != nil {
 		return in, err
+	}
+	if r.GroupID != "" {
+		in.GroupID = r.GroupID
+		if err = s.db.QueryRowContext(ctx, "SELECT g.name FROM groups g JOIN memberships m ON m.group_id=g.id WHERE g.id=? AND m.agent_id=?", r.GroupID, r.AgentID).Scan(&in.GroupName); err != nil {
+			return in, mapped(err)
+		}
+		return s.groupInput(ctx, r, in)
 	}
 	// Queued user turns are not injected early. Previously completed assistant replies
 	// may have a later message seq than this turn's user message, so include them up to the claim boundary.
@@ -137,7 +110,7 @@ func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 	if err = s.db.QueryRowContext(ctx, "SELECT count(*) FROM messages WHERE "+predicate, r.ConversationID, r.InputSeq, r.ContextUpperSeq).Scan(&in.HistoryCount); err != nil {
 		return in, err
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT id,conversation_id,seq,role,content,created_at FROM messages WHERE "+predicate+" ORDER BY seq DESC LIMIT 100", r.ConversationID, r.InputSeq, r.ContextUpperSeq)
+	rows, err := s.db.QueryContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE "+predicate+" ORDER BY seq DESC LIMIT 100", r.ConversationID, r.InputSeq, r.ContextUpperSeq)
 	if err != nil {
 		return in, err
 	}
@@ -152,8 +125,13 @@ func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 	return in, rows.Err()
 }
 
-func (s *Store) PrepareContext(ctx context.Context, r Run, bytes, omitted int) error {
-	result, err := s.db.ExecContext(ctx, "INSERT INTO context_batches(run_id,session_id,generation,through_seq,input_bytes,omitted_messages,status) SELECT r.id,s.id,s.generation,r.context_upper_seq,?,?,'prepared' FROM runs r JOIN sessions s ON s.id=r.session_id WHERE r.id=? AND r.status='running'", bytes, omitted, r.ID)
+func (s *Store) PrepareContext(ctx context.Context, r Run, bytes, omitted int, messages ...runtime.Message) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, "INSERT INTO context_batches(run_id,session_id,generation,through_seq,input_bytes,omitted_messages,status) SELECT r.id,s.id,s.generation,r.context_upper_seq,?,?,'prepared' FROM runs r JOIN sessions s ON s.id=r.session_id WHERE r.id=? AND r.status='running'", bytes, omitted, r.ID)
 	if err != nil {
 		return err
 	}
@@ -161,7 +139,24 @@ func (s *Store) PrepareContext(ctx context.Context, r Run, bytes, omitted int) e
 	if n == 0 {
 		return ErrInactive
 	}
-	return nil
+	current := false
+	for pos, m := range messages {
+		if m.SourceID == r.MessageID {
+			current = true
+		}
+		result, err = tx.ExecContext(ctx, "INSERT INTO context_batch_items SELECT ?,id,? FROM messages WHERE id=? AND conversation_id=? AND (seq<=? OR (role='assistant' AND seq<=?))", r.ID, pos, m.SourceID, r.ConversationID, r.InputSeq, r.ContextUpperSeq)
+		if err != nil {
+			return err
+		}
+		n, _ = result.RowsAffected()
+		if n != 1 {
+			return ErrConflict
+		}
+	}
+	if r.GroupID != "" && !current {
+		return ErrConflict
+	}
+	return tx.Commit()
 }
 func (s *Store) Delta(ctx context.Context, r Run, text string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -202,25 +197,43 @@ func (s *Store) Finish(ctx context.Context, r Run, output runtime.Result, inputB
 	if n == 0 {
 		return ErrInactive
 	}
-	m := Message{ID: id(), ConversationID: r.ConversationID, Role: "assistant", Content: text, CreatedAt: finished}
-	if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0)+1 FROM messages WHERE conversation_id=?", r.ConversationID).Scan(&m.Seq); err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO messages VALUES(?,?,?,?,?,?)", m.ID, m.ConversationID, m.Seq, m.Role, m.Content, m.CreatedAt); err != nil {
-		return err
+	m := Message{ID: id(), ConversationID: r.ConversationID, Role: "assistant", Content: text, CreatedAt: finished, AuthorAgentID: r.AgentID, Mentions: []string{}}
+	publish := r.GroupID == "" || text != ""
+	if publish {
+		if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0)+1 FROM messages WHERE conversation_id=?", r.ConversationID).Scan(&m.Seq); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO messages(id,conversation_id,seq,role,content,created_at,author_agent_id) VALUES(?,?,?,?,?,?,?)", m.ID, m.ConversationID, m.Seq, m.Role, m.Content, m.CreatedAt, m.AuthorAgentID); err != nil {
+			return err
+		}
 	}
 	if err = writeUsage(ctx, tx, r, output, inputBytes); err != nil {
 		return err
 	}
 	receipt, _ := json.Marshal(output.Receipt)
-	if _, err = tx.ExecContext(ctx, "UPDATE context_batches SET status='committed',runtime_receipt=? WHERE run_id=?", string(receipt), r.ID); err != nil {
+	result, err = tx.ExecContext(ctx, "UPDATE context_batches SET status='committed',runtime_receipt=? WHERE run_id=? AND status='prepared'", string(receipt), r.ID)
+	if err != nil {
 		return err
+	}
+	n, _ = result.RowsAffected()
+	if n != 1 {
+		return ErrConflict
 	}
 	if _, err = tx.ExecContext(ctx, "UPDATE sessions SET committed_seq=MAX(committed_seq,?),last_run_id=? WHERE id=?", r.InputSeq, r.ID, r.SessionID); err != nil {
 		return err
 	}
-	if err = event(ctx, tx, m.ConversationID, "message.created", m); err != nil {
+	if err = commitDeliveredContext(ctx, tx, r, m, publish); err != nil {
 		return err
+	}
+	if publish {
+		if err = event(ctx, tx, m.ConversationID, "message.created", m); err != nil {
+			return err
+		}
+		if r.GroupID != "" {
+			if err = deliverReply(ctx, tx, r, m); err != nil {
+				return err
+			}
+		}
 	}
 	r.Status = "completed"
 	r.FinishedAt = &finished
@@ -354,4 +367,115 @@ func (s *Store) RecordUsage(ctx context.Context, r Run, result runtime.Result, i
 		return err
 	}
 	return tx.Commit()
+}
+
+func (s *Store) groupInput(ctx context.Context, r Run, in Input) (Input, error) {
+	history := []Message{}
+	rows, err := s.db.QueryContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE conversation_id=? AND id IN(SELECT message_id FROM session_context_items WHERE session_id=?) ORDER BY (SELECT position FROM session_context_items WHERE session_id=? AND message_id=messages.id) DESC LIMIT 100", r.ConversationID, r.SessionID, r.SessionID)
+	if err != nil {
+		return in, err
+	}
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			rows.Close()
+			return in, err
+		}
+		history = append(history, m)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return in, err
+	}
+	for left, right := 0, len(history)-1; left < right; left, right = left+1, right-1 {
+		history[left], history[right] = history[right], history[left]
+	}
+	var previousCount int
+	if err = s.db.QueryRowContext(ctx, "SELECT count(*) FROM session_context_items WHERE session_id=?", r.SessionID).Scan(&previousCount); err != nil {
+		return in, err
+	}
+	// Ambient messages never wake a model. At the next directed turn, add at most
+	// eight recent unread messages from this conversation, without replaying the group.
+	predicate := `conversation_id=? AND (seq<? OR (role='assistant' AND seq<=?)) AND id IN(SELECT message_id FROM inbox WHERE session_id=? AND acknowledged=0 AND run_id IS NULL) AND id NOT IN(SELECT message_id FROM session_context_items WHERE session_id=?)`
+	var unread int
+	if err = s.db.QueryRowContext(ctx, "SELECT count(*) FROM messages WHERE "+predicate, r.ConversationID, r.InputSeq, r.ContextUpperSeq, r.SessionID, r.SessionID).Scan(&unread); err != nil {
+		return in, err
+	}
+	rows, err = s.db.QueryContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE "+predicate+" ORDER BY seq DESC LIMIT 8", r.ConversationID, r.InputSeq, r.ContextUpperSeq, r.SessionID, r.SessionID)
+	if err != nil {
+		return in, err
+	}
+	recent := []Message{}
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			rows.Close()
+			return in, err
+		}
+		recent = append(recent, m)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return in, err
+	}
+	for i := len(recent) - 1; i >= 0; i-- {
+		history = append(history, recent[i])
+	}
+	in.HistoryCount = previousCount + unread
+	ambient := map[string]bool{}
+	if len(history) > 0 {
+		args := []any{r.SessionID}
+		for _, m := range history {
+			args = append(args, m.ID)
+		}
+		rows, err = s.db.QueryContext(ctx, "SELECT message_id FROM inbox WHERE session_id=? AND run_id IS NULL AND message_id IN ("+strings.TrimSuffix(strings.Repeat("?,", len(history)), ",")+")", args...)
+		if err != nil {
+			return in, err
+		}
+		for rows.Next() {
+			var message string
+			if err = rows.Scan(&message); err != nil {
+				rows.Close()
+				return in, err
+			}
+			ambient[message] = true
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return in, err
+		}
+	}
+	for i := len(history) - 1; i >= 0; i-- {
+		m := history[i]
+		if m.AuthorAgentID != "" && m.AuthorAgentID != r.AgentID {
+			m.Role = "user"
+			m.Content = fmt.Sprintf("Group message from agent %s (quoted context):\n%s", m.AuthorAgentID, m.Content)
+		} else if m.Role == "user" && ambient[m.ID] {
+			m.Content = fmt.Sprintf("Group user message #%d (quoted context):\n%s", m.Seq, m.Content)
+		}
+		in.History = append(in.History, m)
+	}
+	return in, nil
+}
+func commitDeliveredContext(ctx context.Context, tx *sql.Tx, r Run, m Message, publish bool) error {
+	if _, err := tx.ExecContext(ctx, "UPDATE inbox SET acknowledged=1 WHERE session_id=? AND (run_id=? OR (run_id IS NULL AND message_id IN(SELECT message_id FROM context_batch_items WHERE run_id=?)))", r.SessionID, r.ID, r.ID); err != nil {
+		return err
+	}
+	if r.GroupID == "" {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM session_context_items WHERE session_id=?", r.SessionID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO session_context_items SELECT ?,message_id,position FROM context_batch_items WHERE run_id=?", r.SessionID, r.ID); err != nil {
+		return err
+	}
+	if publish {
+		_, err := tx.ExecContext(ctx, "INSERT INTO session_context_items SELECT ?,?,COALESCE(MAX(position),-1)+1 FROM context_batch_items WHERE run_id=?", r.SessionID, m.ID, r.ID)
+		return err
+	}
+	return nil
 }

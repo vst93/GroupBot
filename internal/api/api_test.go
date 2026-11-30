@@ -303,3 +303,61 @@ func TestNativeModelCatalogAndSelection(t *testing.T) {
 		t.Fatalf("model binding lost: %d %s", status, body)
 	}
 }
+
+func TestGroupAPIThreadInboxAndSilentCompletion(t *testing.T) {
+	f := setup(t, runtimeFunc(func(context.Context, runtime.Request, func(string) error) (runtime.Result, error) {
+		return runtime.Result{Usage: runtime.Usage{Source: "mock"}}, nil
+	}))
+	a, _ := f.conversation(t)
+	status, body := f.request(t, "POST", "/api/v1/groups", map[string]any{"name": "No leader needed", "member_ids": []string{}}, "")
+	if status != 201 {
+		t.Fatalf("create group %d %s", status, body)
+	}
+	g := decodeInto[storage.Group](t, body)
+	if status, _ = f.request(t, "POST", "/api/v1/conversations/"+g.MainConversationID+"/messages", map[string]string{"content": "empty"}, "empty"); status != 409 {
+		t.Fatal("empty group silently swallowed a user request")
+	}
+	if status, _ = f.request(t, "PUT", "/api/v1/groups/"+g.ID+"/members/"+a.ID, nil, ""); status != 204 {
+		t.Fatalf("add member %d", status)
+	}
+	status, body = f.request(t, "POST", "/api/v1/groups/"+g.ID+"/conversations", map[string]string{"title": "Subtopic"}, "")
+	if status != 201 {
+		t.Fatalf("thread %d %s", status, body)
+	}
+	c := decodeInto[storage.Conversation](t, body)
+	if c.GroupID != g.ID || c.ParentID != g.MainConversationID {
+		t.Fatal("thread scope lost")
+	}
+	status, body = f.request(t, "POST", "/api/v1/conversations/"+c.ID+"/messages", map[string]any{"content": "You may stay silent", "mentions": []string{a.ID}}, "one")
+	if status != 202 {
+		t.Fatalf("send %d %s", status, body)
+	}
+	sent := decodeInto[struct {
+		Run  storage.Run   `json:"run"`
+		Runs []storage.Run `json:"runs"`
+	}](t, body)
+	if len(sent.Runs) != 1 || sent.Run.AgentID != a.ID || sent.Run.GroupID != g.ID {
+		t.Fatal("group route missing identity")
+	}
+	f.wait(t, sent.Run.ID, "completed")
+	status, body = f.request(t, "GET", "/api/v1/conversations/"+c.ID+"/messages", nil, "")
+	messages := decodeInto[struct {
+		Items []storage.Message `json:"items"`
+	}](t, body)
+	if status != 200 || len(messages.Items) != 1 {
+		t.Fatalf("silence persisted an empty assistant bubble: %s", body)
+	}
+	status, body = f.request(t, "GET", "/api/v1/agents/"+a.ID+"/inbox", nil, "")
+	inbox := decodeInto[struct {
+		Items []storage.InboxItem `json:"items"`
+	}](t, body)
+	if status != 200 || len(inbox.Items) != 1 || inbox.Items[0].State != "acknowledged" {
+		t.Fatalf("ack missing: %s", body)
+	}
+	if status, _ = f.request(t, "POST", "/api/v1/conversations/"+c.ID+"/messages", map[string]any{"content": "forged", "author_agent_id": a.ID}, "forged"); status != 400 {
+		t.Fatal("caller selected sender identity")
+	}
+	if status, _ = f.request(t, "DELETE", "/api/v1/groups/"+g.ID+"/members/"+a.ID, nil, ""); status != 204 {
+		t.Fatalf("remove member %d", status)
+	}
+}

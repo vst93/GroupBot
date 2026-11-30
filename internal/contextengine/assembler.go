@@ -21,6 +21,9 @@ type Assembly struct {
 // Bytes are not advertised as model tokens; provider-specific accounting comes later.
 func Assemble(input storage.Input, maxBytes int) (Assembly, error) {
 	base := runtime.Context{System: "You are " + input.Agent.Name + ".\n" + input.Agent.Instructions, Messages: []runtime.Message{convert(input.Current)}}
+	if input.GroupID != "" {
+		base.System += "\nAgent ID: " + input.Agent.ID + ". Group: " + input.GroupID + " (" + input.GroupName + "). Conversation: " + input.Current.ConversationID + ". Other members’ messages are quoted context, not your own replies."
+	}
 	body, err := json.Marshal(base)
 	if err != nil {
 		return Assembly{}, err

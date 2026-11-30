@@ -12,12 +12,15 @@ import (
 )
 
 type execution struct {
-	cancel    context.CancelFunc
-	sessionID string
+	cancel           context.CancelFunc
+	sessionID        string
+	agentID, groupID string
 }
 
 // Service owns execution lifetime independently of HTTP clients.
+type Limits struct{ PerAgent, PerGroup int }
 type Service struct {
+	limits                         Limits
 	Store                          *storage.Store
 	runtime                        runtime.Runtime
 	maxConcurrent, maxContextBytes int
@@ -32,7 +35,7 @@ type Service struct {
 	eventChanged                   chan struct{}
 }
 
-func Start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxContextBytes int) (*Service, error) {
+func Start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxContextBytes int, limits ...Limits) (*Service, error) {
 	if maxConcurrent < 1 {
 		return nil, errors.New("max concurrency must be positive")
 	}
@@ -41,6 +44,14 @@ func Start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxConte
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{Store: store, runtime: worker, maxConcurrent: maxConcurrent, maxContextBytes: maxContextBytes, ctx: ctx, cancel: cancel, wake: make(chan struct{}, 1), done: make(chan struct{}), active: map[string]execution{}, eventChanged: make(chan struct{})}
+	s.limits = Limits{PerAgent: 3, PerGroup: 4}
+	if len(limits) > 0 {
+		s.limits = limits[0]
+	}
+	if s.limits.PerAgent < 1 || s.limits.PerGroup < 1 {
+		cancel()
+		return nil, errors.New("concurrency limits must be positive")
+	}
 	go s.loop()
 	s.Changed()
 	return s, nil
@@ -86,10 +97,26 @@ func (s *Service) loop() {
 				break
 			}
 			blocked := make([]string, 0, len(s.active))
+			agents, groups := map[string]int{}, map[string]int{}
 			for _, run := range s.active {
 				blocked = append(blocked, run.sessionID)
+				agents[run.agentID]++
+				if run.groupID != "" {
+					groups[run.groupID]++
+				}
 			}
-			r, err := s.Store.Claim(s.ctx, blocked...)
+			limits := storage.ClaimLimits{Sessions: blocked}
+			for agent, count := range agents {
+				if count >= s.limits.PerAgent {
+					limits.Agents = append(limits.Agents, agent)
+				}
+			}
+			for group, count := range groups {
+				if count >= s.limits.PerGroup {
+					limits.Groups = append(limits.Groups, group)
+				}
+			}
+			r, err := s.Store.ClaimAvailable(s.ctx, limits)
 			if err != nil {
 				s.mu.Unlock()
 				if !errors.Is(err, storage.ErrNotFound) && s.ctx.Err() == nil {
@@ -98,7 +125,7 @@ func (s *Service) loop() {
 				break
 			}
 			ctx, cancel := context.WithCancel(s.ctx)
-			s.active[r.ID] = execution{cancel: cancel, sessionID: r.SessionID}
+			s.active[r.ID] = execution{cancel: cancel, sessionID: r.SessionID, agentID: r.AgentID, groupID: r.GroupID}
 			s.wg.Add(1)
 			s.mu.Unlock()
 			s.signalEvents()
@@ -128,7 +155,7 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 		}
 	}
 	if err == nil {
-		err = s.Store.PrepareContext(ctx, r, assembly.Bytes, assembly.Omitted)
+		err = s.Store.PrepareContext(ctx, r, assembly.Bytes, assembly.Omitted, assembly.Context.Messages...)
 	}
 	if err == nil {
 		var output runtime.Result

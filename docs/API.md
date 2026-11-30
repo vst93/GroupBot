@@ -1,4 +1,4 @@
-# P0 服务与原生 Pi 私聊 API
+# P0 服务 API：私聊、小组与 Inbox
 
 当前服务支持 mock，以及显式配置的原生 Pi Runtime，尚无 Web 页面。所有业务路由使用 `/api/v1` 前缀，除 GET /healthz 外均要求 `Authorization: Bearer <owner token>`。token 在数据目录的 owner.token 文件中；身份由服务端绑定，JSON 中不接受 owner_id 等身份覆盖字段。
 
@@ -19,11 +19,13 @@ go build -o .tmp/groupbot ./cmd/groupbot
 {
   "listen": "127.0.0.1:8080",
   "max_concurrent_runs": 4,
+  "max_agent_runs": 3,
+  "max_group_runs": 4,
   "context_max_bytes": 16384
 }
 ```
 
-`GROUPBOT_LISTEN` 和 `GROUPBOT_MAX_CONCURRENT_RUNS` 可覆盖对应配置。并发范围 1–32，上下文范围 1024–1048576 字节。当前外部访问需要用户自行提供 HTTPS 反向代理；本轮没有生产部署承诺。
+`GROUPBOT_LISTEN` 和 `GROUPBOT_MAX_CONCURRENT_RUNS` 可覆盖对应配置。全局、Agent、Group 并发范围均为 1–32，上下文范围 1024–1048576 字节。当前外部访问需要用户自行提供 HTTPS 反向代理；本轮没有生产部署承诺。
 
 ## 启用原生 Pi
 
@@ -43,6 +45,8 @@ export GROUPBOT_MODEL_CHAT_KEY
 {
   "listen": "127.0.0.1:8080",
   "max_concurrent_runs": 4,
+  "max_agent_runs": 3,
+  "max_group_runs": 4,
   "context_max_bytes": 16384,
   "models": [{
     "id": "chat",
@@ -65,7 +69,7 @@ export GROUPBOT_MODEL_CHAT_KEY
 
 创建 Pi Agent 请求：`{ "name": "助手", "runtime": "pi", "model_id": "chat" }`，其余会话/消息/停止接口与 mock 相同。每个 Run 最多一次 HTTP 尝试、禁止重定向和自动重试；最大输出 Token 为 1–4096，整体超时为 100–120000ms（包含 Worker 启动）。请求次数和 Token 限制不是金额硬上限。
 
-当前原生对话不暴露 shell、文件工具、隐式扩展或技能。只有数据库确认过的原生快照能恢复；历史窗口或配置改变时改用已授权历史重建。该模式不是 OS 文件沙箱。
+当前原生对话不暴露 shell、文件工具、隐式扩展或技能。只有数据库确认过的原生快照能恢复；授权历史保留原确认前缀时只追加新消息，前缀裁剪或配置改变时有界重建。该模式不是 OS 文件沙箱。
 
 ## 资源路由
 
@@ -79,10 +83,19 @@ export GROUPBOT_MODEL_CHAT_KEY
 | GET /api/v1/agents/{id} | bearer | Agent |
 | PATCH /api/v1/agents/{id} | name 和/或 instructions | 更新后的 Agent；独立字段更新不覆盖其他字段 |
 | DELETE /api/v1/agents/{id} | bearer | 204，归档；存在 queued/running/interrupted Run 时返回 409 |
+| POST /api/v1/groups | name、可选 member_ids（最多 32） | 201 Group，自动创建 main_conversation_id；不要求负责人 |
+| GET /api/v1/groups | bearer | 小组列表，最多 500 项 |
+| GET /api/v1/groups/{id} | bearer | Group 元数据 |
+| PATCH /api/v1/groups/{id} | name 和/或 leader_id | 更新 Group；空 leader_id 清除负责人 |
+| GET /api/v1/groups/{id}/members | bearer | 成员 ID、名称、归档状态 |
+| PUT /api/v1/groups/{id}/members/{agent} | bearer，无需 body | 204，添加同所有者 Agent |
+| DELETE /api/v1/groups/{id}/members/{agent} | bearer，无需 body | 204；未完成工作或未退出进程阻止撤员 |
+| POST /api/v1/groups/{id}/conversations | title | 201 子会话，parent_id 指向主会话 |
+| GET /api/v1/agents/{id}/inbox | after、limit | 按 Session 投递的 Inbox 分页；after 为 Inbox ID |
 | POST /api/v1/conversations | agent_id、可选 title | 201 私聊；当前每个会话绑定一个 Agent |
 | GET /api/v1/conversations | bearer | `{ "items": [...] }`，至多 500 项 |
-| GET /api/v1/conversations/{id} | bearer | 会话 |
-| POST /api/v1/conversations/{id}/messages | content；Idempotency-Key 请求头 | 202 `{ message, run, replayed: false }` |
+| GET /api/v1/conversations/{id} | bearer | 会话，包含 agent_id/group_id/parent_id，私聊 group_id 为空 |
+| POST /api/v1/conversations/{id}/messages | content、群聊可选 mentions；Idempotency-Key 请求头 | 202 `{ message, run, runs, replayed: false }` |
 | GET /api/v1/conversations/{id}/messages | after、limit | `{ items, next_cursor }`；after 为消息 seq |
 | GET /api/v1/conversations/{id}/events | after、limit | 默认 JSON 分页；Accept: text/event-stream 时推送 SSE |
 | GET /api/v1/runs/{id} | bearer | Run 状态、上下文上界、失败代码 |
@@ -91,9 +104,25 @@ export GROUPBOT_MODEL_CHAT_KEY
 
 JSON 请求使用 `Content-Type: application/json`，禁止未知字段、多个 JSON 值和非对象。请求体至多 32 KiB；消息/Agent instructions 至多 8000 UTF-8 字节；Agent 名称至多 80 字符，会话标题至多 120 字符。消息与事件分页 limit 为 1–200（默认 100），after 必须是非负整数。
 
-Idempotency-Key 必填，1–128 字节，作用域为 Conversation。同键同内容重试返回 200 和原始消息/Run（replayed=true），不会重复执行；同键改变内容返回 409。发送响应表示已持久化，不表示执行完成。
+Idempotency-Key 必填，1–128 字节，作用域为 Conversation。同键同内容、同规范化 mentions 重试返回 200 和原始消息/Run（replayed=true），不会重复执行；同键改变内容或目标返回 409。发送响应表示已持久化，不表示执行完成。
 
 错误格式为 `{ "error": { "code": "...", "message": "..." } }`。常见状态：400 输入无效、401 缺少/错误 token、403 Origin 拒绝、404 不存在或不属于当前身份、409 状态/幂等冲突、413 body 超限、415 Content-Type 错误、422 Runtime 未支持、429 待执行队列达到 1000。
+
+## 小组路由与 Inbox
+
+创建小组时 member_ids 可为空，但发送消息前至少要有一名活跃成员，否则返回 409/group_empty，不持久化该次发送。Group 返回的 main_conversation_id 可直接用于既有消息与 SSE 接口。
+
+群聊 mentions 是目标 Agent ID 数组（最多 32 项）；重复 ID 归一化，非成员或归档成员被拒绝。只有目标创建 Run。没有 mentions 时优先选择活跃负责人，否则选择最早加入的活跃成员，不全员调用模型。文本中的 `@显示名` 不自行触发路由；未来 Web 提及选择器会提供可信 ID。
+
+群聊回复和用户消息均持久化，author_agent_id 由服务器设置；客户端不能冒用作者。一个消息可对应多个 runs，单目标时 run 也保留，多个目标时 run 为 null。每个 Run 都有 agent_id/group_id，便于流式事件按成员显示。Agent 空输出表示沉默，不创建空回复。
+
+Inbox 状态包括 unread、queued、running、acknowledged、failed、cancelled、interrupted。普通投递不调用模型，成功 Run 才确认当前指令及实际选入的普通消息。未进入上下文的消息继续保留；它们可通过会话消息分页读取。该接口面向所有者管理，不允许客户端指定另一个执行身份。
+
+同一 Agent 在不同组、私聊、子会话拥有独立 Session；同 Session 串行。子会话共享组成员，历史独立。上下文从该 Session 的确认投影开始，最多补 8 条合格未读普通消息，并服从字节预算；首次加入/重新加入也只补有限窗口。其他成员的输出标为引用，不作为当前 Agent 的历史回答。
+
+撤员和 Agent 归档需要没有待执行/中断工作、也没有仍在运行或取消排空的进程。取消返回不意味着进程已经退出，立即撤员可能暂时得到 409。成员变动不删除已有群聊记录。
+
+当前没有 Agent 主动交接、组状态/历史查询的 Runtime 工具、任务认领或记忆能力；这些继续在 P0 后续切片实现。
 
 ## SSE 与断线恢复
 
@@ -107,7 +136,7 @@ event: run.delta
 data: {"cursor":12,"conversation_id":"...","type":"run.delta","data":{"run_id":"...","text":"Mock reply: "},"occurred_at":"..."}
 ```
 
-事件类型包括 message.created、run.queued、run.started、run.delta、run.completed、run.failed、run.cancelled、run.interrupted。服务器每 15 秒发送心跳注释；心跳不是业务事件。默认保留所有事件，本切片未启用游标过期/压缩策略。
+事件类型包括 message.created、run.queued、run.started、run.delta、run.completed、run.failed、run.cancelled、run.interrupted，以及主会话上的 group.created、group.updated、group.members_changed、conversation.created。服务器每 15 秒发送心跳注释；心跳不是业务事件。默认保留所有事件，本切片未启用游标过期/压缩策略。
 
 使用 fetch 流或 curl 的自定义 Authorization 头；不要把 token 放在 URL 查询参数中。客户端断开事件流不停止 Run。重连从最后处理的 cursor 继续，消息历史也可独立分页查询。
 
@@ -121,7 +150,7 @@ Go 上下文保留必要指令和触发消息，超过 JSON 字节预算时以 c
 
 mock 输出为 `Mock reply: ...`，usage.source 为 mock，Token/费用为 null。Pi usage.source 为 provider-stream 或 unknown，仅保存真实收到的 Provider 数字字段：input_tokens、output_tokens、cached_input_tokens、cache_write_tokens，以及 provider/model/api、network_attempts。缺失字段或 Worker 丢失后未知的网络次数为 null，cost_usd 始终 null。Anthropic 与 OpenAI 对缓存 Token 的包含关系不同，应结合 api 解释原始计数。历史回填时 SDK 的零 usage 占位不作为业务账本。
 
-原生快照及 receipt 位于 runtimes/pi/{session_id}/；私有文件不可作为 Web 静态目录公开。完整保留/清理策略、群聊、记忆及其他 Runtime 尚未交付。
+原生快照及 receipt 位于 runtimes/pi/{session_id}/；私有文件不可作为 Web 静态目录公开。完整保留/清理策略、Agent 主动交接、记忆及其他 Runtime 尚未交付。
 
 ## 可重复验证
 
@@ -130,4 +159,4 @@ npm ci --ignore-scripts
 npm run verify:p0
 ```
 
-该命令编译 TypeScript、运行 SDK/协议及 Go 测试，构建真实 Go 二进制，在临时目录验证 mock/Pi、SSE、幂等、原生恢复、真正 SIGKILL 和中断确认，并清理进程/测试数据。本地 Provider 使用合成回复与 usage，远程请求数为零。原始结果见 docs/evidence/p0-native-runtime.json，不需要外部模型凭证。
+该命令编译 TypeScript、运行 SDK/协议及 Go 测试，构建真实 Go 二进制，在临时目录验证 mock/Pi、群聊路由与增量、私聊/主群聊/子会话隔离、SSE、幂等、原生恢复、真正 SIGKILL 和中断确认，并清理进程/测试数据。本地 Provider 使用合成回复与 usage，远程请求数为零。原始结果见 docs/evidence/p0-groups.json，不需要外部模型凭证。

@@ -312,3 +312,43 @@ test("provider-reflected keys are redacted across chunks and before native persi
       );
   }
 });
+
+test("native restore appends new authorized context once and rebuilds when the confirmed prefix changes", async (t) => {
+  const f = await fixture(t);
+  const first = await execute(f.root, f.request);
+  assert.equal(first.reply.error, undefined);
+  const next = structuredClone(f.request);
+  next.run_id = randomUUID();
+  next.last_committed_run_id = f.request.run_id;
+  next.context.messages.push(
+    { role: "assistant", content: "Native reply", source_id: randomUUID() },
+    {
+      role: "user",
+      content: "NEW_AUTHORIZED_PEER_CONTEXT",
+      source_id: randomUUID(),
+    },
+    { role: "user", content: "Second instruction", source_id: randomUUID() },
+  );
+  next.context_hash = createHash("sha256")
+    .update(JSON.stringify(next.context))
+    .digest("hex");
+  const second = await execute(f.root, next);
+  assert.equal(second.reply.error, undefined);
+  assert.equal(second.reply.result.receipt.restored, true);
+  const payload = JSON.stringify(f.requests[1].body);
+  assert.equal(payload.split("First message").length - 1, 1);
+  assert.equal(payload.split("NEW_AUTHORIZED_PEER_CONTEXT").length - 1, 1);
+  const truncated = structuredClone(next);
+  truncated.run_id = randomUUID();
+  truncated.last_committed_run_id = next.run_id;
+  truncated.context.messages = truncated.context.messages.slice(-1);
+  truncated.context.messages[0].content = "Fresh bounded view";
+  truncated.context_hash = createHash("sha256")
+    .update(JSON.stringify(truncated.context))
+    .digest("hex");
+  const rebuilt = await execute(f.root, truncated);
+  assert.equal(rebuilt.reply.result.receipt.restored, false);
+  assert.ok(
+    !JSON.stringify(f.requests[2].body).includes("NEW_AUTHORIZED_PEER_CONTEXT"),
+  );
+});

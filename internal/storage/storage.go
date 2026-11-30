@@ -23,10 +23,11 @@ import (
 var migrations embed.FS
 
 var (
-	ErrNotFound  = errors.New("not found")
-	ErrConflict  = errors.New("conflict")
-	ErrInactive  = errors.New("run is not active")
-	ErrQueueFull = errors.New("queue is full")
+	ErrNotFound    = errors.New("not found")
+	ErrConflict    = errors.New("conflict")
+	ErrInactive    = errors.New("run is not active")
+	ErrQueueFull   = errors.New("queue is full")
+	ErrNoResponder = errors.New("group has no active members")
 )
 
 type Store struct {
@@ -43,20 +44,26 @@ type Agent struct {
 	CreatedAt    string `json:"created_at"`
 }
 type Conversation struct {
+	GroupID   string `json:"group_id"`
+	ParentID  string `json:"parent_id"`
 	ID        string `json:"id"`
 	AgentID   string `json:"agent_id"`
 	Title     string `json:"title"`
 	CreatedAt string `json:"created_at"`
 }
 type Message struct {
-	ID             string `json:"id"`
-	ConversationID string `json:"conversation_id"`
-	Seq            int64  `json:"seq"`
-	Role           string `json:"role"`
-	Content        string `json:"content"`
-	CreatedAt      string `json:"created_at"`
+	AuthorAgentID  string   `json:"author_agent_id"`
+	Mentions       []string `json:"mentions"`
+	ID             string   `json:"id"`
+	ConversationID string   `json:"conversation_id"`
+	Seq            int64    `json:"seq"`
+	Role           string   `json:"role"`
+	Content        string   `json:"content"`
+	CreatedAt      string   `json:"created_at"`
 }
 type Run struct {
+	AgentID         string  `json:"agent_id"`
+	GroupID         string  `json:"group_id"`
 	ModelID         string  `json:"model_id"`
 	ID              string  `json:"id"`
 	SessionID       string  `json:"session_id"`
@@ -291,7 +298,7 @@ func (s *Store) CreateConversation(ctx context.Context, owner, agentID, title st
 		return Conversation{}, mapped(err)
 	}
 	c := Conversation{ID: id(), AgentID: agentID, Title: title, CreatedAt: now()}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO conversations VALUES(?,?,?,?,?)", c.ID, owner, c.AgentID, c.Title, c.CreatedAt); err != nil {
+	if _, err = tx.ExecContext(ctx, "INSERT INTO conversations(id,owner_id,agent_id,title,created_at) VALUES(?,?,?,?,?)", c.ID, owner, c.AgentID, c.Title, c.CreatedAt); err != nil {
 		return c, err
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO sessions(id,conversation_id,agent_id) VALUES(?,?,?)", id(), c.ID, c.AgentID); err != nil {
@@ -299,16 +306,19 @@ func (s *Store) CreateConversation(ctx context.Context, owner, agentID, title st
 	}
 	return c, tx.Commit()
 }
+
+const conversationColumns = "id,COALESCE(agent_id,''),title,created_at,COALESCE(group_id,''),COALESCE(parent_id,'')"
+
 func scanConversation(row interface{ Scan(...any) error }) (Conversation, error) {
 	var c Conversation
-	err := row.Scan(&c.ID, &c.AgentID, &c.Title, &c.CreatedAt)
+	err := row.Scan(&c.ID, &c.AgentID, &c.Title, &c.CreatedAt, &c.GroupID, &c.ParentID)
 	return c, mapped(err)
 }
 func (s *Store) Conversation(ctx context.Context, owner, id string) (Conversation, error) {
-	return scanConversation(s.db.QueryRowContext(ctx, "SELECT id,agent_id,title,created_at FROM conversations WHERE id=? AND owner_id=?", id, owner))
+	return scanConversation(s.db.QueryRowContext(ctx, "SELECT "+conversationColumns+" FROM conversations WHERE id=? AND owner_id=?", id, owner))
 }
 func (s *Store) Conversations(ctx context.Context, owner string) ([]Conversation, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,agent_id,title,created_at FROM conversations WHERE owner_id=? ORDER BY created_at DESC,id LIMIT 500", owner)
+	rows, err := s.db.QueryContext(ctx, "SELECT "+conversationColumns+" FROM conversations WHERE owner_id=? ORDER BY created_at DESC,id LIMIT 500", owner)
 	if err != nil {
 		return nil, err
 	}
@@ -323,16 +333,23 @@ func (s *Store) Conversations(ctx context.Context, owner string) ([]Conversation
 	}
 	return out, rows.Err()
 }
+
+const messageColumns = "id,conversation_id,seq,role,content,created_at,COALESCE(author_agent_id,''),mentions"
+
 func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
 	var m Message
-	err := row.Scan(&m.ID, &m.ConversationID, &m.Seq, &m.Role, &m.Content, &m.CreatedAt)
+	var mentions string
+	err := row.Scan(&m.ID, &m.ConversationID, &m.Seq, &m.Role, &m.Content, &m.CreatedAt, &m.AuthorAgentID, &mentions)
+	if err == nil {
+		err = json.Unmarshal([]byte(mentions), &m.Mentions)
+	}
 	return m, mapped(err)
 }
 func (s *Store) Messages(ctx context.Context, owner, conversation string, after int64, limit int) ([]Message, error) {
 	if _, err := s.Conversation(ctx, owner, conversation); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT id,conversation_id,seq,role,content,created_at FROM messages WHERE conversation_id=? AND seq>? ORDER BY seq LIMIT ?", conversation, after, limit)
+	rows, err := s.db.QueryContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE conversation_id=? AND seq>? ORDER BY seq LIMIT ?", conversation, after, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -2,9 +2,12 @@ package service
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -167,5 +170,218 @@ func TestGracefulShutdownPersistsInterruptedRun(t *testing.T) {
 	current, err := store.Run(context.Background(), "owner", r.ID)
 	if err != nil || current.Status != "interrupted" {
 		t.Fatalf("shutdown lost recovery state: %+v %v", current, err)
+	}
+}
+
+func TestAgentAndGroupCapsSkipBlockedQueues(t *testing.T) {
+	store, a, _ := setup(t)
+	ctx := context.Background()
+	b, err := store.CreateAgent(ctx, "owner", "B", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g1, err := store.CreateGroup(ctx, "owner", "One", []string{a.ID, b.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g2, err := store.CreateGroup(ctx, "owner", "Two", []string{a.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, err := store.CreateConversation(ctx, "owner", b.ID, "Parallel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	var once sync.Once
+	started := make(chan runtime.Request, 8)
+	s, err := Start(store, runtimeFunc(func(ctx context.Context, r runtime.Request, emit func(string) error) (runtime.Result, error) {
+		started <- r
+		if r.Context.Messages[len(r.Context.Messages)-1].Content != "parallel" {
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return runtime.Result{}, ctx.Err()
+			}
+		}
+		return runtime.Result{Text: "reply", Usage: runtime.Usage{Source: "mock"}}, nil
+	}), 4, 16384, Limits{PerAgent: 1, PerGroup: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { once.Do(func() { close(release) }); s.Close(); store.Close() })
+	sendGroup := func(group, agent, key string) storage.Run {
+		_, runs, _, err := store.SendMessage(ctx, "owner", group, key, key, []string{agent})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Changed()
+		return runs[0]
+	}
+	first := sendGroup(g1.MainConversationID, a.ID, "first")
+	if next(t, started).RunID != first.ID {
+		t.Fatal("wrong first run")
+	}
+	second := sendGroup(g1.MainConversationID, b.ID, "group-blocked")
+	third := sendGroup(g2.MainConversationID, a.ID, "agent-blocked")
+	parallel := submit(t, s, private, "parallel", "parallel")
+	if next(t, started).RunID != parallel.ID {
+		t.Fatal("agent/group limit bypassed or independent conversation starved")
+	}
+	wait(t, s, parallel.ID, "completed")
+	once.Do(func() { close(release) })
+	ids := map[string]bool{next(t, started).RunID: true, next(t, started).RunID: true}
+	if !ids[second.ID] || !ids[third.ID] {
+		t.Fatal("blocked queues did not resume")
+	}
+	wait(t, s, second.ID, "completed")
+	wait(t, s, third.ID, "completed")
+}
+
+func TestSameAgentRunsInTwoGroupsAndPrivateWithIsolatedContext(t *testing.T) {
+	store, a, private := setup(t)
+	ctx := context.Background()
+	started := make(chan runtime.Request, 3)
+	release := make(chan struct{})
+	var once sync.Once
+	worker := runtimeFunc(func(ctx context.Context, r runtime.Request, _ func(string) error) (runtime.Result, error) {
+		started <- r
+		select {
+		case <-release:
+			return runtime.Result{Text: "done", Usage: runtime.Usage{Source: "mock"}}, nil
+		case <-ctx.Done():
+			return runtime.Result{}, ctx.Err()
+		}
+	})
+	s, err := Start(store, worker, 4, 16384)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { once.Do(func() { close(release) }); s.Close(); store.Close() })
+	runs := []storage.Run{}
+	for _, marker := range []string{"GROUP_ONE_ONLY", "GROUP_TWO_ONLY"} {
+		g, err := store.CreateGroup(ctx, "owner", marker, []string{a.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, rs, _, err := store.SendMessage(ctx, "owner", g.MainConversationID, marker, marker, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runs = append(runs, rs[0])
+		s.Changed()
+	}
+	runs = append(runs, submit(t, s, private, "private", "PRIVATE_ONLY"))
+	sessions := map[string]bool{}
+	for range 3 {
+		r := next(t, started)
+		if sessions[r.SessionID] {
+			t.Fatal("shared Session")
+		}
+		sessions[r.SessionID] = true
+		current := r.Context.Messages[len(r.Context.Messages)-1].Content
+		body := r.Context.System
+		for _, m := range r.Context.Messages {
+			body += m.Content
+		}
+		for _, marker := range []string{"GROUP_ONE_ONLY", "GROUP_TWO_ONLY", "PRIVATE_ONLY"} {
+			if marker != current && strings.Contains(body, marker) {
+				t.Fatal("context crossed scope")
+			}
+		}
+	}
+	once.Do(func() { close(release) })
+	for _, r := range runs {
+		wait(t, s, r.ID, "completed")
+	}
+}
+
+func TestFiveMemberMessagesInvokeOnlyTheirRoutedRuntime(t *testing.T) {
+	store, a, _ := setup(t)
+	ctx := context.Background()
+	agents := []string{a.ID}
+	for i := 1; i < 5; i++ {
+		member, err := store.CreateAgent(ctx, "owner", fmt.Sprintf("Member %d", i), "", "mock")
+		if err != nil {
+			t.Fatal(err)
+		}
+		agents = append(agents, member.ID)
+	}
+	group, err := store.CreateGroup(ctx, "owner", "Five members", agents)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	s, err := Start(store, runtimeFunc(func(ctx context.Context, r runtime.Request, emit func(string) error) (runtime.Result, error) {
+		calls.Add(1)
+		return runtime.Result{Text: "reply", Usage: runtime.Usage{Source: "mock"}}, nil
+	}), 4, 16384)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close(); store.Close() })
+	for i, mentions := range [][]string{nil, {agents[4]}} {
+		_, runs, _, err := store.SendMessage(ctx, "owner", group.MainConversationID, fmt.Sprint(i), "Respond once", mentions)
+		if err != nil || len(runs) != 1 {
+			t.Fatalf("route failed: %+v %v", runs, err)
+		}
+		s.Changed()
+		wait(t, s, runs[0].ID, "completed")
+	}
+	events, err := store.Events(ctx, "owner", group.MainConversationID, 0, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queued := 0
+	for _, event := range events {
+		if event.Type == "run.queued" {
+			queued++
+		}
+	}
+	if calls.Load() != 2 || queued != 2 {
+		t.Fatalf("unnecessary inference: calls=%d queued=%d", calls.Load(), queued)
+	}
+	t.Log("five-member fixture: ordinary=1 runtime call, explicit mention=1; replies enqueue zero additional runs; model costs unknown")
+}
+
+func TestRevocationWaitsForCancelledWorkerExit(t *testing.T) {
+	store, a, _ := setup(t)
+	ctx := context.Background()
+	g, err := store.CreateGroup(ctx, "owner", "Guarded", []string{a.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := make(chan runtime.Request, 1)
+	drained := make(chan struct{})
+	var once sync.Once
+	s, err := Start(store, runtimeFunc(func(ctx context.Context, r runtime.Request, _ func(string) error) (runtime.Result, error) {
+		started <- r
+		<-ctx.Done()
+		<-drained
+		return runtime.Result{}, ctx.Err()
+	}), 1, 16384)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { once.Do(func() { close(drained) }); s.Close(); store.Close() })
+	_, runs, _, err := store.SendMessage(ctx, "owner", g.MainConversationID, "one", "work", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Changed()
+	next(t, started)
+	if _, err = s.Cancel(ctx, "owner", runs[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.SetMember(ctx, "owner", g.ID, a.ID, false); !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("scope revoked while process was live: %v", err)
+	}
+	if err = s.ArchiveAgent(ctx, "owner", a.ID); !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("identity archived while process was live: %v", err)
+	}
+	once.Do(func() { close(drained) })
+	s.Close()
+	if err = s.SetMember(ctx, "owner", g.ID, a.ID, false); err != nil {
+		t.Fatal(err)
 	}
 }

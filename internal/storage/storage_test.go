@@ -337,3 +337,64 @@ func TestNativeCompletionRequiresMatchingReceipt(t *testing.T) {
 		t.Fatalf("state mutated: %+v %v", current, err)
 	}
 }
+
+func TestGroupMigrationPreservesNativeCommitChain(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "native-v2.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("CREATE TABLE schema_migrations(version TEXT PRIMARY KEY,checksum TEXT NOT NULL)"); err != nil {
+		t.Fatal(err)
+	}
+	for _, version := range []string{"001_private_chat.sql", "002_pi_sessions.sql"} {
+		body, err := migrations.ReadFile("migrations/" + version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = db.Exec(string(body)); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(body)
+		if _, err = db.Exec("INSERT INTO schema_migrations VALUES(?,?)", version, hex.EncodeToString(sum[:])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	receipt := `{"run_id":"native-run","session_id":"native-session","native_file":"retained.jsonl"}`
+	if _, err = db.Exec(`INSERT INTO agents VALUES('native-agent','owner','Native','','pi',0,'old','legacy-model'); INSERT INTO conversations VALUES('native-chat','owner','native-agent','Private','old'); INSERT INTO sessions VALUES('native-session','native-chat','native-agent',1,1,'native-run'); INSERT INTO messages VALUES('input','native-chat',1,'user','original','old'),('reply','native-chat',2,'assistant','retained reply','old'); INSERT INTO runs(id,session_id,conversation_id,message_id,idempotency_key,runtime,status,input_seq,created_at,model_id) VALUES('native-run','native-session','native-chat','input','native-key','pi','completed',1,'old','legacy-model'); INSERT INTO context_batches VALUES('native-run','native-session',1,1,100,0,'committed',?); INSERT INTO usage_records(run_id,source,input_bytes,output_bytes,input_tokens,cached_input_tokens,network_attempts) VALUES('native-run','provider-stream',100,14,21,5,1);`, receipt); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+	r, err := s.Run(ctx, "owner", "native-run")
+	if err != nil || r.AgentID != "native-agent" || r.ModelID != "legacy-model" || r.GroupID != "" {
+		t.Fatalf("run identity changed: %+v %v", r, err)
+	}
+	input, err := s.Input(ctx, r)
+	if err != nil || input.LastCommittedRunID != "native-run" {
+		t.Fatalf("native pointer lost: %+v %v", input, err)
+	}
+	var stored string
+	if err = s.db.QueryRow("SELECT runtime_receipt FROM context_batches WHERE run_id=?", r.ID).Scan(&stored); err != nil || stored != receipt {
+		t.Fatalf("receipt changed: %s %v", stored, err)
+	}
+	usage, err := s.Usage(ctx, "owner", r.ID)
+	if err != nil || usage.CachedInputTokens == nil || *usage.CachedInputTokens != 5 || usage.CostUSD != nil {
+		t.Fatalf("usage changed: %+v %v", usage, err)
+	}
+	messages, err := s.Messages(ctx, "owner", "native-chat", 0, 100)
+	if err != nil || len(messages) != 2 || messages[1].AuthorAgentID != "native-agent" {
+		t.Fatalf("authorship lost: %+v %v", messages, err)
+	}
+	_, runs, replayed, err := s.SendMessage(ctx, "owner", "native-chat", "native-key", "original", nil)
+	if err != nil || !replayed || len(runs) != 1 || runs[0].ID != r.ID {
+		t.Fatalf("legacy retry re-executed: %+v %v", runs, err)
+	}
+}

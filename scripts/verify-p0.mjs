@@ -22,7 +22,7 @@ const report = {
   generatedAt: new Date().toISOString(),
   environment: { platform: platform(), arch: arch(), kernel: release() },
   scope:
-    "P0 mock and native Pi private-chat slice: actual SDK, Go bridge, local HTTP providers and SIGKILL recovery. Remote model acceptance and full P0 remain pending.",
+    "P0 group routing, scoped Inbox, concurrency and incremental context with actual Pi SDK/local HTTP integration. Full collaboration, Web and remote model acceptance remain pending.",
   checks: [],
 };
 for (const [command, args, emptyStdout] of commands) {
@@ -53,7 +53,7 @@ report.passed =
   report.checks.every((check) => check.passed);
 await mkdir("docs/evidence", { recursive: true });
 await writeFile(
-  "docs/evidence/p0-native-runtime.json",
+  "docs/evidence/p0-groups.json",
   `${JSON.stringify(report, null, 2)}\n`,
 );
 if (!report.passed) process.exitCode = 1;
