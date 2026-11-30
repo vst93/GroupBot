@@ -49,12 +49,23 @@ try {
           .sort();
         assert.ok(
           JSON.stringify(names) ===
-            JSON.stringify(["read_message", "search_messages"]) ||
+            JSON.stringify([
+              "memory_propose",
+              "memory_read",
+              "memory_revise",
+              "memory_search",
+              "read_message",
+              "search_messages",
+            ]) ||
             JSON.stringify(names) ===
               JSON.stringify([
                 "claim_task",
                 "get_group_state",
                 "list_tasks",
+                "memory_propose",
+                "memory_read",
+                "memory_revise",
+                "memory_search",
                 "read_message",
                 "search_messages",
                 "send_message",
@@ -685,10 +696,59 @@ try {
     );
     assert.equal(completedTask.body.status, "completed");
     assert.equal(providerRequests.length, 15);
+    const memory = await request(recovered, "POST", "/api/v1/memories", {
+      scope_type: "group",
+      group_id: group.body.id,
+      kind: "decision",
+      content: "SMOKE_MEMORY_CANARY",
+      status: "active",
+      sensitivity: "normal",
+      tags: ["smoke"],
+    });
+    assert.equal(memory.status, 201);
+    const memoryTurn = await nativeTurn(
+      recovered,
+      group.body.main_conversation_id,
+      "memory-visible",
+      "MEMORY_CHECK",
+    );
+    assert.equal(memoryTurn.receipt.result.receipt.restored, false);
+    assert.ok(
+      JSON.stringify(providerRequests.at(-1)).includes("SMOKE_MEMORY_CANARY"),
+    );
+    const exported = await fetch(
+      recovered.url +
+        `/api/v1/memories/export?scope_type=group&group_id=${group.body.id}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+    assert.equal(exported.status, 200);
+    assert.ok((await exported.text()).includes("SMOKE_MEMORY_CANARY"));
+    const archived = await request(
+      recovered,
+      "PATCH",
+      `/api/v1/memories/${memory.body.id}`,
+      { expected_revision: 1, status: "archived" },
+    );
+    assert.equal(archived.status, 200);
+    const revokedTurn = await nativeTurn(
+      recovered,
+      group.body.main_conversation_id,
+      "memory-revoked",
+      "MEMORY_REVOKED_CHECK",
+    );
+    assert.equal(revokedTurn.receipt.result.receipt.restored, false);
+    assert.ok(
+      !JSON.stringify(providerRequests.at(-1)).includes("SMOKE_MEMORY_CANARY"),
+    );
+    assert.equal(providerRequests.length, 17);
     checks.push(
       "group default/mention routing, peer-context incremental native injection, and private/main/thread isolation",
       "native Pi tool callback performs one audited durable handoff to a scoped teammate without implicit identity",
       "native Pi claims exact work, holds a canonical workspace lock, atomically writes an owner-granted file, and completes with evidence",
+      "owner-approved scoped memory enters native context, export stays scoped, and archive forces a snapshot rebuild",
     );
     await stop(recovered);
     checks.push(

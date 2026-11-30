@@ -5,7 +5,7 @@
 | 里程碑 | 验收项 | 产品范围 | 状态 |
 |---|---|---|---|
 | P0 服务与 Pi 会话 | A01（与部署共同验收）、A02、A04、E03、E04、E06 | 配置鉴权、Agent、私聊、流式、Session、上下文预算、usage | mock/原生 Pi 本地 HTTP 集成已验证；远程模型及跨能力整项验收待补 |
-| P0 协作与可靠性 | A03、A05–A09、E01、E02、E05 | 群聊/子会话、@、记忆、消息恢复、权限、资源锁、认领 | 小组/Inbox/路由/隔离、团队工具/交接、精确认领和基本写锁已验证；记忆及完整 Artifact 待补 |
+| P0 协作与可靠性 | A03、A05–A09、E01、E02、E05 | 群聊/子会话、@、记忆、消息恢复、权限、资源锁、认领 | 小组/Inbox/路由/隔离、团队工具/交接、精确认领、基本写锁及五作用域记忆已验证；完整 Artifact 待补 |
 | P0 Web 与交付 | A01、A06、A21，完整复核 P0 A/E | 现代化响应式聊天与管理页面、重连、Docker/systemd、备份恢复 | 待实现/验收 |
 | P1 自主协作 | A10–A14、E07–E11 | Goal/Task/Drive、Inbox、持久调度、Codex、审批/停止、检查点、黑板、预算 | 待实现/验收 |
 | P1 长期稳定与效率 | A15、E12，完整复核 P1 A/E | 72h 三组九成员模拟负载、24h 空闲组基准、真实模型抽样及成本质量报告 | 待实现/验收 |
@@ -37,13 +37,21 @@
 
 `docs/evidence/p0-team-tools.json`：44 项 Go 主测试、37 项 Node 测试及二进制冒烟通过。A03/E01 增补服务端绑定身份的结构化交接、单目标唤醒、因果链深度/总量/边去重和父取消后独立投递；E04 增补当前会话快照内有界搜索、来源 ID 与 Unicode 原文分页；A08 增补每次工具调用的重新授权、安全负例与哈希审计。三种 Pi API 传输均真实运行工具循环，持久原生 transcript 和确认恢复不重复执行。
 
-这仍只是跨验收项的一部分：E05 Task 精确认领、A05 五作用域记忆、A09 资源授权/写锁、完整 Artifact/验收证据及真实模型工具选择质量尚未完成。0 次远程请求，不能用本地 Provider 的确定性工具调用宣称真实 Agent 协作质量。
+这仍只是跨验收项的一部分：当时 E05 Task 精确认领、A05 五作用域记忆、A09 资源授权/写锁、完整 Artifact/验收证据及真实模型工具选择质量尚未完成；后续切片已补前三项的实现证据。0 次远程请求，不能用本地 Provider 的确定性工具调用宣称真实 Agent 协作质量。
 
 ## 精确认领与写锁证据
 
 `docs/evidence/p0-work-claims.json`：50 项 Go 主测试、37 项 Node 测试及二进制冒烟通过。E05 验证同一精确 Task 的并发认领只有一个胜者，execute/review lane 和显式 experiment variant 不被误去重；A09 验证嵌套 root、跨组同一物理文件的写锁冲突以及 0600 原子替换。A07/A08 增补 prepared 写崩溃进入 needs_review、路径/symlink/私有数据目录/跨 owner 拒绝及持锁撤员保护。
 
 工作锁只能约束 GroupBot 工具，不能阻止宿主外部进程。Task 完成说明仍是模型自报，尚无 Artifact/实际测试/独立评审证据闭环，因此不将 A18 或完整 P1 Task 调度标为完成。真实模型工具选择质量和真实文件开发流程仍待有限额度验证。
+
+## 五作用域记忆证据
+
+`docs/evidence/p0-memory.json` 覆盖 A05/A08/E03 的记忆部分：global、agent、group、membership、session 五种作用域按当前 Run 授权组合；Agent candidate 来源绑定；owner revision 审核；并发更新只有一个胜者；中文 FTS、active/sensitive/restricted 分层、跨组/私聊/Session/他人 candidate 隔离、离组旧 Run 拒绝均有测试。
+
+Context Engine 将授权 active + normal 记忆作为带 ID/revision/source 的不可信 JSON，在必要身份/指令/触发消息之后按统一字节预算装配；context batch 固定实际版本，并在 Runtime 启动前再次核验。真实二进制本地 Provider 冒烟证明激活记忆进入 Pi system context，归档后 system lineage 改变、原生快照重建且旧 canary 不再发送。Markdown 导出按单一精确作用域完整分页，正文引用化且不含其他组记录；审计不复制正文。
+
+该证据为本地确定性 Provider、0 次远程请求，不能证明真实模型的记忆选择、候选质量或收益。A05 的跨会话产品流程仍需 Web 验收；Embedding、关联图和自动晋升属于后续阶段，不在本切片通过结论内。
 
 ## 横跨阶段的约束
 

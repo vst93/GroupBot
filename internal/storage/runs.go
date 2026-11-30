@@ -83,6 +83,8 @@ type Input struct {
 	Current            Message
 	History            []Message
 	HistoryCount       int
+	Memories           []Memory
+	MemoryCount        int
 }
 
 func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
@@ -104,6 +106,12 @@ func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 		if err = s.db.QueryRowContext(ctx, "SELECT g.name FROM groups g JOIN memberships m ON m.group_id=g.id WHERE g.id=? AND m.agent_id=?", r.GroupID, r.AgentID).Scan(&in.GroupName); err != nil {
 			return in, mapped(err)
 		}
+	}
+	in.Memories, in.MemoryCount, err = s.loadRunMemories(ctx, r)
+	if err != nil {
+		return in, err
+	}
+	if r.GroupID != "" {
 		return s.groupInput(ctx, r, in)
 	}
 	// Queued user turns are not injected early. Previously completed assistant replies
@@ -128,18 +136,30 @@ func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 }
 
 func (s *Store) PrepareContext(ctx context.Context, r Run, bytes, omitted int, messages ...runtime.Message) error {
+	return s.PrepareContextWithMemories(ctx, r, bytes, omitted, 0, nil, messages...)
+}
+func (s *Store) PrepareContextWithMemories(ctx context.Context, r Run, bytes, omitted, omittedMemories int, memories []Memory, messages ...runtime.Message) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	result, err := tx.ExecContext(ctx, "INSERT INTO context_batches(run_id,session_id,generation,through_seq,input_bytes,omitted_messages,status) SELECT r.id,s.id,s.generation,r.context_upper_seq,?,?,'prepared' FROM runs r JOIN sessions s ON s.id=r.session_id WHERE r.id=? AND r.status='running'", bytes, omitted, r.ID)
+	result, err := tx.ExecContext(ctx, "INSERT INTO context_batches(run_id,session_id,generation,through_seq,input_bytes,omitted_messages,omitted_memories,status) SELECT r.id,s.id,s.generation,r.context_upper_seq,?,?,?,'prepared' FROM runs r JOIN sessions s ON s.id=r.session_id WHERE r.id=? AND r.status='running'", bytes, omitted, omittedMemories, r.ID)
 	if err != nil {
 		return err
 	}
 	n, _ := result.RowsAffected()
 	if n == 0 {
 		return ErrInactive
+	}
+	for pos, memory := range memories {
+		currentMemory, memoryErr := agentMemory(ctx, tx, r, memory.ID)
+		if memoryErr != nil || currentMemory.Revision != memory.Revision || currentMemory.Status != "active" || currentMemory.Sensitivity != "normal" {
+			return ErrConflict
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO context_batch_memories(run_id,memory_id,revision,position) VALUES(?,?,?,?)", r.ID, memory.ID, memory.Revision, pos); err != nil {
+			return err
+		}
 	}
 	current := false
 	for pos, m := range messages {

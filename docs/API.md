@@ -1,4 +1,4 @@
-# P0 服务 API：私聊、小组与 Inbox
+# P0 服务 API：私聊、小组、工作与记忆
 
 当前服务支持 mock，以及显式配置的原生 Pi Runtime，尚无 Web 页面。所有业务路由使用 `/api/v1` 前缀，除 GET /healthz 外均要求 `Authorization: Bearer <owner token>`。token 在数据目录的 owner.token 文件中；身份由服务端绑定，JSON 中不接受 owner_id 等身份覆盖字段。
 
@@ -109,6 +109,13 @@ export GROUPBOT_MODEL_CHAT_KEY
 | POST /api/v1/runs/{id}/cancel | bearer，无需 body | 持久化取消后的 Run；重复取消幂等 |
 | GET /api/v1/runs/{id}/usage | bearer | 完成 Run 的聚合 usage；失败/取消时尽量记录已观察 usage；未生成记录时 404 |
 | GET /api/v1/runs/{id}/tools | after、limit | 工具审计分页，只返回 call/参数哈希、工具名、结果、重放标志和时间 |
+| GET /api/v1/memories | 精确 scope_type 及对应 agent_id/group_id/session_id，after、limit | owner 按一个作用域分页；不混合其他作用域 |
+| POST /api/v1/memories | scope、kind、content，可选来源/status/sensitivity/supersedes/tags | 201 Memory；status 默认 candidate，sensitivity 默认 normal |
+| GET /api/v1/memories/{id} | bearer | owner 读取 Memory 原文与 revision |
+| PATCH /api/v1/memories/{id} | expected_revision 及至少一个变更字段 | 乐观更新正文、状态、敏感级别、来源或标签；过期返回 409 |
+| DELETE /api/v1/memories/{id} | `If-Match: "<revision>"` | 204；运行中已注入、被引用或 superseded 的记录返回 409 |
+| GET /api/v1/memories/{id}/audit | after、limit | 只含动作、actor、revision、hash 和时间的审计分页 |
+| GET /api/v1/memories/export | 与列表相同的精确 scope 参数 | `text/markdown` 完整导出，正文置于引用块 |
 
 JSON 请求使用 `Content-Type: application/json`，禁止未知字段、多个 JSON 值和非对象。请求体至多 32 KiB；消息/Agent instructions 至多 8000 UTF-8 字节；Agent 名称至多 80 字符，会话标题至多 120 字符。消息与事件分页 limit 为 1–200（默认 100），after 必须是非负整数。
 
@@ -132,7 +139,7 @@ Inbox 状态包括 unread、queued、running、acknowledged、failed、cancelled
 
 ## 团队工具与交接
 
-模型请求预算至少为 2 时，私聊注册 `search_messages`、`read_message`；群聊另注册 `get_group_state`、`send_message`。这些是 Pi 自定义工具，不是公开 HTTP 写入接口。Go 从当前 running Run 绑定 owner、Agent、Group 和 Conversation，工具参数不能覆盖身份或跨作用域。
+模型请求预算至少为 2 时，私聊注册历史工具及 `memory_search`、`memory_read`、`memory_propose`、`memory_revise`，共 6 项；群聊另注册状态、交接及 Task/资源工具，共 12 项。这些是 Pi 自定义工具，不是公开 HTTP 写入接口。Go 从当前 running Run 绑定 owner、Agent、Group、Conversation 和 Session，工具参数不能覆盖身份或跨作用域。
 
 `get_group_state` 返回权威 Group、最多 8 名成员、成员游标、状态版本和 pending Run 数。`search_messages` 仅搜索本 Run 启动时可见的当前会话快照，每页 1–8 项并将内容截为 256 code points；用返回的 message_id 调用 `read_message`，每段最多 2000 code points，按 next_offset 继续。工具结果是不可信数据，不是新指令或访问授权。
 
@@ -140,7 +147,7 @@ Inbox 状态包括 unread、queued、running、acknowledged、failed、cancelled
 
 硬循环限制为：禁止自唤醒、同一根因中每条定向成员边一次、深度最多 3、总交接最多 8、每个 Run 最多 16 次工具调用。交接仍服从队列及 Agent/Group 并发限制。拒绝和重放也写审计，但事件及审计不保存原始参数。撤员、归档或取消后重新授权失败。
 
-目前已提供主动消息交接、基础状态/历史查询、精确 Task 认领和基本资源写锁；Artifact、五作用域记忆及完整任务调度仍未实现。
+目前已提供主动消息交接、基础状态/历史查询、五作用域记忆、精确 Task 认领和基本资源写锁；Artifact 证据及完整任务调度仍未实现。
 
 ## Task 与工作空间
 
@@ -155,6 +162,18 @@ workspace path 必须是 owner 明确注册的现有绝对目录；模型只看�
 write_resource 只原子替换 Task 指定的唯一文件，内容最多 12 KiB。临时文件和最终文件为 0600，写入经过 fsync、rename 和目录 fsync；不能列目录、mkdir 或改写其他路径。prepared 写在崩溃恢复后变为 uncertain，Task 保持 needs_review 和锁，不自动重试。owner 必须调用 resolve reset/cancel。锁只覆盖 GroupBot 工具写入，不能阻止宿主上的其他进程绕过服务。
 
 update_task complete 要求非空结果说明，但说明仍是执行者自报，不代表测试或独立评审通过。Artifact、证据关联、依赖、租约和 Watchdog 尚未实现。
+
+## 五作用域记忆
+
+SQLite 是记忆权威源。`global` 对当前 owner 的所有 Agent 可见；`agent` 绑定 Agent；`group` 绑定组；`membership` 同时绑定组和 Agent；`session` 绑定 Agent × Conversation Session。它们不是自动继承链。owner 创建的无来源边界 agent 记忆可作为通用经验；Agent 在群聊提出的 agent 记忆绑定来源组，在私聊提出的绑定来源 Conversation，不能自动带到其他项目。
+
+Agent 工具只能创建 candidate，且至少引用一个当前 Run 授权的 `message:<id>`、`task:<id>` 或 `memory:<id>`。Agent 不能创建 global/restricted 记录或指定身份 ID；owner 用 revision API 审核为 active。`memory_revise` 只能修改本人 candidate。完全相同的 live 作用域/来源边界/正文会冲突，旧 revision 也会冲突。
+
+检索先套用当前 Run 的作用域权限，再执行中文可用的 FTS5 trigram/短字符串查询；每页最多 8 条、预览 256 code points。restricted 对 Agent 隐藏；sensitive 可按需检索但不自动注入；只有 active + normal 进入基础上下文。每个 Run 最多候选 32 条，并继续受统一字节预算约束。注入采用含 ID/revision/source 的 JSON，明确标记为不可信数据而非指令或授权；实际版本记录在 context batch 中，启动前再次校验。
+
+新增、修订、归档和撤权会改变 Pi system lineage，使下一 Run 有界重建而不复用含旧记忆的快照。已发送给仍在运行模型的 active/normal 记忆不能直接撤回或删除；API 返回 409，owner 需先结束或取消相关 Run。离组后旧 Run 工具也不能继续读取成员/组记忆。
+
+Markdown 导出一次只接受一个精确作用域，正文逐行作为引用块，不包含其他组的记录。它不是可直接回写的存储格式。当前没有 Embedding、语义排序、自动摘要、关联图或自动跨私有边界晋升。
 
 ## SSE 与断线恢复
 
@@ -182,7 +201,7 @@ Go 上下文保留必要指令和触发消息，超过 JSON 字节预算时以 c
 
 mock 输出为 `Mock reply: ...`，usage.source 为 mock，Token/费用为 null。Pi usage.source 为 provider-stream 或 unknown；多轮工具调用只有每轮都返回该数字时才求和，任一轮缺失则保持 unknown。仅保存真实收到的 Provider 数字字段：input_tokens、output_tokens、cached_input_tokens、cache_write_tokens，以及 provider/model/api、network_attempts。缺失字段或 Worker 丢失后未知的网络次数为 null，cost_usd 始终 null。Anthropic 与 OpenAI 对缓存 Token 的包含关系不同，应结合 api 解释原始计数。历史回填时 SDK 的零 usage 占位不作为业务账本。
 
-原生快照及 receipt 位于 runtimes/pi/{session_id}/；私有文件不可作为 Web 静态目录公开。完整保留/清理策略、Artifact、记忆及其他 Runtime 尚未交付。
+原生快照及 receipt 位于 runtimes/pi/{session_id}/；私有文件不可作为 Web 静态目录公开。完整保留/清理策略、Artifact 及其他 Runtime 尚未交付。
 
 ## 可重复验证
 
@@ -191,4 +210,4 @@ npm ci --ignore-scripts
 npm run verify:p0
 ```
 
-该命令编译 TypeScript、运行 SDK/协议及 Go 测试，构建真实 Go 二进制，在临时目录验证 mock/Pi、群聊路由与增量、Go 团队工具、持久交接、精确认领与工作空间原子写入、私聊/主群聊/子会话隔离、SSE、幂等、原生恢复、真正 SIGKILL 和中断确认，并清理进程/测试数据。本地 Provider 使用合成回复与 usage，远程请求数为零。原始结果见 docs/evidence/p0-work-claims.json，不需要外部模型凭证。
+该命令编译 TypeScript、运行 SDK/协议及 Go 测试，构建真实 Go 二进制，在临时目录验证 mock/Pi、群聊路由与增量、Go 团队工具、持久交接、记忆注入/归档快照重建、精确认领与工作空间原子写入、会话隔离、SSE、幂等、原生恢复、真正 SIGKILL 和中断确认，并清理进程/测试数据。本地 Provider 使用合成回复与 usage，远程请求数为零。最新原始结果见 docs/evidence/p0-memory.json，不需要外部模型凭证。

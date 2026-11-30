@@ -404,3 +404,52 @@ func TestWorkspaceAndExactTaskOwnerAPI(t *testing.T) {
 		t.Fatalf("missing workspace accepted: %d", status)
 	}
 }
+
+func TestMemoryCRUDRevisionAuditAndMarkdownAPI(t *testing.T) {
+	f := setup(t, runtimeFunc(func(_ context.Context, _ runtime.Request, _ func(string) error) (runtime.Result, error) {
+		return runtime.Result{}, nil
+	}))
+	status, body := f.request(t, "POST", "/api/v1/memories", map[string]any{
+		"scope_type": "global", "kind": "decision", "content": "# policy\nowner-only export", "status": "active", "tags": []string{"policy"},
+	}, "")
+	if status != 201 {
+		t.Fatalf("create memory: %d %s", status, body)
+	}
+	memory := decodeInto[storage.Memory](t, body)
+	status, body = f.request(t, "GET", "/api/v1/memories?scope_type=global&limit=10", nil, "")
+	if status != 200 || !bytes.Contains(body, []byte(memory.ID)) {
+		t.Fatalf("list memory: %d %s", status, body)
+	}
+	status, body = f.request(t, "PATCH", "/api/v1/memories/"+memory.ID, map[string]any{"expected_revision": 1, "content": "revised policy"}, "")
+	if status != 200 || decodeInto[storage.Memory](t, body).Revision != 2 {
+		t.Fatalf("update memory: %d %s", status, body)
+	}
+	if status, _ = f.request(t, "PATCH", "/api/v1/memories/"+memory.ID, map[string]any{"expected_revision": 1, "content": "stale"}, ""); status != 409 {
+		t.Fatalf("stale update status %d", status)
+	}
+	status, body = f.request(t, "GET", "/api/v1/memories/"+memory.ID+"/audit?limit=10", nil, "")
+	if status != 200 || !bytes.Contains(body, []byte(`"action":"created"`)) || !bytes.Contains(body, []byte(`"action":"updated"`)) {
+		t.Fatalf("memory audit: %d %s", status, body)
+	}
+	status, body = f.request(t, "GET", "/api/v1/memories/export?scope_type=global", nil, "")
+	if status != 200 || !bytes.Contains(body, []byte("> revised policy")) {
+		t.Fatalf("memory export: %d %s", status, body)
+	}
+	req, err := http.NewRequest("DELETE", f.server.URL+"/api/v1/memories/"+memory.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+testToken)
+	req.Header.Set("If-Match", `"2"`)
+	resp, err := f.server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete memory: %d", resp.StatusCode)
+	}
+	if status, _ = f.request(t, "GET", "/api/v1/memories/"+memory.ID, nil, ""); status != 404 {
+		t.Fatalf("deleted memory readable: %d", status)
+	}
+}

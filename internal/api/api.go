@@ -80,6 +80,13 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", a.cancel)
 	mux.HandleFunc("GET /api/v1/runs/{id}/usage", a.usage)
 	mux.HandleFunc("GET /api/v1/runs/{id}/tools", a.toolAudit)
+	mux.HandleFunc("GET /api/v1/memories", a.memories)
+	mux.HandleFunc("POST /api/v1/memories", a.createMemory)
+	mux.HandleFunc("GET /api/v1/memories/export", a.exportMemories)
+	mux.HandleFunc("GET /api/v1/memories/{id}", a.memory)
+	mux.HandleFunc("PATCH /api/v1/memories/{id}", a.updateMemory)
+	mux.HandleFunc("DELETE /api/v1/memories/{id}", a.deleteMemory)
+	mux.HandleFunc("GET /api/v1/memories/{id}/audit", a.memoryAudit)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")

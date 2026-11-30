@@ -32,7 +32,7 @@ func toolOutput(value any) runtime.ToolResult {
 func toolError(code string) runtime.ToolResult { return runtime.ToolResult{Error: code} }
 func toolName(name string) string {
 	switch name {
-	case "get_group_state", "search_messages", "read_message", "send_message", "list_tasks", "claim_task", "update_task", "write_resource":
+	case "get_group_state", "search_messages", "read_message", "send_message", "list_tasks", "claim_task", "update_task", "write_resource", "memory_search", "memory_read", "memory_propose", "memory_revise":
 		return name
 	}
 	return "unsupported"
@@ -130,6 +130,14 @@ func (s *Store) ExecuteTool(ctx context.Context, runID string, call runtime.Tool
 					result = claimTaskTool(ctx, tx, r, call.Arguments)
 				case "update_task":
 					result = updateTaskTool(ctx, tx, r, call.Arguments)
+				case "memory_search":
+					result = memorySearchTool(ctx, tx, r, call.Arguments)
+				case "memory_read":
+					result = memoryReadTool(ctx, tx, r, call.Arguments)
+				case "memory_propose":
+					result = memoryProposeTool(ctx, tx, r, call.Arguments)
+				case "memory_revise":
+					result = memoryReviseTool(ctx, tx, r, call.Arguments)
 				default:
 					result = toolError("tool_not_available")
 				}
