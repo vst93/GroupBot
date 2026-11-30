@@ -34,3 +34,9 @@ node scripts/verify-phase0.mjs
 阶段 0 → P0 群聊 MVP → P1 自主协作 → P2 成长治理 → P3 生态 → P4 高级增强。客户端当前仅 Web/PWA，要求成熟现代化视觉与完整响应式体验；原生桌面和手机客户端不在本轮范围。每个验收切片完成后提交并推送代码。
 
 依赖选择与已知限制见 [ADR 0001](docs/adr/0001-phase-0-runtime-and-storage.md)。真实模型基线、完整验收与产品开发尚未完成。
+
+## 许可证
+
+本项目采用 [MIT License](LICENSE)。第三方依赖保留各自许可证；已收录的许可证副本见 [docs/licenses](docs/licenses)。
+
+公开仓库：https://github.com/vst93/GroupBot 。
