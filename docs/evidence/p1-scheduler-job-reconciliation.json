@@ -8,17 +8,18 @@
   },
   "verification": [
     {
-      "command": "go test -race ./internal/service -run TestSchedulerWaitingJobReconcilesRunTerminalState -count=1",
+      "command": "go test -race ./internal/service -run TestSchedulerWaitingJobReconciles -count=1",
       "result": "passed"
     }
   ],
   "scenario": [
     "Create active Goal and queued durable Job; start the Go service with deterministic Mock Runtime.",
     "Wake scheduler and wait for Job to pass leased→waiting with an associated persisted Run.",
-    "Verify the Run completes and the reconciliation loop transitions the waiting Job to completed without a duplicate Run."
+    "Verify the Run completes and the reconciliation loop transitions the waiting Job to completed without a duplicate Run.",
+    "Inject deterministic runtime failure, explicit Run cancellation, and explicit Run interruption; verify each waiting Job settles to the matching terminal status."
   ],
   "limits": [
-    "This covers the successful terminal path with Mock Runtime; external side effects and real-model behavior are not represented.",
-    "Failure, cancellation and interruption reconciliation have separate state-machine paths and are not asserted by this specific test."
+    "Successful completion uses Mock Runtime; failure/cancel/interruption are deterministic local runtime/state injections.",
+    "This does not represent external side effects, real-model behavior, or lease-expiry external exactly-once semantics."
   ]
 }
