@@ -62,9 +62,14 @@ P0 Web/PWA commit/push：`b2d455757b8dca56f3b2dd7c7dd7f8d580e2367c`，`git push 
 - 后续 P1 切片已增加 Agent `register_artifact`/`request_approval`、Owner 成果复核/审批 API 与响应式 Goals 控制页。Goal 完成要求所有关联 Task 完成、每项 Task 有 Owner 批准 Artifact、无活跃 Run/Job，且可选 Mission 为 active；拒绝 Artifact 可由 Owner reset Task 重做。过期 lease 只有在 Owner 按 fence 显式核对后才恢复排队，沿用相同 Job 幂等键；仍不自动重放未知副作用。
 - **明确未完成**：定时/持续自主探索、对长时间外部 lease holder 的 heartbeat 续租、完整预算/循环限制、独立 Agent 评审/测试执行验证、Codex Runtime 与 Pi/Codex 独立成员协作、共享检查点/黑板、自适应心跳、工具输出治理、预算预留/后台批处理、72 小时与 24 小时稳定性基准。当前仍不宣称 A10–A14 或 P1 完成。细节见 ADR 0010/0011 与 [API.md](API.md)。
 
+## P1 Codex App Server 前置协议复核（非 Runtime 集成）
+
+- `node scripts/probe-codex.mjs` 在 Linux amd64、Node v26.2.0、Codex CLI 0.172.0 实跑通过：stdio 握手、ephemeral thread/start、动态工具声明接受、服务端返回 `readOnly` 且 `networkAccess: false`，以及对不存在 turn 的 interrupt 被识别并拒绝。运行在临时 `CODEX_HOME`，未发送 `turn/start`，模型请求数为 0。
+- 证据：`docs/evidence/p1-codex-protocol.json`；边界见 [ADR 0012](adr/0012-codex-app-server-capability-probe.md)。这仅是当前版本协议探测；不证明动态工具真实调用、活动 Run 取消、持久恢复、权限/OS 隔离、usage、质量或成本。A13 与 Pi/Codex 协作仍未完成，真实模型测试仍待额度授权。
+
 ## 下一步与待完成
 
-1. 继续按 P1 完成审批、Artifact/目标成果证据闭环、Pi/Codex 独立成员协作及用户控制界面；当前基础调度不等于完整自主协作。
+1. 继续按 P1 完成 Pi/Codex 独立成员 Runtime 集成、目标成果证据闭环及用户控制界面；当前基础调度与协议探测不等于完整自主协作。
 2. 后续完成检查点/黑板、自适应心跳、预算与工具输出治理、72 小时模拟负载、24 小时空闲组基准及有限额度真实模型抽样。
 3. 真实模型基线继续等待专用 Provider、model、凭证与用户明确额度；不阻塞无凭证 P1 开发，不得宣称费用/质量已验证。
 4. 复测 Docker image/volume 只在 Docker Hub 可达环境进行；当前已提供源码二进制和 Web/PWA 的本地 Linux 自托管路径。

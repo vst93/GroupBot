@@ -1,0 +1,19 @@
+# ADR 0012：Codex App Server 能力探测边界
+
+- 状态：已采纳（P1 集成前置验证；不是 Runtime 接入）
+- 日期：2026-12-01
+
+## 背景
+
+P1 要求 Codex 作为独立 Agent 成员接入，但阶段 0 的 App Server 探测仅完成握手、schema 观察与不存在线程的取消错误验证。不能从 schema 字段推断实际工具调用、沙箱或恢复已经工作。
+
+## 决策
+
+- 将 `scripts/probe-codex.mjs` 扩展为实际启动一个 ephemeral thread，声明单个无副作用动态工具，并请求 `read-only` sandbox、`approvalPolicy: never`、空 MCP servers；脚本不发送 `turn/start`。
+- 探测从 App Server 的 thread/start 回复断言 `readOnly` 与 `networkAccess: false`。Codex CLI 版本、实测设置及限制落盘在 `docs/evidence/p1-codex-protocol.json`。
+- 探测临时使用专用 `CODEX_HOME`，结束时删除，避免读取或修改用户 Codex 会话。此机制仅验证当前已安装 CLI 的协议行为。
+- 独立 Runtime 实现仍须按 Agent/Session 身份隔离线程、通过 Go 服务端授权工具回调、限制模型/执行能力，并实测 active turn cancellation、resume、usage、失败恢复及真实 Pi/Codex 协作；未完成这些前不得宣称 A13 通过。
+
+## 后果与限制
+
+该探测证明当前 Codex App Server 接受 ephemeral thread、动态工具描述及返回的只读/无网络策略元数据，不证明模型实际调用动态工具，也不证明对本机文件或进程的完整 OS 隔离。它不产生模型请求、费用或质量证据。App Server 为 experimental、版本需锁定并重新探测。真实模型实测待授权凭证/额度，开发可继续。

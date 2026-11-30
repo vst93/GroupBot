@@ -1,6 +1,6 @@
 // Read-only App Server handshake/schema probe; never starts a model turn.
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -22,12 +22,15 @@ try {
     JSON.parse(await readFile(join(root, "v2", `${name}.json`), "utf8"));
   const start = await schema("ThreadStartParams");
   const resume = await schema("ThreadResumeParams");
+  const codexHome = join(root, "codex-home");
+  await mkdir(codexHome, { mode: 0o700 });
   const interrupt = await schema("TurnInterruptParams");
   child = spawn(
     "codex",
     ["-c", "mcp_servers={}", "app-server", "--listen", "stdio://"],
     {
       cwd: root,
+      env: { ...process.env, CODEX_HOME: codexHome },
       stdio: ["pipe", "pipe", "pipe"],
     },
   );
@@ -82,9 +85,47 @@ try {
   child.stdin.write(
     `${JSON.stringify({ method: "initialized", params: {} })}\n`,
   );
+  const threadStart = await request("thread/start", {
+    cwd: root,
+    ephemeral: true,
+    sandbox: "read-only",
+    approvalPolicy: "never",
+    dynamicTools: [
+      {
+        type: "function",
+        name: "groupbot_probe",
+        description: "Probe-only no-op capability; no model turn will run.",
+        inputSchema: {
+          type: "object",
+          properties: {},
+          additionalProperties: false,
+        },
+      },
+    ],
+    config: { mcp_servers: {} },
+  });
+  assert.ok(
+    threadStart.result?.thread?.id,
+    "ephemeral read-only thread did not start",
+  );
+  assert.equal(
+    threadStart.result.sandbox?.type,
+    "readOnly",
+    "read-only sandbox was not applied",
+  );
+  assert.equal(
+    threadStart.result.sandbox?.networkAccess,
+    false,
+    "thread unexpectedly has network access",
+  );
+  assert.equal(
+    threadStart.result.approvalPolicy,
+    "never",
+    "unexpected approval policy",
+  );
   const cancel = await request("turn/interrupt", {
-    threadId: "groupbot-probe-nonexistent",
-    turnId: "none",
+    threadId: threadStart.result.thread.id,
+    turnId: "groupbot-probe-nonexistent",
   });
   assert.ok(cancel.error, "nonexistent turn should fail");
   assert.notEqual(cancel.error.code, -32601, "turn/interrupt not recognized");
@@ -93,6 +134,9 @@ try {
       {
         version,
         handshake: "passed",
+        ephemeralThreadStart: "passed",
+        appliedPolicy: threadStart.result.sandbox,
+        dynamicToolRegistrationAccepted: true,
         modelRequests: 0,
         interruptUnknownThread: "recognized-and-rejected",
         schema: {
@@ -105,8 +149,8 @@ try {
         },
         stderrBytes,
         limits: [
-          "Schema presence does not prove MCP injection or sandbox enforcement.",
-          "Real turn cancellation, persisted resume and usage still require an authorized model run.",
+          "The server accepted read-only/no-network policy and a dynamic tool declaration, but no model turn ran to exercise them.",
+          "Ephemeral thread start does not verify persisted resume; real turn cancellation and usage still need an authorized model run.",
           "App Server protocol is experimental; adapter must pin/probe the deployed version.",
         ],
       },

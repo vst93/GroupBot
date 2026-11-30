@@ -1,0 +1,25 @@
+{
+  "checked_at": "2026-12-01",
+  "environment": {
+    "os": "Linux amd64",
+    "codex_cli": "codex-cli 0.172.0",
+    "node": "v26.2.0"
+  },
+  "command": "node scripts/probe-codex.mjs",
+  "result": {
+    "handshake": "passed",
+    "ephemeral_thread_start": "passed",
+    "sandbox_policy_returned": {
+      "type": "readOnly",
+      "networkAccess": false
+    },
+    "dynamic_tool_declaration_accepted": true,
+    "unknown_thread_interrupt": "recognized-and-rejected",
+    "model_requests": 0
+  },
+  "limits": [
+    "No model turn ran; dynamic tool invocation, cancellation of an active turn, durable resume, usage, quality, cost, and Pi/Codex collaboration remain unverified.",
+    "The App Server protocol is experimental and version-specific.",
+    "The read-only/no-network policy is what the server returned for thread/start; this probe is not a security proof for arbitrary host files or a substitute for process isolation."
+  ]
+}
