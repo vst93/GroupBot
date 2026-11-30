@@ -21,7 +21,8 @@
     "An active Group Run creates a Task only when an explicit Goal in the same Group is active (and its Mission is active if linked).",
     "Go binds owner, Group, conversation and created_by_run_id; the Agent cannot supply identity or create Goals/Missions.",
     "Replaying identical tool call_id returns the same Task; changing arguments under that call_id is rejected as conflict.",
-    "Creating against a paused Goal is denied and leaves no extra Task side effect.",
+    "Creation is denied when the linked Mission is paused or the Goal is paused, with no task side effect.",
+    "A different call_id cannot duplicate an identical work fingerprint, and unknown identity fields such as owner_id are rejected.",
     "Pi worker and Codex dynamic schemas expose typed, bounded fields and reject additional properties."
   ],
   "limits": [

@@ -240,7 +240,11 @@ func TestHandoffRootFanoutBudgetAndAtomicRollback(t *testing.T) {
 func TestCreateTaskToolRequiresActiveGoalAndIsIdempotent(t *testing.T) {
 	s, g, agents := groupFixture(t)
 	ctx := context.Background()
-	goal, err := s.CreateGoal(ctx, "owner", g.ID, GoalSpec{Title: "agent-authored work", Objective: "permit bounded task decomposition", AcceptanceCriteria: []string{"reviewable task evidence"}})
+	mission, err := s.CreateMission(ctx, "owner", g.ID, MissionSpec{Title: "Task decomposition mission"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := s.CreateGoal(ctx, "owner", g.ID, GoalSpec{MissionID: mission.ID, Title: "agent-authored work", Objective: "permit bounded task decomposition", AcceptanceCriteria: []string{"reviewable task evidence"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,6 +255,19 @@ func TestCreateTaskToolRequiresActiveGoalAndIsIdempotent(t *testing.T) {
 	r := groupSend(t, s, g.MainConversationID, "create-task-tool", "Decompose the active goal", agents[0].ID)[0]
 	r = claimed(t, s)
 	args := map[string]any{"goal_id": goal.ID, "title": "Add focused regression", "work_type": "test", "target": "scheduler", "target_version": "current", "lane": "execute"}
+	missionStatus := "paused"
+	mission, err = s.UpdateMission(ctx, "owner", g.ID, MissionPatch{ExpectedRevision: mission.Revision, Status: &missionStatus})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result := callTool(s, r, "create-task-mission-paused", "create_task", args); result.Error != "task_creation_denied" {
+		t.Fatalf("paused Mission accepted agent-created task: %+v", result)
+	}
+	missionStatus = "active"
+	mission, err = s.UpdateMission(ctx, "owner", g.ID, MissionPatch{ExpectedRevision: mission.Revision, Status: &missionStatus})
+	if err != nil {
+		t.Fatal(err)
+	}
 	created := object(t, callTool(s, r, "create-task-call", "create_task", args))
 	taskID, ok := created["id"].(string)
 	if !ok || taskID == "" {
@@ -267,6 +284,13 @@ func TestCreateTaskToolRequiresActiveGoalAndIsIdempotent(t *testing.T) {
 	replayedObject := object(t, replayed)
 	if replayedObject["id"] != taskID {
 		t.Fatalf("replay created a different task: %+v", replayedObject)
+	}
+	if result := callTool(s, r, "different-call-same-work", "create_task", args); result.Error != "task_creation_conflict" {
+		t.Fatalf("duplicate work fingerprint accepted under a new call ID: %+v", result)
+	}
+	withUnknown := map[string]any{"goal_id": goal.ID, "title": "Injected identity", "work_type": "test", "target": "scheduler", "target_version": "current", "lane": "execute", "owner_id": "attacker"}
+	if result := callTool(s, r, "unknown-field", "create_task", withUnknown); result.Error != "invalid_tool_arguments" {
+		t.Fatalf("unknown identity argument accepted: %+v", result)
 	}
 	changed := map[string]any{"goal_id": goal.ID, "title": "Different task", "work_type": "test", "target": "scheduler", "target_version": "current", "lane": "execute"}
 	if result := callTool(s, r, "create-task-call", "create_task", changed); result.Error != "tool_call_conflict" {
