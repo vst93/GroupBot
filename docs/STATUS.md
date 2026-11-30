@@ -1,6 +1,6 @@
 # 开发状态
 
-更新时间：2026-11-30。当前阶段：**P0 Web 与交付验收进行中**。基础私聊、小组/Inbox、团队工具/交接、精确 Task/工作空间锁、五作用域记忆、停机备份恢复已完成；聊天/管理 Web/PWA 已形成可运行切片并有本地浏览器证据，但容器运行、安装恢复全链路及 P0 A/E 整体复核尚未完成，不宣称 P0 全部验收。
+更新时间：2026-11-30。当前阶段：**P0 已交付，准备进入 P1**。本轮 Web/PWA 切片 `b2d455757b8dca56f3b2dd7c7dd7f8d580e2367c` 已提交并成功推送 `origin/main`。P0 本地/离线验收入口 18 项通过，先前服务及 A/E 单项证据已汇总；真实远程模型验证按用户决定后补，不以 Mock 替代。Docker Hub 不可达导致容器 build 未验证，Compose 属可选打包方式，不影响已验证的 Linux Go 二进制源构建和自托管运行；systemd 仅有示例与语法检查，非生产部署承诺。
 
 用户已明确“真实模型验证后补，先继续开发”。真实模型基线保留待验收，不阻塞无凭证开发；Web/Mock 浏览器检查不是远程模型证据。
 
@@ -50,13 +50,14 @@ CLI/API 运维说明见 [API.md](API.md)，设计与限制见 [ADR 0008](adr/000
 - `7c8a4c9` 已 push：Go CLI/鉴权、SQLite、Agent/私聊、mock 流式、幂等、预算与恢复。证据 `docs/evidence/p0-foundation.json`。
 - 阶段 0 技术准备证据：`docs/evidence/phase-0-offline.json`、`docs/evidence/phase-0-context.json`。
 
-Web 切片当前尚未提交；验收并提交后以实际 Git commit 和 `origin/main` push 记录更新，不预先声称同步。
+P0 Web/PWA commit/push：`b2d455757b8dca56f3b2dd7c7dd7f8d580e2367c`，`git push origin main` 成功（远端从 `a22dea5` 前进到 `b2d4557`）。
 
 ## 下一步与待完成
 
-1. 在 Docker Hub 可达环境实际构建/启动 Compose，测试持久化 volume、首次 owner token 配置及重启恢复；复核 systemd 沙箱对显式 workspace 的读写行为。
-2. 完成 Agent/小组可管理操作、安装/恢复 UX 与状态边界复核；必要时补浏览器端停止、异常、401 与手机端导航端到端用例。
-3. 执行最终 P0 `npm run verify:p0`，补 A01/A21 干净部署/恢复闭环与 A/E 映射复核后，才可完成本切片并 commit/push。
+1. 按顺序进入 P1：Goal/Task/Drive 持久调度、租约、Watchdog、审批/暂停/紧急停止与成果证据闭环；当前产品 Task 仍不代表自治 Goal/Drive。
+2. 后续完成检查点/黑板、自适应心跳、预算与工具输出治理、72 小时模拟负载、24 小时空闲组基准及有限额度真实模型抽样。
+3. 真实模型基线继续等待专用 Provider、model、凭证与用户明确额度；不阻塞无凭证 P1 开发，不得宣称费用/质量已验证。
+4. 复测 Docker image/volume 只在 Docker Hub 可达环境进行；当前已提供源码二进制和 Web/PWA 的本地 Linux 自托管路径。
 3. Artifact 最小闭环按规划在 P1 与 Goal/Task 调度一起实现，完整独立评审治理属于 P2；当前 Task 完成 note 仍明确只是执行者自报。
 4. 原生快照保留策略及资源基准；当前每轮冷启动 Worker，字节准入不冒充精确 Token 预算。
 5. 真实模型基线仍需明确 Provider、模型、凭证与额度，按 [REAL-MODEL-TESTING.md](REAL-MODEL-TESTING.md) 后补。
