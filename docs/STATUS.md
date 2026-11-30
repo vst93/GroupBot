@@ -66,8 +66,8 @@ P0 Web/PWA commit/push：`b2d455757b8dca56f3b2dd7c7dd7f8d580e2367c`，`git push 
 
 ## P1 Codex App Server 前置协议复核（非 Runtime 集成）
 
-- `node scripts/probe-codex.mjs` 在 Linux amd64、Node v26.2.0、Codex CLI 0.172.0 实跑通过：stdio 握手、ephemeral thread/start、动态工具声明接受、服务端返回 `readOnly` 且 `networkAccess: false`，以及对不存在 turn 的 interrupt 被识别并拒绝。运行在临时 `CODEX_HOME`，未发送 `turn/start`，模型请求数为 0。
-- 证据：`docs/evidence/p1-codex-protocol.json`；边界见 [ADR 0012](adr/0012-codex-app-server-capability-probe.md)。这仅是当前版本协议探测；不证明动态工具真实调用、活动 Run 取消、持久恢复、权限/OS 隔离、usage、质量或成本。A13 与 Pi/Codex 协作仍未完成，真实模型测试仍待额度授权。
+- `node scripts/probe-codex.mjs` 在 Linux amd64、Node v26.2.0、Codex CLI 0.172.0 实跑通过：stdio 握手、`:read-only` profile 列表/激活、临时 ephemeral thread、受限 `runtimeWorkspaceRoots`、动态工具声明接受、服务端返回 `readOnly` 且 `networkAccess: false`，以及对不存在 turn 的 interrupt 被识别并拒绝。运行在临时 `CODEX_HOME`，未发送 `turn/start`，模型请求数为 0。实测发现 `permissions` 与 `sandbox` 参数不可同时设置，故以 read-only profile 选择 sandbox。
+- 证据：`docs/evidence/p1-codex-protocol.json`；边界见 [ADR 0012](adr/0012-codex-app-server-capability-probe.md)。这仅是当前版本协议探测；不证明动态工具真实调用、活动 Run 取消、持久恢复、完整 OS 隔离、usage、质量或成本。A13 与 Pi/Codex 协作仍未完成，真实模型测试仍待额度授权。
 
 ## 下一步与待完成
 

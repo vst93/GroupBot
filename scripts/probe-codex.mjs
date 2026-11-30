@@ -85,10 +85,19 @@ try {
   child.stdin.write(
     `${JSON.stringify({ method: "initialized", params: {} })}\n`,
   );
+  const profiles = await request("permissionProfile/list", {
+    cwd: root,
+    limit: 20,
+  });
+  const readOnlyProfile = profiles.result?.data?.find(
+    (profile) => profile.id === ":read-only" && profile.allowed === true,
+  );
+  assert.ok(readOnlyProfile, "Codex read-only permission profile unavailable");
   const threadStart = await request("thread/start", {
     cwd: root,
     ephemeral: true,
-    sandbox: "read-only",
+    permissions: ":read-only",
+    runtimeWorkspaceRoots: [root],
     approvalPolicy: "never",
     dynamicTools: [
       {
@@ -106,7 +115,7 @@ try {
   });
   assert.ok(
     threadStart.result?.thread?.id,
-    "ephemeral read-only thread did not start",
+    `ephemeral read-only thread did not start: ${JSON.stringify(threadStart)}`,
   );
   assert.equal(
     threadStart.result.sandbox?.type,
@@ -123,6 +132,16 @@ try {
     "never",
     "unexpected approval policy",
   );
+  assert.equal(
+    threadStart.result.activePermissionProfile?.id,
+    ":read-only",
+    "read-only permission profile was not applied",
+  );
+  assert.deepEqual(
+    threadStart.result.runtimeWorkspaceRoots,
+    [root],
+    "thread workspace roots were not restricted",
+  );
   const cancel = await request("turn/interrupt", {
     threadId: threadStart.result.thread.id,
     turnId: "groupbot-probe-nonexistent",
@@ -136,6 +155,8 @@ try {
         handshake: "passed",
         ephemeralThreadStart: "passed",
         appliedPolicy: threadStart.result.sandbox,
+        activePermissionProfile: threadStart.result.activePermissionProfile,
+        runtimeWorkspaceRoots: threadStart.result.runtimeWorkspaceRoots,
         dynamicToolRegistrationAccepted: true,
         modelRequests: 0,
         interruptUnknownThread: "recognized-and-rejected",
@@ -149,7 +170,7 @@ try {
         },
         stderrBytes,
         limits: [
-          "The server accepted read-only/no-network policy and a dynamic tool declaration, but no model turn ran to exercise them.",
+          "The server accepted the :read-only permission profile, read-only/no-network sandbox, scoped runtimeWorkspaceRoots, and a dynamic tool declaration, but no model turn ran to exercise them.",
           "Ephemeral thread start does not verify persisted resume; real turn cancellation and usage still need an authorized model run.",
           "App Server protocol is experimental; adapter must pin/probe the deployed version.",
         ],

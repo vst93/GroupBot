@@ -9,8 +9,8 @@ P1 要求 Codex 作为独立 Agent 成员接入，但阶段 0 的 App Server 探
 
 ## 决策
 
-- 将 `scripts/probe-codex.mjs` 扩展为实际启动一个 ephemeral thread，声明单个无副作用动态工具，并请求 `read-only` sandbox、`approvalPolicy: never`、空 MCP servers；脚本不发送 `turn/start`。
-- 探测从 App Server 的 thread/start 回复断言 `readOnly` 与 `networkAccess: false`。Codex CLI 版本、实测设置及限制落盘在 `docs/evidence/p1-codex-protocol.json`。
+- 将 `scripts/probe-codex.mjs` 扩展为查询 permission profiles、确认 `:read-only` 已允许，实际启动一个 ephemeral thread 并声明单个无副作用动态工具，同时限定 `runtimeWorkspaceRoots` 为临时目录、设置 `approvalPolicy: never` 与空 MCP servers；脚本不发送 `turn/start`。注意此 App Server 版本禁止将 `permissions` 与 `sandbox` 同时传入，故使用 permission profile 单独选择沙箱。
+- 探测从 App Server thread/start 回复断言 active profile 为 `:read-only`、`readOnly` 与 `networkAccess: false`，且 root 仅指向临时目录。Codex CLI 版本、实测设置及限制落盘在 `docs/evidence/p1-codex-protocol.json`。
 - 探测临时使用专用 `CODEX_HOME`，结束时删除，避免读取或修改用户 Codex 会话。此机制仅验证当前已安装 CLI 的协议行为。
 - 独立 Runtime 实现仍须按 Agent/Session 身份隔离线程、通过 Go 服务端授权工具回调、限制模型/执行能力，并实测 active turn cancellation、resume、usage、失败恢复及真实 Pi/Codex 协作；未完成这些前不得宣称 A13 通过。
 

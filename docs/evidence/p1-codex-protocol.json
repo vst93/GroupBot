@@ -8,7 +8,13 @@
   "command": "node scripts/probe-codex.mjs",
   "result": {
     "handshake": "passed",
+    "permission_profile_list": "passed; :read-only listed as allowed",
     "ephemeral_thread_start": "passed",
+    "active_permission_profile": {
+      "id": ":read-only",
+      "extends": null
+    },
+    "runtime_workspace_roots": "temporary probe directory only",
     "sandbox_policy_returned": {
       "type": "readOnly",
       "networkAccess": false
@@ -20,6 +26,6 @@
   "limits": [
     "No model turn ran; dynamic tool invocation, cancellation of an active turn, durable resume, usage, quality, cost, and Pi/Codex collaboration remain unverified.",
     "The App Server protocol is experimental and version-specific.",
-    "The read-only/no-network policy is what the server returned for thread/start; this probe is not a security proof for arbitrary host files or a substitute for process isolation."
+    "The returned read-only profile and workspace root are protocol evidence only, not a comprehensive OS isolation or arbitrary-host-file access proof."
   ]
 }
