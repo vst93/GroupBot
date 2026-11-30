@@ -39,6 +39,7 @@ type Task struct {
 	Status          string `json:"status"`
 	ClaimedBy       string `json:"claimed_by"`
 	ClaimRunID      string `json:"claim_run_id"`
+	CompletionRunID string `json:"completion_run_id"`
 	CreatedByRunID  string `json:"created_by_run_id"`
 	ResultNote      string `json:"result_note"`
 	CreatedAt       string `json:"created_at"`
@@ -46,11 +47,11 @@ type Task struct {
 }
 type TaskSpec struct{ Title, WorkType, Target, TargetVersion, Lane, Variant, WorkspaceRootID, ResourcePath, GoalID string }
 
-const taskColumns = "t.rowid,t.id,t.group_id,COALESCE(t.goal_id,''),t.conversation_id,t.title,t.work_type,t.target,t.target_version,t.lane,t.variant,t.fingerprint,COALESCE(t.workspace_root_id,''),t.resource_path,t.status,COALESCE(t.claimed_by,''),COALESCE(t.claim_run_id,''),COALESCE(t.created_by_run_id,''),t.result_note,t.created_at,t.updated_at"
+const taskColumns = "t.rowid,t.id,t.group_id,COALESCE(t.goal_id,''),t.conversation_id,t.title,t.work_type,t.target,t.target_version,t.lane,t.variant,t.fingerprint,COALESCE(t.workspace_root_id,''),t.resource_path,t.status,COALESCE(t.claimed_by,''),COALESCE(t.claim_run_id,''),COALESCE(t.completion_run_id,''),COALESCE(t.created_by_run_id,''),t.result_note,t.created_at,t.updated_at"
 
 func scanTask(row interface{ Scan(...any) error }) (Task, error) {
 	var t Task
-	err := row.Scan(&t.Cursor, &t.ID, &t.GroupID, &t.GoalID, &t.ConversationID, &t.Title, &t.WorkType, &t.Target, &t.TargetVersion, &t.Lane, &t.Variant, &t.Fingerprint, &t.WorkspaceRootID, &t.ResourcePath, &t.Status, &t.ClaimedBy, &t.ClaimRunID, &t.CreatedByRunID, &t.ResultNote, &t.CreatedAt, &t.UpdatedAt)
+	err := row.Scan(&t.Cursor, &t.ID, &t.GroupID, &t.GoalID, &t.ConversationID, &t.Title, &t.WorkType, &t.Target, &t.TargetVersion, &t.Lane, &t.Variant, &t.Fingerprint, &t.WorkspaceRootID, &t.ResourcePath, &t.Status, &t.ClaimedBy, &t.ClaimRunID, &t.CompletionRunID, &t.CreatedByRunID, &t.ResultNote, &t.CreatedAt, &t.UpdatedAt)
 	return t, mapped(err)
 }
 func mappedConstraint(err error) error {
@@ -270,12 +271,13 @@ func (s *Store) ResolveTask(ctx context.Context, owner, id, action string) (Task
 		return task, err
 	}
 	stamp := now()
-	if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status=?,claimed_by=NULL,claim_run_id=NULL,result_note='',updated_at=? WHERE id=?", status, stamp, id); err != nil {
+	if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status=?,claimed_by=NULL,claim_run_id=NULL,completion_run_id=NULL,result_note='',updated_at=?", status, stamp, id); err != nil {
 		return task, err
 	}
 	task.Status = status
 	task.ClaimedBy = ""
 	task.ClaimRunID = ""
+	task.CompletionRunID = ""
 	task.ResultNote = ""
 	task.UpdatedAt = stamp
 	if err = event(ctx, tx, task.ConversationID, "task.resolved", task); err != nil {
@@ -430,11 +432,20 @@ func updateTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.
 		claimed = nil
 		claimRun = nil
 	}
-	if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status=?,claimed_by=?,claim_run_id=?,result_note=?,updated_at=? WHERE id=?", status, claimed, claimRun, args.Note, stamp, task.ID); err != nil {
+	var completionRun any
+	if status == "completed" {
+		completionRun = r.ID
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE tasks SET status=?,claimed_by=?,claim_run_id=?,completion_run_id=?,result_note=?,updated_at=? WHERE id=?", status, claimed, claimRun, completionRun, args.Note, stamp, task.ID); err != nil {
 		return toolError("tool_storage_error")
 	}
 	task.Status = status
 	task.ResultNote = args.Note
+	if status == "completed" {
+		task.CompletionRunID = r.ID
+	} else {
+		task.CompletionRunID = ""
+	}
 	task.UpdatedAt = stamp
 	if status == "pending" {
 		task.ClaimedBy = ""

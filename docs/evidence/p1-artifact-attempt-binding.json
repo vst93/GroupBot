@@ -1,0 +1,39 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Goal completion requires an Owner-approved Artifact from the Task's latest completed attempt; resetting a rejected Task invalidates approval from earlier attempts.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "sqlite": "modernc.org/sqlite (project-pinned)",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/storage ./internal/api ./internal/service",
+      "result": "passed"
+    },
+    {
+      "command": "go vet ./...",
+      "result": "passed"
+    },
+    {
+      "command": "npm run format:check && npm run verify:p0",
+      "result": "passed; formatting, static checks, all Go race tests, Node/Web suites and builds, audit, Pi/local-provider server smoke and Chromium smoke (18/18 verification stages)"
+    }
+  ],
+  "regression_scenario": [
+    "First task attempt submits two artifacts; Owner approves one and rejects another.",
+    "Owner resets the task and a second attempt submits a new artifact and completes the task.",
+    "Goal completion is rejected while only the first attempt's artifact is approved.",
+    "Goal completion succeeds after Owner approves the artifact from the second/completion attempt."
+  ],
+  "implementation": [
+    "Migration 010 adds tasks.completion_run_id referencing the run that completed the task.",
+    "Goal completion requires an approved artifact whose source_run_id equals the task completion_run_id.",
+    "Task reset/release clears the completion attempt binding."
+  ],
+  "limitations": [
+    "Artifact content, URI and hashes remain unverified claims; this test proves database association and approval gating, not that tests ran.",
+    "No real model requests or independent Agent review were performed."
+  ]
+}

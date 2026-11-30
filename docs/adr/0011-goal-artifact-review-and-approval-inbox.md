@@ -10,7 +10,7 @@ P0 Task 的 `result_note` 是执行者自报，不足以作为 Goal 完成证据
 ## 决策
 
 - `register_artifact` 只允许当前活动 Run 的 Agent 为自己已认领的同组 Task 提交 Artifact。记录类型、标题、摘要、URI/版本/hash、来源 Run/Task、revision 和 review status。模型提供的 URI、hash、summary 都是未验证声明；系统不读取任意路径、不声称已运行所述测试。
-- 已关联 Goal 的 Task 在 Agent 请求完成前必须先提交本 Run 的 Artifact。Goal 仅允许显式 Owner `complete`，并且至少有一个 Task、所有 Task 均 completed、每项至少一个 Artifact approved、无关联未完成 Scheduler Job/Run、关联 Mission active。全部状态在 SQLite 与乐观 revision 内验证。
+- 已关联 Goal 的 Task 在 Agent 请求完成前必须先提交本 Run 的 Artifact。任务完成时记录 `completion_run_id`；Goal 仅允许显式 Owner `complete`，并且至少有一个 Task、所有 Task 均 completed、每项至少有一个来自其当前完成 Run 且 approved 的 Artifact、无关联未完成 Scheduler Job/Run、关联 Mission active。Owner reset 会清除 `completion_run_id`，使前一次尝试的批准 Artifact 不能满足新尝试。全部状态在 SQLite 与乐观 revision 内验证。
 - Owner 可批准或退回 `submitted` Artifact。Goal Task 已完成但 Artifact 被拒绝时，Owner 可通过 reset 让 Task 回到 pending，擦除旧 result note 并重新认领；已批准 Artifact 状态不可二次改写。
 - Agent `request_approval` 创建只读提案，参数 JSON 规范化后计算包含 action 的 SHA-256，Run 内相同 action+参数拒绝重复；敏感键（password/secret/token/API key/authorization/cookie）拒绝存储。Owner 决策依赖 expected revision，拒绝陈旧或重复决定。
 - **批准只表示 Owner 对所列 action/arguments 的决定记录，不会执行动作、不授予工具权限、不替代独立授权检查。** 当前不提供提案执行器或过期策略；未来执行端必须复核当前请求、参数 hash、权限与状态。

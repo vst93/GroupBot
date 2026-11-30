@@ -47,7 +47,7 @@
 
 ## P1 Goal Artifact 与 Owner Inbox 分段证据
 
-`docs/evidence/p1-goal-scheduler-foundation.json` 记录 Mission/Goal/Drive、持久 Job、fenced lease、保守 watchdog 和组级控制。`docs/evidence/p1-goal-workspace.json` 记录 Chromium 1440×1000 与 390×844 下 Mission/Goal 创建、Goal/Group pause/resume、Goal 控制页无横向溢出；`p1-goals-desktop.png` 和 `p1-goals-mobile.png` 为实际截图。`internal/storage/artifacts_test.go` 与 `internal/api/artifacts_test.go` 验证 Agent 自身认领 Task 提交 Artifact、Owner 批准/拒绝、审批决策 revision、goal 完成依赖批准证据及错误状态拒绝；`approval_test.go` 验证 action/参数 canonical hash 与凭证字段拒绝。Mock/本地检查没有真实模型质量或成本声明，人工审批也不是自动测试/独立评审。
+`docs/evidence/p1-goal-scheduler-foundation.json` 记录 Mission/Goal/Drive、持久 Job、fenced lease、保守 watchdog 和组级控制。`docs/evidence/p1-goal-workspace.json` 记录 Chromium 1440×1000 与 390×844 下 Mission/Goal 创建、Goal/Group pause/resume、Goal 控制页无横向溢出；`p1-goals-desktop.png` 和 `p1-goals-mobile.png` 为实际截图。`internal/storage/artifacts_test.go` 与 `internal/api/artifacts_test.go` 验证 Agent 自身认领 Task 提交 Artifact、Owner 批准/拒绝、审批决策 revision、goal 完成依赖批准证据及错误状态拒绝；还验证 reset 后仅新完成 Run 的 Artifact 获批才可完成 Goal，避免复用旧尝试的批准证据。`approval_test.go` 验证 action/参数 canonical hash 与凭证字段拒绝。Mock/本地检查没有真实模型质量或成本声明，人工审批也不是自动测试/独立评审。
 
 ## 五作用域记忆证据
 

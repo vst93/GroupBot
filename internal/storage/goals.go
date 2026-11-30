@@ -404,7 +404,7 @@ func (s *Store) TransitionGoal(ctx context.Context, owner, id, action string, ex
 			return item, ErrConflict
 		}
 		var taskCount, incomplete, missingArtifact int
-		if err = tx.QueryRowContext(ctx, "SELECT count(*),COALESCE(sum(CASE WHEN t.status!='completed' THEN 1 ELSE 0 END),0),COALESCE(sum(CASE WHEN NOT EXISTS(SELECT 1 FROM artifacts a WHERE a.task_id=t.id AND a.status='approved') THEN 1 ELSE 0 END),0) FROM tasks t WHERE t.goal_id=?", id).Scan(&taskCount, &incomplete, &missingArtifact); err != nil {
+		if err = tx.QueryRowContext(ctx, "SELECT count(*),COALESCE(sum(CASE WHEN t.status!='completed' THEN 1 ELSE 0 END),0),COALESCE(sum(CASE WHEN NOT EXISTS(SELECT 1 FROM artifacts a WHERE a.task_id=t.id AND a.source_run_id=t.completion_run_id AND a.status='approved') THEN 1 ELSE 0 END),0) FROM tasks t WHERE t.goal_id=?", id).Scan(&taskCount, &incomplete, &missingArtifact); err != nil {
 			return item, err
 		}
 		if taskCount == 0 || incomplete != 0 || missingArtifact != 0 {

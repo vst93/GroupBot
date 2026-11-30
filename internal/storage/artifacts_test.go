@@ -139,3 +139,77 @@ func TestRejectedGoalArtifactAllowsOwnerToResetCompletedTask(t *testing.T) {
 		t.Fatalf("expected one run: %d", len(runs))
 	}
 }
+
+func TestGoalCompletionRequiresArtifactApprovedForLatestTaskAttempt(t *testing.T) {
+	s, g, agents := groupFixture(t)
+	ctx := context.Background()
+	goal, err := s.CreateGoal(ctx, "owner", g.ID, GoalSpec{Title: "goal", Objective: "bind approval to attempt", AcceptanceCriteria: []string{"latest artifact approved"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := s.CreateTask(ctx, "owner", g.ID, "", TaskSpec{Title: "work", WorkType: "test", Target: "attempt", TargetVersion: "v1", Lane: "execute", GoalID: goal.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, runs, _, err := s.SendMessage(ctx, "owner", g.MainConversationID, "attempt-one", "first attempt", []string{agents[0].ID})
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("first run: %d %v", len(runs), err)
+	}
+	first, err := s.Claim(ctx)
+	if err != nil || first.ID != runs[0].ID {
+		t.Fatalf("claim first run: %+v %v", first, err)
+	}
+	if got := callTool(s, first, "claim-one", "claim_task", map[string]any{"task_id": task.ID}); got.Error != "" {
+		t.Fatal(got.Error)
+	}
+	approved := object(t, callTool(s, first, "old-approved", "register_artifact", map[string]any{"task_id": task.ID, "kind": "test", "title": "Old approved", "summary": "Evidence from first attempt."}))
+	rejected := object(t, callTool(s, first, "old-rejected", "register_artifact", map[string]any{"task_id": task.ID, "kind": "test", "title": "Old rejected", "summary": "Insufficient coverage."}))
+	if got := callTool(s, first, "complete-one", "update_task", map[string]any{"task_id": task.ID, "action": "complete", "note": "First attempt submitted."}); got.Error != "" {
+		t.Fatal(got.Error)
+	}
+	if err = s.Fail(ctx, first, "attempt_recorded"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ReviewArtifact(ctx, "owner", approved["id"].(string), "approve", "Approved initial evidence", 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ReviewArtifact(ctx, "owner", rejected["id"].(string), "reject", "More coverage required", 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ResolveTask(ctx, "owner", task.ID, "reset"); err != nil {
+		t.Fatal(err)
+	}
+
+	_, runs, _, err = s.SendMessage(ctx, "owner", g.MainConversationID, "attempt-two", "second attempt", []string{agents[0].ID})
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("second run: %d %v", len(runs), err)
+	}
+	second, err := s.Claim(ctx)
+	if err != nil || second.ID != runs[0].ID {
+		t.Fatalf("claim second run: %+v %v", second, err)
+	}
+	if got := callTool(s, second, "claim-two", "claim_task", map[string]any{"task_id": task.ID}); got.Error != "" {
+		t.Fatal(got.Error)
+	}
+	latest := object(t, callTool(s, second, "new-artifact", "register_artifact", map[string]any{"task_id": task.ID, "kind": "test", "title": "Current attempt", "summary": "Evidence from the reset attempt."}))
+	if got := callTool(s, second, "complete-two", "update_task", map[string]any{"task_id": task.ID, "action": "complete", "note": "Second attempt submitted."}); got.Error != "" {
+		t.Fatal(got.Error)
+	}
+	if err = s.Fail(ctx, second, "attempt_recorded"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.TransitionGoal(ctx, "owner", goal.ID, "complete", goal.Revision); !errors.Is(err, ErrConflict) {
+		t.Fatalf("old approved artifact incorrectly satisfied latest attempt: %v", err)
+	}
+	if _, err = s.ReviewArtifact(ctx, "owner", latest["id"].(string), "approve", "Current evidence reviewed", 1); err != nil {
+		t.Fatal(err)
+	}
+	if completed, err := s.TransitionGoal(ctx, "owner", goal.ID, "complete", goal.Revision); err != nil || completed.Status != "completed" {
+		t.Fatalf("complete with current approved evidence: %+v %v", completed, err)
+	}
+}
