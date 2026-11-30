@@ -11,6 +11,7 @@ Autonomous agents, working together.
 - Go ↔ Node 双向 stdio JSON-RPC 原型：版本协商、工具回调、超时取消、stderr 分离、崩溃重启、帧大小限制。
 - SQLite WAL、FTS5 中文检索、迁移回滚、重开数据库及并发更新/唯一认领验证。
 - 本机 Codex App Server 握手与协议能力探测，不发起模型调用。
+- 受请求额度和超时限制的真实 Pi 验证入口；已通过本地 HTTP 模拟测试，远程模型运行尚待配置。
 
 这些是技术实验，不是生产 Runtime 或安全沙箱。Mock usage 不代表真实费用，权限与故障原型不等同于产品验收通过。
 
@@ -30,6 +31,8 @@ npm run verify:phase0
 ```
 
 最后一条命令运行格式化/静态检查、离线测试和微基准，并写入 `docs/evidence/phase-0-offline.json`。基准范围与质量负对照见 [benchmarks/README.md](benchmarks/README.md)。Codex 探测要求 `codex` 在 PATH 中；缺少时会如实失败，不以跳过冒充通过。Go 默认代理无法连接时可由调用方选择可用镜像，例如 `GOPROXY=https://goproxy.cn go mod download`；项目不修改全局 Go 配置。
+
+真实模型配置与运行方式见 [docs/REAL-MODEL-TESTING.md](docs/REAL-MODEL-TESTING.md)。`npm run probe:pi -- --check` 只校验配置；正式探测须明确模型、凭证和最大请求次数，不包含在离线检查命令中。
 
 ## 交付方向
 

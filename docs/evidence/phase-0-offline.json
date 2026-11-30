@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T08:20:06.289Z",
+  "generatedAt": "2026-11-30T08:36:38.734Z",
   "environment": {
     "platform": "linux",
     "arch": "x64",
@@ -11,7 +11,7 @@
       "command": "go version",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 12,
+      "durationMs": 26,
       "stdout": "go version go1.26.3-X:nodwarf5 linux/amd64\n",
       "stderr": ""
     },
@@ -27,7 +27,7 @@
       "command": "npm --version",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 72,
+      "durationMs": 68,
       "stdout": "11.14.1\n",
       "stderr": ""
     },
@@ -35,7 +35,7 @@
       "command": "npm run format:check",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 351,
+      "durationMs": 435,
       "stdout": "\n> groupbot@0.0.0 format:check\n> prettier --check \"workers/pi/*.mjs\" \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" package.json\n\nChecking formatting...\nAll matched files use Prettier code style!\n",
       "stderr": ""
     },
@@ -43,7 +43,7 @@
       "command": "gofmt -l probes",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 17,
+      "durationMs": 10,
       "stdout": "",
       "stderr": ""
     },
@@ -51,7 +51,7 @@
       "command": "go vet ./...",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 244,
+      "durationMs": 292,
       "stdout": "",
       "stderr": ""
     },
@@ -59,15 +59,15 @@
       "command": "go test -count=1 -race -v ./probes/...",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 1394,
-      "stdout": "=== RUN   TestBidirectionalAndVersion\n--- PASS: TestBidirectionalAndVersion (0.03s)\n=== RUN   TestTimeoutCancellationAndRestart\n--- PASS: TestTimeoutCancellationAndRestart (0.10s)\n=== RUN   TestOversizedFrameRejected\n--- PASS: TestOversizedFrameRejected (0.03s)\nPASS\nok  \tgroupbot/probes/protocol\t1.169s\n=== RUN   TestWALChineseSearch\n    sqlite_test.go:52: SQLite 3.54.1; WAL enabled\n--- PASS: TestWALChineseSearch (0.02s)\n=== RUN   TestTransactionalMigrationAndReopen\n--- PASS: TestTransactionalMigrationAndReopen (0.01s)\n=== RUN   TestConcurrentUpdatesAndClaim\n--- PASS: TestConcurrentUpdatesAndClaim (0.03s)\nPASS\nok  \tgroupbot/probes/sqlite\t1.073s\n",
+      "durationMs": 1511,
+      "stdout": "=== RUN   TestBidirectionalAndVersion\n--- PASS: TestBidirectionalAndVersion (0.04s)\n=== RUN   TestTimeoutCancellationAndRestart\n--- PASS: TestTimeoutCancellationAndRestart (0.10s)\n=== RUN   TestOversizedFrameRejected\n--- PASS: TestOversizedFrameRejected (0.04s)\nPASS\nok  \tgroupbot/probes/protocol\t1.191s\n=== RUN   TestWALChineseSearch\n    sqlite_test.go:52: SQLite 3.54.1; WAL enabled\n--- PASS: TestWALChineseSearch (0.03s)\n=== RUN   TestTransactionalMigrationAndReopen\n--- PASS: TestTransactionalMigrationAndReopen (0.01s)\n=== RUN   TestConcurrentUpdatesAndClaim\n--- PASS: TestConcurrentUpdatesAndClaim (0.03s)\nPASS\nok  \tgroupbot/probes/sqlite\t1.075s\n",
       "stderr": ""
     },
     {
       "command": "node --check benchmarks/context.mjs",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 41,
+      "durationMs": 51,
       "stdout": "",
       "stderr": ""
     },
@@ -75,7 +75,7 @@
       "command": "node --check probes/protocol/worker.mjs",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 24,
+      "durationMs": 20,
       "stdout": "",
       "stderr": ""
     },
@@ -88,10 +88,18 @@
       "stderr": ""
     },
     {
+      "command": "node --check scripts/probe-pi.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 26,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
       "command": "node --check scripts/verify-phase0.mjs",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 22,
+      "durationMs": 21,
       "stdout": "",
       "stderr": ""
     },
@@ -99,7 +107,7 @@
       "command": "node --check workers/pi/crash.fixture.mjs",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 22,
+      "durationMs": 24,
       "stdout": "",
       "stderr": ""
     },
@@ -107,12 +115,28 @@
       "command": "node --check workers/pi/crash.test.mjs",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 23,
+      "durationMs": 22,
       "stdout": "",
       "stderr": ""
     },
     {
       "command": "node --check workers/pi/extensions.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 25,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check workers/pi/live-probe.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 21,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check workers/pi/live-probe.test.mjs",
       "passed": true,
       "exitCode": 0,
       "durationMs": 21,
@@ -123,7 +147,7 @@
       "command": "node --check workers/pi/probe-support.mjs",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 21,
+      "durationMs": 24,
       "stdout": "",
       "stderr": ""
     },
@@ -131,23 +155,23 @@
       "command": "node --check workers/pi/sdk.test.mjs",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 23,
+      "durationMs": 24,
       "stdout": "",
       "stderr": ""
     },
     {
-      "command": "node --test workers/pi/crash.test.mjs workers/pi/extensions.test.mjs workers/pi/sdk.test.mjs",
+      "command": "node --test workers/pi/crash.test.mjs workers/pi/extensions.test.mjs workers/pi/live-probe.test.mjs workers/pi/sdk.test.mjs",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 2563,
-      "stdout": "✔ SIGKILL at provider-pending preserves history without replaying unknown effects (1355.341674ms)\n✔ SIGKILL at tool-effect preserves history without replaying unknown effects (1121.757405ms)\n✔ only explicitly approved TypeScript extension loads with discovery disabled (210.813982ms)\n✔ tool_result hook bounds native read output while retaining errors and full source (28.579164ms)\n✔ tool_result hook preserves error status when changing result text (37.836003ms)\n✔ a failing output hook reports an error but leaves original output available (20.07249ms)\n✔ SDK embeds, streams, persists and restores incremental context and synthetic usage (63.879536ms)\n✔ SDK invokes an explicit custom tool through the real agent loop (18.618036ms)\n✔ SDK cancels an active provider and rejects an ambiguous overlapping prompt (12.33011ms)\n✔ separate SDK sessions do not share conversation context (20.278201ms)\n✔ explicit resource loader does not discover workspace extensions or instructions (16.800285ms)\n✔ custom injection is queryable after persistence but SDK does not deduplicate batch IDs (36.269439ms)\n✔ persisted compaction rebuilds bounded context while retaining raw history (24.861364ms)\n✔ SDK skips a torn trailing line and separates subsequent appends (14.832809ms)\nℹ tests 14\nℹ suites 0\nℹ pass 14\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2531.738598\n",
+      "durationMs": 2929,
+      "stdout": "✔ SIGKILL at provider-pending preserves history without replaying unknown effects (1526.239537ms)\n✔ SIGKILL at tool-effect preserves history without replaying unknown effects (1191.560852ms)\n✔ only explicitly approved TypeScript extension loads with discovery disabled (254.645676ms)\n✔ tool_result hook bounds native read output while retaining errors and full source (47.719844ms)\n✔ tool_result hook preserves error status when changing result text (41.916972ms)\n✔ a failing output hook reports an error but leaves original output available (25.784016ms)\n✔ live probe requires explicit credentials, model and request authorization (2.923969ms)\n✔ wire usage preserves unknowns and replaces cumulative fields without summing (0.992263ms)\n✔ real SDK HTTP path runs four samples within five requests and strips secrets (290.046265ms)\n✔ request cap blocks the next SDK round trip before any second HTTP request (27.779486ms)\n✔ provider rate limit is not retried and the error body is not retained (25.950923ms)\n✔ missing provider usage remains unknown even when SDK normalizes it to zero (61.52073ms)\n✔ unresponsive provider is cancelled by the request timeout (164.923536ms)\n✔ HTTP redirects are rejected without forwarding authorization (36.727066ms)\n✔ openai-responses HTTP adapter respects request/output limits and exposes raw usage (23.701126ms)\n✔ anthropic-messages HTTP adapter respects request/output limits and exposes raw usage (73.483028ms)\n✔ correct text without the requested tool call does not pass tool acceptance (36.160737ms)\n✔ total deadline cancels an in-flight request before its longer request timeout (152.899619ms)\n✔ credential echoed by a provider is redacted before entering SDK transcript state (15.666757ms)\n✔ CLI check rejects absent configuration and never prints a configured credential (1162.732894ms)\n✔ SDK embeds, streams, persists and restores incremental context and synthetic usage (70.619153ms)\n✔ SDK invokes an explicit custom tool through the real agent loop (26.658238ms)\n✔ SDK cancels an active provider and rejects an ambiguous overlapping prompt (14.730601ms)\n✔ separate SDK sessions do not share conversation context (16.693387ms)\n✔ explicit resource loader does not discover workspace extensions or instructions (21.676825ms)\n✔ custom injection is queryable after persistence but SDK does not deduplicate batch IDs (29.635324ms)\n✔ persisted compaction rebuilds bounded context while retaining raw history (27.689666ms)\n✔ SDK skips a torn trailing line and separates subsequent appends (22.399105ms)\nℹ tests 28\nℹ suites 0\nℹ pass 28\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 2896.920873\n",
       "stderr": ""
     },
     {
       "command": "node scripts/probe-codex.mjs",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 838,
+      "durationMs": 964,
       "stdout": "{\n  \"version\": \"codex-cli 0.172.0\",\n  \"handshake\": \"passed\",\n  \"modelRequests\": 0,\n  \"interruptUnknownThread\": \"recognized-and-rejected\",\n  \"schema\": {\n    \"resume\": true,\n    \"interrupt\": true,\n    \"sandbox\": true,\n    \"approvals\": true,\n    \"dynamicTools\": true,\n    \"mcpConfiguration\": true\n  },\n  \"stderrBytes\": 0,\n  \"limits\": [\n    \"Schema presence does not prove MCP injection or sandbox enforcement.\",\n    \"Real turn cancellation, persisted resume and usage still require an authorized model run.\",\n    \"App Server protocol is experimental; adapter must pin/probe the deployed version.\"\n  ]\n}\n",
       "stderr": ""
     },
@@ -163,7 +187,7 @@
       "command": "npm audit --json",
       "passed": true,
       "exitCode": 0,
-      "durationMs": 1215,
+      "durationMs": 1806,
       "stdout": "{\n  \"auditReportVersion\": 2,\n  \"vulnerabilities\": {},\n  \"metadata\": {\n    \"vulnerabilities\": {\n      \"info\": 0,\n      \"low\": 0,\n      \"moderate\": 0,\n      \"high\": 0,\n      \"critical\": 0,\n      \"total\": 0\n    },\n    \"dependencies\": {\n      \"prod\": 123,\n      \"dev\": 1,\n      \"optional\": 0,\n      \"peer\": 1,\n      \"peerOptional\": 0,\n      \"total\": 124\n    }\n  }\n}\n",
       "stderr": ""
     }
