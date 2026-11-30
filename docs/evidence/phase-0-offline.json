@@ -1,0 +1,100 @@
+{
+  "generatedAt": "2026-11-30T08:08:08.233Z",
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "kernel": "7.0.10-2-cachyos"
+  },
+  "scope": "Phase 0 offline probes. Not P0 acceptance or a real-model cost baseline.",
+  "checks": [
+    {
+      "command": "go version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 4,
+      "stdout": "go version go1.26.3-X:nodwarf5 linux/amd64\n",
+      "stderr": ""
+    },
+    {
+      "command": "node --version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 5,
+      "stdout": "v26.2.0\n",
+      "stderr": ""
+    },
+    {
+      "command": "npm --version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 66,
+      "stdout": "11.14.1\n",
+      "stderr": ""
+    },
+    {
+      "command": "go vet ./...",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 124,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "go test -count=1 -race -v ./probes/...",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 1422,
+      "stdout": "=== RUN   TestBidirectionalAndVersion\n--- PASS: TestBidirectionalAndVersion (0.03s)\n=== RUN   TestTimeoutCancellationAndRestart\n--- PASS: TestTimeoutCancellationAndRestart (0.10s)\n=== RUN   TestOversizedFrameRejected\n--- PASS: TestOversizedFrameRejected (0.03s)\nPASS\nok  \tgroupbot/probes/protocol\t1.159s\n=== RUN   TestWALChineseSearch\n    sqlite_test.go:52: SQLite 3.54.1; WAL enabled\n--- PASS: TestWALChineseSearch (0.02s)\n=== RUN   TestTransactionalMigrationAndReopen\n--- PASS: TestTransactionalMigrationAndReopen (0.01s)\n=== RUN   TestConcurrentUpdatesAndClaim\n--- PASS: TestConcurrentUpdatesAndClaim (0.03s)\nPASS\nok  \tgroupbot/probes/sqlite\t1.066s\n",
+      "stderr": ""
+    },
+    {
+      "command": "node --check workers/pi/sdk.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 37,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check probes/protocol/worker.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 21,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check scripts/probe-codex.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 24,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --test workers/pi/sdk.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 716,
+      "stdout": "✔ SDK embeds, streams, persists and restores incremental context and synthetic usage (39.420523ms)\n✔ SDK invokes an explicit custom tool through the real agent loop (32.28781ms)\n✔ SDK cancels an active provider and rejects an ambiguous overlapping prompt (12.248387ms)\n✔ separate SDK sessions do not share conversation context (12.449779ms)\n✔ explicit resource loader does not discover workspace extensions or instructions (11.895844ms)\n✔ custom injection is queryable after persistence but SDK does not deduplicate batch IDs (13.600666ms)\n✔ persisted compaction rebuilds bounded context while retaining raw history (22.694055ms)\nℹ tests 7\nℹ suites 0\nℹ pass 7\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 685.99329\n",
+      "stderr": ""
+    },
+    {
+      "command": "node scripts/probe-codex.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 245,
+      "stdout": "{\n  \"version\": \"codex-cli 0.172.0\",\n  \"handshake\": \"passed\",\n  \"modelRequests\": 0,\n  \"interruptUnknownThread\": \"recognized-and-rejected\",\n  \"schema\": {\n    \"resume\": true,\n    \"interrupt\": true,\n    \"sandbox\": true,\n    \"approvals\": true,\n    \"dynamicTools\": true,\n    \"mcpConfiguration\": true\n  },\n  \"stderrBytes\": 0,\n  \"limits\": [\n    \"Schema presence does not prove MCP injection or sandbox enforcement.\",\n    \"Real turn cancellation, persisted resume and usage still require an authorized model run.\",\n    \"App Server protocol is experimental; adapter must pin/probe the deployed version.\"\n  ]\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": "npm audit --json",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 1223,
+      "stdout": "{\n  \"auditReportVersion\": 2,\n  \"vulnerabilities\": {},\n  \"metadata\": {\n    \"vulnerabilities\": {\n      \"info\": 0,\n      \"low\": 0,\n      \"moderate\": 0,\n      \"high\": 0,\n      \"critical\": 0,\n      \"total\": 0\n    },\n    \"dependencies\": {\n      \"prod\": 123,\n      \"dev\": 0,\n      \"optional\": 0,\n      \"peer\": 1,\n      \"peerOptional\": 0,\n      \"total\": 123\n    }\n  }\n}\n",
+      "stderr": ""
+    }
+  ],
+  "passed": true
+}
