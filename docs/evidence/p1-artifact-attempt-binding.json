@@ -28,7 +28,7 @@
     "Goal completion succeeds after Owner approves the artifact from the second/completion attempt."
   ],
   "implementation": [
-    "Migration 010 adds tasks.completion_run_id referencing the run that completed the task.",
+    "Migration 010 adds tasks.completion_run_id referencing the run that completed the task; migration 011 backfills legacy completed tasks from their retained last claim_run_id.",
     "Goal completion requires an approved artifact whose source_run_id equals the task completion_run_id.",
     "Task reset/release clears the completion attempt binding."
   ],

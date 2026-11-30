@@ -398,3 +398,37 @@ func TestGroupMigrationPreservesNativeCommitChain(t *testing.T) {
 		t.Fatalf("legacy retry re-executed: %+v %v", runs, err)
 	}
 }
+
+func TestBackfillLegacyTaskCompletionRunUsesLastClaim(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "backfill.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec(`CREATE TABLE tasks(id TEXT PRIMARY KEY,status TEXT,completion_run_id TEXT,claim_run_id TEXT);
+CREATE TABLE artifacts(task_id TEXT,source_run_id TEXT,status TEXT);
+INSERT INTO tasks VALUES('current','completed',NULL,'run-current'),('reset','pending',NULL,NULL),('incomplete','completed',NULL,NULL);
+INSERT INTO artifacts VALUES('current','run-old','approved');`); err != nil {
+		t.Fatal(err)
+	}
+	migration, err := migrations.ReadFile("migrations/011_backfill_task_completion_run.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(string(migration)); err != nil {
+		t.Fatal(err)
+	}
+	var current, reset, incomplete sql.NullString
+	if err = db.QueryRow("SELECT completion_run_id FROM tasks WHERE id='current'").Scan(&current); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.QueryRow("SELECT completion_run_id FROM tasks WHERE id='reset'").Scan(&reset); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.QueryRow("SELECT completion_run_id FROM tasks WHERE id='incomplete'").Scan(&incomplete); err != nil {
+		t.Fatal(err)
+	}
+	if !current.Valid || current.String != "run-current" || reset.Valid || incomplete.Valid {
+		t.Fatalf("unexpected migration backfill: current=%+v reset=%+v incomplete=%+v", current, reset, incomplete)
+	}
+}
