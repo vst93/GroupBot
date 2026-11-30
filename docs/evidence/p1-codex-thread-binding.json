@@ -1,0 +1,30 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Codex App Server notification binding to the exact ephemeral thread and turn created for the active Run.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "codex_cli_real_turns": 0,
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/runtime -run 'TestCodex(RejectsForeign|Cancellation)' -count=1",
+      "result": "passed"
+    },
+    {
+      "command": "go vet ./...",
+      "result": "passed"
+    }
+  ],
+  "scenario": [
+    "A deterministic fake App Server completes initialize, thread/start with the required read-only policy, and turn/start.",
+    "The peer emits a valid-looking agent delta for a foreign thread while retaining the current turn ID.",
+    "Codex Runtime returns codex_protocol_error with uncertain=true; no foreign text is emitted or returned as successful output."
+  ],
+  "limits": [
+    "This checks client-side protocol validation against a local fake peer; it does not establish real CLI protocol behavior or complete OS isolation.",
+    "No real model requests were made."
+  ]
+}

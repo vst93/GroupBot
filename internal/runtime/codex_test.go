@@ -239,3 +239,30 @@ rl.on("line", (line) => {
 		t.Fatalf("Codex descendant remained active after cancellation: heartbeat %d -> %d", len(before), len(after))
 	}
 }
+
+func TestCodexRejectsForeignThreadTurnEvents(t *testing.T) {
+	server := `
+import { createInterface } from "node:readline";
+const rl = createInterface({ input: process.stdin });
+const send = v => process.stdout.write(JSON.stringify(v) + "\n");
+rl.on("line", line => {
+  const m = JSON.parse(line);
+  if (m.method === "initialize") send({id:m.id,result:{}});
+  if (m.method === "thread/start") send({id:m.id,result:{thread:{id:"authorized-thread"},activePermissionProfile:{id:":read-only"},sandbox:{type:"readOnly",networkAccess:false},runtimeWorkspaceRoots:[m.params.cwd]}});
+  if (m.method === "turn/start") {
+    send({id:m.id,result:{turn:{id:"authorized-turn",status:"inProgress"}}});
+    send({method:"item/agentMessage/delta",params:{threadId:"foreign-thread",turnId:"authorized-turn",itemId:"foreign-item",delta:"must not publish"}});
+  }
+});
+`
+	codex := &Codex{BinaryPath: fakeCodexBinary(t, server), DataDir: t.TempDir()}
+	var published string
+	result, err := codex.Run(context.Background(), Request{Runtime: "codex", RunID: "run", SessionID: uuid.NewString()}, Model{Runtime: "codex", Model: "test", TimeoutMS: 3000}, func(text string) error { published += text; return nil })
+	var failure *Failure
+	if !errors.As(err, &failure) || failure.Code != "codex_protocol_error" || !failure.Uncertain {
+		t.Fatalf("foreign thread event was not uncertain protocol failure: result=%+v err=%v", result, err)
+	}
+	if published != "" || result.Text != "" {
+		t.Fatalf("foreign thread content escaped into output: published=%q result=%+v", published, result)
+	}
+}
