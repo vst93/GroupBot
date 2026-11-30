@@ -62,6 +62,30 @@ const definitions: Omit<ToolDefinition, "execute">[] = [
     ),
   },
   {
+    name: "create_task",
+    label: "Create Goal task",
+    description:
+      "Create one bounded task under an active Goal in this Group. Goal, ownership, membership, and Group execution state are verified by Go; proposals cannot create goals or activate missions.",
+    parameters: Type.Object(
+      {
+        goal_id: Type.String({ minLength: 1, maxLength: 100 }),
+        title: Type.String({ minLength: 1, maxLength: 300 }),
+        work_type: Type.String({ minLength: 1, maxLength: 100 }),
+        target: Type.String({ minLength: 1, maxLength: 500 }),
+        target_version: Type.String({ minLength: 1, maxLength: 200 }),
+        lane: Type.Union([
+          Type.Literal("execute"),
+          Type.Literal("review"),
+          Type.Literal("experiment"),
+        ]),
+        variant: Type.Optional(Type.String({ maxLength: 200 })),
+        workspace_root_id: Type.Optional(Type.String({ maxLength: 100 })),
+        resource_path: Type.Optional(Type.String({ maxLength: 2000 })),
+      },
+      { additionalProperties: false },
+    ),
+  },
+  {
     name: "claim_task",
     label: "Claim task",
     description:

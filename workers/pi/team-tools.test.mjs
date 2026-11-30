@@ -2,6 +2,32 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { teamToolNames, teamTools } from "./dist/team-tools.js";
 
+test("agents can create bounded tasks only under an active Goal", async () => {
+  assert.ok(teamToolNames.includes("create_task"));
+  const calls = [];
+  const selected = teamTools(["create_task"], async (name, id, args) => {
+    calls.push({ name, id, args });
+    return { id: "task-created", status: "pending" };
+  });
+  const args = {
+    goal_id: "goal-active",
+    title: "Add focused regression",
+    work_type: "test",
+    target: "scheduler",
+    target_version: "current",
+    lane: "execute",
+  };
+  const result = await selected[0].execute("task-tool-call", args);
+  assert.deepEqual(JSON.parse(result.content[0].text), {
+    id: "task-created",
+    status: "pending",
+  });
+  assert.deepEqual(calls, [
+    { name: "create_task", id: "task-tool-call", args },
+  ]);
+  assert.equal(result.details.source, "go");
+});
+
 test("goal artifact and approval tools are explicit Go-backed capabilities", async () => {
   assert.ok(teamToolNames.includes("register_artifact"));
   assert.ok(teamToolNames.includes("request_approval"));

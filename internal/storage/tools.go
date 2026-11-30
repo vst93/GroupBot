@@ -32,7 +32,7 @@ func toolOutput(value any) runtime.ToolResult {
 func toolError(code string) runtime.ToolResult { return runtime.ToolResult{Error: code} }
 func toolName(name string) string {
 	switch name {
-	case "get_group_state", "search_messages", "read_message", "send_message", "list_tasks", "claim_task", "update_task", "write_resource", "register_artifact", "request_approval", "memory_search", "memory_read", "memory_propose", "memory_revise":
+	case "get_group_state", "search_messages", "read_message", "send_message", "create_task", "list_tasks", "claim_task", "update_task", "write_resource", "register_artifact", "request_approval", "memory_search", "memory_read", "memory_propose", "memory_revise":
 		return name
 	}
 	return "unsupported"
@@ -124,6 +124,8 @@ func (s *Store) ExecuteTool(ctx context.Context, runID string, call runtime.Tool
 					result = readMessageTool(ctx, tx, r, call.Arguments)
 				case "send_message":
 					result = handoffTool(ctx, tx, r, call.Arguments)
+				case "create_task":
+					result = createTaskTool(ctx, tx, r, call.Arguments)
 				case "list_tasks":
 					result = listTasksTool(ctx, tx, r, call.Arguments)
 				case "claim_task":

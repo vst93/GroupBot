@@ -236,3 +236,51 @@ func TestHandoffRootFanoutBudgetAndAtomicRollback(t *testing.T) {
 		t.Fatalf("wrong fanout %d %v", n, err)
 	}
 }
+
+func TestCreateTaskToolRequiresActiveGoalAndIsIdempotent(t *testing.T) {
+	s, g, agents := groupFixture(t)
+	ctx := context.Background()
+	goal, err := s.CreateGoal(ctx, "owner", g.ID, GoalSpec{Title: "agent-authored work", Objective: "permit bounded task decomposition", AcceptanceCriteria: []string{"reviewable task evidence"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := groupSend(t, s, g.MainConversationID, "create-task-tool", "Decompose the active goal", agents[0].ID)[0]
+	r = claimed(t, s)
+	args := map[string]any{"goal_id": goal.ID, "title": "Add focused regression", "work_type": "test", "target": "scheduler", "target_version": "current", "lane": "execute"}
+	created := object(t, callTool(s, r, "create-task-call", "create_task", args))
+	taskID, ok := created["id"].(string)
+	if !ok || taskID == "" {
+		t.Fatalf("task response lacks id: %+v", created)
+	}
+	task, err := s.Task(ctx, "owner", taskID)
+	if err != nil || task.GroupID != g.ID || task.GoalID != goal.ID || task.CreatedByRunID != r.ID || task.Status != "pending" {
+		t.Fatalf("created task not bound to active Run/Goal: %+v %v", task, err)
+	}
+	replayed := callTool(s, r, "create-task-call", "create_task", args)
+	if replayed.Error != "" || !replayed.Replayed {
+		t.Fatalf("same tool call not idempotent: %+v", replayed)
+	}
+	replayedObject := object(t, replayed)
+	if replayedObject["id"] != taskID {
+		t.Fatalf("replay created a different task: %+v", replayedObject)
+	}
+	changed := map[string]any{"goal_id": goal.ID, "title": "Different task", "work_type": "test", "target": "scheduler", "target_version": "current", "lane": "execute"}
+	if result := callTool(s, r, "create-task-call", "create_task", changed); result.Error != "tool_call_conflict" {
+		t.Fatalf("call ID intent changed: %+v", result)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "pause", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result := callTool(s, r, "create-task-while-paused", "create_task", changed); result.Error != "task_creation_denied" {
+		t.Fatalf("paused Goal accepted agent-created task: %+v", result)
+	}
+	items, err := s.Tasks(ctx, "owner", g.ID, 0, 20)
+	if err != nil || len(items) != 1 {
+		t.Fatalf("failed attempt left task side effect: %+v %v", items, err)
+	}
+}

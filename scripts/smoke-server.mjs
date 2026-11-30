@@ -62,6 +62,7 @@ try {
             JSON.stringify(names) ===
               JSON.stringify([
                 "claim_task",
+                "create_task",
                 "get_group_state",
                 "list_tasks",
                 "memory_propose",

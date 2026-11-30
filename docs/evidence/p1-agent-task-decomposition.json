@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Agent-authored bounded Task creation under an existing active Goal through the Go-backed Pi/Codex team tool capability.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/storage ./internal/runtime ./internal/service ./internal/api",
+      "result": "passed"
+    },
+    {
+      "command": "npm test",
+      "result": "passed (40 worker tests, including create_task schema test)"
+    }
+  ],
+  "scenario": [
+    "An active Group Run creates a Task only when an explicit Goal in the same Group is active (and its Mission is active if linked).",
+    "Go binds owner, Group, conversation and created_by_run_id; the Agent cannot supply identity or create Goals/Missions.",
+    "Replaying identical tool call_id returns the same Task; changing arguments under that call_id is rejected as conflict.",
+    "Creating against a paused Goal is denied and leaves no extra Task side effect.",
+    "Pi worker and Codex dynamic schemas expose typed, bounded fields and reject additional properties."
+  ],
+  "limits": [
+    "This adds controlled task decomposition, not autonomous periodic Goal creation, budget forecasting, or proof that Agent-authored task definitions are useful.",
+    "No model request or independent task quality review was performed."
+  ]
+}

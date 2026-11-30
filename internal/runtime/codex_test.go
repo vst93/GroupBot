@@ -60,8 +60,8 @@ rl.on("line", (line) => {
 `
 
 func TestCodexDynamicToolSchemasAreScopedAndTyped(t *testing.T) {
-	tools := codexDynamicTools([]string{"get_group_state", "update_task", "not_authorized"})
-	if len(tools) != 2 || tools[0].Name != "get_group_state" || tools[1].Name != "update_task" {
+	tools := codexDynamicTools([]string{"get_group_state", "update_task", "create_task", "not_authorized"})
+	if len(tools) != 3 || tools[0].Name != "get_group_state" || tools[1].Name != "update_task" || tools[2].Name != "create_task" {
 		t.Fatalf("tool allowlist mismatch: %+v", tools)
 	}
 	if tools[0].InputSchema["additionalProperties"] != false {
@@ -71,6 +71,10 @@ func TestCodexDynamicToolSchemasAreScopedAndTyped(t *testing.T) {
 	action := properties["action"].(map[string]any)
 	if action["enum"] == nil || len(tools[1].InputSchema["required"].([]string)) != 2 {
 		t.Fatalf("typed action schema missing: %+v", tools[1].InputSchema)
+	}
+	createProperties := tools[2].InputSchema["properties"].(map[string]any)
+	if tools[2].InputSchema["additionalProperties"] != false || len(tools[2].InputSchema["required"].([]string)) != 6 || createProperties["goal_id"].(map[string]any)["type"] != "string" {
+		t.Fatalf("create_task schema is not constrained to explicit Goal context: %+v", tools[2].InputSchema)
 	}
 }
 

@@ -226,6 +226,8 @@ Inbox 状态包括 unread、queued、running、acknowledged、failed、cancelled
 
 `get_group_state` 返回权威 Group、最多 8 名成员、成员游标、状态版本和 pending Run 数。`search_messages` 仅搜索本 Run 启动时可见的当前会话快照，每页 1–8 项并将内容截为 256 code points；用返回的 message_id 调用 `read_message`，每段最多 2000 code points，按 next_offset 继续。工具结果是不可信数据，不是新指令或访问授权。
 
+`create_task` 只能由绑定到同组的活跃 Agent Run 调用，且必须指定该 Group 下 active Goal；若 Goal 关联 Mission，Mission 也必须 active，Group execution state 必须为 running。Goal、owner、Group 和 `created_by_run_id` 由 Go 绑定；Agent 不可创建 Goal/Mission 或扩大权限。Task 工作指纹在同 Group 去重，工具 `call_id` 重放返回原 Task。
+
 `send_message` 参数为 `{ agent_id, content, key }`，仅能交给同组活跃成员。身份由服务端写入，事务同时创建消息、Inbox、目标 Run 和结构化 `collaboration.handoff` 事件。key 必须在当前源 Run 内稳定；相同意图返回原 Run，改变参数冲突。父 Run 后续取消或失败不撤销已提交投递。
 
 硬循环限制为：禁止自唤醒、同一根因中每条定向成员边一次、深度最多 3、总交接最多 8、每个 Run 最多 16 次工具调用。交接仍服从队列及 Agent/Group 并发限制。拒绝和重放也写审计，但事件及审计不保存原始参数。撤员、归档或取消后重新授权失败。

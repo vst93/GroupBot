@@ -231,7 +231,24 @@ rl.on("line",line=>{const m=JSON.parse(line);if(m.method==="initialize")send({id
 		t.Fatalf("initial Pi run: %+v %v", runs, err)
 	}
 	svc.Changed()
-	_ = wait(t, svc, runs[0].ID, "completed")
+	runDeadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(runDeadline) {
+		current, runErr := store.Run(ctx, "owner", runs[0].ID)
+		if runErr != nil {
+			t.Fatal(runErr)
+		}
+		if current.Status == "completed" {
+			break
+		}
+		if current.Status == "failed" || current.Status == "interrupted" {
+			t.Fatalf("Pi handoff parent Run ended %s: %+v", current.Status, current.ErrorCode)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	parent, err := store.Run(ctx, "owner", runs[0].ID)
+	if err != nil || parent.Status != "completed" {
+		t.Fatalf("Pi handoff parent did not complete: %+v %v", parent, err)
+	}
 	deadline := time.Now().Add(5 * time.Second)
 	var messages []storage.Message
 	for time.Now().Before(deadline) {
