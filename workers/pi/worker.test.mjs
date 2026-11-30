@@ -18,7 +18,12 @@ import test from "node:test";
 
 const worker = resolve("workers/pi/dist/worker.js");
 const key = "local-fixture-key-not-a-real-secret";
-async function fixture(t, api = "openai-completions", reply = "Native reply") {
+async function fixture(
+  t,
+  api = "openai-completions",
+  reply = "Native reply",
+  tool = false,
+) {
   const root = await mkdtemp(join(tmpdir(), "groupbot-native-"));
   const requests = [];
   const server = createServer(async (req, res) => {
@@ -32,6 +37,117 @@ async function fixture(t, api = "openai-completions", reply = "Native reply") {
     });
     res.writeHead(200, { "content-type": "text/event-stream" });
     const send = (value) => res.write(`data: ${JSON.stringify(value)}\n\n`);
+    if (tool && requests.length === 1) {
+      const args = JSON.stringify({ query: key });
+      if (api === "openai-completions") {
+        send({
+          id: "fixture",
+          choices: [
+            {
+              index: 0,
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: "call_search",
+                    type: "function",
+                    function: { name: "search_messages", arguments: args },
+                  },
+                ],
+              },
+              finish_reason: null,
+            },
+          ],
+        });
+        send({
+          id: "fixture",
+          choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }],
+          usage: {
+            prompt_tokens: 31,
+            completion_tokens: 7,
+            prompt_tokens_details: { cached_tokens: 4 },
+          },
+        });
+        res.end("data: [DONE]\n\n");
+      } else if (api === "openai-responses") {
+        send({
+          type: "response.created",
+          response: { id: "resp-tool", status: "in_progress", output: [] },
+        });
+        const item = {
+          type: "function_call",
+          id: "fc_search",
+          call_id: "call_search",
+          name: "search_messages",
+          arguments: "",
+        };
+        send({ type: "response.output_item.added", output_index: 0, item });
+        send({
+          type: "response.function_call_arguments.delta",
+          output_index: 0,
+          delta: args,
+        });
+        send({
+          type: "response.output_item.done",
+          output_index: 0,
+          item: { ...item, arguments: args },
+        });
+        send({
+          type: "response.completed",
+          response: {
+            id: "resp-tool",
+            status: "completed",
+            output: [],
+            usage: {
+              input_tokens: 31,
+              output_tokens: 7,
+              input_tokens_details: { cached_tokens: 4 },
+            },
+          },
+        });
+        res.end();
+      } else {
+        const emit = (type, data) =>
+          res.write(
+            `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`,
+          );
+        emit("message_start", {
+          message: {
+            id: "msg-tool",
+            type: "message",
+            role: "assistant",
+            model: "local-model",
+            content: [],
+            usage: {
+              input_tokens: 31,
+              output_tokens: 0,
+              cache_read_input_tokens: 4,
+            },
+          },
+        });
+        emit("content_block_start", {
+          index: 0,
+          content_block: {
+            type: "tool_use",
+            id: "call_search",
+            name: "search_messages",
+            input: {},
+          },
+        });
+        emit("content_block_delta", {
+          index: 0,
+          delta: { type: "input_json_delta", partial_json: args },
+        });
+        emit("content_block_stop", { index: 0 });
+        emit("message_delta", {
+          delta: { stop_reason: "tool_use", stop_sequence: null },
+          usage: { output_tokens: 7 },
+        });
+        emit("message_stop", {});
+        res.end();
+      }
+      return;
+    }
     if (api === "openai-completions") {
       for (const text of [reply.slice(0, 8), reply.slice(8)])
         send({
@@ -175,7 +291,7 @@ async function fixture(t, api = "openai-completions", reply = "Native reply") {
   };
   return { root, request, requests };
 }
-async function execute(root, request) {
+async function execute(root, request, onTool) {
   const child = spawn(process.execPath, [worker], {
     cwd: root,
     env: { PATH: process.env.PATH },
@@ -194,14 +310,24 @@ async function execute(root, request) {
       jsonrpc: "2.0",
       id: 1,
       method: "initialize",
-      params: { version: 1 },
+      params: { version: 2 },
     }) + "\n",
   );
   try {
     for await (const line of lines) {
       const frame = JSON.parse(line);
       frames.push(frame);
-      if (frame.id === 1 && frame.result?.version === 1)
+      if (frame.method === "tool_call") {
+        assert.ok(onTool, "unexpected tool callback");
+        child.stdin.write(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: frame.id,
+            result: await onTool(frame.params),
+          }) + "\n",
+        );
+      }
+      if (frame.id === 1 && frame.result?.version === 2)
         child.stdin.write(
           JSON.stringify({
             jsonrpc: "2.0",
@@ -352,3 +478,62 @@ test("native restore appends new authorized context once and rebuilds when the c
     !JSON.stringify(f.requests[2].body).includes("NEW_AUTHORIZED_PEER_CONTEXT"),
   );
 });
+
+for (const api of [
+  "openai-completions",
+  "openai-responses",
+  "anthropic-messages",
+]) {
+  test(`native ${api} tool callback, aggregate usage, redaction and committed tool history`, async (t) => {
+    const f = await fixture(t, api, "After tool", true);
+    f.request.tools = ["search_messages"];
+    f.request.model.max_requests_per_run = 2;
+    let calls = 0;
+    const first = await execute(f.root, f.request, (call) => {
+      calls++;
+      assert.equal(call.run_id, f.request.run_id);
+      assert.equal(call.name, "search_messages");
+      assert.equal(call.arguments.query, "[redacted]");
+      return { output: { [key]: key, message: "Authorized scoped data" } };
+    });
+    assert.equal(first.reply?.error, undefined, JSON.stringify(first.reply));
+    assert.equal(first.reply.result.text, "After tool");
+    assert.equal(calls, 1);
+    assert.equal(first.reply.result.usage.network_attempts, 2);
+    assert.equal(first.reply.result.usage.input_tokens, 62);
+    assert.equal(first.reply.result.usage.output_tokens, 14);
+    assert.equal(first.reply.result.usage.cached_input_tokens, 8);
+    assert.equal(first.reply.result.usage.cost_usd, null);
+    assert.ok(!JSON.stringify(first.frames).includes(key));
+    assert.ok(!JSON.stringify(f.requests[1].body).includes(key));
+    assert.ok(
+      JSON.stringify(f.requests[1].body).includes("Authorized scoped data"),
+    );
+    const replay = await execute(f.root, f.request, () =>
+      assert.fail("replay repeated tool"),
+    );
+    assert.equal(replay.reply.result.receipt.replayed, true);
+    assert.equal(f.requests.length, 2);
+    const next = structuredClone(f.request);
+    next.run_id = randomUUID();
+    next.last_committed_run_id = f.request.run_id;
+    next.context.messages.push(
+      { role: "assistant", content: "After tool", source_id: randomUUID() },
+      { role: "user", content: "Continue", source_id: randomUUID() },
+    );
+    next.context_hash = createHash("sha256")
+      .update(JSON.stringify(next.context))
+      .digest("hex");
+    const resumed = await execute(f.root, next, () =>
+      assert.fail("restore repeated tool"),
+    );
+    assert.equal(resumed.reply.result.receipt.restored, true);
+    assert.equal(f.requests.length, 3);
+    const history = await readFile(
+      join(f.root, resumed.reply.result.receipt.native_file),
+      "utf8",
+    );
+    assert.ok(!history.includes(key));
+    assert.equal(history.split('"role":"toolResult"').length - 1, 1);
+  });
+}

@@ -149,7 +149,13 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 	input, err := s.Store.Input(ctx, r)
 	var assembly contextengine.Assembly
 	if err == nil {
-		assembly, err = contextengine.Assemble(input, s.maxContextBytes)
+		budget := s.maxContextBytes
+		if r.Runtime == "pi" {
+			if policy, ok := s.runtime.(interface{ ContextBudget(string, int) int }); ok {
+				budget = policy.ContextBudget(r.ModelID, budget)
+			}
+		}
+		assembly, err = contextengine.Assemble(input, budget)
 		if errors.Is(err, contextengine.ErrBudget) {
 			code = "context_budget_exceeded"
 		}
@@ -159,7 +165,16 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 	}
 	if err == nil {
 		var output runtime.Result
-		output, err = s.runtime.Run(ctx, runtime.Request{RunID: r.ID, SessionID: r.SessionID, Runtime: r.Runtime, ModelID: r.ModelID, LastCommittedRunID: input.LastCommittedRunID, Context: assembly.Context}, func(chunk string) error {
+		tools := []string{"read_message", "search_messages"}
+		if r.GroupID != "" {
+			tools = []string{"get_group_state", "read_message", "search_messages", "send_message"}
+		}
+		handleTool := func(toolCtx context.Context, call runtime.ToolCall) runtime.ToolResult {
+			result := s.Store.ExecuteTool(toolCtx, r.ID, call)
+			s.Changed()
+			return result
+		}
+		output, err = s.runtime.Run(ctx, runtime.Request{Tools: tools, HandleTool: handleTool, RunID: r.ID, SessionID: r.SessionID, Runtime: r.Runtime, ModelID: r.ModelID, LastCommittedRunID: input.LastCommittedRunID, Context: assembly.Context}, func(chunk string) error {
 			if len(chunk) > 64*1024 {
 				return errors.New("runtime chunk exceeds limit")
 			}

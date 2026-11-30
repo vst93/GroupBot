@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 
@@ -46,14 +47,15 @@ func (r *Router) Run(ctx context.Context, request Request, emit func(string) err
 
 type Pi struct{ NodePath, WorkerPath, DataDir string }
 type wireModel struct {
-	Provider        string `json:"provider"`
-	Model           string `json:"model"`
-	API             string `json:"api"`
-	BaseURL         string `json:"base_url"`
-	APIKey          string `json:"api_key"`
-	ContextWindow   int    `json:"context_window"`
-	MaxOutputTokens int    `json:"max_output_tokens"`
-	TimeoutMS       int    `json:"timeout_ms"`
+	MaxRequestsPerRun int    `json:"max_requests_per_run"`
+	Provider          string `json:"provider"`
+	Model             string `json:"model"`
+	API               string `json:"api"`
+	BaseURL           string `json:"base_url"`
+	APIKey            string `json:"api_key"`
+	ContextWindow     int    `json:"context_window"`
+	MaxOutputTokens   int    `json:"max_output_tokens"`
+	TimeoutMS         int    `json:"timeout_ms"`
 }
 type frame struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -61,6 +63,7 @@ type frame struct {
 	Method  string          `json:"method"`
 	Result  json.RawMessage `json:"result"`
 	Params  struct {
+		ToolCall
 		RunID string `json:"run_id"`
 		Text  string `json:"text"`
 	} `json:"params"`
@@ -73,6 +76,10 @@ type frame struct {
 // One process per Run gives cancellation/failure isolation. Native snapshots live per Session.
 // This is not an OS sandbox: the worker intentionally exposes no file/shell tools.
 func (p *Pi) Run(parent context.Context, request Request, model Model, key string, emit func(string) error) (Result, error) {
+	maxRequests := max(model.MaxRequestsPerRun, 1)
+	if maxRequests == 1 {
+		request.Tools = nil
+	}
 	unknown := Result{Usage: Usage{Source: "unknown", Provider: model.Provider, Model: model.Model, API: model.API}}
 	fail := func(code string, uncertain bool) (Result, error) {
 		return unknown, &Failure{Code: code, Uncertain: uncertain}
@@ -143,7 +150,7 @@ func (p *Pi) Run(parent context.Context, request Request, model Model, key strin
 		_, err = stdin.Write(append(data, '\n'))
 		return err
 	}
-	if err = write(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{"version": 1}}); err != nil {
+	if err = write(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{"version": 2}}); err != nil {
 		return fail("worker_start_failed", false)
 	}
 	greeting, ok := <-frames
@@ -151,19 +158,39 @@ func (p *Pi) Run(parent context.Context, request Request, model Model, key strin
 		Version       int  `json:"version"`
 		MaxFrameBytes int  `json:"max_frame_bytes"`
 		Tools         bool `json:"tools"`
+		GoTools       bool `json:"go_tools"`
 	}
-	if !ok || greeting.ID != 1 || greeting.Error != nil || json.Unmarshal(greeting.Result, &capabilities) != nil || capabilities.Version != 1 || capabilities.MaxFrameBytes != MaxFrameBytes || capabilities.Tools {
+	if !ok || greeting.ID != 1 || greeting.Error != nil || json.Unmarshal(greeting.Result, &capabilities) != nil || capabilities.Version != 2 || capabilities.MaxFrameBytes != MaxFrameBytes || capabilities.Tools || !capabilities.GoTools {
 		return fail("worker_protocol_error", false)
 	}
 	params := struct {
 		Request
 		Model wireModel `json:"model"`
-	}{request, wireModel{model.Provider, model.Model, model.API, model.BaseURL, key, model.ContextWindow, model.MaxOutputTokens, model.TimeoutMS}}
+	}{request, wireModel{maxRequests, model.Provider, model.Model, model.API, model.BaseURL, key, model.ContextWindow, model.MaxOutputTokens, model.TimeoutMS}}
 	if err = write(map[string]any{"jsonrpc": "2.0", "id": 2, "method": "run", "params": params}); err != nil {
 		return fail("worker_lost", true)
 	}
 	totalBytes := 0
+	toolCalls := 0
+	lastCallbackID := 99
 	for f := range frames {
+		if f.Method == "tool_call" {
+			toolCalls++
+			if f.ID <= lastCallbackID || f.Params.RunID != request.RunID || request.HandleTool == nil || !slices.Contains(request.Tools, f.Params.Name) || toolCalls > MaxToolCalls || len(f.Params.Arguments) > 16*1024 {
+				return fail("worker_protocol_error", true)
+			}
+			lastCallbackID = f.ID
+			reply := request.HandleTool(ctx, f.Params.ToolCall)
+			encoded, e := json.Marshal(reply)
+			if e != nil || len(encoded) > MaxToolResultBytes+512 {
+				return fail("worker_protocol_error", true)
+			}
+			if err = write(map[string]any{"jsonrpc": "2.0", "id": f.ID, "result": reply}); err != nil {
+				return fail("worker_lost", true)
+			}
+			continue
+		}
+
 		if f.Method == "delta" {
 			totalBytes += len(f.Params.Text)
 			if f.Params.RunID != request.RunID || totalBytes > 64*1024 {
@@ -179,7 +206,7 @@ func (p *Pi) Run(parent context.Context, request Request, model Model, key strin
 		}
 		if f.Error != nil {
 			unknown.Usage = f.Error.Usage
-			if !validUsage(unknown.Usage) {
+			if !validUsage(unknown.Usage, maxRequests) {
 				return fail("worker_protocol_error", true)
 			}
 			code := "worker_error"
@@ -194,18 +221,22 @@ func (p *Pi) Run(parent context.Context, request Request, model Model, key strin
 			return fail("worker_protocol_error", true)
 		}
 		receipt := result.Receipt
-		if receipt.RunID != request.RunID || receipt.SessionID != request.SessionID || receipt.ContextHash != request.ContextHash || receipt.NativeFile == "" || filepath.Base(receipt.NativeFile) != receipt.NativeFile || len(result.Text) > 64*1024 || !validUsage(result.Usage) {
+		if receipt.RunID != request.RunID || receipt.SessionID != request.SessionID || receipt.ContextHash != request.ContextHash || receipt.NativeFile == "" || filepath.Base(receipt.NativeFile) != receipt.NativeFile || len(result.Text) > 64*1024 || !validUsage(result.Usage, maxRequests) {
 			return fail("worker_protocol_error", true)
 		}
 		return result, nil
 	}
 	return fail("worker_lost", true)
 }
-func validUsage(u Usage) bool {
+func validUsage(u Usage, limits ...int) bool {
+	maxRequests := 1
+	if len(limits) > 0 {
+		maxRequests = limits[0]
+	}
 	if u.Source != "unknown" && u.Source != "provider-stream" {
 		return false
 	}
-	if u.NetworkAttempts == nil || *u.NetworkAttempts < 0 || *u.NetworkAttempts > 1 || u.CostUSD != nil {
+	if u.NetworkAttempts == nil || *u.NetworkAttempts < 0 || *u.NetworkAttempts > int64(maxRequests) || u.CostUSD != nil {
 		return false
 	}
 	for _, v := range []*int64{u.InputTokens, u.OutputTokens, u.CachedInputTokens, u.CacheWriteTokens} {
@@ -214,4 +245,15 @@ func validUsage(u Usage) bool {
 		}
 	}
 	return true
+}
+
+// Leave room for the bounded tool catalog, protocol overhead and one result.
+// The Worker separately checks the complete native payload before every request.
+func (r *Router) ContextBudget(modelID string, configured int) int {
+	for _, m := range r.Models {
+		if m.ID == modelID && m.MaxRequestsPerRun > 1 {
+			return min(configured, m.ContextWindow-m.MaxOutputTokens-8192)
+		}
+	}
+	return configured
 }

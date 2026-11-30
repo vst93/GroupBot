@@ -52,6 +52,7 @@ type Conversation struct {
 	CreatedAt string `json:"created_at"`
 }
 type Message struct {
+	SourceRunID    string   `json:"source_run_id,omitempty"`
 	AuthorAgentID  string   `json:"author_agent_id"`
 	Mentions       []string `json:"mentions"`
 	ID             string   `json:"id"`
@@ -62,6 +63,9 @@ type Message struct {
 	CreatedAt      string   `json:"created_at"`
 }
 type Run struct {
+	RootMessageID   string  `json:"root_message_id"`
+	ParentRunID     string  `json:"parent_run_id,omitempty"`
+	HandoffDepth    int     `json:"handoff_depth"`
 	AgentID         string  `json:"agent_id"`
 	GroupID         string  `json:"group_id"`
 	ModelID         string  `json:"model_id"`
@@ -334,12 +338,12 @@ func (s *Store) Conversations(ctx context.Context, owner string) ([]Conversation
 	return out, rows.Err()
 }
 
-const messageColumns = "id,conversation_id,seq,role,content,created_at,COALESCE(author_agent_id,''),mentions"
+const messageColumns = "id,conversation_id,seq,role,content,created_at,COALESCE(author_agent_id,''),mentions,COALESCE(source_run_id,'')"
 
 func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
 	var m Message
 	var mentions string
-	err := row.Scan(&m.ID, &m.ConversationID, &m.Seq, &m.Role, &m.Content, &m.CreatedAt, &m.AuthorAgentID, &mentions)
+	err := row.Scan(&m.ID, &m.ConversationID, &m.Seq, &m.Role, &m.Content, &m.CreatedAt, &m.AuthorAgentID, &mentions, &m.SourceRunID)
 	if err == nil {
 		err = json.Unmarshal([]byte(mentions), &m.Mentions)
 	}

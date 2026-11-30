@@ -418,7 +418,7 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 		}
 		var runID any
 		if targets[a.ID] {
-			r := Run{ID: id(), SessionID: session, ConversationID: conversation, MessageID: m.ID, Runtime: a.Runtime, ModelID: a.ModelID, AgentID: a.ID, GroupID: c.GroupID, Status: "queued", InputSeq: m.Seq, CreatedAt: now()}
+			r := Run{RootMessageID: m.ID, ID: id(), SessionID: session, ConversationID: conversation, MessageID: m.ID, Runtime: a.Runtime, ModelID: a.ModelID, AgentID: a.ID, GroupID: c.GroupID, Status: "queued", InputSeq: m.Seq, CreatedAt: now()}
 			if _, err = tx.ExecContext(ctx, "INSERT INTO runs(id,session_id,conversation_id,message_id,idempotency_key,runtime,status,input_seq,created_at,model_id,agent_id,group_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''))", r.ID, session, conversation, m.ID, key, r.Runtime, r.Status, r.InputSeq, r.CreatedAt, r.ModelID, r.AgentID, r.GroupID); err != nil {
 				return m, nil, false, err
 			}

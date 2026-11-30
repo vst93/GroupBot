@@ -16,13 +16,15 @@ type Context struct {
 	Messages []Message `json:"messages"`
 }
 type Request struct {
-	RunID              string  `json:"run_id"`
-	SessionID          string  `json:"session_id"`
-	Runtime            string  `json:"-"`
-	ModelID            string  `json:"-"`
-	LastCommittedRunID string  `json:"last_committed_run_id"`
-	ContextHash        string  `json:"context_hash"`
-	Context            Context `json:"context"`
+	Tools              []string    `json:"tools,omitempty"`
+	HandleTool         ToolHandler `json:"-"`
+	RunID              string      `json:"run_id"`
+	SessionID          string      `json:"session_id"`
+	Runtime            string      `json:"-"`
+	ModelID            string      `json:"-"`
+	LastCommittedRunID string      `json:"last_committed_run_id"`
+	ContextHash        string      `json:"context_hash"`
+	Context            Context     `json:"context"`
 }
 type Runtime interface {
 	Run(context.Context, Request, func(string) error) (Result, error)

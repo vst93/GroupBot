@@ -73,6 +73,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/runs/{id}", a.run)
 	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", a.cancel)
 	mux.HandleFunc("GET /api/v1/runs/{id}/usage", a.usage)
+	mux.HandleFunc("GET /api/v1/runs/{id}/tools", a.toolAudit)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
@@ -457,4 +458,17 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+func (a *API) toolAudit(w http.ResponseWriter, r *http.Request) {
+	after, limit, ok := page(w, r)
+	if !ok {
+		return
+	}
+	items, err := a.service.Store.ToolAudit(r.Context(), owner, r.PathValue("id"), after, limit)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"items": items})
 }

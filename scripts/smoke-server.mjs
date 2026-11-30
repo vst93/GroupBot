@@ -18,6 +18,7 @@ let provider;
 let nativeConversation;
 let nativeAgent;
 let nativeFirst;
+let mockAgentID;
 let holdEntered;
 let holdSignal = new Promise((resolve) => {
   holdEntered = resolve;
@@ -40,11 +41,45 @@ try {
       const payload = JSON.parse(body);
       providerRequests.push(payload);
       assert.equal(req.headers.authorization, `Bearer ${providerKey}`);
-      assert.equal(payload.tools, undefined);
+      const hasTools = Array.isArray(payload.tools);
+      if (hasTools) {
+        const names = payload.tools
+          .map((tool) => tool.function?.name ?? tool.name)
+          .sort();
+        assert.ok(
+          JSON.stringify(names) ===
+            JSON.stringify(["read_message", "search_messages"]) ||
+            JSON.stringify(names) ===
+              JSON.stringify([
+                "get_group_state",
+                "read_message",
+                "search_messages",
+                "send_message",
+              ]),
+        );
+      } else assert.equal(payload.tools, undefined);
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.flushHeaders();
       if (JSON.stringify(payload.messages.at(-1)).includes("Hold this run")) {
         holdEntered();
+        return;
+      }
+      const serialized = JSON.stringify(payload);
+      const hasToolResult = payload.messages?.some(
+        (message) => message.role === "tool",
+      );
+      if (serialized.includes("TOOL_HANDOFF") && !hasToolResult) {
+        const argumentsText = JSON.stringify({
+          agent_id: mockAgentID,
+          content: "Review the durable handoff",
+          key: "smoke-review",
+        });
+        res.write(
+          `data: ${JSON.stringify({ id: "smoke-tool", choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: "smoke-call", type: "function", function: { name: "send_message", arguments: argumentsText } }] }, finish_reason: null }] })}\n\n`,
+        );
+        res.end(
+          'data: {"id":"smoke-tool","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":20,"completion_tokens":4,"prompt_tokens_details":{"cached_tokens":3}}}\n\ndata: [DONE]\n\n',
+        );
         return;
       }
       res.write(
@@ -69,6 +104,7 @@ try {
         context_window: 16384,
         max_output_tokens: 128,
         timeout_ms: 10000,
+        max_requests_per_run: 2,
       },
     ];
   }
@@ -173,12 +209,12 @@ try {
       await reader.cancel();
     }
   }
-  async function waitNative(server, conversation, run) {
+  async function waitNative(server, conversation, run, multiplier = 1) {
     await waitCompleted(server, conversation, run);
     const usage = await request(server, "GET", `/api/v1/runs/${run.id}/usage`);
     assert.equal(usage.body.source, "provider-stream");
-    assert.equal(usage.body.input_tokens, 20);
-    assert.equal(usage.body.cached_input_tokens, 3);
+    assert.equal(usage.body.input_tokens, 20 * multiplier);
+    assert.equal(usage.body.cached_input_tokens, 3 * multiplier);
     assert.equal(usage.body.cost_usd, null);
     return JSON.parse(
       await readFile(
@@ -207,6 +243,7 @@ try {
     runtime: "mock",
   });
   assert.equal(agent.status, 201);
+  mockAgentID = agent.body.id;
   const conversation = await request(server, "POST", "/api/v1/conversations", {
     agent_id: agent.body.id,
     title: "Smoke chat",
@@ -469,8 +506,58 @@ try {
     assert.ok(!threadPayload.includes("GROUP_MAIN_CANARY"));
     assert.ok(!threadPayload.includes("First persisted native message"));
     assert.equal(providerRequests.length, 7);
+    const handed = await request(
+      recovered,
+      "POST",
+      `/api/v1/conversations/${group.body.main_conversation_id}/messages`,
+      { content: "TOOL_HANDOFF", mentions: [nativeAgent] },
+      "tool-handoff",
+    );
+    assert.equal(handed.status, 202);
+    await waitNative(
+      recovered,
+      group.body.main_conversation_id,
+      handed.body.run,
+      2,
+    );
+    const eventPage = await request(
+      recovered,
+      "GET",
+      `/api/v1/conversations/${group.body.main_conversation_id}/events?limit=100`,
+    );
+    const handoff = eventPage.body.items.find(
+      (event) =>
+        event.type === "collaboration.handoff" &&
+        event.data.causation_id === handed.body.run.id,
+    );
+    assert.ok(handoff, JSON.stringify(eventPage.body.items));
+    assert.equal(handoff.data.from, nativeAgent);
+    assert.equal(handoff.data.to, mockAgentID);
+    await waitCompleted(recovered, group.body.main_conversation_id, {
+      id: handoff.data.run_id,
+    });
+    const audit = await request(
+      recovered,
+      "GET",
+      `/api/v1/runs/${handed.body.run.id}/tools`,
+    );
+    assert.equal(audit.body.items.length, 1);
+    assert.equal(audit.body.items[0].name, "send_message");
+    assert.equal(audit.body.items[0].outcome, "allowed");
+    const handedMessages = await request(
+      recovered,
+      "GET",
+      `/api/v1/conversations/${group.body.main_conversation_id}/messages?limit=100`,
+    );
+    const durable = handedMessages.body.items.find(
+      (message) => message.id === handoff.data.message_id,
+    );
+    assert.equal(durable.author_agent_id, nativeAgent);
+    assert.equal(durable.source_run_id, handed.body.run.id);
+    assert.equal(providerRequests.length, 9);
     checks.push(
       "group default/mention routing, peer-context incremental native injection, and private/main/thread isolation",
+      "native Pi tool callback performs one audited durable handoff to a scoped teammate without implicit identity",
     );
     await stop(recovered);
     checks.push(

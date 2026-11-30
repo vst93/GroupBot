@@ -9,16 +9,17 @@ import (
 
 // Model is operator configuration. Only a dedicated environment variable names a credential.
 type Model struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	Provider        string `json:"provider"`
-	Model           string `json:"model"`
-	API             string `json:"api"`
-	BaseURL         string `json:"base_url"`
-	APIKeyEnv       string `json:"api_key_env"`
-	ContextWindow   int    `json:"context_window"`
-	MaxOutputTokens int    `json:"max_output_tokens"`
-	TimeoutMS       int    `json:"timeout_ms"`
+	MaxRequestsPerRun int    `json:"max_requests_per_run"`
+	ID                string `json:"id"`
+	Name              string `json:"name"`
+	Provider          string `json:"provider"`
+	Model             string `json:"model"`
+	API               string `json:"api"`
+	BaseURL           string `json:"base_url"`
+	APIKeyEnv         string `json:"api_key_env"`
+	ContextWindow     int    `json:"context_window"`
+	MaxOutputTokens   int    `json:"max_output_tokens"`
+	TimeoutMS         int    `json:"timeout_ms"`
 }
 
 func (m *Model) Validate() error {
@@ -39,6 +40,12 @@ func (m *Model) Validate() error {
 	if !regexp.MustCompile(`^GROUPBOT_MODEL_[A-Z0-9_]{1,100}$`).MatchString(m.APIKeyEnv) {
 		return errors.New("model credential reference must use GROUPBOT_MODEL_* environment variables")
 	}
+	if m.MaxRequestsPerRun == 0 {
+		m.MaxRequestsPerRun = 1
+	}
+	if m.MaxRequestsPerRun < 1 || m.MaxRequestsPerRun > 8 {
+		return errors.New("invalid model request limit")
+	}
 	if m.ContextWindow == 0 {
 		m.ContextWindow = 16384
 	}
@@ -55,18 +62,19 @@ func (m *Model) Validate() error {
 }
 
 type ModelView struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Provider   string `json:"provider"`
-	Model      string `json:"model"`
-	API        string `json:"api"`
-	Configured bool   `json:"configured"`
+	MaxRequestsPerRun int    `json:"max_requests_per_run"`
+	ID                string `json:"id"`
+	Name              string `json:"name"`
+	Provider          string `json:"provider"`
+	Model             string `json:"model"`
+	API               string `json:"api"`
+	Configured        bool   `json:"configured"`
 }
 
 func ModelViews(models []Model) []ModelView {
 	views := make([]ModelView, 0, len(models))
 	for _, m := range models {
-		views = append(views, ModelView{m.ID, m.Name, m.Provider, m.Model, m.API, os.Getenv(m.APIKeyEnv) != ""})
+		views = append(views, ModelView{max(m.MaxRequestsPerRun, 1), m.ID, m.Name, m.Provider, m.Model, m.API, os.Getenv(m.APIKeyEnv) != ""})
 	}
 	return views
 }

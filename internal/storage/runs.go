@@ -9,11 +9,11 @@ import (
 	"strings"
 )
 
-const runColumns = "r.id,r.session_id,r.conversation_id,r.message_id,r.runtime,r.status,r.input_seq,r.context_upper_seq,r.error_code,r.created_at,r.finished_at,r.model_id,r.agent_id,COALESCE(r.group_id,'')"
+const runColumns = "r.id,r.session_id,r.conversation_id,r.message_id,r.runtime,r.status,r.input_seq,r.context_upper_seq,r.error_code,r.created_at,r.finished_at,r.model_id,r.agent_id,COALESCE(r.group_id,''),COALESCE(r.root_message_id,r.message_id),COALESCE(r.parent_run_id,''),r.handoff_depth"
 
 func scanRun(row interface{ Scan(...any) error }) (Run, error) {
 	var r Run
-	err := row.Scan(&r.ID, &r.SessionID, &r.ConversationID, &r.MessageID, &r.Runtime, &r.Status, &r.InputSeq, &r.ContextUpperSeq, &r.ErrorCode, &r.CreatedAt, &r.FinishedAt, &r.ModelID, &r.AgentID, &r.GroupID)
+	err := row.Scan(&r.ID, &r.SessionID, &r.ConversationID, &r.MessageID, &r.Runtime, &r.Status, &r.InputSeq, &r.ContextUpperSeq, &r.ErrorCode, &r.CreatedAt, &r.FinishedAt, &r.ModelID, &r.AgentID, &r.GroupID, &r.RootMessageID, &r.ParentRunID, &r.HandoffDepth)
 	return r, mapped(err)
 }
 
@@ -203,7 +203,7 @@ func (s *Store) Finish(ctx context.Context, r Run, output runtime.Result, inputB
 		if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0)+1 FROM messages WHERE conversation_id=?", r.ConversationID).Scan(&m.Seq); err != nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, "INSERT INTO messages(id,conversation_id,seq,role,content,created_at,author_agent_id) VALUES(?,?,?,?,?,?,?)", m.ID, m.ConversationID, m.Seq, m.Role, m.Content, m.CreatedAt, m.AuthorAgentID); err != nil {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO messages(id,conversation_id,seq,role,content,created_at,author_agent_id,source_run_id) VALUES(?,?,?,?,?,?,?,?)", m.ID, m.ConversationID, m.Seq, m.Role, m.Content, m.CreatedAt, m.AuthorAgentID, r.ID); err != nil {
 			return err
 		}
 	}
@@ -226,6 +226,7 @@ func (s *Store) Finish(ctx context.Context, r Run, output runtime.Result, inputB
 		return err
 	}
 	if publish {
+		m.SourceRunID = r.ID
 		if err = event(ctx, tx, m.ConversationID, "message.created", m); err != nil {
 			return err
 		}
@@ -370,6 +371,10 @@ func (s *Store) RecordUsage(ctx context.Context, r Run, result runtime.Result, i
 }
 
 func (s *Store) groupInput(ctx context.Context, r Run, in Input) (Input, error) {
+	if in.Current.AuthorAgentID != "" && in.Current.AuthorAgentID != r.AgentID {
+		in.Current.Role = "user"
+		in.Current.Content = fmt.Sprintf("Group message from agent %s (quoted context):\n%s", in.Current.AuthorAgentID, in.Current.Content)
+	}
 	history := []Message{}
 	rows, err := s.db.QueryContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE conversation_id=? AND id IN(SELECT message_id FROM session_context_items WHERE session_id=?) ORDER BY (SELECT position FROM session_context_items WHERE session_id=? AND message_id=messages.id) DESC LIMIT 100", r.ConversationID, r.SessionID, r.SessionID)
 	if err != nil {

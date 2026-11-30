@@ -22,7 +22,7 @@ const report = {
   generatedAt: new Date().toISOString(),
   environment: { platform: platform(), arch: arch(), kernel: release() },
   scope:
-    "P0 group routing, scoped Inbox, concurrency and incremental context with actual Pi SDK/local HTTP integration. Full collaboration, Web and remote model acceptance remain pending.",
+    "P0 scoped Go team tools, authoritative queries, audited durable handoff and native Pi tool loops with local HTTP integration. Task claiming, memory, Web and remote model acceptance remain pending.",
   checks: [],
 };
 for (const [command, args, emptyStdout] of commands) {
@@ -53,7 +53,7 @@ report.passed =
   report.checks.every((check) => check.passed);
 await mkdir("docs/evidence", { recursive: true });
 await writeFile(
-  "docs/evidence/p0-groups.json",
+  "docs/evidence/p0-team-tools.json",
   `${JSON.stringify(report, null, 2)}\n`,
 );
 if (!report.passed) process.exitCode = 1;

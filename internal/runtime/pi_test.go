@@ -126,10 +126,46 @@ func TestPiBridgeRefusesRedirectWithoutRetryOrSecretPropagation(t *testing.T) {
 		t.Fatalf("unsafe redirect/retry: %v %d %d", err, forwarded.Load(), calls.Load())
 	}
 }
+func TestPiBridgeBindsGoToolCallbackAndRejectsProtocolForgery(t *testing.T) {
+	p, m, request := native(t, "http://127.0.0.1:1/v1")
+	m.MaxRequestsPerRun = 2
+	request.Tools = []string{"search_messages"}
+	called := 0
+	request.HandleTool = func(_ context.Context, call ToolCall) ToolResult {
+		called++
+		if call.CallID != "provider-call" || call.Name != "search_messages" || string(call.Arguments) != `{"query":"scope"}` {
+			t.Fatalf("invalid callback: %+v", call)
+		}
+		return ToolResult{Output: json.RawMessage(`{"items":[]}`)}
+	}
+	script := filepath.Join(t.TempDir(), "tool-worker.mjs")
+	code := `import{createInterface}from'node:readline';const send=v=>process.stdout.write(JSON.stringify(v)+'\n');let run;createInterface({input:process.stdin}).on('line',line=>{const r=JSON.parse(line);if(r.method==='initialize')send({jsonrpc:'2.0',id:1,result:{version:2,max_frame_bytes:2097152,tools:false,go_tools:true}});else if(r.method==='run'){run=r.params;send({jsonrpc:'2.0',id:100,method:'tool_call',params:{run_id:run.run_id,call_id:'provider-call',name:'search_messages',arguments:{query:'scope'}}})}else if(r.id===100){if(r.result.output.items.length!==0)process.exit(3);send({jsonrpc:'2.0',id:2,result:{text:'done',usage:{source:'unknown',provider:'p',model:'m',api:'openai-completions',network_attempts:0,cost_usd:null},receipt:{run_id:run.run_id,session_id:run.session_id,context_hash:run.context_hash,native_file:'state.jsonl',restored:false,replayed:false}}})}});`
+	if err := os.WriteFile(script, []byte(code), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p.WorkerPath = script
+	result, err := p.Run(context.Background(), request, m, "secret", func(string) error { return nil })
+	if err != nil || result.Text != "done" || called != 1 {
+		t.Fatalf("callback failed: %+v %v calls=%d", result, err, called)
+	}
+
+	request.RunID = uuid.NewString()
+	called = 0
+	code = strings.Replace(code, "name:'search_messages'", "name:'send_message'", 1)
+	if err = os.WriteFile(script, []byte(code), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = p.Run(context.Background(), request, m, "secret", func(string) error { return nil })
+	var failure *Failure
+	if !errors.As(err, &failure) || failure.Code != "worker_protocol_error" || !failure.Uncertain || called != 0 {
+		t.Fatalf("forged callback accepted: %v calls=%d", err, called)
+	}
+}
+
 func TestPiBridgeKillsUnresponsiveWorkerAndReportsUncertainOutcome(t *testing.T) {
 	p, m, r := native(t, "http://127.0.0.1:1/v1")
 	script := filepath.Join(t.TempDir(), "stuck.mjs")
-	code := `import{createInterface}from'node:readline';process.on('SIGTERM',()=>{});setInterval(()=>{},1000);createInterface({input:process.stdin}).on('line',line=>{const r=JSON.parse(line);if(r.method==='initialize')process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:1,result:{version:1,max_frame_bytes:2097152,tools:false}})+'\n')});`
+	code := `import{createInterface}from'node:readline';process.on('SIGTERM',()=>{});setInterval(()=>{},1000);createInterface({input:process.stdin}).on('line',line=>{const r=JSON.parse(line);if(r.method==='initialize')process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:1,result:{version:2,max_frame_bytes:2097152,tools:false,go_tools:true}})+'\n')});`
 	if err := os.WriteFile(script, []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +199,7 @@ func TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames(t *testing.T) {
 		name, action, code string
 		uncertain          bool
 	}{
-		{"version", `send({jsonrpc:'2.0',id:1,result:{version:2,max_frame_bytes:2097152,tools:false}})`, "worker_protocol_error", false},
+		{"version", `send({jsonrpc:'2.0',id:1,result:{version:3,max_frame_bytes:2097152,tools:false,go_tools:true}})`, "worker_protocol_error", false},
 		{"wrong run", `send({jsonrpc:'2.0',method:'delta',params:{run_id:'other',text:'not authorized'}})`, "worker_protocol_error", true},
 		{"oversized", `process.stdout.write('x'.repeat(2097153)+'\n')`, "worker_lost", true},
 		{"crash", `process.exit(17)`, "worker_lost", true},
@@ -175,7 +211,7 @@ func TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames(t *testing.T) {
 			if tc.name == "version" {
 				code += tc.action
 			} else {
-				code += `send({jsonrpc:'2.0',id:1,result:{version:1,max_frame_bytes:2097152,tools:false}})`
+				code += `send({jsonrpc:'2.0',id:1,result:{version:2,max_frame_bytes:2097152,tools:false,go_tools:true}})`
 			}
 			code += `}else{` + tc.action + `}});`
 			script := filepath.Join(t.TempDir(), "fault.mjs")

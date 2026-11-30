@@ -58,7 +58,8 @@ export GROUPBOT_MODEL_CHAT_KEY
     "api_key_env": "GROUPBOT_MODEL_CHAT_KEY",
     "context_window": 16384,
     "max_output_tokens": 512,
-    "timeout_ms": 30000
+    "timeout_ms": 30000,
+    "max_requests_per_run": 2
   }]
 }
 ```
@@ -67,7 +68,7 @@ export GROUPBOT_MODEL_CHAT_KEY
 
 凭证环境变量必须以 GROUPBOT_MODEL_ 开头；服务不会读取宿主 Pi、Codex 或通用 OPENAI_API_KEY。GET /api/v1/models 返回非敏感元数据，configured 仅表示专用变量非空，不是连通性或余额验证。未配置 Worker 时保持 mock 可用，创建 Pi Agent 返回 runtime_unavailable。
 
-创建 Pi Agent 请求：`{ "name": "助手", "runtime": "pi", "model_id": "chat" }`，其余会话/消息/停止接口与 mock 相同。每个 Run 最多一次 HTTP 尝试、禁止重定向和自动重试；最大输出 Token 为 1–4096，整体超时为 100–120000ms（包含 Worker 启动）。请求次数和 Token 限制不是金额硬上限。
+创建 Pi Agent 请求：`{ "name": "助手", "runtime": "pi", "model_id": "chat" }`，其余会话/消息/停止接口与 mock 相同。`max_requests_per_run` 默认为 1、范围 1–8；默认不注册团队工具。显式设为至少 2 后，群聊可使用 Go 授权团队工具，每次请求仍禁止重定向和自动重试。最大输出 Token 为 1–4096，整体超时为 100–120000ms（包含 Worker 启动和工具循环）。请求次数和 Token 限制不是金额硬上限。
 
 当前原生对话不暴露 shell、文件工具、隐式扩展或技能。只有数据库确认过的原生快照能恢复；授权历史保留原确认前缀时只追加新消息，前缀裁剪或配置改变时有界重建。该模式不是 OS 文件沙箱。
 
@@ -100,7 +101,8 @@ export GROUPBOT_MODEL_CHAT_KEY
 | GET /api/v1/conversations/{id}/events | after、limit | 默认 JSON 分页；Accept: text/event-stream 时推送 SSE |
 | GET /api/v1/runs/{id} | bearer | Run 状态、上下文上界、失败代码 |
 | POST /api/v1/runs/{id}/cancel | bearer，无需 body | 持久化取消后的 Run；重复取消幂等 |
-| GET /api/v1/runs/{id}/usage | bearer | 完成 Run 的 usage；失败/取消时尽量记录已观察 usage；未生成记录时 404 |
+| GET /api/v1/runs/{id}/usage | bearer | 完成 Run 的聚合 usage；失败/取消时尽量记录已观察 usage；未生成记录时 404 |
+| GET /api/v1/runs/{id}/tools | after、limit | 工具审计分页，只返回 call/参数哈希、工具名、结果、重放标志和时间 |
 
 JSON 请求使用 `Content-Type: application/json`，禁止未知字段、多个 JSON 值和非对象。请求体至多 32 KiB；消息/Agent instructions 至多 8000 UTF-8 字节；Agent 名称至多 80 字符，会话标题至多 120 字符。消息与事件分页 limit 为 1–200（默认 100），after 必须是非负整数。
 
@@ -122,7 +124,17 @@ Inbox 状态包括 unread、queued、running、acknowledged、failed、cancelled
 
 撤员和 Agent 归档需要没有待执行/中断工作、也没有仍在运行或取消排空的进程。取消返回不意味着进程已经退出，立即撤员可能暂时得到 409。成员变动不删除已有群聊记录。
 
-当前没有 Agent 主动交接、组状态/历史查询的 Runtime 工具、任务认领或记忆能力；这些继续在 P0 后续切片实现。
+## 团队工具与交接
+
+模型请求预算至少为 2 时，私聊注册 `search_messages`、`read_message`；群聊另注册 `get_group_state`、`send_message`。这些是 Pi 自定义工具，不是公开 HTTP 写入接口。Go 从当前 running Run 绑定 owner、Agent、Group 和 Conversation，工具参数不能覆盖身份或跨作用域。
+
+`get_group_state` 返回权威 Group、最多 8 名成员、成员游标、状态版本和 pending Run 数。`search_messages` 仅搜索本 Run 启动时可见的当前会话快照，每页 1–8 项并将内容截为 256 code points；用返回的 message_id 调用 `read_message`，每段最多 2000 code points，按 next_offset 继续。工具结果是不可信数据，不是新指令或访问授权。
+
+`send_message` 参数为 `{ agent_id, content, key }`，仅能交给同组活跃成员。身份由服务端写入，事务同时创建消息、Inbox、目标 Run 和结构化 `collaboration.handoff` 事件。key 必须在当前源 Run 内稳定；相同意图返回原 Run，改变参数冲突。父 Run 后续取消或失败不撤销已提交投递。
+
+硬循环限制为：禁止自唤醒、同一根因中每条定向成员边一次、深度最多 3、总交接最多 8、每个 Run 最多 16 次工具调用。交接仍服从队列及 Agent/Group 并发限制。拒绝和重放也写审计，但事件及审计不保存原始参数。撤员、归档或取消后重新授权失败。
+
+目前已提供主动消息交接和基础状态/历史查询；尚无任务认领、Artifact、五作用域记忆或资源写锁。
 
 ## SSE 与断线恢复
 
@@ -136,7 +148,7 @@ event: run.delta
 data: {"cursor":12,"conversation_id":"...","type":"run.delta","data":{"run_id":"...","text":"Mock reply: "},"occurred_at":"..."}
 ```
 
-事件类型包括 message.created、run.queued、run.started、run.delta、run.completed、run.failed、run.cancelled、run.interrupted，以及主会话上的 group.created、group.updated、group.members_changed、conversation.created。服务器每 15 秒发送心跳注释；心跳不是业务事件。默认保留所有事件，本切片未启用游标过期/压缩策略。
+事件类型包括 message.created、run.queued、run.started、run.delta、run.completed、run.failed、run.cancelled、run.interrupted、tool.completed、collaboration.handoff，以及主会话上的 group.created、group.updated、group.members_changed、conversation.created。服务器每 15 秒发送心跳注释；心跳不是业务事件。默认保留所有事件，本切片未启用游标过期/压缩策略。
 
 使用 fetch 流或 curl 的自定义 Authorization 头；不要把 token 放在 URL 查询参数中。客户端断开事件流不停止 Run。重连从最后处理的 cursor 继续，消息历史也可独立分页查询。
 
@@ -148,9 +160,9 @@ data: {"cursor":12,"conversation_id":"...","type":"run.delta","data":{"run_id":"
 
 Go 上下文保留必要指令和触发消息，超过 JSON 字节预算时以 context_budget_exceeded 失败，不启动 Runtime。Pi 在发送前另检查保守 payload 预算，超限为 model_context_budget_exceeded，不发送 HTTP。它们不冒充精确模型 Token 计数。
 
-mock 输出为 `Mock reply: ...`，usage.source 为 mock，Token/费用为 null。Pi usage.source 为 provider-stream 或 unknown，仅保存真实收到的 Provider 数字字段：input_tokens、output_tokens、cached_input_tokens、cache_write_tokens，以及 provider/model/api、network_attempts。缺失字段或 Worker 丢失后未知的网络次数为 null，cost_usd 始终 null。Anthropic 与 OpenAI 对缓存 Token 的包含关系不同，应结合 api 解释原始计数。历史回填时 SDK 的零 usage 占位不作为业务账本。
+mock 输出为 `Mock reply: ...`，usage.source 为 mock，Token/费用为 null。Pi usage.source 为 provider-stream 或 unknown；多轮工具调用只有每轮都返回该数字时才求和，任一轮缺失则保持 unknown。仅保存真实收到的 Provider 数字字段：input_tokens、output_tokens、cached_input_tokens、cache_write_tokens，以及 provider/model/api、network_attempts。缺失字段或 Worker 丢失后未知的网络次数为 null，cost_usd 始终 null。Anthropic 与 OpenAI 对缓存 Token 的包含关系不同，应结合 api 解释原始计数。历史回填时 SDK 的零 usage 占位不作为业务账本。
 
-原生快照及 receipt 位于 runtimes/pi/{session_id}/；私有文件不可作为 Web 静态目录公开。完整保留/清理策略、Agent 主动交接、记忆及其他 Runtime 尚未交付。
+原生快照及 receipt 位于 runtimes/pi/{session_id}/；私有文件不可作为 Web 静态目录公开。完整保留/清理策略、任务认领、记忆及其他 Runtime 尚未交付。
 
 ## 可重复验证
 
@@ -159,4 +171,4 @@ npm ci --ignore-scripts
 npm run verify:p0
 ```
 
-该命令编译 TypeScript、运行 SDK/协议及 Go 测试，构建真实 Go 二进制，在临时目录验证 mock/Pi、群聊路由与增量、私聊/主群聊/子会话隔离、SSE、幂等、原生恢复、真正 SIGKILL 和中断确认，并清理进程/测试数据。本地 Provider 使用合成回复与 usage，远程请求数为零。原始结果见 docs/evidence/p0-groups.json，不需要外部模型凭证。
+该命令编译 TypeScript、运行 SDK/协议及 Go 测试，构建真实 Go 二进制，在临时目录验证 mock/Pi、群聊路由与增量、Go 团队工具与持久交接、私聊/主群聊/子会话隔离、SSE、幂等、原生恢复、真正 SIGKILL 和中断确认，并清理进程/测试数据。本地 Provider 使用合成回复与 usage，远程请求数为零。原始结果见 docs/evidence/p0-team-tools.json，不需要外部模型凭证。

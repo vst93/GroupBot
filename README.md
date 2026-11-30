@@ -15,7 +15,7 @@ go build -o .tmp/groupbot ./cmd/groupbot
 .tmp/groupbot serve
 ```
 
-默认监听 `127.0.0.1:8080`，配置和私有 owner token 位于 `~/.groupbot`。当前支持鉴权 Agent/小组/私聊管理、选择性 @、独立子会话、Inbox、幂等发送、流式回复、停止和事件游标补发；重启保留历史及队列。Pi 使用独立原生快照及数据库确认链恢复，结果不明时禁止自动重放。使用方法和限制见 [docs/API.md](docs/API.md)。默认 mock 和本地集成验证不需要远程凭证；使用 Pi 需按 API 文档显式配置 Worker、模型及专用凭证环境变量。当前没有 Web 页面。
+默认监听 `127.0.0.1:8080`，配置和私有 owner token 位于 `~/.groupbot`。当前支持鉴权 Agent/小组/私聊管理、选择性 @、独立子会话、Inbox、作用域团队工具、持久交接、幂等发送、流式回复、停止和事件游标补发；重启保留历史及队列。Pi 使用独立原生快照及数据库确认链恢复，结果不明时禁止自动重放。使用方法和限制见 [docs/API.md](docs/API.md)。默认 mock 和本地集成验证不需要远程凭证；使用 Pi 需按 API 文档显式配置 Worker、模型及专用凭证环境变量。当前没有 Web 页面。
 
 ## 技术验证内容
 
@@ -44,7 +44,7 @@ npm run verify:phase0
 npm run verify:p0
 ```
 
-`verify:phase0` 运行技术实验和微基准，写入 `docs/evidence/phase-0-offline.json`；`verify:p0` 运行 Go 格式/静态/race 检查、产品测试及真实二进制冒烟，写入 `docs/evidence/p0-groups.json`。基准范围与质量负对照见 [benchmarks/README.md](benchmarks/README.md)。Codex 探测要求 `codex` 在 PATH 中；缺少时会如实失败，不以跳过冒充通过。Go 默认代理无法连接时可由调用方选择可用镜像，例如 `GOPROXY=https://goproxy.cn go mod download`；项目不修改全局 Go 配置。
+`verify:phase0` 运行技术实验和微基准，写入 `docs/evidence/phase-0-offline.json`；`verify:p0` 运行 Go 格式/静态/race 检查、产品测试及真实二进制冒烟，写入 `docs/evidence/p0-team-tools.json`。基准范围与质量负对照见 [benchmarks/README.md](benchmarks/README.md)。Codex 探测要求 `codex` 在 PATH 中；缺少时会如实失败，不以跳过冒充通过。Go 默认代理无法连接时可由调用方选择可用镜像，例如 `GOPROXY=https://goproxy.cn go mod download`；项目不修改全局 Go 配置。
 
 真实模型配置与运行方式见 [docs/REAL-MODEL-TESTING.md](docs/REAL-MODEL-TESTING.md)。`npm run probe:pi -- --check` 只校验配置；正式探测须明确模型、凭证和最大请求次数，不包含在离线检查命令中。
 
@@ -52,7 +52,7 @@ npm run verify:p0
 
 阶段 0 → P0 群聊 MVP → P1 自主协作 → P2 成长治理 → P3 生态 → P4 高级增强。客户端当前仅 Web/PWA，要求成熟现代化视觉与完整响应式体验；原生桌面和手机客户端不在本轮范围。每个验收切片完成后提交并推送代码。
 
-依赖与 Runtime 实验见 [ADR 0001](docs/adr/0001-phase-0-runtime-and-storage.md)，基础服务架构见 [ADR 0002](docs/adr/0002-runnable-service-slice.md)，原生 Pi 接入见 [ADR 0003](docs/adr/0003-native-pi-private-chat.md)，小组路由与增量上下文见 [ADR 0004](docs/adr/0004-group-routing-and-inbox.md)。真实模型基线、完整验收与产品开发尚未完成。
+依赖与 Runtime 实验见 [ADR 0001](docs/adr/0001-phase-0-runtime-and-storage.md)，基础服务架构见 [ADR 0002](docs/adr/0002-runnable-service-slice.md)，原生 Pi 接入见 [ADR 0003](docs/adr/0003-native-pi-private-chat.md)，小组路由与增量上下文见 [ADR 0004](docs/adr/0004-group-routing-and-inbox.md)，Go 团队工具与持久交接见 [ADR 0005](docs/adr/0005-scoped-team-tools-and-handoff.md)。真实模型基线、完整验收与产品开发尚未完成。
 
 ## 许可证
 
