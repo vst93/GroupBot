@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Cross-Runtime Pi-to-Codex member handoff through the real Go-backed send_message tool path.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "pi_sdk": "1.7.0 (bundled worker)",
+    "codex_cli_real_turns": 0,
+    "remote_model_requests": 0,
+    "local_pi_fixture_requests": 2,
+    "codex_peer": "local deterministic fake App Server"
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/service -run 'TestPiHandsOffToCodexMemberAcrossGroupBoundary|TestMixedPiCodexGroupUsesIndependentRuntimeAndMemberIdentity' -count=1",
+      "result": "passed"
+    }
+  ],
+  "scenario": [
+    "A Pi member receives a Group message and invokes the allowed send_message Go tool to hand work to the Codex member.",
+    "The Go handoff path persists the message, binds the recipient Run to the Codex member and its independent Session, and dispatches it through a local fake Codex App Server.",
+    "Verify the Codex-authored review and the Pi-authored final message are both persisted with correct authorship.",
+    "Verify Pi uses exactly two local provider fixture requests (one tool call and one final response), within its configured per-Run request limit."
+  ],
+  "limits": [
+    "Pi response and Codex peer are deterministic local fixtures, not model collaboration, review quality, real permission effect, or cost evidence.",
+    "No real model request was made; A13 remains unverified pending explicit bounded credentials/quota authorization.",
+    "This scenario covers one directed Pi-to-Codex handoff, not all cycle/depth/chain boundaries (covered by separate Go tool tests)."
+  ]
+}
