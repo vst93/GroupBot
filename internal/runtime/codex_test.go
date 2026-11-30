@@ -157,3 +157,85 @@ rl.on("line", (line) => {
 		t.Fatalf("cancellation result should require review: %v", err)
 	}
 }
+
+func TestCodexCancellationKillsDescendantProcessGroup(t *testing.T) {
+	dir := t.TempDir()
+	heartbeat := filepath.Join(dir, "child-heartbeat")
+	ready := filepath.Join(dir, "child-ready")
+	heartbeatJSON, _ := json.Marshal(heartbeat)
+	readyJSON, _ := json.Marshal(ready)
+	server := `
+import { createInterface } from "node:readline";
+import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+const rl = createInterface({ input: process.stdin });
+const send = (v) => process.stdout.write(JSON.stringify(v) + "\n");
+rl.on("line", (line) => {
+  const m = JSON.parse(line);
+  if (m.method === "initialize") send({ id:m.id, result:{} });
+  if (m.method === "thread/start") send({ id:m.id, result:{
+    thread:{id:"thread-child-test"},
+    activePermissionProfile:{id:":read-only"},
+    sandbox:{type:"readOnly",networkAccess:false},
+    runtimeWorkspaceRoots:[m.params.cwd]
+  }});
+  if (m.method === "turn/start") {
+    send({ id:m.id, result:{turn:{id:"turn-child-test",status:"inProgress"}} });
+    const child = ` + "`process.on('SIGTERM',()=>{});const fs=require('node:fs');setInterval(()=>fs.appendFileSync(" + string(heartbeatJSON) + ",'x'),10);`" + `;
+    spawn(process.execPath, ["-e", child], { stdio:"ignore" });
+    writeFileSync(` + string(readyJSON) + `, "ready");
+  }
+});
+`
+	codex := &Codex{BinaryPath: fakeCodexBinary(t, server), DataDir: t.TempDir()}
+	ctx, cancel := context.WithCancel(context.Background())
+	finished := make(chan error, 1)
+	go func() {
+		_, err := codex.Run(ctx, Request{Runtime: "codex", RunID: "run", SessionID: uuid.NewString()}, Model{Runtime: "codex", Model: "test", TimeoutMS: 10000}, func(string) error { return nil })
+		finished <- err
+	}()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, err := os.Stat(ready); err != nil {
+		cancel()
+		t.Fatal("fake App Server did not start descendant")
+	}
+	for time.Now().Before(deadline) {
+		if info, statErr := os.Stat(heartbeat); statErr == nil && info.Size() > 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if info, statErr := os.Stat(heartbeat); statErr != nil || info.Size() == 0 {
+		cancel()
+		t.Fatalf("child did not start heartbeat: %v", statErr)
+	}
+	cancel()
+	select {
+	case err := <-finished:
+		var failure *Failure
+		if !errors.As(err, &failure) || failure.Code != "cancelled" || !failure.Uncertain {
+			t.Fatalf("expected uncertain cancellation: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Codex cancellation did not finish")
+	}
+	time.Sleep(100 * time.Millisecond)
+	before, err := os.ReadFile(heartbeat)
+	if err != nil {
+		t.Fatalf("child never wrote heartbeat: %v", err)
+	}
+	time.Sleep(150 * time.Millisecond)
+	after, err := os.ReadFile(heartbeat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != len(before) {
+		t.Fatalf("Codex descendant remained active after cancellation: heartbeat %d -> %d", len(before), len(after))
+	}
+}
