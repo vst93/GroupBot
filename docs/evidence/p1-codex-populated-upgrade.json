@@ -1,0 +1,30 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Upgrade from migrations 001–011 to Codex-enabled schema 012 with a populated legacy Pi Group/member/session/run/message graph.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "sqlite": "modernc.org/sqlite project driver",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/storage -run TestCodexRuntimeMigrationPreservesLegacyGroupGraph -count=1",
+      "result": "passed"
+    },
+    {
+      "command": "go vet ./...",
+      "result": "passed"
+    }
+  ],
+  "scenario": [
+    "Apply recorded migrations 001–011 to a fresh legacy database and populate a Pi Agent, Group, membership, main Group Conversation, Session, completed Run and authored messages.",
+    "Open the database with current code, applying migrations 012 and 013.",
+    "Verify Agent runtime/model, Group and main conversation, membership, Run agent/group/runtime links and message authorship survive.",
+    "Create a Codex Agent under the new constraint and verify PRAGMA foreign_key_check returns no rows."
+  ],
+  "limits": [
+    "This is a synthetic SQLite schema migration test, not an upgrade of a user production database or a service restart recovery test.",
+    "No model requests were made."
+  ]
+}

@@ -477,3 +477,100 @@ INSERT INTO scheduler_jobs VALUES('legacy-linked',NULL,'linked-task'),('legacy-p
 		t.Fatalf("unexpected Goal backfill: linked=%+v plain=%+v explicit=%+v", linked, plain, explicit)
 	}
 }
+
+func TestCodexRuntimeMigrationPreservesLegacyGroupGraph(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy-group.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("CREATE TABLE schema_migrations(version TEXT PRIMARY KEY,checksum TEXT NOT NULL)"); err != nil {
+		t.Fatal(err)
+	}
+	files, err := migrations.ReadDir("migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if file.Name() >= "012_codex_runtime.sql" {
+			break
+		}
+		body, readErr := migrations.ReadFile("migrations/" + file.Name())
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if _, err = db.Exec(string(body)); err != nil {
+			t.Fatalf("apply legacy migration %s: %v", file.Name(), err)
+		}
+		digest := sha256.Sum256(body)
+		if _, err = db.Exec("INSERT INTO schema_migrations VALUES(?,?)", file.Name(), hex.EncodeToString(digest[:])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec("PRAGMA defer_foreign_keys=ON"); err != nil {
+		t.Fatal(err)
+	}
+	statements := []string{
+		`INSERT INTO agents(id,owner_id,name,instructions,runtime,archived,created_at,model_id) VALUES('legacy-agent','owner','Legacy Pi member','','pi',0,'old','legacy-model')`,
+		`INSERT INTO groups(id,owner_id,name,leader_id,main_conversation_id,created_at) VALUES('legacy-group','owner','Legacy group','legacy-agent','legacy-conversation','old')`,
+		`INSERT INTO conversations(id,owner_id,agent_id,title,created_at,group_id) VALUES('legacy-conversation','owner',NULL,'Legacy group','old','legacy-group')`,
+		`INSERT INTO memberships(group_id,agent_id) VALUES('legacy-group','legacy-agent')`,
+		`INSERT INTO sessions(id,conversation_id,agent_id,generation,committed_seq,last_run_id) VALUES('legacy-session','legacy-conversation','legacy-agent',1,2,'legacy-run')`,
+		`INSERT INTO messages(id,conversation_id,seq,role,content,created_at,author_agent_id,mentions) VALUES('legacy-input','legacy-conversation',1,'user','retained group request','old',NULL,'[]'),('legacy-reply','legacy-conversation',2,'assistant','retained group reply','old','legacy-agent','[]')`,
+		`INSERT INTO runs(id,session_id,conversation_id,message_id,idempotency_key,runtime,status,input_seq,created_at,model_id,agent_id,group_id) VALUES('legacy-run','legacy-session','legacy-conversation','legacy-input','legacy-idem','pi','completed',1,'old','legacy-model','legacy-agent','legacy-group')`,
+	}
+	for _, statement := range statements {
+		if _, err = tx.Exec(statement); err != nil {
+			_ = tx.Rollback()
+			t.Fatalf("insert legacy group graph (%s): %v", statement, err)
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	agent, err := store.Agent(ctx, "owner", "legacy-agent")
+	if err != nil || agent.Runtime != "pi" || agent.ModelID != "legacy-model" {
+		t.Fatalf("legacy agent altered: %+v %v", agent, err)
+	}
+	group, err := store.Group(ctx, "owner", "legacy-group")
+	if err != nil || group.MainConversationID != "legacy-conversation" {
+		t.Fatalf("group graph lost: %+v %v", group, err)
+	}
+	members, err := store.Members(ctx, "owner", "legacy-group")
+	if err != nil || len(members) != 1 || members[0].AgentID != "legacy-agent" {
+		t.Fatalf("membership lost: %+v %v", members, err)
+	}
+	run, err := store.Run(ctx, "owner", "legacy-run")
+	if err != nil || run.AgentID != "legacy-agent" || run.GroupID != "legacy-group" || run.Runtime != "pi" {
+		t.Fatalf("run linkage lost: %+v %v", run, err)
+	}
+	messages, err := store.Messages(ctx, "owner", "legacy-conversation", 0, 20)
+	if err != nil || len(messages) != 2 || messages[1].AuthorAgentID != "legacy-agent" {
+		t.Fatalf("group messages lost: %+v %v", messages, err)
+	}
+	if _, err = store.CreateAgent(ctx, "owner", "New Codex member", "", "codex", "codex-model"); err != nil {
+		t.Fatalf("Codex Agent CHECK unavailable after populated upgrade: %v", err)
+	}
+	rows, err := store.db.Query("PRAGMA foreign_key_check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	if rows.Next() {
+		t.Fatal("legacy group graph violates foreign keys after Codex migration")
+	}
+}
