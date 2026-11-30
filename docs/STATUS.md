@@ -52,12 +52,13 @@ CLI/API 运维说明见 [API.md](API.md)，设计与限制见 [ADR 0008](adr/000
 
 P0 Web/PWA commit/push：`b2d455757b8dca56f3b2dd7c7dd7f8d580e2367c`，`git push origin main` 成功（远端从 `a22dea5` 前进到 `b2d4557`）。
 
-## P1：Goal/Drive 与持久调度基础切片（当前未提交）
+## P1：Goal/Drive 与持久调度基础切片（已提交并推送）
 
 - 新增 SQLite migrations 007/008：可选 Mission、带验收标准和 revision 的 Goal、Agent L0–L3 Drive、Goal-linked Task、组级运行控制及持久 scheduler job。
 - Owner API 支持 Mission/Goal 状态管理、Drive 更新、显式 Job 入队/查询/取消、组级 running/paused/stopped 与乐观 revision。组控制先停止并等待运行中的 Worker；暂停/停止后阻止新群聊响应及 Job。
 - Go scheduler 对唯一 event key 去重，将 job 以原有组 Inbox/Run/可信 mention 边界投递；lease 有 heartbeat/deadline、attempt/fence，终态对账；Watchdog 过期标为 interrupted，保守不自动重试未知副作用。
-- 测试当前覆盖状态迁移、权限/revision、Job 去重/lease fence/过期恢复、暂停/紧急停止、真实 Go API+Mock Run 完成链。证据 `docs/evidence/p1-goal-scheduler-foundation.json`。
+- 测试当前覆盖状态迁移、权限/revision、Job 去重/lease fence/过期恢复、暂停/紧急停止、真实 Go API+Mock Run 完成链。`npm run verify:p0` 18/18 通过，含 Go race、vet、Web/Node 回归、Go 二进制及浏览器冒烟；证据 `docs/evidence/p1-goal-scheduler-foundation.json`。
+- 切片提交 `9d49001ac98308dd1d446ab0b73e827266d6ef04`（`feat: add P1 goal and durable scheduler foundation`），`git push origin main` 成功；push 前远端从 `ab1be8a` 前进，无强推。
 - **明确未完成**：审批、Artifact/独立成果证据、定时或持续自治、周期 Watchdog 与租约续期、Goal 自动完成验证、Codex Runtime/独立成员协作、共享检查点/黑板、自适应心跳、预算/工具输出治理与 Web 控制页。该基础切片不宣称 A10–A14 或 P1 完成。细节见 ADR 0010 与 [API.md](API.md)。
 
 ## 下一步与待完成
