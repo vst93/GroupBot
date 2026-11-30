@@ -58,7 +58,7 @@ P0 Web/PWA commit/push：`b2d455757b8dca56f3b2dd7c7dd7f8d580e2367c`，`git push 
 - Owner API 支持 Mission/Goal 状态管理、Drive 更新、显式 Job 入队/查询/取消、组级 running/paused/stopped 与乐观 revision。组控制先停止并等待运行中的 Worker；暂停/停止后阻止新群聊响应及 Job。
 - Go scheduler 对唯一 event key 去重，将 job 以原有组 Inbox/Run/可信 mention 边界投递；lease 有 heartbeat/deadline、attempt/fence，终态对账；Watchdog 过期标为 interrupted，保守不自动重试未知副作用。
 - 测试当前覆盖状态迁移、权限/revision、Job 去重/lease fence/过期恢复与 Owner reconcile、暂停/紧急停止、Goal Artifact 提交/审核/拒绝重做、审批决策与敏感字段负例、真实 Go API+Mock Run 完成链。`npm run verify:p0` 18/18 通过，含全量 Go race、vet、Node/Web 回归与 Chromium、Go 二进制 Pi+本地 HTTP provider 与浏览器冒烟；另 `go test -race ./internal/storage ./internal/api ./internal/service` 通过。P1 浏览器 evidence 在 `docs/evidence/p1-goal-workspace.json`，P1 数据/审批证据在 `p1-goal-scheduler-foundation.json`。
-- 已推送基础切片：`9d49001ac98308dd1d446ab0b73e827266d6ef04`；后续 Artifact/Owner Inbox/Web 子切片待本轮验收后同步记录。
+- 已推送 P1 分段切片：基础 Goal/Job `9d49001ac98308dd1d446ab0b73e827266d6ef04`；Artifact/Owner Inbox/响应式 Web `cfe05ddffeb5d10bb831a26357b2edcbb879e8cd`（`feat: add goal evidence review and owner controls`）。两次 push 均成功更新 `origin/main`，未强推。
 - 后续 P1 切片已增加 Agent `register_artifact`/`request_approval`、Owner 成果复核/审批 API 与响应式 Goals 控制页。Goal 完成要求所有关联 Task 完成、每项 Task 有 Owner 批准 Artifact、无活跃 Run/Job，且可选 Mission 为 active；拒绝 Artifact 可由 Owner reset Task 重做。过期 lease 只有在 Owner 按 fence 显式核对后才恢复排队，沿用相同 Job 幂等键；仍不自动重放未知副作用。
 - **明确未完成**：定时/持续自主探索、对长时间外部 lease holder 的 heartbeat 续租、完整预算/循环限制、独立 Agent 评审/测试执行验证、Codex Runtime 与 Pi/Codex 独立成员协作、共享检查点/黑板、自适应心跳、工具输出治理、预算预留/后台批处理、72 小时与 24 小时稳定性基准。当前仍不宣称 A10–A14 或 P1 完成。细节见 ADR 0010/0011 与 [API.md](API.md)。
 
