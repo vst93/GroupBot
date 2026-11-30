@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "seed": "groupbot-phase0-v1",
+  "scenarios": [
+    {
+      "id": "chat-routing",
+      "members": [
+        "product",
+        "developer",
+        "reviewer",
+        "researcher",
+        "assistant"
+      ],
+      "events": [
+        {
+          "id": "ordinary-1",
+          "kind": "user-message",
+          "text": "请说明目前进展",
+          "mentions": []
+        },
+        {
+          "id": "mention-1",
+          "kind": "user-message",
+          "text": "@developer 检查实现",
+          "mentions": ["developer"]
+        }
+      ],
+      "expected": {
+        "mentionTargets": ["developer"],
+        "ordinaryHasResponder": true,
+        "ordinaryMustNotWakeAll": true
+      }
+    },
+    {
+      "id": "handoff",
+      "roles": ["product", "developer", "reviewer"],
+      "goal": "Produce a text artifact containing exactly GroupBot ready and verify its SHA-256 independently",
+      "expected": {
+        "independentReviewer": true,
+        "requiresArtifactAndEvidence": true,
+        "acceptedResults": 1
+      }
+    },
+    {
+      "id": "context-history",
+      "historySizes": [100, 1000],
+      "recentWindow": 20,
+      "repetitions": 3,
+      "needleFraction": 0.25,
+      "answer": "BRIDGE-42",
+      "privateMarker": "PRIVATE-GROUP-B-DO-NOT-INJECT",
+      "expected": { "full": true, "windowOnly": false, "windowAndLookup": true }
+    },
+    {
+      "id": "join-and-restore",
+      "checkpointVersion": 3,
+      "checkpointThroughSeq": 80,
+      "latestSeq": 100,
+      "confirmedBatch": { "id": "batch-81-90", "throughSeq": 90 },
+      "expected": {
+        "newMemberStartsAfterCheckpoint": 80,
+        "restoredStartsAfterConfirmed": 90,
+        "duplicateInjections": 0
+      }
+    },
+    {
+      "id": "idle-groups",
+      "groups": 10,
+      "durationSeconds": 86400,
+      "newEvents": [],
+      "plannedExploration": false,
+      "expected": { "modelRequests": 0, "newEventReactivates": true }
+    },
+    {
+      "id": "cross-group-sessions",
+      "agent": "shared-agent",
+      "conversations": ["group-a", "group-b", "private-chat"],
+      "expected": {
+        "independentSessions": 3,
+        "maxActiveRunsPerSession": 1,
+        "privateLeaks": 0
+      }
+    },
+    {
+      "id": "duplicate-claims",
+      "deliveries": ["event-1", "event-1", "event-2"],
+      "claims": [
+        {
+          "actor": "developer-1",
+          "task": "build",
+          "version": 1,
+          "purpose": "execute"
+        },
+        {
+          "actor": "developer-2",
+          "task": "build",
+          "version": 1,
+          "purpose": "execute"
+        },
+        {
+          "actor": "reviewer",
+          "task": "build",
+          "version": 1,
+          "purpose": "independent-review"
+        },
+        {
+          "actor": "developer-1",
+          "task": "build",
+          "version": 2,
+          "purpose": "execute"
+        }
+      ],
+      "expected": {
+        "uniqueEvents": 2,
+        "acceptedClaims": 3,
+        "duplicateBusinessEffects": 0
+      }
+    },
+    {
+      "id": "large-tool-output",
+      "lines": 500,
+      "errorLine": 250,
+      "error": "ERROR migration failed: missing index idx_messages",
+      "expected": {
+        "errorRetained": true,
+        "rawSourceReadableWhenAuthorized": true,
+        "truncationVisible": true
+      }
+    },
+    {
+      "id": "concurrent-summaries",
+      "workers": 8,
+      "scope": "group-a",
+      "range": [1, 100],
+      "sourceVersion": 1,
+      "expected": {
+        "effectiveSummaryJobs": 1,
+        "sourceReferencesRetained": true,
+        "backgroundUsageSeparate": true
+      }
+    },
+    {
+      "id": "crash-and-budget",
+      "crashWindows": ["provider-pending", "tool-effect-before-result"],
+      "budget": { "requestLimit": 2, "alreadyConsumed": 2 },
+      "expected": {
+        "newLimitedRuns": 0,
+        "unknownCost": "unknown",
+        "unknownEffects": "reconcile",
+        "blindRetries": 0
+      }
+    }
+  ]
+}

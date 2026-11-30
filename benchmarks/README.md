@@ -1,0 +1,42 @@
+# 阶段 0 基准与后续产品场景
+
+`fixtures.json` 固定十类场景的输入规模、事件和预期约束，对应 plan/BENCHMARKS.md。它是后续真实产品运行器的测试数据，不表示十类场景均已实现。产品缺少对应能力时不得把 fixture 本身视为验收证据。
+
+## 当前可执行的上下文微基准
+
+```sh
+npm run benchmark:context
+```
+
+`context.mjs` 在真实 Pi SDK/Agent Loop 上运行确定性离线 Provider，分别构造 100/1000 条公开历史，加入一条不应注入的其他组记录，并将所需信息放在历史前四分之一处。每种配置重复三次：
+
+| 配置 | 注入策略 | 预期信息完整性 |
+|---|---|---|
+| full | 全部授权历史 | 能取得指定历史信息 |
+| windowOnly | 最近 20 条历史 | 故意缺失早期信息，作为质量失败对照 |
+| windowAndLookup | 最近 20 条 + 精确 ID 查询工具 | 通过真实工具调用取回缺失信息 |
+
+Provider 按 fixture 标记返回答案或发起查询，验证的是上下文/工具信息通道，不是模型推理能力。fixture 内过滤不替代服务端授权验收。windowOnly 的失败是预期负对照；报告保留其 0% 成果率及 `N/A` 每成果费用，不能将它解释为成功优化。
+
+报告写入 `docs/evidence/phase-0-context.json`，包含每次请求数、注入消息数、序列化上下文字节、执行时间和重复运行分布。真实 Token、费用与缓存命中均为 unknown/null；mock usage 不计入真实费用。序列化字节不等于 Provider 的计费 Token，SDK 内部 Prompt 改变也会影响结果。
+
+## 其他场景的当前覆盖
+
+| fixture | 当前证据 | 仍待验证 |
+|---|---|---|
+| chat-routing | 固定输入与预期 | P0 服务端唤醒和漏响应 |
+| handoff | 三角色成果与独立验收目标 | 真实多成员协作、质量和成本 |
+| context-history | context.mjs 可执行微基准 | 生产 Context Engine 与真实模型 |
+| join-and-restore | SDK 保存恢复、注入、压缩结构测试 | 公共检查点及 Go 确认游标 |
+| idle-groups | 固定 24h 无变化场景 | 实际运行 24h，不能用时间加速替代 |
+| cross-group-sessions | SDK 并行会话不串历史 | 生产并发限额、权限与资源占用 |
+| duplicate-claims | SQLite 唯一认领实验 | 生产业务指纹、消息去重及独立评审 |
+| large-tool-output | 原生 read 的输出治理和错误保留实验 | 服务端原文授权、配额、故障时硬限额 |
+| concurrent-summaries | 固定并发范围与版本 | 生产检查点认领、来源及后台成本 |
+| crash-and-budget | 真正 SIGKILL 的 Pi 会话恢复及未知副作用实验 | 生产核对状态机、预算预留和真实 Provider |
+
+72h 三组九成员负载由 P1 验收单独安排。当前短时实验均不构成该长期测试。
+
+## 真实模型报告要求
+
+必须记录 Provider/模型版本、额度、价格来源和日期、硬件、权限、缓存冷热、重复样本、成功/失败证据、输入/输出/缓存 usage、后台成本与估算差异。成本按全部相关实际费用除以验收成果数计算，零成果为 N/A、未知费用不得记零。只有质量门槛通过后才比较费用。模型测试配置和额度未明确前不发起付费请求。

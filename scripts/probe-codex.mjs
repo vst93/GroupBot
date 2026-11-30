@@ -1,78 +1,124 @@
 // Read-only App Server handshake/schema probe; never starts a model turn.
-import { spawn, execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createInterface } from 'node:readline';
-import assert from 'node:assert/strict';
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import assert from "node:assert/strict";
 
-const root = await mkdtemp(join(tmpdir(), 'groupbot-codex-probe-'));
+const root = await mkdtemp(join(tmpdir(), "groupbot-codex-probe-"));
 let child;
 try {
-  const version = execFileSync('codex', ['--version'], { encoding: 'utf8', timeout: 10000 }).trim();
-  execFileSync('codex', ['app-server', 'generate-json-schema', '--experimental', '--out', root], { timeout: 10000 });
-  const schema = async name => JSON.parse(await readFile(join(root, 'v2', `${name}.json`), 'utf8'));
-  const start = await schema('ThreadStartParams');
-  const resume = await schema('ThreadResumeParams');
-  const interrupt = await schema('TurnInterruptParams');
-  child = spawn('codex', ['-c', 'mcp_servers={}', 'app-server', '--listen', 'stdio://'], {
-    cwd: root, stdio: ['pipe', 'pipe', 'pipe'],
-  });
+  const version = execFileSync("codex", ["--version"], {
+    encoding: "utf8",
+    timeout: 10000,
+  }).trim();
+  execFileSync(
+    "codex",
+    ["app-server", "generate-json-schema", "--experimental", "--out", root],
+    { timeout: 10000 },
+  );
+  const schema = async (name) =>
+    JSON.parse(await readFile(join(root, "v2", `${name}.json`), "utf8"));
+  const start = await schema("ThreadStartParams");
+  const resume = await schema("ThreadResumeParams");
+  const interrupt = await schema("TurnInterruptParams");
+  child = spawn(
+    "codex",
+    ["-c", "mcp_servers={}", "app-server", "--listen", "stdio://"],
+    {
+      cwd: root,
+      stdio: ["pipe", "pipe", "pipe"],
+    },
+  );
   let stderrBytes = 0;
-  child.stderr.on('data', chunk => { stderrBytes += chunk.length; });
+  child.stderr.on("data", (chunk) => {
+    stderrBytes += chunk.length;
+  });
   const pending = new Map();
   let seq = 0;
-  const fail = error => { for (const p of pending.values()) p.reject(error); pending.clear(); };
-  child.on('error', fail);
-  child.on('exit', code => fail(new Error(`App Server exited (${code})`)));
-  createInterface({ input: child.stdout }).on('line', line => {
+  const fail = (error) => {
+    for (const p of pending.values()) p.reject(error);
+    pending.clear();
+  };
+  child.on("error", fail);
+  child.on("exit", (code) => fail(new Error(`App Server exited (${code})`)));
+  createInterface({ input: child.stdout }).on("line", (line) => {
     try {
       const message = JSON.parse(line);
       const p = pending.get(message.id);
-      if (p) { pending.delete(message.id); p.resolve(message); }
-    } catch { fail(new Error('invalid App Server JSON frame')); }
+      if (p) {
+        pending.delete(message.id);
+        p.resolve(message);
+      }
+    } catch {
+      fail(new Error("invalid App Server JSON frame"));
+    }
   });
-  const request = (method, params) => new Promise((resolve, reject) => {
-    const id = ++seq;
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${method} timeout`)); }, 10000);
-    pending.set(id, {
-      resolve: value => { clearTimeout(timer); resolve(value); },
-      reject: error => { clearTimeout(timer); reject(error); },
+  const request = (method, params) =>
+    new Promise((resolve, reject) => {
+      const id = ++seq;
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`${method} timeout`));
+      }, 10000);
+      pending.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
+      child.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
     });
-    child.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
-  });
-  const init = await request('initialize', {
-    clientInfo: { name: 'groupbot_probe', version: '0.0.0' },
+  const init = await request("initialize", {
+    clientInfo: { name: "groupbot_probe", version: "0.0.0" },
     capabilities: { experimentalApi: true },
   });
-  assert.ok(init.result, 'initialize failed');
-  child.stdin.write(`${JSON.stringify({ method: 'initialized', params: {} })}\n`);
-  const cancel = await request('turn/interrupt', { threadId: 'groupbot-probe-nonexistent', turnId: 'none' });
-  assert.ok(cancel.error, 'nonexistent turn should fail');
-  assert.notEqual(cancel.error.code, -32601, 'turn/interrupt not recognized');
-  console.log(JSON.stringify({
-    version, handshake: 'passed', modelRequests: 0,
-    interruptUnknownThread: 'recognized-and-rejected',
-    schema: {
-      resume: resume.required.includes('threadId'),
-      interrupt: interrupt.required.includes('turnId'),
-      sandbox: Boolean(start.properties.sandbox),
-      approvals: Boolean(start.properties.approvalPolicy),
-      dynamicTools: Boolean(start.properties.dynamicTools),
-      mcpConfiguration: Boolean(start.properties.config),
-    },
-    stderrBytes,
-    limits: [
-      'Schema presence does not prove MCP injection or sandbox enforcement.',
-      'Real turn cancellation, persisted resume and usage still require an authorized model run.',
-      'App Server protocol is experimental; adapter must pin/probe the deployed version.',
-    ],
-  }, null, 2));
+  assert.ok(init.result, "initialize failed");
+  child.stdin.write(
+    `${JSON.stringify({ method: "initialized", params: {} })}\n`,
+  );
+  const cancel = await request("turn/interrupt", {
+    threadId: "groupbot-probe-nonexistent",
+    turnId: "none",
+  });
+  assert.ok(cancel.error, "nonexistent turn should fail");
+  assert.notEqual(cancel.error.code, -32601, "turn/interrupt not recognized");
+  console.log(
+    JSON.stringify(
+      {
+        version,
+        handshake: "passed",
+        modelRequests: 0,
+        interruptUnknownThread: "recognized-and-rejected",
+        schema: {
+          resume: resume.required.includes("threadId"),
+          interrupt: interrupt.required.includes("turnId"),
+          sandbox: Boolean(start.properties.sandbox),
+          approvals: Boolean(start.properties.approvalPolicy),
+          dynamicTools: Boolean(start.properties.dynamicTools),
+          mcpConfiguration: Boolean(start.properties.config),
+        },
+        stderrBytes,
+        limits: [
+          "Schema presence does not prove MCP injection or sandbox enforcement.",
+          "Real turn cancellation, persisted resume and usage still require an authorized model run.",
+          "App Server protocol is experimental; adapter must pin/probe the deployed version.",
+        ],
+      },
+      null,
+      2,
+    ),
+  );
 } finally {
   if (child && child.exitCode === null && child.signalCode === null) {
-    const exited = new Promise(resolve => child.once('exit', resolve));
-    child.kill('SIGTERM');
-    const timer = setTimeout(() => child.kill('SIGKILL'), 2000);
+    const exited = new Promise((resolve) => child.once("exit", resolve));
+    child.kill("SIGTERM");
+    const timer = setTimeout(() => child.kill("SIGKILL"), 2000);
     await exited;
     clearTimeout(timer);
   }

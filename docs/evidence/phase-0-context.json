@@ -1,0 +1,457 @@
+{
+  "generatedAt": "2026-11-30T08:20:12.721Z",
+  "fixtureVersion": 1,
+  "seed": "groupbot-phase0-v1",
+  "runtime": "@earendil-works/pi-coding-agent@1.7.0",
+  "provider": "offline deterministic probe",
+  "fixtureOraclesPassed": true,
+  "limits": [
+    "This measures serialized SDK context bytes and tool round trips, not provider tokens or money.",
+    "The scripted provider reads fixture markers; acceptance is an information-availability oracle, not real model quality.",
+    "windowOnly is an intentional failing quality control; shorter context alone is not a valid optimization.",
+    "The scope filter and lookup are fixture code, not the production Context Engine or an authorization acceptance test.",
+    "No 24-hour idle or 72-hour load claim is made by this short microbenchmark."
+  ],
+  "summaries": [
+    {
+      "historySize": 100,
+      "variant": "full",
+      "samples": 3,
+      "acceptedResults": 3,
+      "acceptanceRate": 1,
+      "p50Ms": 7.74,
+      "p95Ms": 24.27,
+      "totalProviderRequests": 3,
+      "totalSerializedContextBytes": 38643,
+      "costPerAcceptedResult": "unknown"
+    },
+    {
+      "historySize": 100,
+      "variant": "windowOnly",
+      "samples": 3,
+      "acceptedResults": 0,
+      "acceptanceRate": 0,
+      "p50Ms": 7.65,
+      "p95Ms": 8.06,
+      "totalProviderRequests": 3,
+      "totalSerializedContextBytes": 8832,
+      "costPerAcceptedResult": "N/A"
+    },
+    {
+      "historySize": 100,
+      "variant": "windowAndLookup",
+      "samples": 3,
+      "acceptedResults": 3,
+      "acceptanceRate": 1,
+      "p50Ms": 8.06,
+      "p95Ms": 14.94,
+      "totalProviderRequests": 6,
+      "totalSerializedContextBytes": 21072,
+      "costPerAcceptedResult": "unknown"
+    },
+    {
+      "historySize": 1000,
+      "variant": "full",
+      "samples": 3,
+      "acceptedResults": 3,
+      "acceptanceRate": 1,
+      "p50Ms": 8.35,
+      "p95Ms": 9.3,
+      "totalProviderRequests": 3,
+      "totalSerializedContextBytes": 384246,
+      "costPerAcceptedResult": "unknown"
+    },
+    {
+      "historySize": 1000,
+      "variant": "windowOnly",
+      "samples": 3,
+      "acceptedResults": 0,
+      "acceptanceRate": 0,
+      "p50Ms": 5.4,
+      "p95Ms": 5.61,
+      "totalProviderRequests": 3,
+      "totalSerializedContextBytes": 9015,
+      "costPerAcceptedResult": "N/A"
+    },
+    {
+      "historySize": 1000,
+      "variant": "windowAndLookup",
+      "samples": 3,
+      "acceptedResults": 3,
+      "acceptanceRate": 1,
+      "p50Ms": 5.38,
+      "p95Ms": 5.6,
+      "totalProviderRequests": 6,
+      "totalSerializedContextBytes": 21447,
+      "costPerAcceptedResult": "unknown"
+    }
+  ],
+  "rows": [
+    {
+      "historySize": 100,
+      "variant": "full",
+      "repetition": 0,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 1,
+      "injectedMessages": 100,
+      "injectedBytes": 11039,
+      "serializedContextBytesPerRequest": [
+        12881
+      ],
+      "totalSerializedContextBytes": 12881,
+      "elapsedMs": 24.27,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 100,
+      "variant": "full",
+      "repetition": 1,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 1,
+      "injectedMessages": 100,
+      "injectedBytes": 11039,
+      "serializedContextBytesPerRequest": [
+        12881
+      ],
+      "totalSerializedContextBytes": 12881,
+      "elapsedMs": 7.69,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 100,
+      "variant": "full",
+      "repetition": 2,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 1,
+      "injectedMessages": 100,
+      "injectedBytes": 11039,
+      "serializedContextBytesPerRequest": [
+        12881
+      ],
+      "totalSerializedContextBytes": 12881,
+      "elapsedMs": 7.74,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 100,
+      "variant": "windowOnly",
+      "repetition": 0,
+      "accepted": false,
+      "expectedNegativeControl": true,
+      "providerRequests": 1,
+      "injectedMessages": 20,
+      "injectedBytes": 2222,
+      "serializedContextBytesPerRequest": [
+        2944
+      ],
+      "totalSerializedContextBytes": 2944,
+      "elapsedMs": 7.65,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 100,
+      "variant": "windowOnly",
+      "repetition": 1,
+      "accepted": false,
+      "expectedNegativeControl": true,
+      "providerRequests": 1,
+      "injectedMessages": 20,
+      "injectedBytes": 2222,
+      "serializedContextBytesPerRequest": [
+        2944
+      ],
+      "totalSerializedContextBytes": 2944,
+      "elapsedMs": 8.06,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 100,
+      "variant": "windowOnly",
+      "repetition": 2,
+      "accepted": false,
+      "expectedNegativeControl": true,
+      "providerRequests": 1,
+      "injectedMessages": 20,
+      "injectedBytes": 2222,
+      "serializedContextBytesPerRequest": [
+        2944
+      ],
+      "totalSerializedContextBytes": 2944,
+      "elapsedMs": 6.52,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 100,
+      "variant": "windowAndLookup",
+      "repetition": 0,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 2,
+      "injectedMessages": 20,
+      "injectedBytes": 2222,
+      "serializedContextBytesPerRequest": [
+        3165,
+        3859
+      ],
+      "totalSerializedContextBytes": 7024,
+      "elapsedMs": 14.94,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 100,
+      "variant": "windowAndLookup",
+      "repetition": 1,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 2,
+      "injectedMessages": 20,
+      "injectedBytes": 2222,
+      "serializedContextBytesPerRequest": [
+        3165,
+        3859
+      ],
+      "totalSerializedContextBytes": 7024,
+      "elapsedMs": 7.16,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 100,
+      "variant": "windowAndLookup",
+      "repetition": 2,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 2,
+      "injectedMessages": 20,
+      "injectedBytes": 2222,
+      "serializedContextBytesPerRequest": [
+        3165,
+        3859
+      ],
+      "totalSerializedContextBytes": 7024,
+      "elapsedMs": 8.06,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 1000,
+      "variant": "full",
+      "repetition": 0,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 1,
+      "injectedMessages": 1000,
+      "injectedBytes": 113639,
+      "serializedContextBytesPerRequest": [
+        128082
+      ],
+      "totalSerializedContextBytes": 128082,
+      "elapsedMs": 8.35,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 1000,
+      "variant": "full",
+      "repetition": 1,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 1,
+      "injectedMessages": 1000,
+      "injectedBytes": 113639,
+      "serializedContextBytesPerRequest": [
+        128082
+      ],
+      "totalSerializedContextBytes": 128082,
+      "elapsedMs": 7.47,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 1000,
+      "variant": "full",
+      "repetition": 2,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 1,
+      "injectedMessages": 1000,
+      "injectedBytes": 113639,
+      "serializedContextBytesPerRequest": [
+        128082
+      ],
+      "totalSerializedContextBytes": 128082,
+      "elapsedMs": 9.3,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 1000,
+      "variant": "windowOnly",
+      "repetition": 0,
+      "accepted": false,
+      "expectedNegativeControl": true,
+      "providerRequests": 1,
+      "injectedMessages": 20,
+      "injectedBytes": 2282,
+      "serializedContextBytesPerRequest": [
+        3005
+      ],
+      "totalSerializedContextBytes": 3005,
+      "elapsedMs": 5.61,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 1000,
+      "variant": "windowOnly",
+      "repetition": 1,
+      "accepted": false,
+      "expectedNegativeControl": true,
+      "providerRequests": 1,
+      "injectedMessages": 20,
+      "injectedBytes": 2282,
+      "serializedContextBytesPerRequest": [
+        3005
+      ],
+      "totalSerializedContextBytes": 3005,
+      "elapsedMs": 5.4,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 1000,
+      "variant": "windowOnly",
+      "repetition": 2,
+      "accepted": false,
+      "expectedNegativeControl": true,
+      "providerRequests": 1,
+      "injectedMessages": 20,
+      "injectedBytes": 2282,
+      "serializedContextBytesPerRequest": [
+        3005
+      ],
+      "totalSerializedContextBytes": 3005,
+      "elapsedMs": 4.67,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 1000,
+      "variant": "windowAndLookup",
+      "repetition": 0,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 2,
+      "injectedMessages": 20,
+      "injectedBytes": 2282,
+      "serializedContextBytesPerRequest": [
+        3226,
+        3923
+      ],
+      "totalSerializedContextBytes": 7149,
+      "elapsedMs": 5.38,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 1000,
+      "variant": "windowAndLookup",
+      "repetition": 1,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 2,
+      "injectedMessages": 20,
+      "injectedBytes": 2282,
+      "serializedContextBytesPerRequest": [
+        3226,
+        3923
+      ],
+      "totalSerializedContextBytes": 7149,
+      "elapsedMs": 5.6,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    },
+    {
+      "historySize": 1000,
+      "variant": "windowAndLookup",
+      "repetition": 2,
+      "accepted": true,
+      "expectedNegativeControl": false,
+      "providerRequests": 2,
+      "injectedMessages": 20,
+      "injectedBytes": 2282,
+      "serializedContextBytesPerRequest": [
+        3226,
+        3923
+      ],
+      "totalSerializedContextBytes": 7149,
+      "elapsedMs": 5.19,
+      "actualInputTokens": null,
+      "actualOutputTokens": null,
+      "actualCost": null,
+      "cachedUsage": "unknown",
+      "usageSource": "mock-provider; synthetic usage excluded from real cost metrics"
+    }
+  ]
+}

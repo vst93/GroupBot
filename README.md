@@ -6,7 +6,8 @@ Autonomous agents, working together.
 
 ## 当前可运行内容
 
-- 真正嵌入 Pi SDK 的离线测试：流式输出、自定义工具、保存恢复、取消、并发会话、资源加载边界、增量注入和压缩后的上下文重建。
+- 真正嵌入 Pi SDK 的离线测试：流式输出、自定义工具、保存恢复、取消、并发会话、显式扩展加载、工具输出控制、增量注入和压缩后的上下文重建。
+- 真正杀死 Worker 子进程的恢复实验，以及 100/1000 条历史的可重复上下文微基准。
 - Go ↔ Node 双向 stdio JSON-RPC 原型：版本协商、工具回调、超时取消、stderr 分离、崩溃重启、帧大小限制。
 - SQLite WAL、FTS5 中文检索、迁移回滚、重开数据库及并发更新/唯一认领验证。
 - 本机 Codex App Server 握手与协议能力探测，不发起模型调用。
@@ -24,10 +25,11 @@ npm test
 go test -race ./probes/...
 go vet ./...
 npm run probe:codex
-node scripts/verify-phase0.mjs
+npm run benchmark:context
+npm run verify:phase0
 ```
 
-最后一条命令运行离线验证并写入 `docs/evidence/phase-0-offline.json`。Codex 探测要求 `codex` 在 PATH 中；缺少时会如实失败，不以跳过冒充通过。Go 默认代理无法连接时可由调用方选择可用镜像，例如 `GOPROXY=https://goproxy.cn go mod download`；项目不修改全局 Go 配置。
+最后一条命令运行格式化/静态检查、离线测试和微基准，并写入 `docs/evidence/phase-0-offline.json`。基准范围与质量负对照见 [benchmarks/README.md](benchmarks/README.md)。Codex 探测要求 `codex` 在 PATH 中；缺少时会如实失败，不以跳过冒充通过。Go 默认代理无法连接时可由调用方选择可用镜像，例如 `GOPROXY=https://goproxy.cn go mod download`；项目不修改全局 Go 配置。
 
 ## 交付方向
 
