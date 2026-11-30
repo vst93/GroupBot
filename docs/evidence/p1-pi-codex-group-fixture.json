@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Mixed Pi/Codex Runtime Group routing and independent member Session/Run/message attribution through Go Service.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "pi_sdk": "1.7.0 (bundled worker)",
+    "codex_cli_real_turns": 0,
+    "remote_model_requests": 0,
+    "local_pi_fixture_requests": 1,
+    "codex_peer": "local deterministic fake App Server"
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/service -run TestMixedPiCodexGroupUsesIndependentRuntimeAndMemberIdentity -count=1",
+      "result": "passed"
+    }
+  ],
+  "scenario": [
+    "Create Pi and Codex Agents in one SQLite-backed Group and mention both from one persisted user message.",
+    "Route Pi through the bundled Pi SDK worker to a loopback HTTP SSE fixture using a dedicated test credential; route Codex through an independent fake App Server process.",
+    "Verify each Run is bound to the correct Agent, Runtime and Model and uses a distinct Session.",
+    "Verify both Runs complete and each reply is persisted with the correct originating Agent identity."
+  ],
+  "limits": [
+    "Both response producers are deterministic local fixtures; this demonstrates protocol/runtime routing and attribution, not model reasoning, useful collaboration, quality, permission boundary effectiveness, or cost.",
+    "No remote/real model call or real Codex CLI turn was made. A13 real member collaboration remains pending explicit provider credentials and bounded request/cost authorization.",
+    "This fixture does not demonstrate cross-agent handoff/tool use or activity-time interruption/resume across real Pi and Codex processes."
+  ]
+}
