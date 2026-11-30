@@ -1,6 +1,6 @@
 # 开发状态
 
-更新时间：2026-11-30。当前阶段：**P0 已交付，准备进入 P1**。本轮 Web/PWA 切片 `b2d455757b8dca56f3b2dd7c7dd7f8d580e2367c` 已提交并成功推送 `origin/main`。P0 本地/离线验收入口 18 项通过，先前服务及 A/E 单项证据已汇总；真实远程模型验证按用户决定后补，不以 Mock 替代。Docker Hub 不可达导致容器 build 未验证，Compose 属可选打包方式，不影响已验证的 Linux Go 二进制源构建和自托管运行；systemd 仅有示例与语法检查，非生产部署承诺。
+更新时间：2026-12-01。当前阶段：**P0 已交付，P1 自主协作持续开发**。最近已推送的 Web/PWA 切片 `b2d455757b8dca56f3b2dd7c7dd7f8d580e2367c` 已提交并成功推送 `origin/main`。P0 本地/离线验收入口 18 项通过，先前服务及 A/E 单项证据已汇总；真实远程模型验证按用户决定后补，不以 Mock 替代。Docker Hub 不可达导致容器 build 未验证，Compose 属可选打包方式，不影响已验证的 Linux Go 二进制源构建和自托管运行；systemd 仅有示例与语法检查，非生产部署承诺。
 
 用户已明确“真实模型验证后补，先继续开发”。真实模型基线保留待验收，不阻塞无凭证开发；Web/Mock 浏览器检查不是远程模型证据。
 
@@ -52,15 +52,23 @@ CLI/API 运维说明见 [API.md](API.md)，设计与限制见 [ADR 0008](adr/000
 
 P0 Web/PWA commit/push：`b2d455757b8dca56f3b2dd7c7dd7f8d580e2367c`，`git push origin main` 成功（远端从 `a22dea5` 前进到 `b2d4557`）。
 
+## P1：Goal/Drive 与持久调度基础切片（当前未提交）
+
+- 新增 SQLite migrations 007/008：可选 Mission、带验收标准和 revision 的 Goal、Agent L0–L3 Drive、Goal-linked Task、组级运行控制及持久 scheduler job。
+- Owner API 支持 Mission/Goal 状态管理、Drive 更新、显式 Job 入队/查询/取消、组级 running/paused/stopped 与乐观 revision。组控制先停止并等待运行中的 Worker；暂停/停止后阻止新群聊响应及 Job。
+- Go scheduler 对唯一 event key 去重，将 job 以原有组 Inbox/Run/可信 mention 边界投递；lease 有 heartbeat/deadline、attempt/fence，终态对账；Watchdog 过期标为 interrupted，保守不自动重试未知副作用。
+- 测试当前覆盖状态迁移、权限/revision、Job 去重/lease fence/过期恢复、暂停/紧急停止、真实 Go API+Mock Run 完成链。证据 `docs/evidence/p1-goal-scheduler-foundation.json`。
+- **明确未完成**：审批、Artifact/独立成果证据、定时或持续自治、周期 Watchdog 与租约续期、Goal 自动完成验证、Codex Runtime/独立成员协作、共享检查点/黑板、自适应心跳、预算/工具输出治理与 Web 控制页。该基础切片不宣称 A10–A14 或 P1 完成。细节见 ADR 0010 与 [API.md](API.md)。
+
 ## 下一步与待完成
 
-1. 按顺序进入 P1：Goal/Task/Drive 持久调度、租约、Watchdog、审批/暂停/紧急停止与成果证据闭环；当前产品 Task 仍不代表自治 Goal/Drive。
+1. 继续按 P1 完成审批、Artifact/目标成果证据闭环、Pi/Codex 独立成员协作及用户控制界面；当前基础调度不等于完整自主协作。
 2. 后续完成检查点/黑板、自适应心跳、预算与工具输出治理、72 小时模拟负载、24 小时空闲组基准及有限额度真实模型抽样。
 3. 真实模型基线继续等待专用 Provider、model、凭证与用户明确额度；不阻塞无凭证 P1 开发，不得宣称费用/质量已验证。
 4. 复测 Docker image/volume 只在 Docker Hub 可达环境进行；当前已提供源码二进制和 Web/PWA 的本地 Linux 自托管路径。
-3. Artifact 最小闭环按规划在 P1 与 Goal/Task 调度一起实现，完整独立评审治理属于 P2；当前 Task 完成 note 仍明确只是执行者自报。
-4. 原生快照保留策略及资源基准；当前每轮冷启动 Worker，字节准入不冒充精确 Token 预算。
-5. 真实模型基线仍需明确 Provider、模型、凭证与额度，按 [REAL-MODEL-TESTING.md](REAL-MODEL-TESTING.md) 后补。
-6. P1–P4、72h 模拟负载、24h 空闲组、真实成本质量及全部 A/E 门槛继续按计划验收；原生桌面/手机客户端不在范围。
+5. Artifact 最小闭环仍属于 P1 待办；当前 Task 完成 note 仍明确只是执行者自报。
+6. 原生快照保留策略及资源基准；当前每轮冷启动 Worker，字节准入不冒充精确 Token 预算。
+7. 真实模型基线仍需明确 Provider、模型、凭证与额度，按 [REAL-MODEL-TESTING.md](REAL-MODEL-TESTING.md) 后补。
+8. P1–P4、72h 模拟负载、24h 空闲组、真实成本质量及全部 A/E 门槛继续按计划验收；原生桌面/手机客户端不在范围。
 
 仓库 https://github.com/vst93/GroupBot ，origin/main，Apache-2.0。每个验收切片检查通过后 commit/push，提交和同步状态以 Git 记录为准。

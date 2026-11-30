@@ -335,6 +335,15 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 	if !errors.Is(err, sql.ErrNoRows) {
 		return Message{}, nil, false, err
 	}
+	if c.GroupID != "" {
+		var executionState string
+		if err = tx.QueryRowContext(ctx, "SELECT execution_state FROM groups WHERE id=?", c.GroupID).Scan(&executionState); err != nil {
+			return Message{}, nil, false, err
+		}
+		if executionState != "running" {
+			return Message{}, nil, false, ErrConflict
+		}
+	}
 	agents := []Agent{}
 	leader := ""
 	if c.GroupID == "" {

@@ -25,6 +25,7 @@ type Task struct {
 	Cursor          int64  `json:"cursor"`
 	ID              string `json:"id"`
 	GroupID         string `json:"group_id"`
+	GoalID          string `json:"goal_id"`
 	ConversationID  string `json:"conversation_id"`
 	Title           string `json:"title"`
 	WorkType        string `json:"work_type"`
@@ -43,13 +44,13 @@ type Task struct {
 	CreatedAt       string `json:"created_at"`
 	UpdatedAt       string `json:"updated_at"`
 }
-type TaskSpec struct{ Title, WorkType, Target, TargetVersion, Lane, Variant, WorkspaceRootID, ResourcePath string }
+type TaskSpec struct{ Title, WorkType, Target, TargetVersion, Lane, Variant, WorkspaceRootID, ResourcePath, GoalID string }
 
-const taskColumns = "t.rowid,t.id,t.group_id,t.conversation_id,t.title,t.work_type,t.target,t.target_version,t.lane,t.variant,t.fingerprint,COALESCE(t.workspace_root_id,''),t.resource_path,t.status,COALESCE(t.claimed_by,''),COALESCE(t.claim_run_id,''),COALESCE(t.created_by_run_id,''),t.result_note,t.created_at,t.updated_at"
+const taskColumns = "t.rowid,t.id,t.group_id,COALESCE(t.goal_id,''),t.conversation_id,t.title,t.work_type,t.target,t.target_version,t.lane,t.variant,t.fingerprint,COALESCE(t.workspace_root_id,''),t.resource_path,t.status,COALESCE(t.claimed_by,''),COALESCE(t.claim_run_id,''),COALESCE(t.created_by_run_id,''),t.result_note,t.created_at,t.updated_at"
 
 func scanTask(row interface{ Scan(...any) error }) (Task, error) {
 	var t Task
-	err := row.Scan(&t.Cursor, &t.ID, &t.GroupID, &t.ConversationID, &t.Title, &t.WorkType, &t.Target, &t.TargetVersion, &t.Lane, &t.Variant, &t.Fingerprint, &t.WorkspaceRootID, &t.ResourcePath, &t.Status, &t.ClaimedBy, &t.ClaimRunID, &t.CreatedByRunID, &t.ResultNote, &t.CreatedAt, &t.UpdatedAt)
+	err := row.Scan(&t.Cursor, &t.ID, &t.GroupID, &t.GoalID, &t.ConversationID, &t.Title, &t.WorkType, &t.Target, &t.TargetVersion, &t.Lane, &t.Variant, &t.Fingerprint, &t.WorkspaceRootID, &t.ResourcePath, &t.Status, &t.ClaimedBy, &t.ClaimRunID, &t.CreatedByRunID, &t.ResultNote, &t.CreatedAt, &t.UpdatedAt)
 	return t, mapped(err)
 }
 func mappedConstraint(err error) error {
@@ -154,6 +155,15 @@ func createTaskTx(ctx context.Context, tx *sql.Tx, owner, group, conversation, c
 	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM conversations WHERE id=? AND group_id=?", conversation, group).Scan(&valid); err != nil || valid != 1 {
 		return Task{}, ErrNotFound
 	}
+	if spec.GoalID != "" {
+		var goalGroup, goalStatus string
+		if err := tx.QueryRowContext(ctx, "SELECT group_id,status FROM goals WHERE id=? AND owner_id=?", spec.GoalID, owner).Scan(&goalGroup, &goalStatus); err != nil {
+			return Task{}, mapped(err)
+		}
+		if goalGroup != group || goalStatus == "cancelled" || goalStatus == "completed" {
+			return Task{}, ErrConflict
+		}
+	}
 	resourceIdentity := ""
 	if spec.WorkspaceRootID == "" {
 		if spec.ResourcePath != "" {
@@ -172,9 +182,9 @@ func createTaskTx(ctx context.Context, tx *sql.Tx, owner, group, conversation, c
 		resourceIdentity = filepath.Join(rootPath, resource)
 	}
 	stamp := now()
-	task := Task{ID: id(), GroupID: group, ConversationID: conversation, Title: spec.Title, WorkType: spec.WorkType, Target: spec.Target, TargetVersion: spec.TargetVersion, Lane: spec.Lane, Variant: spec.Variant, WorkspaceRootID: spec.WorkspaceRootID, ResourcePath: spec.ResourcePath, CreatedByRunID: createdBy, Status: "pending", CreatedAt: stamp, UpdatedAt: stamp}
+	task := Task{ID: id(), GroupID: group, GoalID: spec.GoalID, ConversationID: conversation, Title: spec.Title, WorkType: spec.WorkType, Target: spec.Target, TargetVersion: spec.TargetVersion, Lane: spec.Lane, Variant: spec.Variant, WorkspaceRootID: spec.WorkspaceRootID, ResourcePath: spec.ResourcePath, CreatedByRunID: createdBy, Status: "pending", CreatedAt: stamp, UpdatedAt: stamp}
 	task.Fingerprint = workFingerprint(group, spec, resourceIdentity)
-	_, err := tx.ExecContext(ctx, `INSERT INTO tasks(id,group_id,conversation_id,title,work_type,target,target_version,lane,variant,fingerprint,workspace_root_id,resource_path,created_by_run_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),?,NULLIF(?,''),?,?)`, task.ID, group, conversation, task.Title, task.WorkType, task.Target, task.TargetVersion, task.Lane, task.Variant, task.Fingerprint, task.WorkspaceRootID, task.ResourcePath, createdBy, stamp, stamp)
+	_, err := tx.ExecContext(ctx, `INSERT INTO tasks(id,group_id,conversation_id,title,work_type,target,target_version,lane,variant,fingerprint,workspace_root_id,resource_path,created_by_run_id,created_at,updated_at,goal_id) VALUES(?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),?,NULLIF(?,''),?,?,NULLIF(?,''))`, task.ID, group, conversation, task.Title, task.WorkType, task.Target, task.TargetVersion, task.Lane, task.Variant, task.Fingerprint, task.WorkspaceRootID, task.ResourcePath, createdBy, stamp, stamp, task.GoalID)
 	if err != nil {
 		return Task{}, mappedConstraint(err)
 	}
@@ -320,6 +330,15 @@ func claimTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.T
 	}
 	if task.Status != "pending" {
 		return toolError("task_unavailable")
+	}
+	if task.GoalID != "" {
+		var status, missionStatus string
+		if err := tx.QueryRowContext(ctx, "SELECT g.status,COALESCE(m.status,'active') FROM goals g LEFT JOIN missions m ON m.id=g.mission_id WHERE g.id=? AND g.group_id=?", task.GoalID, r.GroupID).Scan(&status, &missionStatus); err != nil {
+			return toolError("tool_storage_error")
+		}
+		if status != "active" || missionStatus != "active" {
+			return toolError("task_unavailable")
+		}
 	}
 	stamp := now()
 	result, err := tx.ExecContext(ctx, "UPDATE tasks SET status='claimed',claimed_by=?,claim_run_id=?,updated_at=? WHERE id=? AND status='pending'", r.AgentID, r.ID, stamp, task.ID)

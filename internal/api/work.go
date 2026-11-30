@@ -63,6 +63,7 @@ func (a *API) createTask(w http.ResponseWriter, r *http.Request) {
 		Variant         string `json:"variant"`
 		WorkspaceRootID string `json:"workspace_root_id"`
 		ResourcePath    string `json:"resource_path"`
+		GoalID          string `json:"goal_id"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -75,7 +76,7 @@ func (a *API) createTask(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_task", "Provide bounded task identity, target and version fields")
 		return
 	}
-	item, err := a.service.Store.CreateTask(r.Context(), owner, r.PathValue("id"), body.ConversationID, storage.TaskSpec{Title: body.Title, WorkType: body.WorkType, Target: body.Target, TargetVersion: body.TargetVersion, Lane: body.Lane, Variant: body.Variant, WorkspaceRootID: body.WorkspaceRootID, ResourcePath: body.ResourcePath})
+	item, err := a.service.Store.CreateTask(r.Context(), owner, r.PathValue("id"), body.ConversationID, storage.TaskSpec{Title: body.Title, WorkType: body.WorkType, Target: body.Target, TargetVersion: body.TargetVersion, Lane: body.Lane, Variant: body.Variant, WorkspaceRootID: body.WorkspaceRootID, ResourcePath: body.ResourcePath, GoalID: body.GoalID})
 	if err != nil {
 		failure(w, err)
 		return

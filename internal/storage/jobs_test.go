@@ -1,0 +1,124 @@
+package storage
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+)
+
+func TestDurableJobIdempotencyLeaseFencingAndWatchdog(t *testing.T) {
+	s, g, agents := groupFixture(t)
+	ctx := context.Background()
+	goal, err := s.CreateGoal(ctx, "owner", g.ID, GoalSpec{Title: "goal", Objective: "run work safely", AcceptanceCriteria: []string{"one valid result"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := JobSpec{GroupID: g.ID, GoalID: goal.ID, AgentID: agents[0].ID, EventKey: "goal/" + goal.ID + "/event-1", Payload: json.RawMessage(`{"source":"user"}`)}
+	job, err := s.CreateJob(ctx, "owner", spec)
+	if err != nil || job.Status != "queued" {
+		t.Fatalf("create job: %+v %v", job, err)
+	}
+	if _, err = s.CreateJob(ctx, "owner", spec); !errors.Is(err, ErrConflict) {
+		t.Fatalf("duplicate event key accepted: %v", err)
+	}
+	claimed, err := s.ClaimJob(ctx, "scheduler-1", time.Minute)
+	if err != nil {
+		t.Fatalf("claim job error: %v", err)
+	}
+	if claimed.ID != job.ID {
+		t.Fatalf("claim selected wrong id: got=%s want=%s", claimed.ID, job.ID)
+	}
+	if claimed.Fence != 1 {
+		t.Fatalf("claim fence got=%d", claimed.Fence)
+	}
+	if claimed.Attempt != 1 {
+		t.Fatalf("claim attempt got=%d", claimed.Attempt)
+	}
+	if _, err = s.HeartbeatJob(ctx, job.ID, "scheduler-2", claimed.Fence, time.Minute); !errors.Is(err, ErrInactive) {
+		t.Fatalf("wrong lease owner heartbeat accepted: %v", err)
+	}
+	heartbeat, err := s.HeartbeatJob(ctx, job.ID, "scheduler-1", claimed.Fence, time.Minute)
+	if err != nil || heartbeat.LeaseUntil == "" {
+		t.Fatalf("heartbeat: %+v %v", heartbeat, err)
+	}
+	finished, err := s.FinishJob(ctx, job.ID, "scheduler-1", claimed.Fence, "completed", "evidence ref", " ")
+	if err != nil || finished.Status != "completed" {
+		t.Fatalf("finish: %+v %v", finished, err)
+	}
+	if _, err = s.FinishJob(ctx, job.ID, "scheduler-1", claimed.Fence, "completed", "duplicate", ""); !errors.Is(err, ErrInactive) {
+		t.Fatalf("stale finish accepted: %v", err)
+	}
+	other, err := s.CreateJob(ctx, "owner", JobSpec{GroupID: g.ID, GoalID: goal.ID, AgentID: agents[0].ID, EventKey: "expired-lease", Payload: json.RawMessage(`{}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leased, err := s.ClaimJob(ctx, "scheduler-1", time.Second)
+	if err != nil || leased.ID != other.ID {
+		t.Fatalf("claim expiring job: %+v %v", leased, err)
+	}
+	if _, err = s.db.ExecContext(ctx, "UPDATE scheduler_jobs SET lease_until=? WHERE id=?", time.Now().UTC().Add(-time.Second).Format(time.RFC3339Nano), other.ID); err != nil {
+		t.Fatal(err)
+	}
+	count, err := s.ReapExpiredJobs(ctx)
+	if err != nil || count != 1 {
+		t.Fatalf("watchdog reclaim count %d: %v", count, err)
+	}
+	interrupted, err := s.Job(ctx, "owner", other.ID)
+	if err != nil || interrupted.Status != "interrupted" || interrupted.ErrorCode != "lease_expired" {
+		t.Fatalf("expired job incorrectly replayed: %+v %v", interrupted, err)
+	}
+	if _, err = s.HeartbeatJob(ctx, other.ID, "scheduler-1", leased.Fence, time.Minute); !errors.Is(err, ErrInactive) {
+		t.Fatalf("expired lease heartbeat accepted: %v", err)
+	}
+}
+
+func TestGroupPauseIsRevisionedAndCancelsUnstartedJobs(t *testing.T) {
+	s, g, agents := groupFixture(t)
+	ctx := context.Background()
+	goal, err := s.CreateGoal(ctx, "owner", g.ID, GoalSpec{Title: "goal", Objective: "pause safely", AcceptanceCriteria: []string{"no queued runs"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := s.CreateJob(ctx, "owner", JobSpec{GroupID: g.ID, GoalID: goal.ID, AgentID: agents[0].ID, EventKey: "pause-me", Payload: json.RawMessage(`{}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	control, err := s.GroupControl(ctx, "owner", g.ID)
+	if err != nil || control.ExecutionState != "running" {
+		t.Fatalf("initial control: %+v %v", control, err)
+	}
+	paused, err := s.SetGroupControl(ctx, "owner", g.ID, "paused", "user requested pause", control.Revision)
+	if err != nil || paused.ExecutionState != "paused" {
+		t.Fatalf("pause: %+v %v", paused, err)
+	}
+	cancelled, err := s.Job(ctx, "owner", job.ID)
+	if err != nil {
+		t.Fatalf("read cancelled job: %v", err)
+	}
+	if cancelled.Status != "cancelled" {
+		t.Fatalf("queued job not cancelled: status=%s", cancelled.Status)
+	}
+	if _, err = s.CreateJob(ctx, "owner", JobSpec{GroupID: g.ID, GoalID: goal.ID, AgentID: agents[0].ID, EventKey: "after-pause", Payload: json.RawMessage(`{}`)}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("paused group accepted job: %v", err)
+	}
+	if _, err = s.SetGroupControl(ctx, "owner", g.ID, "stopped", "emergency", control.Revision); !errors.Is(err, ErrConflict) {
+		t.Fatalf("stale control revision accepted: %v", err)
+	}
+	stopped, err := s.SetGroupControl(ctx, "owner", g.ID, "stopped", "emergency stop", paused.Revision)
+	if err != nil || stopped.ExecutionState != "stopped" {
+		t.Fatalf("stop: %+v %v", stopped, err)
+	}
+	if _, err = s.SetGroupControl(ctx, "owner", g.ID, "running", "", stopped.Revision); !errors.Is(err, ErrConflict) {
+		t.Fatalf("emergency stop reversible without explicit reset: %v", err)
+	}
+}

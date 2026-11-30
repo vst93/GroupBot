@@ -1,0 +1,47 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "P1 foundational local slice: Mission/Goal/Drive persistence; explicit durable group jobs; lease fencing and conservative expiry; owner pause/stop; scheduler dispatch through existing Inbox/Run.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3-X:nodwarf5",
+    "node": "v26.2.0",
+    "npm": "11.14.1",
+    "runtime": "Go service with Mock runtime for API dispatch; no remote model requests"
+  },
+  "verification": [
+    {
+      "command": "go test -race ./...",
+      "result": "passed; all Go packages, including migration, storage, API, service and runtime tests"
+    },
+    {
+      "command": "go vet ./...",
+      "result": "passed"
+    },
+    {
+      "command": "npm run verify:p0",
+      "result": "18/18 checks passed; includes Go race suite, format, vet, Web tests/build, dependency audit, real Go binary + local Mock API and Chromium smoke. This is a regression suite, not complete P1 acceptance."
+    },
+    {
+      "command": "go test ./internal/storage ./internal/api ./internal/service",
+      "result": "passed after changes; includes durable job/lease/watchdog, group control, goal lifecycle, API job dispatch-to-Run terminal reconciliation, and worker cancellation tests"
+    }
+  ],
+  "behaviors_tested": [
+    "Migrations 007 and 008 apply on fresh databases; existing migration/open tests remain green",
+    "Goal lifecycle and revision checks; cross-owner and invalid Goal/Mission/Task links rejected",
+    "Lease owner/fence required for heartbeat and finish; duplicate event key rejected",
+    "Expired lease becomes interrupted and is not automatically replayed",
+    "Explicit scheduler job dispatches to a trusted group mention and settles from a completed Mock Run",
+    "Group pause cancels unstarted jobs and rejects new work; emergency stop cancels an active Run and waits for Worker exit",
+    "Stale group revision rejected; stopped control cannot be resumed through ordinary running transition"
+  ],
+  "limitations": [
+    "No recurring/autonomous scheduler, heartbeat loop for long lease holders, approvals, independent Artifact evidence, or Goal completion proof",
+    "Codex Runtime and independent Pi/Codex group collaboration are not implemented or tested",
+    "No Web control UI, shared checkpoints/blackboard, adaptive heartbeat, or efficiency/long-duration acceptance",
+    "Lease expiry is conservatively interrupted; external side effects are not exactly-once",
+    "Mock/local tests prove protocol and storage flow only, not remote model quality, cost, tool selection, or collaboration"
+  ],
+  "passed": true,
+  "acceptance": "This is a partial P1 implementation slice only. It does not satisfy the P1 task verification contract or declare A10-A14 complete."
+}

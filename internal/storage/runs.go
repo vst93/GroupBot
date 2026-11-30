@@ -294,6 +294,23 @@ func (s *Store) fail(ctx context.Context, r Run, code, status string) error {
 	}
 	return tx.Commit()
 }
+func (s *Store) GroupActiveRunIDs(ctx context.Context, owner, group string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT r.id FROM runs r JOIN groups g ON g.id=r.group_id WHERE g.owner_id=? AND g.id=? AND r.status IN ('queued','running','interrupted') ORDER BY r.created_at,r.id", owner, group)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 func (s *Store) Cancel(ctx context.Context, owner, runID string) (Run, error) {
 	s.resourceMu.Lock()
 	defer s.resourceMu.Unlock()

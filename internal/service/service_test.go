@@ -439,3 +439,56 @@ func TestTaskResolutionWaitsForCancelledWorkerExit(t *testing.T) {
 		t.Fatalf("task not reset after drain: %+v %v", resolved, err)
 	}
 }
+
+func TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit(t *testing.T) {
+	store, err := storage.Open(filepath.Join(t.TempDir(), "group-stop.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	agent, err := store.CreateAgent(ctx, "owner", "stop-agent", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := store.CreateGroup(ctx, "owner", "stop-group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := make(chan struct{}, 1)
+	worker := runtimeFunc(func(ctx context.Context, _ runtime.Request, _ func(string) error) (runtime.Result, error) {
+		started <- struct{}{}
+		<-ctx.Done()
+		return runtime.Result{}, ctx.Err()
+	})
+	svc, err := Start(store, worker, 1, 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	_, runs, _, err := store.SendMessage(ctx, "owner", group.MainConversationID, "stop-run", "hold until cancelled", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Changed()
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("runtime did not start")
+	}
+	control, err := store.GroupControl(ctx, "owner", group.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped, err := svc.SetGroupControl(ctx, "owner", group.ID, "stopped", "operator emergency stop", control.Revision)
+	if err != nil || stopped.ExecutionState != "stopped" {
+		t.Fatalf("emergency stop: %+v %v", stopped, err)
+	}
+	run, err := store.Run(ctx, "owner", runs[0].ID)
+	if err != nil || run.Status != "cancelled" {
+		t.Fatalf("run not cancelled: %+v %v", run, err)
+	}
+	if _, err = store.CreateJob(ctx, "owner", storage.JobSpec{GroupID: group.ID, AgentID: agent.ID, EventKey: "post-stop", Payload: []byte(`{}`)}); !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("stopped group accepted a job: %v", err)
+	}
+}

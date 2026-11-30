@@ -1,4 +1,4 @@
-# P0 服务 API：私聊、小组、工作与记忆
+# GroupBot 服务 API：P0 私聊、小组、工作与记忆；P1 控制与调度基础
 
 当前服务支持 mock，以及显式配置的原生 Pi Runtime；同一 Go 二进制也提供 React/Vite 构建的 Web/PWA 静态资源。所有业务路由使用 `/api/v1` 前缀，除 GET /healthz 外均要求 `Authorization: Bearer <owner token>`。静态页面不含密钥，浏览器通过 bearer header 访问业务 API。token 在数据目录的 owner.token 文件中；身份由服务端绑定，JSON 中不接受 owner_id 等身份覆盖字段。
 
@@ -40,6 +40,18 @@ npm run smoke:web     # 本机 Go mock 服务 + Chromium；不访问远程模型
 ```
 
 `GROUPBOT_LISTEN` 和 `GROUPBOT_MAX_CONCURRENT_RUNS` 可覆盖对应配置。全局、Agent、Group 并发范围均为 1–32，上下文范围 1024–1048576 字节。当前外部访问需要用户自行提供 HTTPS 反向代理；本轮没有生产部署承诺。
+
+## P1：Mission / Goal / Drive 与持久化调度基础
+
+P1 功能尚在逐切片开发；下述基础 API 不代表自治、审批、成果验收或 Codex 集成已经完成。
+
+- `GET|POST|PATCH /api/v1/groups/{id}/mission`：每组可选 Mission。Mission/Goal 编辑使用 `expected_revision`。
+- `GET|POST /api/v1/groups/{id}/goals`、`GET|PATCH /api/v1/goals/{id}`、`POST /api/v1/goals/{id}/transition`：Goal 初始为 draft，显式 `start` 后 active；支持 pause/resume/cancel。Goal-linked Task 仅在 Goal 与 Mission 均 active 时可认领。尚无基于独立成果证据的 Goal 完成路径。
+- `GET|PATCH /api/v1/agents/{id}/drive`：owner 控制 Agent 的 L0–L3 initiative、focus、enabled 与 revision。Drive 仅配置状态，未触发自治调度。
+- `GET|POST /api/v1/groups/{id}/jobs`、`GET /api/v1/jobs/{id}`、`POST /api/v1/jobs/{id}/cancel`：显式入队的持久任务，需同组 Goal 或 pending Task、组成员 Agent、每组唯一 event key。Payload 为不可信 JSON object，最大 16 KiB。重复 event key 冲突；发送消息以 scheduler job ID 幂等。
+- `GET|PATCH /api/v1/groups/{id}/control`：running/paused/stopped 与 `expected_revision`。pause/stop 会取消 Run 并等待 Worker 退出；在途 Run、过期上下文或 revision 冲突时返回错误，不谎报已停止。暂停/停止拒绝新 Job 与群聊消息；stopped 不能普通恢复。
+
+Job lease 带 attempt、单调 fence、owner、heartbeat/deadline；只有正确 owner/fence 才能 heartbeat/finish。Watchdog 将过期 lease 标为 `interrupted`，不自动重放可能已产生副作用的工作。服务把显式 Job 投递给指定 Agent，并依据 Run 终态完成 Job；这不是定时器或无人值守的持续自主循环。详细边界见 [ADR 0010](adr/0010-p1-goals-leases-and-user-control.md) 与 [STATUS.md](STATUS.md)。
 
 ## 启用原生 Pi
 
