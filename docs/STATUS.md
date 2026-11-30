@@ -1,10 +1,27 @@
 # 开发状态
 
-更新时间：2026-11-30。当前阶段：**P0 Web 与交付准备**。基础私聊、小组/Inbox、团队工具/交接、精确 Task/工作空间锁、五作用域记忆及停机备份恢复切片已完成；Web/PWA、部署与 P0 完整复核仍待交付，P0 整阶段尚未完成。
+更新时间：2026-11-30。当前阶段：**P0 Web 与交付验收进行中**。基础私聊、小组/Inbox、团队工具/交接、精确 Task/工作空间锁、五作用域记忆、停机备份恢复已完成；聊天/管理 Web/PWA 已形成可运行切片并有本地浏览器证据，但容器运行、安装恢复全链路及 P0 A/E 整体复核尚未完成，不宣称 P0 全部验收。
 
-用户已明确“真实模型验证后补，先继续开发”。真实模型基线保留待验收，不阻塞无凭证开发。
+用户已明确“真实模型验证后补，先继续开发”。真实模型基线保留待验收，不阻塞无凭证开发；Web/Mock 浏览器检查不是远程模型证据。
 
-## 本轮交付
+## 当前 Web 切片
+
+- 方向 A「安静工作台」：React 19 / TypeScript / Vite 7，Go `embed` 同源静态服务；桌面聊天优先布局，移动导航/对话两层；Owner 登录、持久消息、发送、可信 Agent ID 提及、Run 流式/停止、会话筛选和键盘导航。
+- Agent/小组/会话创建，Task 创建/列表/状态和可选 workspace 文件锁字段，五作用域 Memory 浏览/新建/激活/归档/敏感级别控制/Markdown 导出；服务状态、模型元信息、PWA 安装提示及退出。
+- SSE fetch 使用 bearer header、`after=latest` checkpoint 和 `Last-Event-ID`，有界退避；消息分页能读取最新页并向前取历史。Service worker 只缓存应用壳和同源静态文件，不缓存 `/api/`、凭证或私有数据。PWA offline 仅可打开应用壳，不承诺离线聊天或离线写入。
+- Provider 密钥和运行时配置不通过前端写入；模型页为非敏感元信息与凭证 configured 状态。
+- Go `internal/webui/dist` 嵌入同一二进制。新增 Dockerfile/Compose 非 root、只读根文件系统配置和 systemd 示例；Compose 语法通过，但镜像构建因本环境访问 Docker Hub 超时而未验证，不能宣称部署整项通过。
+- 设计决策与安全限制见 [ADR 0009](adr/0009-web-pwa-workbench.md)，运行方式见 [API.md](API.md)。
+
+## 当前 Web 验证
+
+- `npm ci --ignore-scripts` 从 lockfile 干净安装 280 packages，0 vulnerabilities；随后 `npm run format:check`、`npm run typecheck:web`、`npm run test:web` 通过，Vitest 7/7。
+- `npm run smoke:web`：真实 Go 二进制 + 临时 SQLite 数据目录 + Mock Runtime + 本机 Chromium 环境，11 项浏览器场景通过，0 次远程模型请求；实际验证 Owner 登录、聊天历史、浏览器发送/Mock 回复、浏览器离线期间服务端消息提交及联网后 SSE 补发、小组主会话导航、Task/Memory/设置导航、PWA manifest/service worker、1440×1000 与 390×844 无横向溢出、键盘切换、零浏览器错误。
+- 视觉截图证据：`docs/evidence/p0-web-chat-mobile.png`、`p0-web-tasks-desktop.png`、`p0-web-memory-desktop.png`、`p0-web-settings-mobile.png`；自动化输出 `docs/evidence/p0-web.json`。Chromium/Mock 仅证明本地 UI/API/事件边界，不证明真实模型质量、费用或工具选择。
+- `npm run verify:p0` 全部 18 项通过；Go 全量测试（含 race）77 项，`go vet ./...` 通过；事件最近页与 latest cursor 另有 API 测试。`npm run smoke:web` 已重新构建 Web、Go 二进制并完成浏览器流程。
+- `docker compose config --quiet` 通过；`docker compose build` 两次失败：解析 `golang:1.26-bookworm` manifest 时访问 `registry-1.docker.io` TCP 超时，属于环境网络限制，镜像实际 build/run 待联网环境重试。`systemd-analyze verify` 仅以临时替换 ExecStart 的副本验证语法，未运行服务或验证 workspace 沙箱。失败及范围见 `docs/evidence/p0-deployment-attempt.json`。
+
+## 已交付备份切片（此前）
 
 - `groupbot backup` 获取 SQLite 单实例锁，执行 WAL checkpoint 与 integrity check，在同一停机窗口归档配置、owner token、数据库和 Pi 原生 Runtime 状态；活跃服务存在时拒绝备份。
 - 版本化 manifest 记录每个文件的路径、大小、SHA-256 和被排除的外部 workspace 数量。归档时二次核验文件身份/哈希，拒绝 runtime symlink，0600 临时文件 fsync 后原子发布且不覆盖已有输出。
@@ -13,13 +30,11 @@
 - 外部 workspace 只恢复 SQLite 授权记录，不复制目录内容；Pi Worker 构建物、Provider 环境凭证、源码和日志也明确排除。恢复保留原 owner token，归档本身按高敏感数据处理。
 - 真实二进制完成停止服务、备份、恢复到新目录、重启和继续 Pi Session 的闭环；消息、记忆、凭证及 Runtime receipt 均核对一致。
 
-CLI/API 运维说明见 [API.md](API.md)，设计与限制见 [ADR 0008](adr/0008-offline-backup-and-atomic-restore.md)。当前仍无 Web 页面。
+CLI/API 运维说明见 [API.md](API.md)，设计与限制见 [ADR 0008](adr/0008-offline-backup-and-atomic-restore.md)。
 
-## 本轮验证
+## 备份恢复验证（此前切片）
 
-入口：`npm run verify:p0`。证据：`docs/evidence/p0-backup-recovery.json`。
-
-13 项检查全部通过：62 项 Go 主测试、37 项 Node 测试、race/vet、TypeScript、格式、依赖审计、SQLite 迁移与完整性以及真实二进制冒烟。备份专项覆盖消息/记忆/配置/token/runtime 往返、外部 workspace 排除、活跃锁冲突、runtime symlink、目标/输出覆盖、路径穿越、tar link、checksum 篡改、损坏数据库和失败原子性。环境与逐项输出保存在证据 JSON。
+入口：`npm run verify:p0`。证据：`docs/evidence/p0-backup-recovery.json`。当前入口 18 项检查全部通过，包含 Go 全量 race、Node、Web 类型/单测/生产构建、本地依赖审计及服务端和浏览器二进制冒烟；Web 部分的分项报告见 `docs/evidence/p0-web.json`。备份专项覆盖消息/记忆/配置/token/runtime 往返、外部 workspace 排除、活跃锁冲突、runtime symlink、目标/输出覆盖、路径穿越、tar link、checksum 篡改、损坏数据库和失败原子性。环境与逐项输出保存在证据 JSON。
 
 真实二进制通过 Go → Node → Pi SDK → 本地 HTTP Provider，在 18 次本地请求中完成原有恢复场景及一次从全新恢复目录继续原生 Pi Session；0 次远程真实模型请求，当前无失败检查。
 
@@ -35,12 +50,13 @@ CLI/API 运维说明见 [API.md](API.md)，设计与限制见 [ADR 0008](adr/000
 - `7c8a4c9` 已 push：Go CLI/鉴权、SQLite、Agent/私聊、mock 流式、幂等、预算与恢复。证据 `docs/evidence/p0-foundation.json`。
 - 阶段 0 技术准备证据：`docs/evidence/phase-0-offline.json`、`docs/evidence/phase-0-context.json`。
 
-本轮 commit/push 状态在提交完成后以 Git 记录更新。
+Web 切片当前尚未提交；验收并提交后以实际 Git commit 和 `origin/main` push 记录更新，不预先声称同步。
 
-## 下一切片与待完成
+## 下一步与待完成
 
-1. 推进成熟现代化响应式 Web/PWA：聊天优先，覆盖模型/Agent/小组/Task/记忆管理、加载/空白/错误/断线和安装体验。
-2. 补 Docker/systemd 本地部署、基础日志/doctor 与 P0 安装恢复完整复核；Web 完成后执行桌面/移动视口、键盘及视觉检查。
+1. 在 Docker Hub 可达环境实际构建/启动 Compose，测试持久化 volume、首次 owner token 配置及重启恢复；复核 systemd 沙箱对显式 workspace 的读写行为。
+2. 完成 Agent/小组可管理操作、安装/恢复 UX 与状态边界复核；必要时补浏览器端停止、异常、401 与手机端导航端到端用例。
+3. 执行最终 P0 `npm run verify:p0`，补 A01/A21 干净部署/恢复闭环与 A/E 映射复核后，才可完成本切片并 commit/push。
 3. Artifact 最小闭环按规划在 P1 与 Goal/Task 调度一起实现，完整独立评审治理属于 P2；当前 Task 完成 note 仍明确只是执行者自报。
 4. 原生快照保留策略及资源基准；当前每轮冷启动 Worker，字节准入不冒充精确 Token 预算。
 5. 真实模型基线仍需明确 Provider、模型、凭证与额度，按 [REAL-MODEL-TESTING.md](REAL-MODEL-TESTING.md) 后补。

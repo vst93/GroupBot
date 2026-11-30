@@ -4,9 +4,9 @@
 
 | 里程碑 | 验收项 | 产品范围 | 状态 |
 |---|---|---|---|
-| P0 服务与 Pi 会话 | A01（与部署共同验收）、A02、A04、E03、E04、E06 | 配置鉴权、Agent、私聊、流式、Session、上下文预算、usage | mock/原生 Pi 本地 HTTP 集成已验证；远程模型及跨能力整项验收待补 |
-| P0 协作与可靠性 | A03、A05–A09、E01、E02、E05 | 群聊/子会话、@、记忆、消息恢复、权限、资源锁、认领 | 小组/Inbox/路由/隔离、团队工具/交接、精确认领、基本写锁及五作用域记忆已验证；完整 Artifact 待补 |
-| P0 Web 与交付 | A01、A06、A21，完整复核 P0 A/E | 现代化响应式聊天与管理页面、重连、Docker/systemd、备份恢复 | 停机一致性备份/原子恢复已验证；Web、部署及整项验收待补 |
+| P0 服务与 Pi 会话 | A01（与部署共同验收）、A02、A04、E03、E04、E06 | 配置鉴权、Agent、私聊、流式、Session、上下文预算、usage | 离线/本地确定性部分由 `p0-foundation`、`p0-native-runtime`、`p0-groups`、`p0-team-tools`、`p0-memory`、`p0-backup-recovery` 及当前 `verify:p0` 覆盖；真实 Provider/模型质量与费用实测按用户决定后补，不能由 mock 推断 |
+| P0 协作与可靠性 | A03、A05–A09、E01、E02、E05 | 群聊/子会话、@、记忆、消息恢复、权限、资源锁、认领 | 小组/Inbox/路由/隔离、团队工具/交接、精确认领、基本写锁及五作用域记忆有本地测试/二进制证据；远程模型协作品质待后补。最小 Artifact 保留至 P1、完整独立评审治理保留至 P2 |
+| P0 Web 与交付 | A01、A06、A21，复核 P0 A/E | 现代化响应式聊天与管理页面、重连、同源部署、备份恢复 | Linux Go 二进制源构建及 `npm ci` 干净依赖安装可运行；本地 Chromium 覆盖聊天、SSE 离线补发、管理、PWA 壳与桌面/移动流，备份/恢复见 A21 专项证据。18 项 `verify:p0` 通过。Docker Hub 受限导致 Compose 镜像运行未验证；systemd 只通过语法检查；远程真实模型验证按用户决定后补。 |
 | P1 自主协作 | A10–A14、E07–E11 | Goal/Task/Drive、Inbox、持久调度、Codex、审批/停止、检查点、黑板、预算 | 待实现/验收 |
 | P1 长期稳定与效率 | A15、E12，完整复核 P1 A/E | 72h 三组九成员模拟负载、24h 空闲组基准、真实模型抽样及成本质量报告 | 待实现/验收 |
 | P2 成长治理 | A16–A18、E13 | 晋升、Reflection、技能版本、Proposal/Charter、Human Inbox、独立评审、能力发现 | 待实现/验收 |
@@ -60,6 +60,12 @@ Context Engine 将授权 active + normal 记忆作为带 ID/revision/source 的�
 测试包含消息、五作用域记忆、workspace 授权记录和原生 receipt 的往返；活跃服务锁、runtime symlink、路径穿越、tar link、checksum 篡改、损坏数据库及失败不落目标等负例。真实二进制从恢复目录重启并继续已提交 Pi Session。外部 workspace 内容、Worker 构建物、Provider 环境凭证、源码和日志明确不纳入数据备份；workspace 授权路径保留，缺失或身份变化时由既有写保护拒绝。
 
 该证据完成 A21 的服务端停机快照实现，但 A01 Docker/systemd、Web 恢复入口/文档体验及干净环境最终复核仍在 P0 Web 切片。当前无在线热备或内置归档加密，不将本地恢复冒充生产灾备。
+
+## Web/PWA 初步证据（P0 切片未最终验收）
+
+`docs/evidence/p0-web.json` 由 Chromium 真实浏览器运行本机 Go 二进制产生；对应版本、视口、0 远程模型请求、9 项浏览器场景和截图文件名均保存在报告中。界面采用用户选择的方向 A「安静工作台」，聊天优先，管理面板按需展示。`npm run test:web` 目前 7/7，`npm run typecheck:web` 与格式检查通过；浏览器 smoke 覆盖持久聊天、提交/回复、服务端离线期间事件 SSE 补发、任务/记忆/设置、静态 PWA 文件、桌面/手机无横溢、键盘导航和零 console/page errors。
+
+该证据只证明本地 Mock Runtime 的 Web、Go API 和事件游标恢复链路。浏览器 screenshot 的 Mock 文本不代表真实模型表现；不证明安装提示在各浏览器可用、真实 Pi 停止/质量、容器镜像运行、systemd 文件沙箱、外部 TLS/部署、完整 P0 A/E、72h/24h 基准或远程模型。Docker build 因 registry 网络超时失败，Compose 运行/数据卷恢复仍待可联网环境验证。
 
 ## 横跨阶段的约束
 

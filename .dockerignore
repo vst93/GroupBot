@@ -1,0 +1,16 @@
+.git
+.pi
+.tmp
+node_modules
+workers/pi/dist
+internal/webui/dist
+.env
+.env.*
+!.env.example
+docs
+design-previews
+plan
+benchmarks
+probes
+scripts
+coverage

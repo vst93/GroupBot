@@ -9,6 +9,9 @@ const commands = [
   ["npm", ["run", "format:check"]],
   ["npm", ["run", "typecheck"]],
   ["npm", ["test"]],
+  ["npm", ["run", "typecheck:web"]],
+  ["npm", ["run", "test:web"]],
+  ["npm", ["run", "build:web"]],
   ["npm", ["audit", "--audit-level=high"]],
   ["gofmt", ["-l", "cmd", "internal", "probes"], true],
   ["go", ["vet", "./..."]],
@@ -17,12 +20,14 @@ const commands = [
   ["node", ["--check", "scripts/smoke-server.mjs"]],
   ["node", ["--check", "scripts/verify-p0.mjs"]],
   ["node", ["scripts/smoke-server.mjs", ".tmp/groupbot", "--pi"]],
+  ["node", ["--check", "scripts/smoke-web.mjs"]],
+  ["node", ["scripts/smoke-web.mjs", ".tmp/groupbot"]],
 ];
 const report = {
   generatedAt: new Date().toISOString(),
   environment: { platform: platform(), arch: arch(), kernel: release() },
   scope:
-    "P0 offline consistency and recovery: locked WAL checkpoint, manifest and hash verified private archive, atomic restore, message/memory/native Pi round trip, and explicit external workspace exclusion. Web/deployment and remote model acceptance remain pending.",
+    "P0 offline consistency, atomic restore, Web/PWA and local browser smoke: locked WAL checkpoint, manifest/hash verified archive, message/memory/native Pi round trip, external workspace exclusion, responsive owner chat/management, durable SSE backfill, and embedded static resources. Container image runtime and remote model acceptance remain pending.",
   checks: [],
 };
 for (const [command, args, emptyStdout] of commands) {

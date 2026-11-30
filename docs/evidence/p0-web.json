@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-11-30T16:39:57.287Z",
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "node": "v26.2.0",
+    "go": "go version go1.26.3-X:nodwarf5 linux/amd64",
+    "chromium": "/usr/bin/chromium",
+    "web": {
+      "react": "19.2.4",
+      "vite": "7.3.8",
+      "vitest": "4.1.12"
+    }
+  },
+  "scope": "P0 Web browser smoke: authenticated chat, durable history, send/reply, offline event backfill, Task/Memory/settings navigation, PWA assets, desktop/mobile responsive and two-level chat navigation, keyboard shortcut, and clean browser console. Mock Runtime; no remote model.",
+  "viewport": [
+    "1440x1000",
+    "390x844"
+  ],
+  "checks": [
+    "login and durable chat history",
+    "chat composer sends a durable message and renders runtime reply",
+    "SSE reconnect backfills a message committed while browser was offline",
+    "group management opens its persisted main conversation",
+    "task management renders server task",
+    "memory management lists global record and all scopes",
+    "PWA manifest and worker are served",
+    "desktop/mobile layout has no horizontal overflow",
+    "mobile conversation-list/chat two-level navigation renders persistent history",
+    "keyboard navigation opens task management",
+    "browser console and page errors are clean"
+  ],
+  "pageErrors": [],
+  "screenshots": [
+    "docs/evidence/p0-web-chat-mobile.png",
+    "docs/evidence/p0-web-tasks-desktop.png",
+    "docs/evidence/p0-web-memory-desktop.png",
+    "docs/evidence/p0-web-settings-mobile.png"
+  ],
+  "remoteModelRequests": 0,
+  "passed": true
+}

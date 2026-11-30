@@ -1,0 +1,219 @@
+import type {
+  Agent,
+  Conversation,
+  Event,
+  Group,
+  Member,
+  Memory,
+  Message,
+  Model,
+  Page,
+  Run,
+  Task,
+  Workspace,
+} from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+const tokenStorageKey = "groupbot.owner-token";
+let unauthorizedHandler: (() => void) | undefined;
+export function setUnauthorizedHandler(handler: () => void) {
+  unauthorizedHandler = handler;
+}
+export function handleUnauthorized() {
+  unauthorizedHandler?.();
+}
+export function getToken() {
+  return window.localStorage.getItem(tokenStorageKey) ?? "";
+}
+export function saveToken(token: string) {
+  window.localStorage.setItem(tokenStorageKey, token.trim());
+}
+export function clearToken() {
+  window.localStorage.removeItem(tokenStorageKey);
+}
+export function hasToken() {
+  return Boolean(getToken());
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  const token = getToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (init.body !== undefined) headers.set("Content-Type", "application/json");
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers,
+      credentials: "same-origin",
+    });
+  } catch (error) {
+    throw new ApiError(
+      0,
+      "network_error",
+      error instanceof Error ? error.message : "网络连接失败",
+    );
+  }
+  if (response.status === 401) {
+    unauthorizedHandler?.();
+  }
+  if (!response.ok) {
+    let code = "request_failed";
+    let message = `请求失败 (${response.status})`;
+    try {
+      const body = (await response.json()) as {
+        error?: { code?: string; message?: string };
+      };
+      code = body.error?.code ?? code;
+      message = body.error?.message ?? message;
+    } catch {
+      // The response may be an empty 204 or non-JSON proxy error.
+    }
+    throw new ApiError(response.status, code, message);
+  }
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+const list = <T>(path: string) =>
+  request<{ items: T[] }>(path).then((value) => value.items ?? []);
+export const api = {
+  status: () =>
+    request<{ version: string; runtimes: string[]; event_transport: string }>(
+      "/api/v1/status",
+    ),
+  models: () => list<Model>("/api/v1/models"),
+  agents: () => list<Agent>("/api/v1/agents"),
+  groups: () => list<Group>("/api/v1/groups"),
+  conversations: () => list<Conversation>("/api/v1/conversations"),
+  conversation: (id: string) =>
+    request<Conversation>(`/api/v1/conversations/${encodeURIComponent(id)}`),
+  messages: (id: string, before: number | "latest" = "latest") =>
+    request<Page<Message>>(
+      `/api/v1/conversations/${encodeURIComponent(id)}/messages?before=${before}&limit=200`,
+    ),
+  members: (id: string) =>
+    list<Member>(`/api/v1/groups/${encodeURIComponent(id)}/members`),
+  createAgent: (body: { name: string; runtime: string; model_id?: string }) =>
+    request<Agent>("/api/v1/agents", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  createGroup: (body: { name: string; member_ids: string[] }) =>
+    request<Group>("/api/v1/groups", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  createConversation: (body: { agent_id: string; title: string }) =>
+    request<Conversation>("/api/v1/conversations", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  tasks: (groupId: string) =>
+    list<Task>(`/api/v1/groups/${encodeURIComponent(groupId)}/tasks?limit=200`),
+  workspaces: (groupId: string) =>
+    list<Workspace>(`/api/v1/groups/${encodeURIComponent(groupId)}/workspaces`),
+  createTask: (
+    groupId: string,
+    body: {
+      title: string;
+      work_type: string;
+      target: string;
+      target_version: string;
+      lane: string;
+      conversation_id?: string;
+      variant?: string;
+      workspace_root_id?: string;
+      resource_path?: string;
+    },
+  ) =>
+    request<Task>(`/api/v1/groups/${encodeURIComponent(groupId)}/tasks`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  resolveTask: (taskId: string, action: "reset" | "cancel") =>
+    request<Task>(`/api/v1/tasks/${encodeURIComponent(taskId)}/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }),
+  memories: (scope: string, id = "") => {
+    const params = new URLSearchParams({ scope_type: scope, limit: "200" });
+    if (scope === "agent") params.set("agent_id", id);
+    if (scope === "group") params.set("group_id", id);
+    if (scope === "membership") {
+      const [groupId, agentId] = id.split("|");
+      params.set("group_id", groupId ?? "");
+      params.set("agent_id", agentId ?? "");
+    }
+    if (scope === "session") params.set("session_id", id);
+    return list<Memory>(`/api/v1/memories?${params}`);
+  },
+  createMemory: (body: {
+    scope_type: string;
+    agent_id?: string;
+    group_id?: string;
+    session_id?: string;
+    kind: string;
+    content: string;
+    status: string;
+    sensitivity: string;
+    tags: string[];
+  }) =>
+    request<Memory>("/api/v1/memories", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateMemory: (
+    id: string,
+    expectedRevision: number,
+    patch: Partial<Pick<Memory, "content" | "status" | "sensitivity" | "tags">>,
+  ) =>
+    request<Memory>(`/api/v1/memories/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ expected_revision: expectedRevision, ...patch }),
+    }),
+  createThread: (groupId: string, title: string) =>
+    request<Conversation>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/conversations`,
+      {
+        method: "POST",
+        body: JSON.stringify({ title }),
+      },
+    ),
+  send: (
+    conversationId: string,
+    content: string,
+    mentions: string[],
+    key: string,
+  ) =>
+    request<{
+      message: Message;
+      run?: Run | null;
+      runs: Run[];
+      replayed: boolean;
+    }>(`/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`, {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: JSON.stringify({ content, mentions }),
+    }),
+  cancel: (runId: string) =>
+    request<Run>(`/api/v1/runs/${encodeURIComponent(runId)}/cancel`, {
+      method: "POST",
+    }),
+  eventsUrl: (conversationId: string) =>
+    `/api/v1/conversations/${encodeURIComponent(conversationId)}/events`,
+  eventPage: (conversationId: string, after: number | "latest") =>
+    request<Page<Event>>(
+      `${api.eventsUrl(conversationId)}?after=${after}&limit=200`,
+    ),
+};

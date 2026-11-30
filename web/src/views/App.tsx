@@ -1,0 +1,2808 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  Archive,
+  Bot,
+  Check,
+  ChevronDown,
+  CircleAlert,
+  Command,
+  Download,
+  Hash,
+  LoaderCircle,
+  LockKeyhole,
+  Menu,
+  MessageCircle,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Send,
+  Settings2,
+  ShieldCheck,
+  Square,
+  Users,
+  Wifi,
+  WifiOff,
+  X,
+} from "lucide-react";
+import {
+  api,
+  ApiError,
+  clearToken,
+  hasToken,
+  saveToken,
+  setUnauthorizedHandler,
+} from "../lib/api";
+import {
+  messageFromEvent,
+  useConversationStream,
+  useOnlineStatus,
+} from "../lib/sse";
+import type {
+  Agent,
+  Conversation,
+  Event as StreamEvent,
+  Group,
+  Member,
+  Memory,
+  Message,
+  Model,
+  Run,
+  RuntimeEvent,
+  Task,
+  Workspace,
+} from "../lib/types";
+
+type Connection = "connecting" | "live" | "reconnecting" | "offline";
+type Section =
+  "chats" | "agents" | "groups" | "tasks" | "memories" | "settings";
+type Modal = "agent" | "group" | "conversation" | null;
+
+const prettyTime = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+};
+const shortId = (value: string) => value.slice(0, 8);
+
+export function App() {
+  const [authenticated, setAuthenticated] = useState(hasToken);
+  const [token, setToken] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginPending, setLoginPending] = useState(false);
+  const [section, setSection] = useState<Section>("chats");
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [models, setModels] = useState<Model[]>([]);
+  const [activeId, setActiveId] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [draft, setDraft] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [pageError, setPageError] = useState("");
+  const [connection, setConnection] = useState<Connection>(
+    navigator.onLine ? "connecting" : "offline",
+  );
+  const [online, setOnline] = useState(navigator.onLine);
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [streamingText, setStreamingText] = useState<Record<string, string>>(
+    {},
+  );
+  const [modal, setModal] = useState<Modal>(null);
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [contextOpen, setContextOpen] = useState(true);
+  const [selectedGroup, setSelectedGroup] = useState("");
+  const [selectedAgent, setSelectedAgent] = useState("");
+  const [mobileNav, setMobileNav] = useState(false);
+  const [installPrompt, setInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredMessage, setDeferredMessage] = useState("");
+  const listEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const idempotencyRef = useRef("");
+  const lastCursor = useRef(0);
+  const messageMap = useRef(new Map<string, Message>());
+
+  useOnlineStatus((value) => {
+    setOnline(value);
+    if (value) setNotice("网络已恢复，正在补发会话事件…");
+  });
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (modal) setModal(null);
+        else if (mobileNav) setMobileNav(false);
+        else if (section !== "chats") setSection("chats");
+        return;
+      }
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) &&
+        event.key.toLowerCase() !== "j"
+      )
+        return;
+      const key = event.key.toLowerCase();
+      const sections: Record<string, Section> = {
+        "1": "chats",
+        "2": "agents",
+        "3": "groups",
+        "4": "tasks",
+        "5": "memories",
+        "6": "settings",
+      };
+      if (sections[key]) {
+        event.preventDefault();
+        setSection(sections[key]);
+        setMobileNav(false);
+      } else if (key === "j") {
+        event.preventDefault();
+        setModal("conversation");
+      } else if (key === "k") {
+        event.preventDefault();
+        setSection("chats");
+        window.setTimeout(() => searchRef.current?.focus(), 0);
+      }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, [mobileNav, modal, section]);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      clearToken();
+      setAuthenticated(false);
+      setLoginError("登录凭证已失效，请重新输入 owner token。");
+    });
+    const capture = (event: globalThis.Event) => {
+      const prompt = event as BeforeInstallPromptEvent;
+      if (typeof prompt.prompt === "function") {
+        event.preventDefault();
+        setInstallPrompt(prompt);
+      }
+    };
+    window.addEventListener("beforeinstallprompt", capture);
+    return () => window.removeEventListener("beforeinstallprompt", capture);
+  }, []);
+
+  const loadWorkspace = useCallback(async () => {
+    setLoading(true);
+    setPageError("");
+    try {
+      const [nextGroups, nextAgents, nextConversations, nextModels] =
+        await Promise.all([
+          api.groups(),
+          api.agents(),
+          api.conversations(),
+          api.models(),
+        ]);
+      setGroups(nextGroups);
+      setAgents(nextAgents);
+      setConversations(nextConversations);
+      setModels(nextModels);
+      setActiveId((current) =>
+        current && nextConversations.some((item) => item.id === current)
+          ? current
+          : (nextConversations[0]?.id ?? ""),
+      );
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : "工作区加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authenticated) void loadWorkspace();
+  }, [authenticated, loadWorkspace]);
+
+  const active = useMemo(
+    () => conversations.find((item) => item.id === activeId),
+    [activeId, conversations],
+  );
+  const activeAgent = useMemo(
+    () => agents.find((item) => item.id === active?.agent_id),
+    [active, agents],
+  );
+  const activeGroup = useMemo(
+    () => groups.find((item) => item.id === active?.group_id),
+    [active, groups],
+  );
+  const activeRuns = useMemo(
+    () => runs.filter((run) => run.conversation_id === activeId),
+    [runs, activeId],
+  );
+  const streamEvent = useCallback((event: StreamEvent) => {
+    if (event.cursor <= lastCursor.current) return;
+    lastCursor.current = event.cursor;
+    let data: RuntimeEvent;
+    try {
+      data =
+        typeof event.data === "string"
+          ? (JSON.parse(event.data) as RuntimeEvent)
+          : (event.data as RuntimeEvent);
+    } catch {
+      return;
+    }
+    if (event.type === "message.created") {
+      const message = messageFromEvent(data, event.conversation_id);
+      if (message) {
+        messageMap.current.set(message.id, message);
+        setMessages(
+          [...messageMap.current.values()].sort((a, b) => a.seq - b.seq),
+        );
+      }
+    } else if (event.type.startsWith("run.")) {
+      const runId = data.run_id ?? data.id;
+      if (!runId) return;
+      if (event.type === "run.delta" && typeof data.text === "string") {
+        setStreamingText((current) => ({
+          ...current,
+          [runId]: (current[runId] ?? "") + data.text,
+        }));
+      }
+      if (
+        [
+          "run.completed",
+          "run.failed",
+          "run.cancelled",
+          "run.interrupted",
+        ].includes(event.type)
+      ) {
+        setStreamingText((current) => {
+          const next = { ...current };
+          delete next[runId];
+          return next;
+        });
+      }
+      setRuns((current) => {
+        const existing = current.find((run) => run.id === runId);
+        const next: Run = {
+          ...(existing ?? {
+            id: runId,
+            conversation_id: event.conversation_id,
+            agent_id: data.agent_id ?? "",
+            status: "queued",
+          }),
+          status:
+            event.type === "run.delta" || event.type === "run.started"
+              ? "running"
+              : event.type === "run.queued"
+                ? "queued"
+                : event.type.slice("run.".length),
+          error_code: data.error_code ?? existing?.error_code,
+        };
+        return [...current.filter((run) => run.id !== runId), next];
+      });
+      if (
+        event.type === "run.completed" ||
+        event.type === "run.failed" ||
+        event.type === "run.cancelled" ||
+        event.type === "run.interrupted"
+      ) {
+        void refreshMessages(event.conversation_id);
+      }
+    }
+  }, []);
+
+  const refreshMessages = useCallback(async (conversationId: string) => {
+    try {
+      const page = await api.messages(conversationId, "latest");
+      setHasOlder(page.items.length === 200);
+      setMessages((current) => {
+        const byId = new Map(current.map((message) => [message.id, message]));
+        for (const message of page.items) byId.set(message.id, message);
+        messageMap.current = byId;
+        return [...byId.values()].sort((a, b) => a.seq - b.seq);
+      });
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : "消息同步失败");
+    }
+  }, []);
+
+  const loadOlderMessages = useCallback(async () => {
+    const oldest = messages[0]?.seq;
+    const scroller = document.querySelector<HTMLElement>(".message-scroll");
+    if (
+      !activeId ||
+      !hasOlder ||
+      loadingOlder ||
+      oldest === undefined ||
+      !scroller
+    )
+      return;
+    setLoadingOlder(true);
+    const oldHeight = scroller.scrollHeight;
+    try {
+      const page = await api.messages(activeId, oldest);
+      setMessages((current) => {
+        const byId = new Map(
+          page.items.map((message) => [message.id, message]),
+        );
+        for (const message of current) byId.set(message.id, message);
+        messageMap.current = byId;
+        return [...byId.values()].sort((a, b) => a.seq - b.seq);
+      });
+      setHasOlder(page.items.length === 200);
+      requestAnimationFrame(() => {
+        scroller.scrollTop += scroller.scrollHeight - oldHeight;
+      });
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : "无法载入更早消息");
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [activeId, hasOlder, loadingOlder, messages]);
+
+  useEffect(() => {
+    setMessages([]);
+    setHasOlder(false);
+    messageMap.current.clear();
+    lastCursor.current = 0;
+    setRuns([]);
+    setStreamingText({});
+    setDraft("");
+    if (!activeId) return;
+    setLoadingMessages(true);
+    void Promise.all([
+      refreshMessages(activeId),
+      api.conversation(activeId).catch(() => undefined),
+    ])
+      .then(([, conversation]) => {
+        if (!conversation?.group_id) {
+          setMembers([]);
+          return;
+        }
+        return api.members(conversation.group_id).then(setMembers);
+      })
+      .catch((error) =>
+        setPageError(error instanceof Error ? error.message : "会话加载失败"),
+      )
+      .finally(() => setLoadingMessages(false));
+  }, [activeId, refreshMessages]);
+
+  useEffect(() => {
+    listEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+  }, [messages, activeRuns.length]);
+
+  useConversationStream(activeId || undefined, -1, {
+    onEvent: streamEvent,
+    onState: (state) => {
+      setConnection(state);
+      if (state === "live" && notice.startsWith("网络已恢复")) setNotice("");
+    },
+  });
+
+  const login = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setLoginPending(true);
+    setLoginError("");
+    saveToken(token);
+    try {
+      await api.status();
+      setAuthenticated(true);
+      setToken("");
+    } catch (error) {
+      clearToken();
+      setLoginError(error instanceof Error ? error.message : "无法验证 token");
+    } finally {
+      setLoginPending(false);
+    }
+  };
+
+  const selectConversation = (id: string) => {
+    setActiveId(id);
+    setSection("chats");
+    setMobileNav(false);
+    setNotice("");
+  };
+
+  const createConversation = async (agentId: string, title: string) => {
+    const conversation = await api.createConversation({
+      agent_id: agentId,
+      title,
+    });
+    setConversations((current) => [conversation, ...current]);
+    selectConversation(conversation.id);
+    setModal(null);
+  };
+
+  const createThread = async (groupId: string, title: string) => {
+    const conversation = await api.createThread(groupId, title);
+    setConversations((current) => [conversation, ...current]);
+    selectConversation(conversation.id);
+    setModal(null);
+  };
+
+  const submitMessage = async (event?: React.FormEvent) => {
+    event?.preventDefault();
+    const content = draft.trim();
+    if (!content || !active || sending) return;
+    if (!online) {
+      setDeferredMessage(content);
+      setNotice("当前离线。消息未发送，请联网后重试。");
+      return;
+    }
+    if (!idempotencyRef.current) idempotencyRef.current = crypto.randomUUID();
+    const key = idempotencyRef.current;
+    setSending(true);
+    setPageError("");
+    try {
+      const result = await api.send(active.id, content, [], key);
+      idempotencyRef.current = "";
+      setDraft("");
+      setDeferredMessage("");
+      setRuns((current) => [
+        ...current.filter(
+          (run) => !result.runs.some((next) => next.id === run.id),
+        ),
+        ...result.runs,
+      ]);
+      setMessages((current) => {
+        const next = new Map(current.map((message) => [message.id, message]));
+        next.set(result.message.id, result.message);
+        messageMap.current = next;
+        return [...next.values()].sort((a, b) => a.seq - b.seq);
+      });
+      setNotice("");
+      void refreshMessages(active.id);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 0) {
+        setNotice("网络中断，消息状态尚未确认。重试会安全复用同一请求 ID。");
+      } else {
+        idempotencyRef.current = "";
+        setPageError(error instanceof Error ? error.message : "发送失败");
+      }
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const cancelRun = async (run: Run) => {
+    try {
+      await api.cancel(run.id);
+      setRuns((current) =>
+        current.map((item) =>
+          item.id === run.id ? { ...item, status: "cancelling" } : item,
+        ),
+      );
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : "停止失败");
+    }
+  };
+
+  const signOut = () => {
+    clearToken();
+    setAuthenticated(false);
+    setConversations([]);
+    setGroups([]);
+    setAgents([]);
+    setMessages([]);
+    setActiveId("");
+  };
+
+  const handleInstall = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    setInstallPrompt(null);
+  };
+
+  if (!authenticated) {
+    return (
+      <main className="login-shell">
+        <div className="login-orbit" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+        <section className="login-card" aria-labelledby="login-title">
+          <div className="brand-mark">
+            <MessageCircle size={22} strokeWidth={2.2} />
+            <span className="brand-presence" />
+          </div>
+          <p className="eyebrow">SELF-HOSTED · SINGLE OWNER</p>
+          <h1 id="login-title">让协作保持清晰。</h1>
+          <p className="login-copy">
+            连接你的 GroupBot 工作区，继续与 Agent 和小组协作。
+          </p>
+          <form onSubmit={login} className="login-form">
+            <label htmlFor="owner-token">Owner token</label>
+            <div className="token-field">
+              <LockKeyhole size={17} aria-hidden="true" />
+              <input
+                id="owner-token"
+                type="password"
+                autoComplete="current-password"
+                value={token}
+                onChange={(event) => setToken(event.target.value)}
+                placeholder="粘贴 owner.token 中的凭证…"
+                required
+                autoFocus
+              />
+            </div>
+            {loginError && (
+              <p className="field-error" role="alert">
+                {loginError}
+              </p>
+            )}
+            <button
+              className="primary-button login-button"
+              type="submit"
+              disabled={loginPending || !token.trim()}
+            >
+              {loginPending ? (
+                <>
+                  <LoaderCircle className="spin" size={17} /> 正在验证…
+                </>
+              ) : (
+                <>
+                  进入工作区 <ArrowRight size={17} />
+                </>
+              )}
+            </button>
+          </form>
+          <p className="security-note">
+            <ShieldCheck size={15} /> 凭证仅保存在此浏览器的本地存储中。
+          </p>
+        </section>
+        <div className="login-footer">
+          <span>GROUPBOT / PRIVATE WORKSPACE</span>
+          <span>你的数据由本地服务托管</span>
+        </div>
+      </main>
+    );
+  }
+
+  const shownRuns = activeRuns.filter((run) =>
+    ["queued", "running", "cancelling", "interrupted"].includes(run.status),
+  );
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  const visibleConversations = conversations.filter((conversation) => {
+    if (!normalizedQuery) return true;
+    const label = [
+      conversation.title,
+      agents.find((agent) => agent.id === conversation.agent_id)?.name,
+      groups.find((group) => group.id === conversation.group_id)?.name,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase();
+    return label.includes(normalizedQuery);
+  });
+  const grouped = groups.map((group) => ({
+    group,
+    items: visibleConversations.filter(
+      (conversation) => conversation.group_id === group.id,
+    ),
+  }));
+  const activeLabel = active?.group_id
+    ? (activeGroup?.name ?? "小组会话")
+    : (activeAgent?.name ?? active?.title ?? "私聊");
+
+  return (
+    <div className={`app-shell ${activeId ? "has-active" : ""}`}>
+      <aside
+        className={`nav-rail ${mobileNav ? "nav-open" : ""}`}
+        aria-label="主导航"
+      >
+        <div className="rail-brand">
+          <div className="brand-mark small">
+            <MessageCircle size={18} strokeWidth={2.2} />
+            <span className="brand-presence" />
+          </div>
+          <span translate="no">GroupBot</span>
+          <button
+            className="icon-button rail-close"
+            aria-label="关闭导航"
+            onClick={() => setMobileNav(false)}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <div className="workspace-switch">
+          <span className="workspace-avatar">G</span>
+          <span className="workspace-meta">
+            <b>我的工作区</b>
+            <small>本地自托管</small>
+          </span>
+          <ChevronDown size={15} />
+        </div>
+        <nav className="primary-nav" aria-label="工作区">
+          <p className="nav-caption">工作区</p>
+          <button
+            className={section === "chats" ? "nav-item active" : "nav-item"}
+            onClick={() => setSection("chats")}
+          >
+            <MessageCircle size={17} />
+            <span>消息</span>
+            <span className="nav-shortcut">⌘ 1</span>
+          </button>
+          <button
+            className={section === "agents" ? "nav-item active" : "nav-item"}
+            onClick={() => setSection("agents")}
+          >
+            <Bot size={17} />
+            <span>Agent</span>
+            <span className="nav-count">{agents.length}</span>
+          </button>
+          <button
+            className={section === "groups" ? "nav-item active" : "nav-item"}
+            onClick={() => setSection("groups")}
+          >
+            <Users size={17} />
+            <span>小组</span>
+            <span className="nav-count">{groups.length}</span>
+          </button>
+          <button
+            className={section === "tasks" ? "nav-item active" : "nav-item"}
+            onClick={() => setSection("tasks")}
+          >
+            <Check size={17} />
+            <span>任务</span>
+          </button>
+          <button
+            className={section === "memories" ? "nav-item active" : "nav-item"}
+            onClick={() => setSection("memories")}
+          >
+            <Archive size={17} />
+            <span>记忆</span>
+          </button>
+          <button
+            className={section === "settings" ? "nav-item active" : "nav-item"}
+            onClick={() => setSection("settings")}
+          >
+            <Settings2 size={17} />
+            <span>设置</span>
+          </button>
+        </nav>
+        <div className="rail-bottom">
+          <div className="connection-row">
+            <span
+              className={`connection-dot ${connection === "live" ? "healthy" : ""}`}
+            />
+            <span>{connectionLabel(connection)}</span>
+            <span className="connection-tail">
+              {connection === "live" ? "LIVE" : ""}
+            </span>
+          </div>
+          <button className="user-card" onClick={signOut}>
+            <span className="user-avatar">我</span>
+            <span className="user-meta">
+              <b>所有者</b>
+              <small>单用户工作区</small>
+            </span>
+            <MoreHorizontal size={17} />
+          </button>
+        </div>
+      </aside>
+      {mobileNav && (
+        <button
+          className="mobile-scrim"
+          aria-label="关闭导航"
+          onClick={() => setMobileNav(false)}
+        />
+      )}
+
+      <section
+        className={`conversation-sidebar ${section !== "chats" ? "sidebar-muted" : ""}`}
+        aria-label="会话列表"
+      >
+        <header className="sidebar-heading">
+          <div>
+            <p className="eyebrow">CONVERSATIONS</p>
+            <h2>消息</h2>
+          </div>
+          <button
+            className="icon-button create-trigger"
+            aria-label="新建会话"
+            onClick={() => setModal("conversation")}
+          >
+            <Plus size={19} />
+          </button>
+          <button
+            className="icon-button mobile-menu"
+            aria-label="打开主导航"
+            onClick={() => setMobileNav(true)}
+          >
+            <Menu size={19} />
+          </button>
+        </header>
+        <label className="conversation-search">
+          <Command size={15} />
+          <input
+            ref={searchRef}
+            aria-label="搜索会话"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="搜索会话…"
+          />
+          <kbd>⌘ K</kbd>
+        </label>
+        <div className="conversation-list">
+          {loading ? (
+            <div className="sidebar-loading">
+              <LoaderCircle className="spin" size={18} /> 正在整理工作区…
+            </div>
+          ) : (
+            <>
+              {grouped.map(({ group, items }) => (
+                <div className="list-section" key={group.id}>
+                  <div className="list-section-heading">
+                    <span>
+                      <Users size={13} /> {group.name}
+                    </span>
+                    <button
+                      aria-label={`在 ${group.name} 新建会话`}
+                      onClick={() => {
+                        setSelectedGroup(group.id);
+                        setModal("conversation");
+                      }}
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                  {items.map((conversation) => (
+                    <ConversationItem
+                      key={conversation.id}
+                      conversation={conversation}
+                      agent={agents.find(
+                        (agent) => agent.id === conversation.agent_id,
+                      )}
+                      active={activeId === conversation.id}
+                      onClick={() => selectConversation(conversation.id)}
+                    />
+                  ))}
+                </div>
+              ))}
+              {visibleConversations.filter(
+                (conversation) => !conversation.group_id,
+              ).length > 0 && (
+                <div className="list-section">
+                  <div className="list-section-heading">
+                    <span>
+                      <Bot size={13} /> 私聊
+                    </span>
+                  </div>
+                  {visibleConversations
+                    .filter((conversation) => !conversation.group_id)
+                    .map((conversation) => (
+                      <ConversationItem
+                        key={conversation.id}
+                        conversation={conversation}
+                        agent={agents.find(
+                          (agent) => agent.id === conversation.agent_id,
+                        )}
+                        active={activeId === conversation.id}
+                        onClick={() => selectConversation(conversation.id)}
+                      />
+                    ))}
+                </div>
+              )}
+              {visibleConversations.length === 0 && (
+                <div className="sidebar-empty">
+                  <div className="empty-icon">
+                    <MessageCircle size={19} />
+                  </div>
+                  <b>{normalizedQuery ? "没有匹配的会话" : "从一次对话开始"}</b>
+                  <span>
+                    {normalizedQuery
+                      ? "试试其他关键词，或清空搜索。"
+                      : "创建 Agent 或小组，开始协作。"}
+                  </span>
+                  {normalizedQuery ? (
+                    <button
+                      className="text-button"
+                      onClick={() => setSearchQuery("")}
+                    >
+                      清空搜索
+                    </button>
+                  ) : (
+                    <button
+                      className="text-button"
+                      onClick={() => setModal("agent")}
+                    >
+                      <Plus size={15} /> 创建 Agent
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+        <button
+          className="sidebar-create"
+          onClick={() => setModal("conversation")}
+        >
+          <Plus size={16} /> 新建会话 <span>⌘ J</span>
+        </button>
+      </section>
+
+      <main className="main-panel">
+        <header className="chat-toolbar">
+          <button
+            className="icon-button chat-back"
+            aria-label="返回会话列表"
+            onClick={() => setActiveId("")}
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <div className="chat-title-wrap">
+            <span
+              className={`title-avatar ${active?.group_id ? "group-avatar" : ""}`}
+            >
+              {active?.group_id ? <Users size={16} /> : <Bot size={17} />}
+            </span>
+            <div className="chat-title">
+              <h1>{activeLabel}</h1>
+              <span>{active?.title ?? "选择一个会话，开始交流"}</span>
+            </div>
+          </div>
+          <div className="toolbar-status">
+            <span
+              className={`presence-dot ${connection === "live" ? "healthy" : ""}`}
+            />
+            {connectionLabel(connection)}
+            <span className="toolbar-separator" />
+            <span className="model-label">
+              {activeAgent?.model_id || activeAgent?.runtime || "—"}
+            </span>
+          </div>
+          <button
+            className="icon-button context-toggle"
+            aria-label={contextOpen ? "隐藏上下文" : "显示上下文"}
+            aria-pressed={contextOpen}
+            onClick={() => setContextOpen((current) => !current)}
+          >
+            <Activity size={18} />
+          </button>
+          <button
+            className="icon-button toolbar-more"
+            aria-label="更多会话选项"
+          >
+            <MoreHorizontal size={19} />
+          </button>
+        </header>
+
+        {notice && (
+          <div
+            className={`notice-bar ${notice.includes("离线") || notice.includes("尚未确认") ? "notice-warning" : ""}`}
+            role="status"
+          >
+            <Wifi size={15} />
+            {notice}
+            <button aria-label="关闭提示" onClick={() => setNotice("")}>
+              <X size={15} />
+            </button>
+          </div>
+        )}
+        {pageError && (
+          <div className="error-banner" role="alert">
+            <CircleAlert size={16} />
+            <span>{pageError}</span>
+            <button
+              onClick={() => {
+                setPageError("");
+                if (activeId) void refreshMessages(activeId);
+              }}
+            >
+              重试
+            </button>
+            <button
+              className="bare-icon"
+              aria-label="关闭错误"
+              onClick={() => setPageError("")}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
+        {!active ? (
+          <EmptyChat
+            loading={loading}
+            error={pageError}
+            onRetry={loadWorkspace}
+            onCreate={() => setModal("conversation")}
+          />
+        ) : (
+          <>
+            <div
+              className="message-scroll"
+              role="log"
+              aria-label={`${activeLabel}消息`}
+              aria-live="polite"
+              aria-relevant="additions text"
+              onScroll={(event) => {
+                if (event.currentTarget.scrollTop < 45 && hasOlder)
+                  void loadOlderMessages();
+              }}
+            >
+              {loadingMessages && messages.length === 0 ? (
+                <div className="chat-loading">
+                  <div className="loading-orb">
+                    <LoaderCircle size={22} className="spin" />
+                  </div>
+                  <b>正在载入会话…</b>
+                  <span>安全地同步最近消息</span>
+                </div>
+              ) : messages.length === 0 ? (
+                <ChatEmpty
+                  name={activeLabel}
+                  onFocus={() => textareaRef.current?.focus()}
+                />
+              ) : (
+                <div className="message-thread">
+                  {loadingOlder && (
+                    <div className="older-loading">
+                      <LoaderCircle className="spin" size={14} />{" "}
+                      正在载入更早消息…
+                    </div>
+                  )}
+                  <div className="thread-day">
+                    <span /> 会话开始 <span />
+                  </div>
+                  {messages.map((message) => (
+                    <MessageBubble
+                      key={message.id}
+                      message={message}
+                      agentName={
+                        agents.find(
+                          (agent) => agent.id === message.author_agent_id,
+                        )?.name
+                      }
+                    />
+                  ))}
+                  {shownRuns.map((run) => (
+                    <RunIndicator
+                      key={run.id}
+                      run={run}
+                      agent={agents.find((item) => item.id === run.agent_id)}
+                      text={streamingText[run.id] ?? ""}
+                      onCancel={() => void cancelRun(run)}
+                    />
+                  ))}
+                  <div ref={listEndRef} />
+                </div>
+              )}
+            </div>
+            <div className="composer-wrap">
+              {deferredMessage && (
+                <div className="deferred-row">
+                  <span>
+                    <WifiOff size={14} /> 待发送
+                  </span>
+                  <span>{deferredMessage}</span>
+                  <button
+                    onClick={() => {
+                      setDraft(deferredMessage);
+                      setDeferredMessage("");
+                      textareaRef.current?.focus();
+                    }}
+                  >
+                    编辑并重试
+                  </button>
+                </div>
+              )}
+              <form className="composer" onSubmit={submitMessage}>
+                <textarea
+                  ref={textareaRef}
+                  rows={1}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      void submitMessage();
+                    }
+                  }}
+                  placeholder={`发送给 ${activeLabel}…`}
+                  aria-label="撰写消息"
+                  disabled={!online}
+                />
+                <div className="composer-footer">
+                  <div className="composer-hints">
+                    <span>
+                      <kbd>↵</kbd> 发送
+                    </span>
+                    <span>
+                      <kbd>⇧ ↵</kbd> 换行
+                    </span>
+                  </div>
+                  <div className="composer-actions">
+                    <span className="composer-model">
+                      {activeAgent?.runtime === "pi"
+                        ? "Pi runtime"
+                        : "GroupBot"}
+                    </span>
+                    <button
+                      type="submit"
+                      className="send-button"
+                      aria-label="发送消息"
+                      disabled={!draft.trim() || sending || !online}
+                    >
+                      {sending ? (
+                        <LoaderCircle className="spin" size={17} />
+                      ) : (
+                        <Send size={17} />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </form>
+              <p className="composer-disclaimer">
+                Agent 的输出可能不准确。运行与工具权限由 GroupBot 服务端控制。
+              </p>
+            </div>
+          </>
+        )}
+      </main>
+
+      {contextOpen && (
+        <aside className="context-panel" aria-label="会话上下文">
+          <header className="context-header">
+            <div>
+              <p className="eyebrow">CONTEXT</p>
+              <h2>会话详情</h2>
+            </div>
+            <button
+              className="icon-button context-close"
+              aria-label="关闭详情"
+              onClick={() => setContextOpen(false)}
+            >
+              <X size={17} />
+            </button>
+          </header>
+          {!active ? (
+            <div className="context-placeholder">
+              选择会话后查看运行与成员信息。
+            </div>
+          ) : (
+            <div className="context-content">
+              <section className="context-card current-card">
+                <div className="context-card-heading">
+                  <span className="context-icon blue">
+                    <MessageCircle size={15} />
+                  </span>
+                  <div>
+                    <b>当前会话</b>
+                    <small>{active.group_id ? "小组会话" : "Agent 私聊"}</small>
+                  </div>
+                  <span
+                    className={`mini-status ${connection === "live" ? "healthy" : ""}`}
+                  />
+                </div>
+                <dl>
+                  <div>
+                    <dt>会话</dt>
+                    <dd>{active.title}</dd>
+                  </div>
+                  <div>
+                    <dt>运行时</dt>
+                    <dd>{activeAgent?.runtime ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>模型</dt>
+                    <dd>{activeAgent?.model_id || "未配置"}</dd>
+                  </div>
+                </dl>
+              </section>
+              {active.group_id && (
+                <section className="context-section">
+                  <div className="context-section-title">
+                    <h3>小组成员</h3>
+                    <span>{members.length}</span>
+                  </div>
+                  {members.length === 0 ? (
+                    <p className="context-muted">暂无成员信息</p>
+                  ) : (
+                    members.map((member, index) => (
+                      <div className="member-row" key={member.agent_id}>
+                        <span className={`member-avatar avatar-${index % 4}`}>
+                          <Bot size={14} />
+                        </span>
+                        <span className="member-name">{member.name}</span>
+                        <span
+                          className={`member-state ${member.archived ? "archived" : ""}`}
+                        />
+                        {groupForConversation(groups, active)?.leader_id ===
+                          member.agent_id && (
+                          <span className="owner-tag">负责人</span>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </section>
+              )}
+              <section className="context-section">
+                <div className="context-section-title">
+                  <h3>运行状态</h3>
+                  <Activity size={15} />
+                </div>
+                {activeRuns.length === 0 ? (
+                  <div className="quiet-state">
+                    <Check size={15} />
+                    <span>当前没有运行任务</span>
+                  </div>
+                ) : (
+                  activeRuns.map((run) => (
+                    <div className="run-card" key={run.id}>
+                      <div className="run-card-head">
+                        <span className={`run-dot ${run.status}`} />
+                        <b>
+                          {run.status === "running"
+                            ? "正在运行"
+                            : statusText(run.status)}
+                        </b>
+                        <time>{shortId(run.id)}</time>
+                      </div>
+                      <small>
+                        {agents.find((agent) => agent.id === run.agent_id)
+                          ?.name ?? "Agent"}{" "}
+                        · {prettyTime(new Date().toISOString())}
+                      </small>
+                      {run.status === "running" && (
+                        <button
+                          className="run-stop-link"
+                          onClick={() => void cancelRun(run)}
+                        >
+                          <Square size={12} fill="currentColor" /> 停止运行
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </section>
+              <section className="context-section usage-section">
+                <div className="context-section-title">
+                  <h3>工作区</h3>
+                  <Hash size={14} />
+                </div>
+                <p>
+                  数据保存在你的本地 GroupBot
+                  服务中。此切片不会向模型发送会话外内容。
+                </p>
+                <button
+                  className="text-button"
+                  onClick={() => setSection("settings")}
+                >
+                  查看服务状态 <ArrowRight size={14} />
+                </button>
+              </section>
+            </div>
+          )}
+        </aside>
+      )}
+
+      {section !== "chats" && (
+        <SectionOverlay
+          section={section}
+          agents={agents}
+          groups={groups}
+          conversations={conversations}
+          models={models}
+          onClose={() => setSection("chats")}
+          onCreateAgent={() => setModal("agent")}
+          onCreateGroup={() => setModal("group")}
+          onNewConversation={(agentId) => {
+            if (agentId) setSelectedAgent(agentId);
+            setModal("conversation");
+          }}
+          onSelectConversation={selectConversation}
+          onInstall={installPrompt ? handleInstall : undefined}
+          onSignOut={signOut}
+          onRefresh={loadWorkspace}
+          onError={setPageError}
+        />
+      )}
+      {modal && (
+        <CreateModal
+          key={modal}
+          modal={modal}
+          agents={agents}
+          groups={groups}
+          models={models}
+          initialGroupId={selectedGroup}
+          initialAgentId={selectedAgent}
+          onStartCreateAgent={() => setModal("agent")}
+          onClose={() => setModal(null)}
+          onCreateAgent={async (name, runtime, modelId) => {
+            const agent = await api.createAgent({
+              name,
+              runtime,
+              model_id: modelId || undefined,
+            });
+            setAgents((items) => [agent, ...items]);
+            setSelectedAgent(agent.id);
+            setModal("conversation");
+          }}
+          onCreateGroup={async (name, memberIds) => {
+            const group = await api.createGroup({
+              name,
+              member_ids: memberIds,
+            });
+            setGroups((items) => [group, ...items]);
+            const updated = await api.conversations();
+            setConversations(updated);
+            selectConversation(group.main_conversation_id);
+            setModal(null);
+          }}
+          onCreateConversation={createConversation}
+          onCreateThread={createThread}
+        />
+      )}
+      <div className="toast" role="status" aria-live="polite">
+        {notice && !notice.includes("网络已恢复") ? notice : ""}
+      </div>
+      {!online && (
+        <div className="offline-dock" role="status">
+          <WifiOff size={15} /> 离线模式 <span>已暂停发送</span>
+          <button
+            onClick={() =>
+              setNotice("离线状态下的消息不会自动发送，联网后可手动重试。")
+            }
+          >
+            了解
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function statusText(status: string) {
+  return (
+    (
+      {
+        queued: "排队中",
+        running: "运行中",
+        cancelling: "正在停止",
+        interrupted: "已中断",
+        completed: "已完成",
+        failed: "失败",
+        cancelled: "已取消",
+      } as Record<string, string>
+    )[status] ?? status
+  );
+}
+function connectionLabel(connection: Connection) {
+  return connection === "live"
+    ? "已连接"
+    : connection === "connecting"
+      ? "正在连接"
+      : connection === "reconnecting"
+        ? "正在重连"
+        : "离线";
+}
+function groupForConversation(
+  groups: Group[],
+  conversation: Conversation | undefined,
+) {
+  return groups.find((group) => group.id === conversation?.group_id);
+}
+
+function ConversationItem({
+  conversation,
+  agent,
+  active,
+  onClick,
+}: {
+  conversation: Conversation;
+  agent?: Agent;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={`conversation-item ${active ? "selected" : ""}`}
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+    >
+      <span
+        className={`conversation-avatar ${conversation.group_id ? "group-avatar" : ""}`}
+      >
+        {conversation.group_id ? <Users size={15} /> : <Bot size={15} />}
+      </span>
+      <span className="conversation-copy">
+        <b>{agent?.name ?? conversation.title}</b>
+        <small>{conversation.title}</small>
+      </span>
+      <span className="conversation-time">
+        {prettyTime(conversation.created_at)}
+      </span>
+    </button>
+  );
+}
+
+function MessageBubble({
+  message,
+  agentName,
+}: {
+  message: Message;
+  agentName?: string;
+}) {
+  const user = message.role === "user";
+  return (
+    <article
+      className={`message-row ${user ? "message-user" : "message-agent"}`}
+    >
+      <div
+        className={`message-avatar ${user ? "user-message-avatar" : "agent-message-avatar"}`}
+      >
+        {user ? "我" : <Bot size={16} />}
+      </div>
+      <div className="message-body">
+        <div className="message-meta">
+          <b>{user ? "你" : (agentName ?? "Agent")}</b>
+          <time>{prettyTime(message.created_at)}</time>
+        </div>
+        <div className={`message-content ${user ? "user-content" : ""}`}>
+          {message.content}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function RunIndicator({
+  run,
+  agent,
+  text,
+  onCancel,
+}: {
+  run: Run;
+  agent?: Agent;
+  text: string;
+  onCancel: () => void;
+}) {
+  const label =
+    run.status === "queued"
+      ? "排队中"
+      : run.status === "cancelling"
+        ? "正在停止"
+        : run.status === "interrupted"
+          ? "运行中断"
+          : "正在思考";
+  return (
+    <div className="run-indicator">
+      <div className="message-avatar agent-message-avatar">
+        <Bot size={16} />
+      </div>
+      <div className="run-indicator-content">
+        <div className="run-indicator-line">
+          <span className="thinking-dots">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span>
+            {agent?.name ?? "Agent"} · {label}
+          </span>
+          {["running", "queued"].includes(run.status) && (
+            <button aria-label="停止当前运行" onClick={onCancel}>
+              <Square size={12} fill="currentColor" /> 停止
+            </button>
+          )}
+        </div>
+        {text && <div className="streaming-copy">{text}</div>}
+        {run.status === "interrupted" && (
+          <span className="interrupted-copy">
+            本次运行没有完成。你可以检查消息后重新发送。
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ChatEmpty({ name, onFocus }: { name: string; onFocus: () => void }) {
+  return (
+    <div className="chat-empty">
+      <div className="empty-illustration">
+        <div className="empty-orbit orbit-one" />
+        <div className="empty-orbit orbit-two" />
+        <div className="empty-center">
+          <MessageCircle size={25} />
+        </div>
+        <span className="orbit-node node-one">
+          <Bot size={15} />
+        </span>
+        <span className="orbit-node node-two">
+          <span />
+        </span>
+        <span className="orbit-node node-three">
+          <Hash size={14} />
+        </span>
+      </div>
+      <p className="eyebrow">A CLEAR PLACE TO THINK</p>
+      <h2>从一个问题开始。</h2>
+      <p>向 {name} 描述目标、分享上下文，或提出一个具体问题。</p>
+      <button className="text-button" onClick={onFocus}>
+        开始撰写 <ArrowDown size={15} />
+      </button>
+    </div>
+  );
+}
+
+function EmptyChat({
+  loading,
+  error,
+  onRetry,
+  onCreate,
+}: {
+  loading: boolean;
+  error: string;
+  onRetry: () => void;
+  onCreate: () => void;
+}) {
+  return (
+    <div className="workspace-empty">
+      <div className="workspace-empty-mark">
+        <MessageCircle size={25} />
+        <span />
+      </div>
+      <p className="eyebrow">YOUR COLLABORATION SPACE</p>
+      <h2>
+        {loading
+          ? "正在准备工作区…"
+          : error
+            ? "连接遇到一点问题。"
+            : "从清晰的对话开始。"}
+      </h2>
+      <p>
+        {loading
+          ? "正在同步 Agent、小组与最近会话。"
+          : error
+            ? error
+            : "创建一个 Agent 私聊，或进入小组讨论，让想法和行动并行发生。"}
+      </p>
+      {loading ? (
+        <LoaderCircle className="spin muted-spinner" size={19} />
+      ) : error ? (
+        <button className="secondary-button" onClick={onRetry}>
+          <RefreshCw size={15} /> 重试连接
+        </button>
+      ) : (
+        <button className="primary-button" onClick={onCreate}>
+          <Plus size={16} /> 新建会话
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CreateModal({
+  modal,
+  agents,
+  groups,
+  models,
+  initialGroupId,
+  initialAgentId,
+  onStartCreateAgent,
+  onClose,
+  onCreateAgent,
+  onCreateGroup,
+  onCreateConversation,
+  onCreateThread,
+}: {
+  modal: Modal;
+  agents: Agent[];
+  groups: Group[];
+  models: Model[];
+  initialGroupId: string;
+  initialAgentId: string;
+  onStartCreateAgent: () => void;
+  onClose: () => void;
+  onCreateAgent: (
+    name: string,
+    runtime: string,
+    model: string,
+  ) => Promise<void>;
+  onCreateGroup: (name: string, members: string[]) => Promise<void>;
+  onCreateConversation: (agentId: string, title: string) => Promise<void>;
+  onCreateThread: (groupId: string, title: string) => Promise<void>;
+}) {
+  const [name, setName] = useState("");
+  const [runtime, setRuntime] = useState("mock");
+  const [modelId, setModelId] = useState(
+    models.find((model) => model.configured)?.id ?? "",
+  );
+  const [agentId, setAgentId] = useState(
+    agents.find((agent) => agent.id === initialAgentId)?.id ??
+      agents[0]?.id ??
+      "",
+  );
+  const [groupId, setGroupId] = useState(initialGroupId || groups[0]?.id || "");
+  const [selected, setSelected] = useState<string[]>(
+    initialGroupId ? ["__group__"] : [],
+  );
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const title =
+    modal === "agent"
+      ? "创建 Agent"
+      : modal === "group"
+        ? "创建小组"
+        : "新建会话";
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    try {
+      if (modal === "agent")
+        await onCreateAgent(
+          name.trim(),
+          runtime,
+          runtime === "pi" ? modelId : "",
+        );
+      else if (modal === "group") await onCreateGroup(name.trim(), selected);
+      else if (
+        groups.length &&
+        (selected.includes("__group__") || initialGroupId)
+      )
+        await onCreateThread(groupId, name.trim() || "新讨论");
+      else await onCreateConversation(agentId, name.trim() || "新会话");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "创建失败");
+      setPending(false);
+    }
+  };
+  const canSubmit =
+    modal === "agent"
+      ? Boolean(name.trim()) && (runtime === "mock" || Boolean(modelId))
+      : modal === "group"
+        ? Boolean(name.trim())
+        : groups.length
+          ? selected.includes("__group__") || initialGroupId
+            ? Boolean(groupId)
+            : Boolean(agentId)
+          : Boolean(agentId);
+  return (
+    <div
+      className="modal-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="create-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+      >
+        <header>
+          <div>
+            <p className="eyebrow">WORKSPACE</p>
+            <h2 id="modal-title">{title}</h2>
+          </div>
+          <button
+            className="icon-button"
+            aria-label="关闭弹窗"
+            onClick={onClose}
+          >
+            <X size={18} />
+          </button>
+        </header>
+        <form onSubmit={submit}>
+          {modal === "agent" ? (
+            <>
+              <label htmlFor="new-agent-name">Agent 名称</label>
+              <input
+                id="new-agent-name"
+                autoFocus
+                maxLength={80}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="例如：研究伙伴…"
+                required
+              />
+              <label htmlFor="new-agent-runtime">运行时</label>
+              <select
+                id="new-agent-runtime"
+                value={runtime}
+                onChange={(event) => setRuntime(event.target.value)}
+              >
+                <option value="mock">本地 Mock（无需凭证）</option>
+                <option
+                  value="pi"
+                  disabled={!models.some((model) => model.configured)}
+                >
+                  Pi 模型
+                </option>
+              </select>
+              {runtime === "pi" && (
+                <>
+                  <label htmlFor="new-agent-model">已配置模型</label>
+                  <select
+                    id="new-agent-model"
+                    value={modelId}
+                    onChange={(event) => setModelId(event.target.value)}
+                  >
+                    {models
+                      .filter((model) => model.configured)
+                      .map((model) => (
+                        <option key={model.id} value={model.id}>
+                          {model.name} · {model.provider}
+                        </option>
+                      ))}
+                  </select>
+                  {!models.some((model) => model.configured) && (
+                    <p className="field-hint">
+                      尚无已配置凭证的模型。模型密钥只能通过专用环境变量配置。
+                    </p>
+                  )}
+                </>
+              )}
+            </>
+          ) : modal === "group" ? (
+            <>
+              <label htmlFor="new-group-name">小组名称</label>
+              <input
+                id="new-group-name"
+                autoFocus
+                maxLength={80}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="例如：产品研发组…"
+                required
+              />
+              <span className="field-label">添加成员（可选）</span>
+              <div className="member-picker">
+                {agents.length === 0 ? (
+                  <p>创建 Agent 后，可以将成员添加到小组。</p>
+                ) : (
+                  agents.map((agent) => (
+                    <label key={agent.id}>
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(agent.id)}
+                        onChange={() =>
+                          setSelected((items) =>
+                            items.includes(agent.id)
+                              ? items.filter((item) => item !== agent.id)
+                              : [...items, agent.id],
+                          )
+                        }
+                      />
+                      <Bot size={15} />
+                      <span>{agent.name}</span>
+                    </label>
+                  ))
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <label htmlFor="new-conversation-name">会话标题</label>
+              <input
+                id="new-conversation-name"
+                autoFocus
+                maxLength={120}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="为这次讨论起个名字…"
+              />
+              {groups.length > 0 && (
+                <>
+                  <span className="field-label">会话类型</span>
+                  <div className="choice-row">
+                    <button
+                      type="button"
+                      className={
+                        !selected.includes("__group__")
+                          ? "choice selected"
+                          : "choice"
+                      }
+                      onClick={() => setSelected([])}
+                    >
+                      <Bot size={16} /> Agent 私聊
+                    </button>
+                    <button
+                      type="button"
+                      className={
+                        selected.includes("__group__")
+                          ? "choice selected"
+                          : "choice"
+                      }
+                      onClick={() => setSelected(["__group__"])}
+                    >
+                      <Users size={16} /> 小组讨论
+                    </button>
+                  </div>
+                </>
+              )}
+              {selected.includes("__group__") ? (
+                <>
+                  <label htmlFor="new-thread-group">选择小组</label>
+                  <select
+                    id="new-thread-group"
+                    value={groupId}
+                    onChange={(event) => setGroupId(event.target.value)}
+                  >
+                    {groups.map((group) => (
+                      <option key={group.id} value={group.id}>
+                        {group.name}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : (
+                <>
+                  <label htmlFor="new-conversation-agent">选择 Agent</label>
+                  <select
+                    id="new-conversation-agent"
+                    value={agentId}
+                    onChange={(event) => setAgentId(event.target.value)}
+                  >
+                    {agents.map((agent) => (
+                      <option key={agent.id} value={agent.id}>
+                        {agent.name} · {agent.runtime}
+                      </option>
+                    ))}
+                  </select>
+                  {agents.length === 0 && (
+                    <p className="field-hint">
+                      还没有 Agent。
+                      <button
+                        type="button"
+                        className="inline-link"
+                        onClick={onStartCreateAgent}
+                      >
+                        先创建 Agent
+                      </button>
+                    </p>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          {error && (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          )}
+          <footer>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={onClose}
+            >
+              取消
+            </button>
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={!canSubmit || pending}
+            >
+              {pending ? (
+                <>
+                  <LoaderCircle className="spin" size={16} /> 创建中…
+                </>
+              ) : (
+                <>
+                  <Plus size={16} /> 创建
+                </>
+              )}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+function SectionOverlay({
+  section,
+  agents,
+  groups,
+  conversations,
+  models,
+  onClose,
+  onCreateAgent,
+  onCreateGroup,
+  onNewConversation,
+  onSelectConversation,
+  onInstall,
+  onSignOut,
+  onRefresh,
+  onError,
+}: {
+  section: Section;
+  agents: Agent[];
+  groups: Group[];
+  conversations: Conversation[];
+  models: Model[];
+  onClose: () => void;
+  onCreateAgent: () => void;
+  onCreateGroup: () => void;
+  onNewConversation: (agentId?: string) => void;
+  onSelectConversation: (id: string) => void;
+  onInstall?: () => void;
+  onSignOut: () => void;
+  onRefresh: () => void;
+  onError: (message: string) => void;
+}) {
+  const title =
+    section === "agents"
+      ? "Agent"
+      : section === "groups"
+        ? "小组"
+        : section === "tasks"
+          ? "任务"
+          : section === "memories"
+            ? "记忆"
+            : "设置";
+  return (
+    <div className="section-overlay">
+      <header>
+        <div>
+          <p className="eyebrow">WORKSPACE / {section.toUpperCase()}</p>
+          <h1>{title}</h1>
+        </div>
+        <button className="secondary-button" onClick={onClose}>
+          <ArrowLeft size={15} /> 返回会话
+        </button>
+      </header>
+      {section === "agents" ? (
+        <>
+          <div className="section-intro">
+            <div>
+              <h2>协作成员</h2>
+              <p>管理工作区中可参与私聊与小组的 Agent。</p>
+            </div>
+            <button className="primary-button" onClick={onCreateAgent}>
+              <Plus size={16} /> 创建 Agent
+            </button>
+          </div>
+          {agents.length === 0 ? (
+            <div className="management-empty">
+              <Bot size={24} />
+              <b>还没有 Agent</b>
+              <span>创建第一个 Agent，开启私聊或邀请它加入小组。</span>
+              <button className="text-button" onClick={onCreateAgent}>
+                <Plus size={15} /> 创建 Agent
+              </button>
+            </div>
+          ) : (
+            <div className="entity-grid">
+              {agents.map((agent) => (
+                <article className="entity-card" key={agent.id}>
+                  <div className="entity-avatar">
+                    <Bot size={18} />
+                  </div>
+                  <div className="entity-copy">
+                    <h3>{agent.name}</h3>
+                    <p>
+                      {agent.runtime === "pi"
+                        ? agent.model_id || "Pi runtime"
+                        : "本地 Mock runtime"}
+                    </p>
+                  </div>
+                  <span className="entity-state">
+                    <span /> 可用
+                  </span>
+                  <button
+                    className="secondary-button entity-action"
+                    onClick={() => onNewConversation(agent.id)}
+                  >
+                    <MessageCircle size={14} /> 新建私聊
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </>
+      ) : null}
+      {section === "groups" ? (
+        <>
+          <div className="section-intro">
+            <div>
+              <h2>协作小组</h2>
+              <p>围绕项目组织成员、会话与共享上下文。</p>
+            </div>
+            <button className="primary-button" onClick={onCreateGroup}>
+              <Plus size={16} /> 创建小组
+            </button>
+          </div>
+          {groups.length === 0 ? (
+            <div className="management-empty">
+              <Users size={24} />
+              <b>还没有小组</b>
+              <span>邀请 Agent 加入一个小组，开启多方讨论。</span>
+              <button className="text-button" onClick={onCreateGroup}>
+                <Plus size={15} /> 创建小组
+              </button>
+            </div>
+          ) : (
+            <div className="entity-grid">
+              {groups.map((group) => (
+                <article className="entity-card group-entity" key={group.id}>
+                  <div className="entity-avatar group-entity-avatar">
+                    <Users size={18} />
+                  </div>
+                  <div className="entity-copy">
+                    <h3>{group.name}</h3>
+                    <p>Group ID · {shortId(group.id)}</p>
+                  </div>
+                  <span className="entity-state">
+                    <span /> 可用
+                  </span>
+                  <button
+                    className="secondary-button entity-action"
+                    onClick={() => {
+                      const conversation = conversations.find(
+                        (item) => item.id === group.main_conversation_id,
+                      );
+                      if (conversation) onSelectConversation(conversation.id);
+                      else onError("找不到该小组的主会话，请刷新后重试。");
+                    }}
+                  >
+                    <MessageCircle size={14} /> 开始讨论
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </>
+      ) : null}
+      {section === "tasks" && <TaskManager groups={groups} onError={onError} />}
+      {section === "memories" && (
+        <MemoryManager
+          agents={agents}
+          groups={groups}
+          conversations={conversations}
+          onError={onError}
+        />
+      )}
+      {section === "settings" && (
+        <div className="settings-layout">
+          <section className="settings-card">
+            <div className="settings-card-head">
+              <div className="context-icon blue">
+                <Activity size={16} />
+              </div>
+              <div>
+                <h2>服务状态</h2>
+                <p>连接与运行能力</p>
+              </div>
+              <button
+                className="icon-button"
+                aria-label="刷新状态"
+                onClick={onRefresh}
+              >
+                <RefreshCw size={15} />
+              </button>
+            </div>
+            <div className="settings-row">
+              <span>API 服务</span>
+              <span className="healthy-label">
+                <span /> 已连接
+              </span>
+            </div>
+            <div className="settings-row">
+              <span>事件传输</span>
+              <span>SSE · 自动补发</span>
+            </div>
+            <div className="settings-row">
+              <span>当前 Agent</span>
+              <span>{agents.length} 个</span>
+            </div>
+            <div className="settings-row">
+              <span>协作小组</span>
+              <span>{groups.length} 个</span>
+            </div>
+          </section>
+          <section className="settings-card">
+            <div className="settings-card-head">
+              <div className="context-icon violet">
+                <Bot size={16} />
+              </div>
+              <div>
+                <h2>模型与 Runtime</h2>
+                <p>凭证由宿主环境管理</p>
+              </div>
+            </div>
+            {models.length === 0 ? (
+              <p className="settings-empty">
+                尚未配置远程模型。可以先使用本地 Mock runtime。
+              </p>
+            ) : (
+              models.map((model) => (
+                <div className="model-row" key={model.id}>
+                  <span
+                    className={`model-state ${model.configured ? "configured" : ""}`}
+                  />
+                  <div>
+                    <b>{model.name}</b>
+                    <small>
+                      {model.provider} · {model.model} · {model.api}
+                    </small>
+                  </div>
+                  <span
+                    className={
+                      model.configured ? "configured-label" : "missing-label"
+                    }
+                  >
+                    {model.configured ? "已配置" : "缺少凭证"}
+                  </span>
+                </div>
+              ))
+            )}
+          </section>
+          <section className="settings-card install-card">
+            <div className="settings-card-head">
+              <div className="context-icon green">
+                <Download size={16} />
+              </div>
+              <div>
+                <h2>安装应用</h2>
+                <p>将 GroupBot 添加到主屏幕或桌面</p>
+              </div>
+            </div>
+            <p>
+              安装后可从设备应用列表快速打开此工作区。网络与消息仍由当前
+              GroupBot 服务提供。
+            </p>
+            {onInstall ? (
+              <button className="secondary-button" onClick={onInstall}>
+                <Download size={15} /> 安装 GroupBot
+              </button>
+            ) : (
+              <span className="install-hint">
+                浏览器菜单 → 安装应用 / 添加到主屏幕
+              </span>
+            )}
+          </section>
+          <section className="settings-card account-card">
+            <div className="settings-card-head">
+              <div className="context-icon neutral">
+                <LockKeyhole size={16} />
+              </div>
+              <div>
+                <h2>所有者访问</h2>
+                <p>单一所有者模式</p>
+              </div>
+            </div>
+            <p>当前 bearer token 仅保存在此浏览器。退出会清除本地 token。</p>
+            <button className="danger-quiet-button" onClick={onSignOut}>
+              退出并清除凭证
+            </button>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TaskManager({
+  groups,
+  onError,
+}: {
+  groups: Group[];
+  onError: (message: string) => void;
+}) {
+  const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [title, setTitle] = useState("");
+  const [target, setTarget] = useState("");
+  const [version, setVersion] = useState("current");
+  const [workType, setWorkType] = useState("implementation");
+  const [lane, setLane] = useState("execute");
+  const [variant, setVariant] = useState("");
+  const [workspaceRootId, setWorkspaceRootId] = useState("");
+  const [resourcePath, setResourcePath] = useState("");
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    if (!groupId) {
+      setTasks([]);
+      setWorkspaces([]);
+      return;
+    }
+    try {
+      const [nextTasks, nextWorkspaces] = await Promise.all([
+        api.tasks(groupId),
+        api.workspaces(groupId),
+      ]);
+      setTasks(nextTasks);
+      setWorkspaces(nextWorkspaces);
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "无法载入任务");
+    }
+  }, [groupId, onError]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  const create = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!groupId) return;
+    setBusy(true);
+    try {
+      await api.createTask(groupId, {
+        title: title.trim(),
+        work_type: workType,
+        target: target.trim(),
+        target_version: version.trim(),
+        lane,
+        ...(lane === "experiment" ? { variant: variant.trim() } : {}),
+        ...(workspaceRootId && resourcePath.trim()
+          ? {
+              workspace_root_id: workspaceRootId,
+              resource_path: resourcePath.trim(),
+            }
+          : {}),
+      });
+      setTitle("");
+      setTarget("");
+      setVariant("");
+      setResourcePath("");
+      await refresh();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "创建任务失败");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const resolve = async (task: Task, action: "reset" | "cancel") => {
+    try {
+      await api.resolveTask(task.id, action);
+      await refresh();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "更新任务失败");
+    }
+  };
+  return (
+    <>
+      <div className="section-intro">
+        <div>
+          <h2>小组任务</h2>
+          <p>任务认领与执行状态来自 Go 服务端；结果说明仍是执行者自报。</p>
+        </div>
+        <label className="inline-select">
+          <span>当前小组</span>
+          <select
+            aria-label="选择任务小组"
+            value={groupId}
+            onChange={(event) => setGroupId(event.target.value)}
+          >
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {groups.length === 0 ? (
+        <div className="management-empty">
+          <Check size={24} />
+          <b>需要先创建小组</b>
+          <span>Task 属于小组范围。创建小组和成员后再添加任务。</span>
+        </div>
+      ) : (
+        <div className="task-layout">
+          <form className="settings-card task-create" onSubmit={create}>
+            <div className="settings-card-head">
+              <div className="context-icon blue">
+                <Plus size={16} />
+              </div>
+              <div>
+                <h2>创建任务</h2>
+                <p>定义可识别、可去重的工作目标</p>
+              </div>
+            </div>
+            <label htmlFor="task-title">任务标题</label>
+            <input
+              id="task-title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={300}
+              placeholder="例如：完善登录页错误状态…"
+              required
+            />
+            <div className="form-grid">
+              <div>
+                <label htmlFor="task-type">工作类型</label>
+                <input
+                  id="task-type"
+                  value={workType}
+                  onChange={(event) => setWorkType(event.target.value)}
+                  maxLength={100}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="task-lane">工作泳道</label>
+                <select
+                  id="task-lane"
+                  value={lane}
+                  onChange={(event) => setLane(event.target.value)}
+                >
+                  <option value="execute">执行</option>
+                  <option value="review">评审</option>
+                  <option value="experiment">实验</option>
+                </select>
+              </div>
+            </div>
+            <label htmlFor="task-target">目标</label>
+            <input
+              id="task-target"
+              value={target}
+              onChange={(event) => setTarget(event.target.value)}
+              maxLength={500}
+              placeholder="要解决的问题或目标…"
+              required
+            />
+            <div className="form-grid">
+              <div>
+                <label htmlFor="task-version">目标版本</label>
+                <input
+                  id="task-version"
+                  value={version}
+                  onChange={(event) => setVersion(event.target.value)}
+                  maxLength={200}
+                  required
+                />
+              </div>
+              {lane === "experiment" && (
+                <div>
+                  <label htmlFor="task-variant">实验变体</label>
+                  <input
+                    id="task-variant"
+                    value={variant}
+                    onChange={(event) => setVariant(event.target.value)}
+                    placeholder="例如：approach-b…"
+                    required
+                  />
+                </div>
+              )}
+            </div>
+            {workspaces.length > 0 && (
+              <>
+                <label htmlFor="task-workspace">授权 workspace（可选）</label>
+                <select
+                  id="task-workspace"
+                  value={workspaceRootId}
+                  onChange={(event) => setWorkspaceRootId(event.target.value)}
+                >
+                  <option value="">不绑定资源锁</option>
+                  {workspaces.map((workspace) => (
+                    <option key={workspace.id} value={workspace.id}>
+                      {workspace.name}
+                    </option>
+                  ))}
+                </select>
+                {workspaceRootId && (
+                  <>
+                    <label htmlFor="task-resource">相对资源路径</label>
+                    <input
+                      id="task-resource"
+                      value={resourcePath}
+                      onChange={(event) => setResourcePath(event.target.value)}
+                      maxLength={1000}
+                      placeholder="例如：src/app.ts"
+                      required
+                    />
+                  </>
+                )}
+                <p className="field-hint">
+                  仅绑定到授权 workspace 与单一相对文件时，Agent
+                  才能通过写工具原子更新该文件。
+                </p>
+              </>
+            )}
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={busy || !title.trim() || !target.trim()}
+            >
+              {busy ? (
+                <LoaderCircle size={15} className="spin" />
+              ) : (
+                <Plus size={15} />
+              )}{" "}
+              创建任务
+            </button>
+          </form>
+          <section className="task-list-panel">
+            <div className="task-list-heading">
+              <div>
+                <h2>任务队列</h2>
+                <span>{tasks.length} 项</span>
+              </div>
+              <button
+                className="icon-button"
+                aria-label="刷新任务"
+                onClick={() => void refresh()}
+              >
+                <RefreshCw size={15} />
+              </button>
+            </div>
+            {tasks.length === 0 ? (
+              <div className="management-empty compact-empty">
+                <Check size={21} />
+                <b>队列目前为空</b>
+                <span>创建任务后会显示认领与执行状态。</span>
+              </div>
+            ) : (
+              <div className="task-list">
+                {tasks.map((task) => (
+                  <article className="task-row" key={task.id}>
+                    <div className={`task-state-icon ${task.status}`}>
+                      <Check size={14} />
+                    </div>
+                    <div className="task-row-copy">
+                      <div>
+                        <b>{task.title}</b>
+                        <span className={`task-status ${task.status}`}>
+                          {taskStatus(task.status)}
+                        </span>
+                      </div>
+                      <p>
+                        {task.work_type} · {task.lane}
+                        {task.variant ? ` · ${task.variant}` : ""}
+                      </p>
+                      <small>
+                        {task.target} · {task.target_version}
+                      </small>
+                      {task.claimed_by && (
+                        <small>认领者 · {agentsName(task.claimed_by)}</small>
+                      )}
+                      {task.result_note && (
+                        <p className="task-result">
+                          执行者说明：{task.result_note}
+                        </p>
+                      )}
+                    </div>
+                    {["claimed", "needs_review"].includes(task.status) && (
+                      <div className="task-controls">
+                        <button onClick={() => void resolve(task, "reset")}>
+                          重置
+                        </button>
+                        <button onClick={() => void resolve(task, "cancel")}>
+                          取消
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
+
+function agentsName(id: string) {
+  return id.slice(0, 8);
+}
+function taskStatus(status: string) {
+  return (
+    (
+      {
+        pending: "待认领",
+        claimed: "执行中",
+        completed: "已完成",
+        cancelled: "已取消",
+        needs_review: "需复核",
+      } as Record<string, string>
+    )[status] ?? status
+  );
+}
+
+function MemoryManager({
+  agents,
+  groups,
+  conversations,
+  onError,
+}: {
+  agents: Agent[];
+  groups: Group[];
+  conversations: Conversation[];
+  onError: (message: string) => void;
+}) {
+  const [scope, setScope] = useState("global");
+  const [scopeId, setScopeId] = useState(agents[0]?.id ?? "");
+  const [memories, setMemories] = useState<Memory[]>([]);
+  const [memberships, setMemberships] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
+  const [content, setContent] = useState("");
+  const [kind, setKind] = useState("fact");
+  const [tags, setTags] = useState("");
+  const [sensitivity, setSensitivity] = useState("normal");
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    if (
+      ["agent", "group", "membership", "session"].includes(scope) &&
+      !scopeId
+    ) {
+      setMemories([]);
+      return;
+    }
+    try {
+      setMemories(await api.memories(scope, scopeId));
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "无法载入记忆");
+    }
+  }, [scope, scopeId, onError]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  useEffect(() => {
+    let active = true;
+    void Promise.all(
+      groups.map(async (group) =>
+        (await api.members(group.id))
+          .filter((member) => !member.archived)
+          .map((member) => ({
+            id: `${group.id}|${member.agent_id}`,
+            name: `${group.name} · ${member.name}`,
+          })),
+      ),
+    )
+      .then((items) => {
+        if (active) setMemberships(items.flat());
+      })
+      .catch((error) =>
+        onError(error instanceof Error ? error.message : "无法载入小组成员"),
+      );
+    return () => {
+      active = false;
+    };
+  }, [groups, onError]);
+  const create = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const [membershipGroup, membershipAgent] =
+        scope === "membership" ? scopeId.split("|") : ["", ""];
+      await api.createMemory({
+        scope_type: scope,
+        ...(scope === "agent" ? { agent_id: scopeId } : {}),
+        ...(scope === "group" ? { group_id: scopeId } : {}),
+        ...(scope === "membership"
+          ? { group_id: membershipGroup, agent_id: membershipAgent }
+          : {}),
+        ...(scope === "session" ? { session_id: scopeId } : {}),
+        kind,
+        content: content.trim(),
+        status: "active",
+        sensitivity,
+        tags: tags
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean),
+      });
+      setContent("");
+      setTags("");
+      await refresh();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "创建记忆失败");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const update = async (
+    memory: Memory,
+    patch: Partial<Pick<Memory, "status" | "sensitivity">>,
+  ) => {
+    try {
+      await api.updateMemory(memory.id, memory.revision, patch);
+      await refresh();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "更新记忆失败");
+    }
+  };
+  const scopes = [
+    { id: "global", label: "全局" },
+    { id: "agent", label: "Agent" },
+    { id: "group", label: "小组" },
+    { id: "membership", label: "成员" },
+    { id: "session", label: "会话" },
+  ];
+  const candidates =
+    scope === "agent"
+      ? agents.map((item) => ({ id: item.id, name: item.name }))
+      : scope === "group"
+        ? groups.map((item) => ({ id: item.id, name: item.name }))
+        : scope === "membership"
+          ? memberships
+          : conversations.flatMap((conversation) =>
+              (conversation.session_ids ?? []).map((sessionId) => ({
+                id: sessionId,
+                name: `${conversation.title} · ${shortId(sessionId)}`,
+              })),
+            );
+  return (
+    <>
+      <div className="section-intro">
+        <div>
+          <h2>五作用域记忆</h2>
+          <p>
+            SQLite 为唯一权威源；全局、Agent、小组、成员和 Session
+            作用域不会自动继承。
+          </p>
+        </div>
+        <a
+          className="secondary-button export-link"
+          href={`/api/v1/memories/export?scope_type=${encodeURIComponent(scope)}${scope === "agent" ? `&agent_id=${encodeURIComponent(scopeId)}` : scope === "group" ? `&group_id=${encodeURIComponent(scopeId)}` : ""}`}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => {
+            event.preventDefault();
+            void downloadMemoryExport(scope, scopeId).catch((error) =>
+              onError(error instanceof Error ? error.message : "导出失败"),
+            );
+          }}
+        >
+          <Download size={14} /> 导出 Markdown
+        </a>
+      </div>
+      <div className="memory-tabs" role="tablist" aria-label="记忆作用域">
+        {scopes.map((item) => (
+          <button
+            role="tab"
+            aria-selected={scope === item.id}
+            className={scope === item.id ? "active" : ""}
+            key={item.id}
+            onClick={() => {
+              setScope(item.id);
+              setScopeId(
+                item.id === "agent"
+                  ? (agents[0]?.id ?? "")
+                  : item.id === "group"
+                    ? (groups[0]?.id ?? "")
+                    : item.id === "membership"
+                      ? (memberships[0]?.id ?? "")
+                      : item.id === "session"
+                        ? (conversations.flatMap(
+                            (conversation) => conversation.session_ids ?? [],
+                          )[0] ?? "")
+                        : "",
+              );
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {scope !== "global" && (
+        <label className="scope-picker">
+          <span>
+            {scope === "agent"
+              ? "Agent"
+              : scope === "group"
+                ? "小组"
+                : scope === "membership"
+                  ? "成员关系"
+                  : "会话"}
+          </span>
+          <select
+            aria-label="选择记忆作用域"
+            value={scopeId}
+            onChange={(event) => setScopeId(event.target.value)}
+          >
+            {candidates.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {scope !== "global" && candidates.length === 0 && (
+        <p className="field-hint scope-empty">
+          该作用域目前没有可选对象。先创建对应 Agent、小组或会话。
+        </p>
+      )}
+      <div className="memory-layout">
+        <form className="settings-card memory-create" onSubmit={create}>
+          <div className="settings-card-head">
+            <div className="context-icon violet">
+              <Archive size={16} />
+            </div>
+            <div>
+              <h2>新增已审核记忆</h2>
+              <p>Owner 创建后直接作为 active 候选</p>
+            </div>
+          </div>
+          <label htmlFor="memory-kind">类型</label>
+          <select
+            id="memory-kind"
+            value={kind}
+            onChange={(event) => setKind(event.target.value)}
+          >
+            <option value="fact">事实 / 备注</option>
+            <option value="preference">偏好</option>
+            <option value="decision">决策</option>
+            <option value="procedure">流程</option>
+          </select>
+          <label htmlFor="memory-content">记忆内容</label>
+          <textarea
+            id="memory-content"
+            rows={5}
+            value={content}
+            onChange={(event) => setContent(event.target.value)}
+            maxLength={12000}
+            placeholder="记录稳定、可复用且有来源的上下文…"
+            required
+          />
+          <div className="form-grid">
+            <div>
+              <label htmlFor="memory-sensitivity">敏感级别</label>
+              <select
+                id="memory-sensitivity"
+                value={sensitivity}
+                onChange={(event) => setSensitivity(event.target.value)}
+              >
+                <option value="normal">普通（可按预算注入）</option>
+                <option value="sensitive">敏感（仅按需读取）</option>
+                <option value="restricted">受限（Agent 不可见）</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="memory-tags">标签</label>
+              <input
+                id="memory-tags"
+                value={tags}
+                onChange={(event) => setTags(event.target.value)}
+                placeholder="例如：产品, 决策…"
+              />
+            </div>
+          </div>
+          <button
+            className="primary-button"
+            type="submit"
+            disabled={busy || !content.trim()}
+          >
+            {busy ? (
+              <LoaderCircle size={15} className="spin" />
+            ) : (
+              <Plus size={15} />
+            )}{" "}
+            保存记忆
+          </button>
+        </form>
+        <section className="memory-list-panel">
+          <div className="task-list-heading">
+            <div>
+              <h2>作用域记录</h2>
+              <span>{memories.length} 项</span>
+            </div>
+            <button
+              className="icon-button"
+              aria-label="刷新记忆"
+              onClick={() => void refresh()}
+            >
+              <RefreshCw size={15} />
+            </button>
+          </div>
+          {memories.length === 0 ? (
+            <div className="management-empty compact-empty">
+              <Archive size={21} />
+              <b>尚无记忆</b>
+              <span>为 Agent 提供经过审核的稳定上下文。</span>
+            </div>
+          ) : (
+            <div className="memory-list">
+              {memories.map((memory) => (
+                <article className="memory-card" key={memory.id}>
+                  <div className="memory-card-head">
+                    <span className={`memory-kind ${memory.kind}`}>
+                      {memory.kind}
+                    </span>
+                    <span className={`memory-state ${memory.status}`}>
+                      {memory.status === "active"
+                        ? "已启用"
+                        : memory.status === "candidate"
+                          ? "候选"
+                          : "已归档"}
+                    </span>
+                    <span className="memory-revision">r{memory.revision}</span>
+                  </div>
+                  <p>{memory.content}</p>
+                  <div className="memory-card-foot">
+                    <span>
+                      {memory.sensitivity === "normal"
+                        ? "普通"
+                        : memory.sensitivity === "sensitive"
+                          ? "敏感"
+                          : "受限"}
+                    </span>
+                    <span>{memory.tags.join(" · ")}</span>
+                    <time>{prettyTime(memory.updated_at)}</time>
+                  </div>
+                  <div className="memory-actions">
+                    {memory.status !== "active" && (
+                      <button
+                        onClick={() =>
+                          void update(memory, { status: "active" })
+                        }
+                      >
+                        启用
+                      </button>
+                    )}
+                    {memory.status === "active" && (
+                      <button
+                        onClick={() =>
+                          void update(memory, { status: "archived" })
+                        }
+                      >
+                        归档
+                      </button>
+                    )}
+                    <button
+                      onClick={() =>
+                        void update(memory, {
+                          sensitivity:
+                            memory.sensitivity === "restricted"
+                              ? "normal"
+                              : "restricted",
+                        })
+                      }
+                    >
+                      {memory.sensitivity === "restricted"
+                        ? "设为普通"
+                        : "限制访问"}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
+
+async function downloadMemoryExport(scope: string, id: string) {
+  const params = new URLSearchParams({ scope_type: scope });
+  if (scope === "agent") params.set("agent_id", id);
+  if (scope === "group") params.set("group_id", id);
+  if (scope === "membership") {
+    const [groupId, agentId] = id.split("|");
+    params.set("group_id", groupId ?? "");
+    params.set("agent_id", agentId ?? "");
+  }
+  if (scope === "session") params.set("session_id", id);
+  const token = localStorage.getItem("groupbot.owner-token") ?? "";
+  const response = await fetch(`/api/v1/memories/export?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error(`导出失败 (${response.status})`);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "groupbot-memories.md";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+};

@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -47,12 +48,13 @@ type Agent struct {
 	CreatedAt    string `json:"created_at"`
 }
 type Conversation struct {
-	GroupID   string `json:"group_id"`
-	ParentID  string `json:"parent_id"`
-	ID        string `json:"id"`
-	AgentID   string `json:"agent_id"`
-	Title     string `json:"title"`
-	CreatedAt string `json:"created_at"`
+	GroupID    string   `json:"group_id"`
+	ParentID   string   `json:"parent_id"`
+	SessionIDs []string `json:"session_ids"`
+	ID         string   `json:"id"`
+	AgentID    string   `json:"agent_id"`
+	Title      string   `json:"title"`
+	CreatedAt  string   `json:"created_at"`
 }
 type Message struct {
 	SourceRunID    string   `json:"source_run_id,omitempty"`
@@ -324,11 +326,18 @@ func (s *Store) CreateConversation(ctx context.Context, owner, agentID, title st
 	return c, tx.Commit()
 }
 
-const conversationColumns = "id,COALESCE(agent_id,''),title,created_at,COALESCE(group_id,''),COALESCE(parent_id,'')"
+const conversationColumns = "id,COALESCE(agent_id,''),title,created_at,COALESCE(group_id,''),COALESCE(parent_id,''),COALESCE((SELECT group_concat(id,',') FROM sessions WHERE conversation_id=conversations.id),'')"
 
 func scanConversation(row interface{ Scan(...any) error }) (Conversation, error) {
 	var c Conversation
-	err := row.Scan(&c.ID, &c.AgentID, &c.Title, &c.CreatedAt, &c.GroupID, &c.ParentID)
+	var sessions string
+	err := row.Scan(&c.ID, &c.AgentID, &c.Title, &c.CreatedAt, &c.GroupID, &c.ParentID, &sessions)
+	if err == nil {
+		c.SessionIDs = []string{}
+		if sessions != "" {
+			c.SessionIDs = strings.Split(sessions, ",")
+		}
+	}
 	return c, mapped(err)
 }
 func (s *Store) Conversation(ctx context.Context, owner, id string) (Conversation, error) {
@@ -362,6 +371,32 @@ func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
 	}
 	return m, mapped(err)
 }
+func (s *Store) MessagesBefore(ctx context.Context, owner, conversation string, before int64, limit int) ([]Message, error) {
+	if _, err := s.Conversation(ctx, owner, conversation); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE conversation_id=? AND seq<? ORDER BY seq DESC LIMIT ?", conversation, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Message{}
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for left, right := 0, len(out)-1; left < right; left, right = left+1, right-1 {
+		out[left], out[right] = out[right], out[left]
+	}
+	return out, nil
+}
+
 func (s *Store) Messages(ctx context.Context, owner, conversation string, after int64, limit int) ([]Message, error) {
 	if _, err := s.Conversation(ctx, owner, conversation); err != nil {
 		return nil, err
@@ -381,6 +416,15 @@ func (s *Store) Messages(ctx context.Context, owner, conversation string, after 
 	}
 	return out, rows.Err()
 }
+func (s *Store) EventCursor(ctx context.Context, owner, conversation string) (int64, error) {
+	if _, err := s.Conversation(ctx, owner, conversation); err != nil {
+		return 0, err
+	}
+	var cursor int64
+	err := s.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(cursor),0) FROM events WHERE conversation_id=?", conversation).Scan(&cursor)
+	return cursor, err
+}
+
 func (s *Store) Events(ctx context.Context, owner, conversation string, after int64, limit int) ([]Event, error) {
 	if _, err := s.Conversation(ctx, owner, conversation); err != nil {
 		return nil, err

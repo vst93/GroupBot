@@ -203,6 +203,22 @@ func TestPrivateChatSurvivesStreamDisconnectAndIdempotentRetry(t *testing.T) {
 	if status != 200 || len(messages.Items) != 2 || messages.Items[1].Content != "reply-你好" {
 		t.Fatalf("durable messages: %d %s", status, body)
 	}
+	status, body = f.request(t, "GET", path+"?before=latest&limit=1", nil, "")
+	recent := decodeInto[struct {
+		Items []storage.Message `json:"items"`
+		Next  int64             `json:"next_cursor"`
+	}](t, body)
+	if status != 200 || len(recent.Items) != 1 || recent.Items[0].Content != "reply-你好" || recent.Next != 2 {
+		t.Fatalf("latest message page: %d %s", status, body)
+	}
+	status, body = f.request(t, "GET", "/api/v1/conversations/"+c.ID+"/events?after=latest&limit=10", nil, "")
+	latestEvents := decodeInto[struct {
+		Items []storage.Event `json:"items"`
+		Next  int64           `json:"next_cursor"`
+	}](t, body)
+	if status != 200 || len(latestEvents.Items) != 0 || latestEvents.Next == 0 {
+		t.Fatalf("latest event checkpoint: %d %s", status, body)
+	}
 	status, body = f.request(t, "POST", path, map[string]string{"content": "你好"}, "message-key")
 	retry := decodeInto[sent](t, body)
 	if status != 200 || !retry.Replayed || retry.Run.ID != initial.Run.ID || retry.Message.ID != initial.Message.ID {

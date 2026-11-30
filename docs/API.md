@@ -1,6 +1,6 @@
 # P0 服务 API：私聊、小组、工作与记忆
 
-当前服务支持 mock，以及显式配置的原生 Pi Runtime，尚无 Web 页面。所有业务路由使用 `/api/v1` 前缀，除 GET /healthz 外均要求 `Authorization: Bearer <owner token>`。token 在数据目录的 owner.token 文件中；身份由服务端绑定，JSON 中不接受 owner_id 等身份覆盖字段。
+当前服务支持 mock，以及显式配置的原生 Pi Runtime；同一 Go 二进制也提供 React/Vite 构建的 Web/PWA 静态资源。所有业务路由使用 `/api/v1` 前缀，除 GET /healthz 外均要求 `Authorization: Bearer <owner token>`。静态页面不含密钥，浏览器通过 bearer header 访问业务 API。token 在数据目录的 owner.token 文件中；身份由服务端绑定，JSON 中不接受 owner_id 等身份覆盖字段。
 
 ## 初始化与运行
 
@@ -12,6 +12,20 @@ go build -o .tmp/groupbot ./cmd/groupbot
 ```
 
 默认目录 `~/.groupbot`，默认监听 `127.0.0.1:8080`。可在 init、serve、backup 和 restore 中传入 `--data-dir /absolute/path`，或设置 `GROUPBOT_DATA_DIR`。初始化不会覆盖已有配置/token，不会打印 token。
+
+正式部署使用 `npm run build:web` 生成嵌入式静态文件，再构建 Go 二进制；Go `embed` 将 Web/PWA 打包进同一个可执行文件。生产二进制不依赖 Vite 服务或外部 CDN。首次访问 `/` 输入 owner token（可从私有数据目录的 `owner.token` 读取）。浏览器 token 保存在本地存储，通过 Authorization header 发送；service worker 只缓存应用壳和同源静态资源，不缓存 `/api/`、`/healthz` 或凭证。没有网络时可打开缓存的应用壳，但私有历史与写入仍要求服务在线。
+
+### Web 开发与验证
+
+```sh
+npm ci --ignore-scripts
+npm run dev:web       # Vite 代理 /api 和 /healthz 到 127.0.0.1:8080
+npm run typecheck:web
+npm run test:web
+npm run smoke:web     # 本机 Go mock 服务 + Chromium；不访问远程模型
+```
+
+`smoke:web` 需要 Chromium；可用 `CHROMIUM_PATH` 指定可执行文件。正式部署前必须运行 `npm run build:web`，生成文件位于 `internal/webui/dist/` 并随 Go embed 打包。模型凭证不会通过 Web API 配置或显示；须按下文编辑私有 config.json 并设置宿主专用环境变量。
 
 `config.json`：
 
@@ -72,6 +86,21 @@ export GROUPBOT_MODEL_CHAT_KEY
 
 当前原生对话不暴露 shell、文件工具、隐式扩展或技能。只有数据库确认过的原生快照能恢复；授权历史保留原确认前缀时只追加新消息，前缀裁剪或配置改变时有界重建。该模式不是 OS 文件沙箱。
 
+## 容器与 systemd 自托管
+
+仓库提供 `Dockerfile` 与 `compose.yaml`，容器以非 root 用户运行，数据使用命名 volume，HTTP 仅绑定宿主 loopback：
+
+```sh
+docker compose build
+docker compose run --rm groupbot init
+docker compose up -d
+docker compose exec groupbot cat /data/owner.token
+```
+
+将输出的 token 安全保存并在浏览器登录；不要将它放入 Compose 环境变量、命令历史或仓库。若需要反向代理/远程访问，用户须自行配置 TLS、访问控制和安全备份；此示例不是生产部署承诺。更新镜像前先停止服务并执行下述停机备份。Pi Worker 已构建在镜像内，实际 Provider 仍需在容器运行环境配置 `GROUPBOT_MODEL_*`，模型元数据放在持久化 `config.json`，不由 UI 写入。
+
+`deploy/groupbot.service` 是基础 systemd 示例：创建专用 `groupbot` 用户、安装 `/usr/local/bin/groupbot`、确保数据目录属主和权限正确后再启用。其 `ProtectSystem=strict` 会阻止未经授权的 workspace 写入；需要资源写入时，管理员应为明确批准的 workspace 增加最小 `ReadWritePaths`，不要整体撤销保护。真实 systemd 沙箱边界依宿主配置而异。
+
 ## 备份与恢复
 
 备份要求先停止服务；命令不会自动终止活跃 Run。服务仍持有数据目录锁时，backup 明确失败：
@@ -118,8 +147,8 @@ restore 只接受不存在的目标目录。归档先进入同级 0700 staging�
 | GET /api/v1/conversations | bearer | `{ "items": [...] }`，至多 500 项 |
 | GET /api/v1/conversations/{id} | bearer | 会话，包含 agent_id/group_id/parent_id，私聊 group_id 为空 |
 | POST /api/v1/conversations/{id}/messages | content、群聊可选 mentions；Idempotency-Key 请求头 | 202 `{ message, run, runs, replayed: false }` |
-| GET /api/v1/conversations/{id}/messages | after、limit | `{ items, next_cursor }`；after 为消息 seq |
-| GET /api/v1/conversations/{id}/events | after、limit | 默认 JSON 分页；Accept: text/event-stream 时推送 SSE |
+| GET /api/v1/conversations/{id}/messages | after、limit；`before=latest` 或正整数 | `{ items, next_cursor }`；after 为消息 seq；before 返回截至游标的最近一页，按 seq 正序输出 |
+| GET /api/v1/conversations/{id}/events | after、limit；`after=latest` 可取当前事件游标 | 默认 JSON 分页；Accept: text/event-stream 时推送 SSE，`Last-Event-ID` 用于补发 |
 | GET /api/v1/runs/{id} | bearer | Run 状态、上下文上界、失败代码 |
 | POST /api/v1/runs/{id}/cancel | bearer，无需 body | 持久化取消后的 Run；重复取消幂等 |
 | GET /api/v1/runs/{id}/usage | bearer | 完成 Run 的聚合 usage；失败/取消时尽量记录已观察 usage；未生成记录时 404 |

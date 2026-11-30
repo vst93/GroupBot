@@ -2,7 +2,7 @@
 
 Autonomous agents, working together.
 
-基于 Go、SQLite 和 Pi SDK 的自托管多 Agent 群聊协作平台。当前进入 **P0 协作开发**：Go 服务、mock/原生 Pi 私聊、小组与子会话 API 已可运行，Web 界面仍在开发。完整设计见 [plan/README.md](plan/README.md)，进度见 [docs/STATUS.md](docs/STATUS.md)。
+基于 Go、SQLite 和 Pi SDK 的自托管多 Agent 群聊协作平台。当前处于 **P0 Web 与交付验收**：Go 服务、mock/原生 Pi 私聊、小组与子会话 API、聊天与管理 Web/PWA 均可运行；P0 整体验收和部署复核仍在进行。完整设计见 [plan/README.md](plan/README.md)，进度见 [docs/STATUS.md](docs/STATUS.md)。
 
 用户已确认真实模型验证后补；后续开发继续推进，真实模型验收不会被 mock 结果替代。
 
@@ -18,7 +18,7 @@ go build -o .tmp/groupbot ./cmd/groupbot
 .tmp/groupbot restore --input /secure/path/groupbot-backup.tar.gz --data-dir /new/private/path
 ```
 
-默认监听 `127.0.0.1:8080`，配置和私有 owner token 位于 `~/.groupbot`。当前支持鉴权 Agent/小组/私聊管理、选择性 @、独立子会话、Inbox、作用域团队工具、持久交接、五作用域记忆、精确 Task 认领、工作空间写锁、幂等发送、流式回复、停止、事件游标补发及停机一致性备份恢复；重启保留历史及队列。Pi 使用独立原生快照及数据库确认链恢复，结果不明时禁止自动重放。使用方法和限制见 [docs/API.md](docs/API.md)。默认 mock 和本地集成验证不需要远程凭证；使用 Pi 需按 API 文档显式配置 Worker、模型及专用凭证环境变量。当前没有 Web 页面。
+默认监听 `127.0.0.1:8080`，配置和私有 owner token 位于 `~/.groupbot`。当前支持鉴权 Agent/小组/私聊管理、选择性 @、独立子会话、Inbox、作用域团队工具、持久交接、五作用域记忆、精确 Task 认领、工作空间写锁、幂等发送、流式回复、停止、事件游标补发及停机一致性备份恢复；重启保留历史及队列。Pi 使用独立原生快照及数据库确认链恢复，结果不明时禁止自动重放。使用方法和限制见 [docs/API.md](docs/API.md)。默认 mock 和本地集成验证不需要远程凭证；使用 Pi 需按 API 文档显式配置 Worker、模型及专用凭证环境变量。构建 Web/PWA 并将其嵌入 Go 二进制：`npm ci --ignore-scripts && npm run build:web && go build -o groupbot ./cmd/groupbot`。登录后可在同源 Web 界面聊天、创建 Agent/小组、管理 Task 与五作用域记忆；服务 API 和部署限制见 [docs/API.md](docs/API.md)。容器与 systemd 参考文件已提供，但不代表生产环境代配置或安全审计。
 
 ## 技术验证内容
 
@@ -45,9 +45,12 @@ npm run probe:codex
 npm run benchmark:context
 npm run verify:phase0
 npm run verify:p0
+npm run typecheck:web
+npm run test:web
+npm run smoke:web
 ```
 
-`verify:phase0` 运行技术实验和微基准，写入 `docs/evidence/phase-0-offline.json`；`verify:p0` 运行 Go 格式/静态/race 检查、产品测试及真实二进制冒烟，写入最新切片证据 `docs/evidence/p0-backup-recovery.json`。基准范围与质量负对照见 [benchmarks/README.md](benchmarks/README.md)。Codex 探测要求 `codex` 在 PATH 中；缺少时会如实失败，不以跳过冒充通过。Go 默认代理无法连接时可由调用方选择可用镜像，例如 `GOPROXY=https://goproxy.cn go mod download`；项目不修改全局 Go 配置。
+`verify:phase0` 运行技术实验和微基准，写入 `docs/evidence/phase-0-offline.json`；`verify:p0` 运行 Go 格式/静态/race 检查、产品测试及备份/恢复二进制冒烟，写入 `docs/evidence/p0-backup-recovery.json`。Web 单元测试由 `test:web` 执行；`smoke:web` 使用真实 Go 二进制、临时数据目录、Mock Runtime 和本机 Chromium 检查浏览器聊天、事件重连补发、任务/记忆管理、PWA 静态资源、桌面与移动视口及键盘操作，结果仅证明本地实现，不代表远程模型体验。基准范围与质量负对照见 [benchmarks/README.md](benchmarks/README.md)。Codex 探测要求 `codex` 在 PATH 中；缺少时会如实失败，不以跳过冒充通过。Go 默认代理无法连接时可由调用方选择可用镜像，例如 `GOPROXY=https://goproxy.cn go mod download`；项目不修改全局 Go 配置。
 
 真实模型配置与运行方式见 [docs/REAL-MODEL-TESTING.md](docs/REAL-MODEL-TESTING.md)。`npm run probe:pi -- --check` 只校验配置；正式探测须明确模型、凭证和最大请求次数，不包含在离线检查命令中。
 

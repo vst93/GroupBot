@@ -1,0 +1,24 @@
+[Unit]
+Description=GroupBot self-hosted multi-agent service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=groupbot
+Group=groupbot
+Environment=GROUPBOT_DATA_DIR=/var/lib/groupbot
+StateDirectory=groupbot
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/local/bin/groupbot serve
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/groupbot
+
+[Install]
+WantedBy=multi-user.target

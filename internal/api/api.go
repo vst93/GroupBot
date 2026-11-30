@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"mime"
 	"net/http"
 	"net/url"
@@ -19,6 +20,7 @@ import (
 	"groupbot/internal/runtime"
 	"groupbot/internal/service"
 	"groupbot/internal/storage"
+	"groupbot/internal/webui"
 )
 
 const owner = "owner"
@@ -92,6 +94,12 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		if r.Method == http.MethodGet && r.URL.Path == "/healthz" {
 			write(w, 200, map[string]string{"status": "ok"})
+			return
+		}
+		if r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+			w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+			webui.Handler().ServeHTTP(w, r)
 			return
 		}
 		if origin := r.Header.Get("Origin"); origin != "" {
@@ -320,7 +328,22 @@ func (a *API) messages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	items, err := a.service.Store.Messages(r.Context(), owner, r.PathValue("id"), after, limit)
+	var items []storage.Message
+	var err error
+	before := r.URL.Query().Get("before")
+	if before != "" {
+		cursor := int64(math.MaxInt64)
+		if before != "latest" {
+			cursor, err = strconv.ParseInt(before, 10, 64)
+			if err != nil || cursor < 1 {
+				problem(w, 400, "invalid_cursor", "before must be latest or a positive message sequence")
+				return
+			}
+		}
+		items, err = a.service.Store.MessagesBefore(r.Context(), owner, r.PathValue("id"), cursor, limit)
+	} else {
+		items, err = a.service.Store.Messages(r.Context(), owner, r.PathValue("id"), after, limit)
+	}
 	if err != nil {
 		failure(w, err)
 		return
@@ -328,6 +351,9 @@ func (a *API) messages(w http.ResponseWriter, r *http.Request) {
 	next := after
 	if len(items) > 0 {
 		next = items[len(items)-1].Seq
+		if before != "" {
+			next = items[0].Seq
+		}
 	}
 	write(w, 200, map[string]any{"items": items, "next_cursor": next})
 }
@@ -389,14 +415,36 @@ func (a *API) usage(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, item)
 }
 func (a *API) events(w http.ResponseWriter, r *http.Request) {
-	after, limit, ok := page(w, r)
-	if !ok {
-		return
+	queryAfter := r.URL.Query().Get("after")
+	var after int64
+	limit := 100
+	var ok bool
+	if queryAfter == "latest" {
+		if value := r.URL.Query().Get("limit"); value != "" {
+			limit, _ = strconv.Atoi(value)
+			if limit < 1 || limit > 200 {
+				problem(w, 400, "invalid_limit", "limit must be 1..200")
+				return
+			}
+		}
+	} else {
+		after, limit, ok = page(w, r)
+		if !ok {
+			return
+		}
 	}
 	conversation := r.PathValue("id")
 	if _, err := a.service.Store.Conversation(r.Context(), owner, conversation); err != nil {
 		failure(w, err)
 		return
+	}
+	if queryAfter == "latest" {
+		var err error
+		after, err = a.service.Store.EventCursor(r.Context(), owner, conversation)
+		if err != nil {
+			failure(w, err)
+			return
+		}
 	}
 	if !strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
 		items, err := a.service.Store.Events(r.Context(), owner, conversation, after, limit)

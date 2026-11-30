@@ -1,0 +1,14 @@
+{
+  "id": "A",
+  "label": "A",
+  "name": "安静工作台",
+  "notes": "User explicitly selected A in conversation",
+  "dials": {
+    "variance": 5,
+    "motion": 3,
+    "density": 7
+  },
+  "adjustments": "",
+  "source": "preview",
+  "receivedAt": "2026-11-30T13:48:52.736Z"
+}

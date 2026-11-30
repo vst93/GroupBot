@@ -1,0 +1,28 @@
+{
+  "generatedAt": "2026-11-30T16:34:00Z",
+  "environment": {
+    "platform": "linux/amd64",
+    "docker": "29.5.1",
+    "compose": "v2"
+  },
+  "checks": [
+    {
+      "command": "docker compose config --quiet",
+      "passed": true,
+      "scope": "Compose file parsing and interpolation only; no daemon/runtime validation."
+    },
+    {
+      "command": "docker compose build",
+      "passed": false,
+      "attempts": 2,
+      "error": "Both attempts timed out resolving golang:1.26-bookworm metadata from registry-1.docker.io. Network TCP connection to Docker Hub unavailable; image build and run are not verified."
+    },
+    {
+      "command": "systemd-analyze verify deploy/groupbot.service (ExecStart replaced with /bin/true in temporary copy)",
+      "passed": true,
+      "scope": "Unit syntax validation only. Actual service startup, runtime user, workspace permissions, and sandbox behavior are not tested."
+    }
+  ],
+  "passed": false,
+  "remoteModelRequests": 0
+}
