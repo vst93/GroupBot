@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Fenced scheduler Job lease deadline enforcement, independent of periodic watchdog ordering.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/storage ./internal/service ./internal/api",
+      "result": "passed"
+    },
+    {
+      "command": "go vet ./...",
+      "result": "passed"
+    }
+  ],
+  "scenario": [
+    "Claim a Job under owner/fence and force its lease_until into the past.",
+    "FinishJob is rejected with ErrInactive before ReapExpiredJobs runs.",
+    "Watchdog marks the Job interrupted; explicit Owner reconcile queues it again with an incremented fence.",
+    "The old fence cannot finish the reclaimed lease; the current fence can finish before deadline."
+  ],
+  "limits": [
+    "Fencing protects SQLite Job state and does not roll back or make exactly-once any external side effect.",
+    "The existing process uses a short synchronous dispatch and does not yet renew long-running external work leases."
+  ]
+}

@@ -65,6 +65,9 @@ func TestDurableJobIdempotencyLeaseFencingAndWatchdog(t *testing.T) {
 	if _, err = s.db.ExecContext(ctx, "UPDATE scheduler_jobs SET lease_until=? WHERE id=?", time.Now().UTC().Add(-time.Second).Format(time.RFC3339Nano), other.ID); err != nil {
 		t.Fatal(err)
 	}
+	if _, err = s.FinishJob(ctx, other.ID, "scheduler-1", leased.Fence, "completed", "late completion", ""); !errors.Is(err, ErrInactive) {
+		t.Fatalf("expired lease finished before watchdog reaping: %v", err)
+	}
 	count, err := s.ReapExpiredJobs(ctx)
 	if err != nil || count != 1 {
 		t.Fatalf("watchdog reclaim count %d: %v", count, err)

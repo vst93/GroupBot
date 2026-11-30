@@ -252,7 +252,7 @@ func (s *Store) FinishJob(ctx context.Context, id, worker string, fence int64, s
 		return SchedulerJob{}, ErrConflict
 	}
 	stamp := now()
-	res, err := s.db.ExecContext(ctx, "UPDATE scheduler_jobs SET status=?,result=?,error_code=?,run_id=CASE WHEN ?='waiting' THEN ? ELSE run_id END,lease_owner='',lease_until=NULL,updated_at=? WHERE id=? AND status='leased' AND lease_owner=? AND fence=?", status, result, code, status, result, stamp, id, worker, fence)
+	res, err := s.db.ExecContext(ctx, "UPDATE scheduler_jobs SET status=?,result=?,error_code=?,run_id=CASE WHEN ?='waiting' THEN ? ELSE run_id END,lease_owner='',lease_until=NULL,updated_at=? WHERE id=? AND status='leased' AND lease_owner=? AND fence=? AND lease_until>?", status, result, code, status, result, stamp, id, worker, fence, stamp)
 	if err != nil {
 		return SchedulerJob{}, err
 	}
