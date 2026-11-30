@@ -319,6 +319,31 @@ try {
   p1Checks.push(
     "Goal controls and artifact/approval cards fit 390x844 mobile viewport without horizontal overflow",
   );
+  page.once("dialog", async (dialog) => {
+    assert.equal(dialog.type(), "confirm");
+    assert.match(dialog.message(), /不能通过此页面恢复/);
+    await dialog.accept();
+  });
+  await page.getByRole("button", { name: "紧急停止" }).click();
+  await page.getByText(/已紧急停止。普通恢复不可用/).waitFor();
+  const stoppedControl = await request(`/api/v1/groups/${group.id}/control`);
+  assert.equal(stoppedControl.execution_state, "stopped");
+  assert.equal(await page.getByRole("button", { name: "恢复接单" }).count(), 0);
+  const postStopMessage = await page.request.post(
+    `${base}/api/v1/conversations/${group.main_conversation_id}/messages`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `post-stop-${Date.now()}`,
+      },
+      data: { content: "must not enqueue after emergency stop", mentions: [] },
+    },
+  );
+  assert.equal(postStopMessage.status(), 409);
+  p1Checks.push(
+    "Emergency stop confirmation is irreversible in UI, persists stopped state, hides normal resume, and rejects new Group messages",
+  );
   assert.equal(
     await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
@@ -432,7 +457,7 @@ try {
     ],
     pageErrors,
     remoteModelRequests: 0,
-    passed: p1Checks.length === 4 && pageErrors.length === 0,
+    passed: p1Checks.length === 5 && pageErrors.length === 0,
   };
   await writeFile(
     "docs/evidence/p1-goal-workspace.json",
