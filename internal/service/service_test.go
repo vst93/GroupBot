@@ -457,9 +457,11 @@ func TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := make(chan struct{}, 1)
+	workerCancelled := make(chan struct{})
 	worker := runtimeFunc(func(ctx context.Context, _ runtime.Request, _ func(string) error) (runtime.Result, error) {
 		started <- struct{}{}
 		<-ctx.Done()
+		close(workerCancelled)
 		return runtime.Result{}, ctx.Err()
 	})
 	svc, err := Start(store, worker, 1, 4096)
@@ -480,6 +482,17 @@ func TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit(t *testing.T) {
 	control, err := store.GroupControl(ctx, "owner", group.ID)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err = svc.SetGroupControl(ctx, "owner", group.ID, "stopped", "stale request", control.Revision-1); !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("stale stop revision accepted: %v", err)
+	}
+	if _, err = svc.SetGroupControl(ctx, "owner", group.ID, "not-a-state", "invalid request", control.Revision); !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("invalid stop state accepted: %v", err)
+	}
+	select {
+	case <-workerCancelled:
+		t.Fatal("stale revision cancelled a live run before rejection")
+	default:
 	}
 	stopped, err := svc.SetGroupControl(ctx, "owner", group.ID, "stopped", "operator emergency stop", control.Revision)
 	if err != nil || stopped.ExecutionState != "stopped" {

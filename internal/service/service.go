@@ -30,6 +30,7 @@ type Service struct {
 	wake                           chan struct{}
 	done                           chan struct{}
 	mu                             sync.Mutex
+	controlMu                      sync.Mutex
 	active                         map[string]execution
 	wg                             sync.WaitGroup
 	eventMu                        sync.Mutex
@@ -302,6 +303,18 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 	}
 }
 func (s *Service) SetGroupControl(ctx context.Context, owner, group, state, reason string, revision int64) (storage.GroupControl, error) {
+	if (state != "running" && state != "paused" && state != "stopped") || len(reason) > 1000 {
+		return storage.GroupControl{}, storage.ErrConflict
+	}
+	s.controlMu.Lock()
+	defer s.controlMu.Unlock()
+	current, err := s.Store.GroupControl(ctx, owner, group)
+	if err != nil {
+		return storage.GroupControl{}, err
+	}
+	if current.Revision != revision {
+		return storage.GroupControl{}, storage.ErrConflict
+	}
 	if state == "running" {
 		return s.Store.SetGroupControl(ctx, owner, group, state, reason, revision)
 	}

@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Group pause/stop request validation and revision preflight before active Run cancellation.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/service ./internal/storage ./internal/api",
+      "result": "passed"
+    },
+    {
+      "command": "go vet ./...",
+      "result": "passed"
+    }
+  ],
+  "scenario": [
+    "A live Run is blocked in a cancellable Runtime.",
+    "A stale expected revision and an unsupported execution state are rejected before Run cancellation.",
+    "The valid expected revision still performs emergency stop, cancels the Run, waits for Worker exit, and rejects new jobs."
+  ],
+  "implementation": [
+    "Service serializes group-control changes and validates state/reason and owner-scoped current revision before cancelling Runs.",
+    "Storage transaction rechecks revision when persisting the new state."
+  ],
+  "limitation": "This protects service-mediated control mutations; it does not claim transactional cancellation of external side effects or an OS sandbox."
+}

@@ -14,7 +14,7 @@ P0 Task 是可认领工作项，不具备 Goal 生命周期、持续自治、定
 - Agent Drive 的 L0–L3、focus、enabled 有独立 owner-controlled revision；Drive 默认 L0，不因创建 Agent 自动启用自主推理。Drive 配置本身尚不触发周期探索。
 - 持久 scheduler job 只能由明确 API 创建，绑定 owner、Group、Group 成员 Agent、Goal/Task 和唯一 event key；数据库事务保证去重。当前服务 worker 把它转成指定成员的一条可信 mention 消息，消息幂等键固定为 job ID。Run 终态回写 scheduler job；请求内容作为不可信用户上下文，不提升权限。
 - Job lease 由本地 Go service 标识，带递增 fence、attempt、deadline、heartbeat。只有当前 lease owner/fence 可 heartbeat/finish。进程重启或租约过期后标记 interrupted，不自动重放可能有外部副作用的工作；须未来引入明确核对/重试策略。
-- Group execution control 支持 running/paused/stopped 与乐观 revision。Pause/stop 先取消所有组 Run 并等待 Worker 退出，再提交状态；超时则不伪称已停止。暂停/停止后阻止新群聊 Run 和 scheduler job；停止不可由普通 resume 解除。
+- Group execution control 支持 running/paused/stopped 与乐观 revision。服务入口先校验 state/reason 与 owner-scoped revision，再取消任何 Run；同一 Service 内串行化控制变化，持久化时由 Storage 再次校验 revision。Pause/stop 先取消所有组 Run 并等待 Worker 退出，再提交状态；超时则不伪称已停止。暂停/停止后阻止新群聊 Run 和 scheduler job；停止不可由普通 resume 解除。陈旧 revision 或无效状态不能仅因请求而取消活跃 Run。
 - 当前尚无周期/自主探索、长租约外部持有者 heartbeat 续租、完整 Watchdog 指标、Codex Runtime 或 Pi/Codex 成员协作。Artifact、审批与 Owner evidence gate 在 [ADR 0011](0011-goal-artifact-review-and-approval-inbox.md) 后续切片增加；普通非 Goal Task completion note 仍是执行者自报。本 ADR 不为后续能力宣称通过。
 
 ## 后果
