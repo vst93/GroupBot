@@ -447,3 +447,33 @@ INSERT INTO artifacts VALUES('current','run-old','approved');`); err != nil {
 		t.Fatalf("unexpected migration backfill: current=%+v reset=%+v incomplete=%+v", current, reset, incomplete)
 	}
 }
+
+func TestBackfillTaskScopedSchedulerJobGoal(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "job-scope-backfill.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec(`CREATE TABLE tasks(id TEXT PRIMARY KEY,goal_id TEXT);
+CREATE TABLE scheduler_jobs(id TEXT PRIMARY KEY,goal_id TEXT,task_id TEXT);
+INSERT INTO tasks VALUES('linked-task','linked-goal'),('plain-task',NULL);
+INSERT INTO scheduler_jobs VALUES('legacy-linked',NULL,'linked-task'),('legacy-plain',NULL,'plain-task'),('explicit-goal','explicit','linked-task');`); err != nil {
+		t.Fatal(err)
+	}
+	migration, err := migrations.ReadFile("migrations/013_backfill_task_scoped_jobs.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(string(migration)); err != nil {
+		t.Fatal(err)
+	}
+	var linked, plain, explicit sql.NullString
+	for id, target := range map[string]*sql.NullString{"legacy-linked": &linked, "legacy-plain": &plain, "explicit-goal": &explicit} {
+		if err = db.QueryRow("SELECT goal_id FROM scheduler_jobs WHERE id=?", id).Scan(target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !linked.Valid || linked.String != "linked-goal" || plain.Valid || !explicit.Valid || explicit.String != "explicit" {
+		t.Fatalf("unexpected Goal backfill: linked=%+v plain=%+v explicit=%+v", linked, plain, explicit)
+	}
+}

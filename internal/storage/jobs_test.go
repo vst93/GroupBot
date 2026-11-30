@@ -197,6 +197,10 @@ func TestTaskOnlySchedulerJobInheritsGoalPauseScope(t *testing.T) {
 	if err != nil || job.GoalID != goal.ID {
 		t.Fatalf("task job did not inherit Goal scope: %+v %v", job, err)
 	}
+	// Simulate a pre-migration row where the owner omitted the task's GoalID.
+	if _, err = s.db.ExecContext(ctx, "UPDATE scheduler_jobs SET goal_id=NULL WHERE id=?", job.ID); err != nil {
+		t.Fatal(err)
+	}
 	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "pause", goal.Revision)
 	if err != nil {
 		t.Fatal(err)
@@ -209,7 +213,7 @@ func TestTaskOnlySchedulerJobInheritsGoalPauseScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	claimed, err := s.ClaimJob(ctx, "scheduler", time.Minute)
-	if err != nil || claimed.ID != job.ID || claimed.GoalID != goal.ID {
+	if err != nil || claimed.ID != job.ID {
 		t.Fatalf("resume did not restore task job: %+v %v", claimed, err)
 	}
 }

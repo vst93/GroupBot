@@ -209,7 +209,7 @@ func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration
 	}
 	defer tx.Rollback()
 	var id string
-	err = tx.QueryRowContext(ctx, "SELECT j.id FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id WHERE j.status='queued' AND g.execution_state='running' AND (j.goal_id IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=j.goal_id AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active'))) AND (j.task_id IS NULL OR EXISTS(SELECT 1 FROM tasks task WHERE task.id=j.task_id AND task.group_id=j.group_id AND task.status='pending')) ORDER BY j.created_at,j.id LIMIT 1").Scan(&id)
+	err = tx.QueryRowContext(ctx, "SELECT j.id FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id LEFT JOIN tasks linked_task ON linked_task.id=j.task_id WHERE j.status='queued' AND g.execution_state='running' AND (COALESCE(j.goal_id,linked_task.goal_id) IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=COALESCE(j.goal_id,linked_task.goal_id) AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active'))) AND (j.task_id IS NULL OR EXISTS(SELECT 1 FROM tasks task WHERE task.id=j.task_id AND task.group_id=j.group_id AND task.status='pending')) ORDER BY j.created_at,j.id LIMIT 1").Scan(&id)
 	if err != nil {
 		return SchedulerJob{}, mapped(err)
 	}

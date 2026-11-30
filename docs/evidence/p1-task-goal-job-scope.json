@@ -19,6 +19,8 @@
   "scenario": [
     "Create an active Goal and pending Goal-linked Task.",
     "Create scheduler Job specifying only task_id; returned and persisted Job inherits the Goal ID.",
+    "Simulate a legacy queued Job with goal_id NULL; ClaimJob derives linked task Goal scope and refuses dispatch while that Goal is paused.",
+    "Migration 013 backfills legacy task-linked Goal IDs while preserving unlinked tasks and explicit Job Goal IDs.",
     "Pause Goal and verify ClaimJob returns not-found; no queued task-only Job escapes pause gating.",
     "Resume Goal and verify the exact queued Job becomes claimable."
   ],
