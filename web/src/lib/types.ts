@@ -30,6 +30,27 @@ export type NativeSession = NativeBinding & {
   state: "new" | "ready" | "busy" | "degraded" | "quarantined" | "retired";
   error_code: string;
 };
+export type NativeMessageDelivery = {
+  session_id: string;
+  event_id: string;
+  conversation_sequence: number;
+  agent_id: string;
+  source_agent_id: string;
+  source_run_id: string;
+  root_message_id: string;
+  revision: number;
+  priority: number;
+  state: "pending" | "submitted" | "accepted" | "settled" | "unknown" | "";
+  exclusion: "" | "native_self_origin" | "not_selected";
+  run_id: string;
+  execution_fence: number;
+  attempt: number;
+};
+export type NativeDeliveryPage = {
+  items: NativeMessageDelivery[];
+  next_cursor: number;
+  has_more: boolean;
+};
 export type Agent = {
   id: string;
   name: string;

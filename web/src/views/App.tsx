@@ -53,6 +53,7 @@ import type {
   Agent,
   NativeProfile,
   NativeSession,
+  NativeMessageDelivery,
   ServiceStatus,
   Conversation,
   Event as StreamEvent,
@@ -72,6 +73,25 @@ type Connection = "connecting" | "live" | "reconnecting" | "offline";
 type Section =
   "chats" | "agents" | "groups" | "tasks" | "goals" | "memories" | "settings";
 type Modal = "agent" | "group" | "conversation" | null;
+
+function nativeDeliveryLabel(delivery: NativeMessageDelivery) {
+  if (delivery.exclusion === "native_self_origin") return "自身回复 · 不唤醒";
+  if (delivery.exclusion === "not_selected") return "未路由";
+  switch (delivery.state) {
+    case "pending":
+      return delivery.run_id ? "已路由 · 等待提交" : "待投递";
+    case "submitted":
+      return "已提交 · 结果待确认";
+    case "accepted":
+      return "已接受 · 尚未结算";
+    case "settled":
+      return "已确认";
+    case "unknown":
+      return "结果未知 · 需核对";
+    default:
+      return "状态不可用";
+  }
+}
 
 const prettyTime = (value: string) => {
   const date = new Date(value);
@@ -109,11 +129,21 @@ export function App() {
   const [nativeSessions, setNativeSessions] = useState<NativeSession[]>([]);
   const [nativeLoading, setNativeLoading] = useState(false);
   const [nativeLoadError, setNativeLoadError] = useState("");
+  const [nativeDeliveries, setNativeDeliveries] = useState<
+    NativeMessageDelivery[]
+  >([]);
+  const [nativeDeliveryLoading, setNativeDeliveryLoading] = useState(false);
+  const [nativeDeliveryError, setNativeDeliveryError] = useState("");
+  const [nativeDeliveryHasMore, setNativeDeliveryHasMore] = useState(false);
+  const [nativeDeliveryCursor, setNativeDeliveryCursor] = useState(0);
+  const [nativeDeliveryVisibleCount, setNativeDeliveryVisibleCount] =
+    useState(12);
   const [groupMembers, setGroupMembers] = useState<Member[]>([]);
   const [groupMembersLoading, setGroupMembersLoading] = useState(false);
   const [groupMembersError, setGroupMembersError] = useState("");
   const [groupMentions, setGroupMentions] = useState<string[]>([]);
   const nativeRequest = useRef(0);
+  const nativeDeliveryRequest = useRef(0);
   const [models, setModels] = useState<Model[]>([]);
   const [activeId, setActiveId] = useState(
     () => new URLSearchParams(location.search).get("conversation") ?? "",
@@ -318,6 +348,17 @@ export function App() {
     () => runs.filter((run) => run.conversation_id === activeId),
     [runs, activeId],
   );
+  const nativeDeliveryGroups = useMemo(() => {
+    const bySequence = new Map<number, NativeMessageDelivery[]>();
+    for (const delivery of nativeDeliveries) {
+      const group = bySequence.get(delivery.conversation_sequence) ?? [];
+      group.push(delivery);
+      bySequence.set(delivery.conversation_sequence, group);
+    }
+    return [...bySequence.entries()]
+      .sort(([left], [right]) => right - left)
+      .map(([sequence, items]) => ({ sequence, items }));
+  }, [nativeDeliveries]);
   const isNative = activeAgent?.runtime === "pi-native";
   const nativeGroupConversation = Boolean(activeGroup?.native);
   const nativeConversation = isNative || nativeGroupConversation;
@@ -344,41 +385,142 @@ export function App() {
           nativeSessions.some((s) =>
             ["degraded", "quarantined"].includes(s.state),
           ))));
-  const refreshNative = useCallback(async (conversationId: string) => {
-    const request = ++nativeRequest.current;
-    setNativeLoading(true);
-    try {
-      const [sessions, status] = await Promise.all([
-        api.nativeSessions(conversationId),
-        api.status(),
-      ]);
-      if (
-        activeRef.current === conversationId &&
-        nativeRequest.current === request
-      ) {
-        setNativeSessions(sessions);
-        setServiceStatus(status);
-        setNativeLoadError("");
+  const refreshNativeDeliveries = useCallback(
+    async (conversationId: string) => {
+      const request = ++nativeDeliveryRequest.current;
+      const latestSequence = Math.max(
+        0,
+        ...[...messageMap.current.values()].map((message) => message.seq),
+      );
+      const after = Math.max(0, latestSequence - 199);
+      setNativeDeliveryLoading(true);
+      try {
+        const page = await api.nativeDeliveries(conversationId, after, 199);
+        if (
+          activeRef.current !== conversationId ||
+          nativeDeliveryRequest.current !== request
+        )
+          return;
+        setNativeDeliveries(page.items);
+        setNativeDeliveryHasMore(page.has_more);
+        setNativeDeliveryCursor(page.next_cursor);
+        setNativeDeliveryError("");
+      } catch (error) {
+        if (
+          activeRef.current === conversationId &&
+          nativeDeliveryRequest.current === request
+        )
+          setNativeDeliveryError(
+            error instanceof Error ? error.message : "无法读取投递状态",
+          );
+      } finally {
+        if (
+          activeRef.current === conversationId &&
+          nativeDeliveryRequest.current === request
+        )
+          setNativeDeliveryLoading(false);
       }
-    } catch (e) {
-      if (
-        activeRef.current === conversationId &&
-        nativeRequest.current === request
-      )
-        setNativeLoadError(e instanceof Error ? e.message : "状态读取失败");
-    } finally {
-      if (
-        activeRef.current === conversationId &&
-        nativeRequest.current === request
-      )
-        setNativeLoading(false);
-    }
-  }, []);
+    },
+    [],
+  );
+  const loadMoreNativeDeliveries = useCallback(
+    async (conversationId: string) => {
+      const request = ++nativeDeliveryRequest.current;
+      setNativeDeliveryLoading(true);
+      try {
+        const page = await api.nativeDeliveries(
+          conversationId,
+          nativeDeliveryCursor,
+          199,
+        );
+        if (
+          activeRef.current !== conversationId ||
+          nativeDeliveryRequest.current !== request
+        )
+          return;
+        setNativeDeliveries((current) => {
+          const byKey = new Map(
+            current.map((item) => [
+              `${item.event_id}:${item.session_id}`,
+              item,
+            ]),
+          );
+          for (const item of page.items)
+            byKey.set(`${item.event_id}:${item.session_id}`, item);
+          return [...byKey.values()].sort(
+            (left, right) =>
+              left.conversation_sequence - right.conversation_sequence,
+          );
+        });
+        setNativeDeliveryHasMore(page.has_more);
+        setNativeDeliveryCursor(page.next_cursor);
+        setNativeDeliveryVisibleCount((count) => count + 12);
+        setNativeDeliveryError("");
+      } catch (error) {
+        if (
+          activeRef.current === conversationId &&
+          nativeDeliveryRequest.current === request
+        )
+          setNativeDeliveryError(
+            error instanceof Error ? error.message : "无法读取更多投递记录",
+          );
+      } finally {
+        if (
+          activeRef.current === conversationId &&
+          nativeDeliveryRequest.current === request
+        )
+          setNativeDeliveryLoading(false);
+      }
+    },
+    [nativeDeliveryCursor],
+  );
+  const refreshNative = useCallback(
+    async (conversationId: string) => {
+      const request = ++nativeRequest.current;
+      setNativeLoading(true);
+      try {
+        const [sessions, status] = await Promise.all([
+          api.nativeSessions(conversationId),
+          api.status(),
+        ]);
+        if (
+          activeRef.current === conversationId &&
+          nativeRequest.current === request
+        ) {
+          setNativeSessions(sessions);
+          setServiceStatus(status);
+          setNativeLoadError("");
+          if (nativeGroupConversation)
+            void refreshNativeDeliveries(conversationId);
+        }
+      } catch (e) {
+        if (
+          activeRef.current === conversationId &&
+          nativeRequest.current === request
+        )
+          setNativeLoadError(e instanceof Error ? e.message : "状态读取失败");
+      } finally {
+        if (
+          activeRef.current === conversationId &&
+          nativeRequest.current === request
+        )
+          setNativeLoading(false);
+      }
+    },
+    [nativeGroupConversation, refreshNativeDeliveries],
+  );
   useEffect(() => {
     nativeRequest.current++;
+    nativeDeliveryRequest.current++;
     setNativeSessions([]);
+    setNativeDeliveries([]);
+    setNativeDeliveryError("");
+    setNativeDeliveryHasMore(false);
+    setNativeDeliveryCursor(0);
+    setNativeDeliveryVisibleCount(12);
     setNativeLoadError("");
     setNativeLoading(false);
+    setNativeDeliveryLoading(false);
     if (nativeConversation && activeId) void refreshNative(activeId);
   }, [activeId, nativeConversation, refreshNative]);
   useEffect(() => {
@@ -414,6 +556,16 @@ export function App() {
   }, [activeGroup?.id, nativeGroupConversation]);
   // A different conversation can quarantine shared native resources. Refresh
   // only while this conversation has queued/active work; no model heartbeat.
+  const latestMessageSequence = messages[messages.length - 1]?.seq ?? 0;
+  useEffect(() => {
+    if (nativeGroupConversation && activeId && latestMessageSequence > 0)
+      void refreshNativeDeliveries(activeId);
+  }, [
+    activeId,
+    latestMessageSequence,
+    nativeGroupConversation,
+    refreshNativeDeliveries,
+  ]);
   useEffect(() => {
     if (
       !nativeConversation ||
@@ -468,6 +620,7 @@ export function App() {
         [
           "native.session",
           "native.profile_changed",
+          "native.delivery",
           "run.started",
           "run.queued",
           "run.cancelled",
@@ -1309,6 +1462,107 @@ export function App() {
                 );
               })}
             </ul>
+            <div
+              className="native-delivery-ledger"
+              role="region"
+              aria-label="原生消息投递状态"
+            >
+              <div className="native-delivery-heading">
+                <h3>最近消息投递</h3>
+                {nativeDeliveryLoading && nativeDeliveries.length > 0 && (
+                  <span aria-live="polite">同步中</span>
+                )}
+              </div>
+              {nativeDeliveryError ? (
+                <div className="native-delivery-error" role="alert">
+                  <span>投递状态读取失败：{nativeDeliveryError}</span>
+                  <button
+                    className="text-button"
+                    onClick={() => void refreshNativeDeliveries(active.id)}
+                  >
+                    重试读取
+                  </button>
+                </div>
+              ) : nativeDeliveryLoading && nativeDeliveries.length === 0 ? (
+                <p role="status">正在读取投递记录…</p>
+              ) : nativeDeliveryGroups.length === 0 ? (
+                <p>
+                  暂无消息投递记录。发送群消息后，这里会显示每位成员的状态。
+                </p>
+              ) : (
+                <ol className="native-delivery-events">
+                  {nativeDeliveryGroups
+                    .slice(0, nativeDeliveryVisibleCount)
+                    .map(({ sequence, items }) => {
+                      const authorID = items.find(
+                        (item) => item.source_agent_id,
+                      )?.source_agent_id;
+                      const author = authorID
+                        ? (agents.find((item) => item.id === authorID)?.name ??
+                          "Agent")
+                        : "用户";
+                      return (
+                        <li className="native-delivery-event" key={sequence}>
+                          <div className="native-delivery-event-heading">
+                            <strong>消息 #{sequence}</strong>
+                            <span>{author}</span>
+                          </div>
+                          <ul>
+                            {items.map((delivery) => {
+                              const memberName =
+                                groupMembers.find(
+                                  (item) => item.agent_id === delivery.agent_id,
+                                )?.name ??
+                                agents.find(
+                                  (item) => item.id === delivery.agent_id,
+                                )?.name ??
+                                "已退出成员";
+                              const status = nativeDeliveryLabel(delivery);
+                              const tone =
+                                delivery.state === "unknown"
+                                  ? "unknown"
+                                  : delivery.exclusion
+                                    ? "excluded"
+                                    : delivery.state;
+                              return (
+                                <li
+                                  key={`${delivery.event_id}:${delivery.session_id}`}
+                                >
+                                  <span>{memberName}</span>
+                                  <span
+                                    className={`native-delivery-state delivery-${tone}`}
+                                  >
+                                    {status}
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </li>
+                      );
+                    })}
+                </ol>
+              )}
+              {nativeDeliveryGroups.length > nativeDeliveryVisibleCount && (
+                <button
+                  className="text-button native-delivery-more"
+                  onClick={() =>
+                    setNativeDeliveryVisibleCount((count) => count + 12)
+                  }
+                >
+                  显示更早记录
+                </button>
+              )}
+              {nativeDeliveryHasMore && (
+                <button
+                  className="text-button native-delivery-more"
+                  onClick={() => void loadMoreNativeDeliveries(active.id)}
+                  disabled={nativeDeliveryLoading}
+                >
+                  {nativeDeliveryLoading ? "正在读取…" : "读取后续投递"}
+                </button>
+              )}
+            </div>
           </section>
         )}
         {active && isNative && (

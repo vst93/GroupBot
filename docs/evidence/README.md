@@ -7,7 +7,7 @@
 - `v3-p0-native-web.json`、`v3-native-web/`：原生 Profile/Session/实际 CLI/流式 Web 工程闭环、实际 native JSONL 备份恢复、桌面/移动浏览器及助手图像审阅。保留失败/中断/skip；不是 R 或 P0 整体验收。旧 smoke 输出另存临时目录，不覆盖历史快照。
 - `v3-p0-delivery-fencing.json`：可靠投递任务的回调身份/执行代次/一次性收尾子切片，含首次复现失败、014→015 开发库迁移与完整原生产品回归；不是群聊/完整可靠投递完成或 OS 资源 fencing 证明。
 - `v3-p0-delivery-group-routing.json`：显式 native group、structured mention 路由、逐成员事件记录、016/017 迁移与旧未提交消息安全回填、撤权换上下文；Pi 1.7.0 + synthetic Provider 群聊 API E2E ×3 race、Extension 错 Session 拒绝 ×3 race 通过。早期 race 超时与首次 E2E 断言失败均保留。
-- `v3-p0-delivery-scoped-collaboration.json`：每个 native Group Run 的短期 scoped credential、只读成员/组状态协作 API、操作 ID 幂等审计、其他操作拒绝、Pi CLI 实际 Extension 工具调用及 Web 权限文案；列出 233 Go race 测试、Web 18/18、群聊合成 Provider 产品 E2E ×3 race 和失败复跑。不是完整可靠投递、恶意本机 Extension 隔离或真实模型验收。
+- `v3-p0-delivery-scoped-collaboration.json`：每个 native Group Run 的短期 scoped credential、只读成员/组状态协作 API、操作 ID 幂等审计、其他操作拒绝、Pi CLI 实际 Extension 工具调用、Web 权限文案及只读逐事件 delivery 台账；列出 233 Go race 测试、Web 18/18、群聊合成 Provider 产品 E2E ×3 race 和失败复跑。新台账有 DOM/API 测试但没有专属新截图/人工视觉检查；协作操作审计记录仍未在 UI 呈现。不是完整可靠投递、恶意本机 Extension 隔离或真实模型验收。
 - `phase-0-*`、`p0-*`、`p1-*`（包括截图）：**旧 v2 阶段证据**。其 A/E 编号、SDK/Context Engine、Codex App Server 或旧模拟长期门槛不映射成 v3 完成状态。参考 [STATUS-v2.md](../STATUS-v2.md) 和 [ACCEPTANCE-MAP-v2.md](../ACCEPTANCE-MAP-v2.md)。保留历史，不抹去失败，不复用为新版真实质量/成本结论。
 - 新回归可能重跑旧测试；报告必须明确“旧实现复用基础”，不改写其架构含义。旧脚本仍会写旧报告路径，使用时应审查差异而非覆盖原验收结论。
 - 只提交复核过的脱敏测试输出。运行数据、数据库、原生 Session、原始模型 payload、凭证、隐藏推理及 `.pi` 状态不在公开证据范围。

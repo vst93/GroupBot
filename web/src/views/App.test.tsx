@@ -131,6 +131,7 @@ describe("GroupBot web shell", () => {
     };
     let createBody: unknown;
     let sendBody: unknown;
+    let deliveryRequested = false;
     let groupCreated = false;
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -161,6 +162,31 @@ describe("GroupBot web shell", () => {
               },
             ],
           });
+        if (path.includes("/native-deliveries")) {
+          deliveryRequested = true;
+          return json({
+            items: [
+              {
+                session_id: "session-1",
+                event_id: "event-1",
+                conversation_sequence: 2,
+                agent_id: nativeAgent.id,
+                source_agent_id: "",
+                source_run_id: "",
+                root_message_id: "event-1",
+                revision: 1,
+                priority: 100,
+                state: "unknown",
+                exclusion: "",
+                run_id: "run-1",
+                execution_fence: 1,
+                attempt: 1,
+              },
+            ],
+            next_cursor: 2,
+            has_more: false,
+          });
+        }
         if (
           path.endsWith("/api/v1/conversations/native-main-1/messages") &&
           init?.method === "POST"
@@ -229,6 +255,11 @@ describe("GroupBot web shell", () => {
       name: "原生小组执行状态",
     });
     expect(groupStatus).toHaveTextContent("经审计的只读成员/组状态查询");
+    expect(
+      await within(groupStatus).findByText("结果未知 · 需核对"),
+    ).toBeInTheDocument();
+    expect(groupStatus).toHaveTextContent("消息 #2");
+    expect(deliveryRequested).toBe(true);
     await user.click(
       await screen.findByRole("checkbox", { name: nativeAgent.name }),
     );
