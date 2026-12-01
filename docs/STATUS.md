@@ -17,7 +17,7 @@
 - 016 仅在显式 native development DB 追加 native message event 与 per-session delivery 表。业务消息和所有成员的逐事件记录在同一事务写入；回执字段包含 source run/agent、root、revision、priority、attempt、execution fence。助手回复逐成员生成记录，作者自身标记 `native_self_origin`，不自唤醒。delivery API 只读，不做隐式 ACK。
 - Native group input 使用显式成员 Session，仅为被路由成员启动 Run；当前用户指令优先，未确认消息逐事件受限读取，未选中/自身回复不注入。attempt 在提交前仍为 0，提交 barrier 之后按 fence 单次推进；完成事务逐项 settle/ack；失败、取消、重启 unknown 留存，禁止自动 replay。Native scheduler job 在手动模式拒绝。
 - 离组时拒绝 busy/quarantined 成员撤权；可撤权时旧原生 Session retired。相同 binding generation 不得复用旧上下文，须显式 rebind 新 generation 才可重新加入。此过程不证明已发送模型信息可撤回。
-- **T**：`go test ./...`、`go vet ./...`、`go build ./cmd/groupbot`、`git diff --check` 通过。`go test -race ./internal/storage ./internal/api ./internal/service` 三个包通过（storage 144.946s）；群聊核心 race 用例另 ×3。一次早期 120s 整体命令超时且无日志，保留为失败/未计通过。016 dry-run rollback/upgrade 与默认 001–013 路径测试通过。还未完成全量 race、真实 CLI 群聊 E2E、Web 操作、scoped Extension 身份认证/幂等审计及所有崩溃边界。
+- **T**：`go test ./...`、`go vet ./...`、`go build ./cmd/groupbot`、`git diff --check` 通过。`go test -race ./internal/storage ./internal/api ./internal/service` 三个包通过（storage 144.946s）；群聊核心 race 用例另 ×3。一次早期 120s 整体命令超时且无日志，保留为失败/未计通过。016 dry-run rollback/upgrade 与默认 001–013 路径测试通过。随后真实 Pi 1.7.0 + 本机 synthetic Provider 群聊/API 产品测试 **3 次 race** 通过：owner HTTP 创建两个成员/原生主群、无 @ 仅 leader、structured mention 仅 reviewer、assistant author self-exclusion、子话题每 Agent 独立 Session，恰好三次 Provider 请求。首次 E2E 断言误假设子话题只创建目标成员 Session，失败后按真实成员 Session 映射改测并复跑；失败未算通过。仍未完成全量 race、群聊 Web 操作、scoped Extension 身份认证/幂等审计及所有崩溃边界。
 - 该代码是 delivery 中间切片，不是 `v3-p0-delivery` 完成。
 
 - 群聊接入前发现并复现：部分回调只凭 Run ID，混合身份可影响另一引用/展示；已收尾的 unknown 运行可被第二次 CompleteNative 改成 settled。首轮 **25 个叶负例失败**，没有隐藏该失败或称旧实现已满足此边界。

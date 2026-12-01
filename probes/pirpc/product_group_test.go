@@ -1,0 +1,181 @@
+//go:build linux
+
+package pirpc
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"groupbot/internal/api"
+	native "groupbot/internal/execution/pi"
+	"groupbot/internal/runtime"
+	"groupbot/internal/service"
+	"groupbot/internal/storage"
+)
+
+func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
+	if os.Getenv("GROUPBOT_NATIVE_CHAT_TEST") != "1" {
+		t.Skip("explicit native product test opt-in requires systemd user manager")
+	}
+	spec, provider, _ := fixture(t)
+	for _, key := range []string{"XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"} {
+		if value := os.Getenv(key); value != "" {
+			spec.Env = append(spec.Env, key+"="+value)
+		}
+	}
+	root := t.TempDir()
+	dbPath := filepath.Join(root, "data", "groupbot.db")
+	extension, err := filepath.Abs("../../extensions/pi/groupbot.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := storage.OpenNativeDevelopment(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker, err := service.StartNative(store, runtime.Mock{}, 2, 16384, &native.ChatPort{Extension: extension, Env: spec.Env}, filepath.Join(root, "runtimes", "pi-native"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const token = "fixture-group-owner"
+	server := httptest.NewServer(api.New(worker, token, api.Options{NativeDevelopment: true}))
+	defer func() { worker.Close(); server.Close(); store.Close() }()
+	request := func(method, path string, body any, key string, want int) []byte {
+		t.Helper()
+		data, _ := json.Marshal(body)
+		req, err := http.NewRequest(method, server.URL+"/api/v1"+path, bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", key)
+		resp, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out bytes.Buffer
+		_, _ = out.ReadFrom(resp.Body)
+		if resp.StatusCode != want {
+			t.Fatalf("%s %s: %d %s", method, path, resp.StatusCode, out.String())
+		}
+		return out.Bytes()
+	}
+	decode := func(data []byte, out any) {
+		t.Helper()
+		if err := json.Unmarshal(data, out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var profile storage.NativeProfile
+	decode(request("POST", "/profiles", map[string]any{"name": "Group synthetic", "binary_path": spec.Binary, "cwd": spec.CWD, "trust_mode": "personal_trusted_local", "trust_acknowledged": true, "max_run_seconds": 30}, "", 201), &profile)
+	createAgent := func(name string) storage.Agent {
+		t.Helper()
+		var a storage.Agent
+		decode(request("POST", "/agents", map[string]any{"name": name, "runtime": "pi-native", "profile_id": profile.ID, "profile_generation": profile.Generation}, "", 201), &a)
+		return a
+	}
+	leader, reviewer := createAgent("Group leader"), createAgent("Group reviewer")
+	var group storage.Group
+	decode(request("POST", "/groups", map[string]any{"name": "Native group", "native": true, "member_ids": []string{leader.ID, reviewer.ID}}, "", 201), &group)
+	wait := func(run storage.Run) storage.Run {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		defer cancel()
+		for {
+			signal := worker.EventSignal()
+			got, err := store.Run(ctx, "owner", run.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Status != "queued" && got.Status != "running" {
+				return got
+			}
+			select {
+			case <-signal:
+			case <-ctx.Done():
+				t.Fatalf("run did not settle: %s", run.ID)
+			}
+		}
+	}
+	send := func(conversation, key, content string, mentions []string) storage.Run {
+		t.Helper()
+		path := "/conversations/" + conversation + "/messages"
+		var result struct {
+			Runs []storage.Run `json:"runs"`
+		}
+		decode(request("POST", path, map[string]any{"content": content, "mentions": mentions}, key, 202), &result)
+		if len(result.Runs) != 1 {
+			t.Fatalf("expected one routed run, got %+v", result.Runs)
+		}
+		return result.Runs[0]
+	}
+	first := send(group.MainConversationID, "default-route", "leader only", nil)
+	if first.AgentID != leader.ID {
+		t.Fatalf("default route targeted %s", first.AgentID)
+	}
+	if got := wait(first); got.Status != "completed" {
+		t.Fatalf("leader run: %+v", got)
+	}
+	mainDeliveries, err := store.NativeMessageDeliveries(context.Background(), "owner", group.MainConversationID, 0, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := false
+	for _, delivery := range mainDeliveries {
+		if delivery.SourceRunID == first.ID && delivery.AgentID == leader.ID && delivery.Exclusion == "native_self_origin" && delivery.State == "" {
+			own = true
+		}
+	}
+	if !own {
+		t.Fatal("assistant reply would wake its author")
+	}
+	second := send(group.MainConversationID, "exact-mention", "review this", []string{reviewer.ID})
+	if second.AgentID != reviewer.ID {
+		t.Fatal("structured mention did not select exact member")
+	}
+	if got := wait(second); got.Status != "completed" {
+		t.Fatalf("reviewer run: %+v", got)
+	}
+	sessions, err := store.NativeSessions(context.Background(), "owner", group.MainConversationID)
+	if err != nil || len(sessions) != 2 {
+		t.Fatalf("member sessions: %+v %v", sessions, err)
+	}
+	var thread storage.Conversation
+	decode(request("POST", "/groups/"+group.ID+"/conversations", map[string]any{"title": "Separate topic"}, "", 201), &thread)
+	topic := send(thread.ID, "topic-route", "topic-only marker", nil)
+	if topic.AgentID != leader.ID {
+		t.Fatalf("topic default route=%s", topic.AgentID)
+	}
+	if got := wait(topic); got.Status != "completed" {
+		t.Fatalf("topic run: %+v", got)
+	}
+	topicSessions, err := store.NativeSessions(context.Background(), "owner", thread.ID)
+	if err != nil || len(topicSessions) != 2 {
+		t.Fatalf("topic member sessions: %+v %v", topicSessions, err)
+	}
+	mainSessionByAgent := map[string]string{}
+	for _, item := range sessions {
+		mainSessionByAgent[item.AgentID] = item.SessionID
+	}
+	for _, item := range topicSessions {
+		if item.SessionID == mainSessionByAgent[item.AgentID] {
+			t.Fatal("subtopic reused a main-conversation native session")
+		}
+	}
+	deliveries, err := store.NativeMessageDeliveries(context.Background(), "owner", group.MainConversationID, 0, 200)
+	if err != nil || len(deliveries) < 4 {
+		t.Fatalf("event ledger: %d %v", len(deliveries), err)
+	}
+	if calls := provider.count(); calls != 3 {
+		t.Fatalf("unselected/self-reply message caused model work: provider calls=%d want=3", calls)
+	}
+}

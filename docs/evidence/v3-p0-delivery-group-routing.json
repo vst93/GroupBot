@@ -6,7 +6,7 @@
   "environment": {
     "go": "go1.26.3-X:nodwarf5 linux/amd64",
     "sqlite": "modernc v1.63.0",
-    "provider": "not exercised in this sub-slice",
+    "provider": "local synthetic OpenAI-compatible Provider fixture; no real-model credentials",
     "credentials": "none"
   },
   "implementation": [
@@ -23,9 +23,9 @@
     "result": "passed",
     "command2": "go test -race ./internal/storage -run '^TestNativeGroup' -count=3",
     "result2": "passed",
-    "command3": "go test -race ./internal/storage ./internal/api ./internal/service",
-    "result3": "passed; storage 144.946s, api/service cached",
-    "earlierAttempt": "same race command timed out at 120s without log; not counted as pass",
+    "command3": "go test -race ./internal/storage ./internal/api ./internal/service; env GROUPBOT_PI_RPC_BINARY=$(command -v pi) GROUPBOT_NATIVE_CHAT_TEST=1 go test -count=3 -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$'",
+    "result3": "passed; storage 144.946s, api/service cached; product E2E 3 iterations passed in 14.198s",
+    "earlierAttempt": "service/storage/API race command initially timed out at 120s without log; subsequent run passed; first E2E assertion incorrectly expected one thread session and failed before corrected three-run verification",
     "migration": "016 dry-run rollback and v15 upgrade covered by existing native fencing migration test; ordinary DB remains migrations 001-013",
     "coverage": [
       "default leader and explicit structured mention",
@@ -35,8 +35,8 @@
     ]
   },
   "not_verified": [
-    "full race suite",
-    "actual Pi CLI group end-to-end and crash-window/fault injection matrix",
+    "full repository race suite",
+    "actual Pi CLI group crash-window/fault injection matrix (basic happy-path/API integration exercised)",
     "plain-text @ parsing",
     "native group/subtopic Web UX and browser validation",
     "extension identity/auth binding, operation audit and idempotent scoped authorization",
