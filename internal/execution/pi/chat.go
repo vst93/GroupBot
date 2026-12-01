@@ -121,10 +121,6 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 		}
 	}()
 	defer func() { observeCancel(); <-uiDone }()
-	if err = verifyExtension(runCtx, c, p.Extension); err != nil {
-		result.Code = "native_extension_unavailable"
-		return
-	}
 	state, err := c.Call(runCtx, "get_state", nil)
 	if err != nil {
 		return
@@ -140,6 +136,10 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 		return
 	}
 	result.NativeID = current.SessionID
+	if err = verifyExtension(runCtx, c, p.Extension, current.SessionID, spec.SessionFile); err != nil {
+		result.Code = "native_extension_unavailable"
+		return
+	}
 	// The durable outbox transition MUST happen before the only write attempt.
 	if err = emit(ChatEvent{Kind: "submitted", Text: result.NativeID}); err != nil {
 		result.Code = "native_persistence_failed"
@@ -261,7 +261,7 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 	}
 }
 
-func verifyExtension(ctx context.Context, c *Client, path string) error {
+func verifyExtension(ctx context.Context, c *Client, path, sessionID, sessionFile string) error {
 	response, err := c.Call(ctx, "get_commands", nil)
 	if err != nil {
 		return err
@@ -297,8 +297,14 @@ func verifyExtension(ctx context.Context, c *Client, path string) error {
 		if r.String("method") != "notify" {
 			return false
 		}
-		var note struct{ Groupbot, Mode, Tools string }
-		return json.Unmarshal([]byte(r.String("message")), &note) == nil && note.Groupbot == "native-status-v1" && note.Mode == "rpc" && note.Tools == "approval-unavailable-denied"
+		var note struct {
+			Groupbot    string `json:"groupbot"`
+			Mode        string `json:"mode"`
+			Tools       string `json:"tools"`
+			SessionID   string `json:"sessionId"`
+			SessionFile string `json:"sessionFile"`
+		}
+		return json.Unmarshal([]byte(r.String("message")), &note) == nil && note.Groupbot == "native-status-v1" && note.Mode == "rpc" && note.Tools == "approval-unavailable-denied" && note.SessionID == sessionID && filepath.Clean(note.SessionFile) == filepath.Clean(sessionFile)
 	})
 	return err
 }

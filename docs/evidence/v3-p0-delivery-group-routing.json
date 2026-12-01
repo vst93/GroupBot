@@ -15,16 +15,19 @@
     "Structured mention routing and leader/first-member default; unselected deliveries are auditable exclusions",
     "Migration 016 per-message/per-session delivery metadata with native self-origin exclusion",
     "Read-only native-deliveries endpoint",
+    "Product Extension handshake checks exact RPC session ID and configured native Session file before submit; wrong-session Extension denied before model call",
     "Membership revoke retires contexts and requires explicit rebind before rejoin",
     "Native scheduler job creation refused"
   ],
   "verification": {
-    "command": "go test ./...",
+    "command": "go test ./...; go test -race ./internal/execution/pi ./probes/pirpc",
     "result": "passed",
     "command2": "go test -race ./internal/storage -run '^TestNativeGroup' -count=3",
     "result2": "passed",
     "command3": "go test -race ./internal/storage ./internal/api ./internal/service; env GROUPBOT_PI_RPC_BINARY=$(command -v pi) GROUPBOT_NATIVE_CHAT_TEST=1 go test -count=3 -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$'",
     "result3": "passed; storage 144.946s, api/service cached; product E2E 3 iterations passed in 14.198s",
+    "command4": "env GROUPBOT_PI_RPC_BINARY=$(command -v pi) GROUPBOT_NATIVE_CHAT_TEST=1 go test -count=3 -race ./probes/pirpc -run '^TestNativeProductFailureBoundaries/extension-wrong-session$'",
+    "result4": "passed in 91.183s; wrong Session ID blocked before submit and Provider invocation",
     "earlierAttempt": "service/storage/API race command initially timed out at 120s without log; subsequent run passed; first E2E assertion incorrectly expected one thread session and failed before corrected three-run verification",
     "migration": "016 dry-run rollback and v15 upgrade covered by existing native fencing migration test; ordinary DB remains migrations 001-013",
     "coverage": [
@@ -35,17 +38,19 @@
     ]
   },
   "not_verified": [
+    "extension GroupBot API identity token, server-side scoped authorization, operation-bound audit and idempotency are not implemented; session binding is a local consistency check, not cryptographic authentication",
     "full repository race suite",
     "actual Pi CLI group crash-window/fault injection matrix (basic happy-path/API integration exercised)",
     "plain-text @ parsing",
     "native group/subtopic Web UX and browser validation",
-    "extension identity/auth binding, operation audit and idempotent scoped authorization",
+    "server-side scoped authorization, operation audit and idempotent extension API access",
     "cursor-safe delivery pagination and complete per-event ACK semantics",
     "real-model quality, usage, cost, or production eligibility"
   ],
   "known_limit": "Intermediate product slice only; queued, submitted, accepted, settled and unknown must not be interpreted as exactly-once or OS resource release.",
   "related": [
     "docs/adr/0021-native-group-routing-and-incremental-delivery.md",
+    "docs/adr/0022-native-extension-session-binding.md",
     "docs/STATUS.md"
   ]
 }

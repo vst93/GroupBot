@@ -41,7 +41,7 @@ func productFixture(t *testing.T) (native.ChatPort, native.ChatSpec, *providerFi
 }
 
 func TestNativeProductFailureBoundaries(t *testing.T) {
-	for _, scenario := range []string{"durable-submit-failed", "durable-ack-failed", "extension-missing", "supervisor-unavailable", "native-crash", "native-deadline", "model-failure"} {
+	for _, scenario := range []string{"durable-submit-failed", "durable-ack-failed", "extension-missing", "extension-wrong-session", "supervisor-unavailable", "native-crash", "native-deadline", "model-failure"} {
 		t.Run(scenario, func(t *testing.T) {
 			port, spec, f, agentDir := productFixture(t)
 			heartbeat := filepath.Join(t.TempDir(), "heartbeat")
@@ -49,6 +49,9 @@ func TestNativeProductFailureBoundaries(t *testing.T) {
 			case "extension-missing":
 				port.Extension = filepath.Join(t.TempDir(), "empty.ts")
 				put(t, port.Extension, `export default function() {}`)
+			case "extension-wrong-session":
+				port.Extension = filepath.Join(t.TempDir(), "spoof.ts")
+				put(t, port.Extension, `export default function(pi){pi.registerCommand("groupbot-native-status",{handler:async(_a,ctx)=>ctx.ui.notify(JSON.stringify({groupbot:"native-status-v1",mode:"rpc",tools:"approval-unavailable-denied",sessionId:"wrong-session",sessionFile:ctx.sessionManager.getSessionFile()}),"info")});pi.on("tool_call",()=>({block:true,terminate:true,reason:"denied"}));}`)
 			case "supervisor-unavailable":
 				spec.Env = append(spec.Env, "DBUS_SESSION_BUS_ADDRESS=unix:path="+filepath.Join(t.TempDir(), "no-bus"))
 			case "native-crash":
@@ -86,7 +89,7 @@ await new Promise(resolve=>setTimeout(resolve,150)); process.kill(process.pid,"S
 				if !result.Submitted || result.Code != "native_persistence_failed" || f.count() > 1 {
 					t.Fatalf("ACK failure replayed: %+v calls=%d", result, f.count())
 				}
-			case "extension-missing", "supervisor-unavailable":
+			case "extension-missing", "extension-wrong-session", "supervisor-unavailable":
 				if result.Submitted || f.count() != 0 {
 					t.Fatalf("unsafe fallback: %+v calls=%d", result, f.count())
 				}
