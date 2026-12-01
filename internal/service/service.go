@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log/slog"
 	"sync"
@@ -39,6 +42,14 @@ type Service struct {
 	wg                             sync.WaitGroup
 	eventMu                        sync.Mutex
 	eventChanged                   chan struct{}
+	capabilityMu                   sync.Mutex
+	capabilities                   map[string]NativeCapability
+}
+
+type NativeCapability struct {
+	RunID, SessionID, AgentID, GroupID string
+	Fence                              int64
+	ExpiresAt                          time.Time
 }
 
 func Start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxContextBytes int, limits ...Limits) (*Service, error) {
@@ -55,7 +66,7 @@ func start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxConte
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &Service{Store: store, runtime: worker, maxConcurrent: maxConcurrent, maxContextBytes: maxContextBytes, ctx: ctx, cancel: cancel, wake: make(chan struct{}, 1), done: make(chan struct{}), active: map[string]execution{}, eventChanged: make(chan struct{})}
+	s := &Service{Store: store, runtime: worker, maxConcurrent: maxConcurrent, maxContextBytes: maxContextBytes, ctx: ctx, cancel: cancel, wake: make(chan struct{}, 1), done: make(chan struct{}), active: map[string]execution{}, eventChanged: make(chan struct{}), capabilities: map[string]NativeCapability{}}
 	s.native, s.nativeDir = port, sessionDir
 	s.limits = Limits{PerAgent: 3, PerGroup: 4}
 	if len(limits) > 0 {
@@ -89,6 +100,40 @@ func (s *Service) EventSignal() <-chan struct{} {
 	return s.eventChanged
 }
 func (s *Service) Done() <-chan struct{} { return s.ctx.Done() }
+
+// IssueNativeCapability creates an in-memory, one-run read-only credential. It
+// is discarded when the execution returns and is never the owner API token.
+func (s *Service) IssueNativeCapability(r storage.Run) (string, func(), error) {
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return "", nil, err
+	}
+	token := hex.EncodeToString(secret)
+	digest := sha256.Sum256(secret)
+	key := hex.EncodeToString(digest[:])
+	capability := NativeCapability{RunID: r.ID, SessionID: r.SessionID, AgentID: r.AgentID, GroupID: r.GroupID, Fence: r.NativeFence, ExpiresAt: time.Now().Add(2 * time.Hour)}
+	s.capabilityMu.Lock()
+	s.capabilities[key] = capability
+	s.capabilityMu.Unlock()
+	return token, func() { s.capabilityMu.Lock(); delete(s.capabilities, key); s.capabilityMu.Unlock() }, nil
+}
+
+func (s *Service) ValidateNativeCapability(token string) (NativeCapability, bool) {
+	secret, err := hex.DecodeString(token)
+	if err != nil || len(secret) != 32 {
+		return NativeCapability{}, false
+	}
+	digest := sha256.Sum256(secret)
+	key := hex.EncodeToString(digest[:])
+	s.capabilityMu.Lock()
+	defer s.capabilityMu.Unlock()
+	capability, ok := s.capabilities[key]
+	if !ok || time.Now().After(capability.ExpiresAt) {
+		delete(s.capabilities, key)
+		return NativeCapability{}, false
+	}
+	return capability, true
+}
 
 func (s *Service) loop() {
 	defer close(s.done)

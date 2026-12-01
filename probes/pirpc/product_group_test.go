@@ -31,6 +31,8 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 			spec.Env = append(spec.Env, key+"="+value)
 		}
 	}
+	// Untrusted/stale process values must not be inherited as native capabilities.
+	spec.Env = append(spec.Env, "GROUPBOT_NATIVE_API_URL=http://attacker.invalid", "GROUPBOT_NATIVE_CAPABILITY=stale")
 	root := t.TempDir()
 	dbPath := filepath.Join(root, "data", "groupbot.db")
 	extension, err := filepath.Abs("../../extensions/pi/groupbot.ts")
@@ -41,12 +43,14 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	worker, err := service.StartNative(store, runtime.Mock{}, 2, 16384, &native.ChatPort{Extension: extension, Env: spec.Env}, filepath.Join(root, "runtimes", "pi-native"))
+	chatPort := &native.ChatPort{Extension: extension, Env: spec.Env}
+	worker, err := service.StartNative(store, runtime.Mock{}, 2, 16384, chatPort, filepath.Join(root, "runtimes", "pi-native"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	const token = "fixture-group-owner"
 	server := httptest.NewServer(api.New(worker, token, api.Options{NativeDevelopment: true}))
+	chatPort.APIURL = server.URL
 	defer func() { worker.Close(); server.Close(); store.Close() }()
 	request := func(method, path string, body any, key string, want int) []byte {
 		t.Helper()
@@ -181,6 +185,22 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 			t.Fatal("subtopic reused a main-conversation native session")
 		}
 	}
+	queryRun := send(group.MainConversationID, "read-only-collaboration", "invoke group member query", []string{leader.ID})
+	if got := wait(queryRun); got.Status != "completed" {
+		t.Fatalf("read-only collaboration tool run: %+v", got)
+	}
+	provider.mu.Lock()
+	toolResultSeen := false
+	for _, request := range provider.requests {
+		encoded, _ := json.Marshal(request)
+		if bytes.Contains(encoded, []byte(leader.ID)) && bytes.Contains(encoded, []byte(reviewer.ID)) {
+			toolResultSeen = true
+		}
+	}
+	provider.mu.Unlock()
+	if !toolResultSeen {
+		t.Fatal("read-only collaboration tool result did not reach the synthetic Provider")
+	}
 	deliveries, err := store.NativeMessageDeliveries(context.Background(), "owner", group.MainConversationID, 0, 200)
 	if err != nil || len(deliveries) < 4 {
 		t.Fatalf("event ledger: %d %v", len(deliveries), err)
@@ -202,7 +222,7 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 	if len(secondPage.Items) != 2 || secondPage.Items[0].Seq <= page.Next || secondPage.Items[0].Seq != secondPage.Items[1].Seq {
 		t.Fatalf("pagination cursor skipped or split next event: %+v", secondPage)
 	}
-	if calls := provider.count(); calls != 3 {
-		t.Fatalf("unselected/self-reply message caused model work: provider calls=%d want=3", calls)
+	if calls := provider.count(); calls != 5 {
+		t.Fatalf("unexpected provider calls (3 ordinary turns plus one two-step tool turn): %d", calls)
 	}
 }

@@ -1,0 +1,89 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"groupbot/internal/storage"
+)
+
+func TestNativeScopedCredentialCannotBecomeOwnerAPI(t *testing.T) {
+	f := setupNativeReferences(t)
+	ctx := context.Background()
+	profile := map[string]any{"name": "Selected", "binary_path": "/usr/bin/pi", "cwd": "/work", "trust_mode": "personal_trusted_local", "trust_acknowledged": true, "max_run_seconds": 60}
+	status, body := f.request(t, "POST", "/api/v1/profiles", profile, "")
+	if status != 201 {
+		t.Fatalf("profile: %d %s", status, body)
+	}
+	p := decodeInto[storage.NativeProfile](t, body)
+	makeAgent := func(name string) storage.Agent {
+		status, body := f.request(t, "POST", "/api/v1/agents", map[string]any{"name": name, "runtime": "pi-native", "profile_id": p.ID, "profile_generation": p.Generation}, "")
+		if status != 201 {
+			t.Fatalf("agent: %d %s", status, body)
+		}
+		return decodeInto[storage.Agent](t, body)
+	}
+	a := makeAgent("Lead")
+	b := makeAgent("Reviewer")
+	status, body = f.request(t, "POST", "/api/v1/groups", map[string]any{"name": "Scoped", "native": true, "member_ids": []string{a.ID, b.ID}}, "")
+	if status != 201 {
+		t.Fatalf("group: %d %s", status, body)
+	}
+	g := decodeInto[storage.Group](t, body)
+	if _, _, _, err := f.store.SendMessage(ctx, "owner", g.MainConversationID, "native-capability-test", "query", []string{a.ID}); err != nil {
+		t.Fatal(err)
+	}
+	run, err := f.store.ClaimAvailable(ctx, storage.ClaimLimits{Native: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	capability, revoke, err := f.service.IssueNativeCapability(run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer revoke()
+	call := func(credential, operationID, operation string) (int, []byte) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodPost, f.server.URL+"/api/v1/native/collaboration", strings.NewReader(`{"operation_id":"`+operationID+`","operation":"`+operation+`"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+credential)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := f.server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var result json.RawMessage
+		if err = json.NewDecoder(resp.Body).Decode(&result); err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, result
+	}
+	if status, _ = call(testToken, "owner-token", "list_members"); status != 401 {
+		t.Fatalf("owner token accepted by scoped endpoint: %d", status)
+	}
+	status, first := call(capability, "query-1", "list_members")
+	if status != 200 || !strings.Contains(string(first), a.ID) || !strings.Contains(string(first), b.ID) {
+		t.Fatalf("member query: %d %s", status, first)
+	}
+	status, again := call(capability, "query-1", "list_members")
+	if status != 200 || string(first) != string(again) {
+		t.Fatalf("idempotent query changed: %d %s", status, again)
+	}
+	status, refused := call(capability, "query-2", "send_message")
+	if status != 200 || !strings.Contains(string(refused), "operation_not_authorized") {
+		t.Fatalf("write operation not refused: %d %s", status, refused)
+	}
+	if status, _ = f.request(t, "GET", "/api/v1/agents", nil, ""); status != 200 {
+		t.Fatalf("fixture owner query: %d", status)
+	}
+	revoke()
+	if status, _ = call(capability, "query-3", "get_group_state"); status != 401 {
+		t.Fatalf("revoked credential accepted: %d", status)
+	}
+}

@@ -193,6 +193,9 @@ func (f *providerFixture) serve(w http.ResponseWriter, r *http.Request) {
 	} else if last["role"] == "user" && strings.Contains(string(lastContent), "call echo") {
 		delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "probe-echo", "type": "function", "function": map[string]any{"name": "groupbot_probe_echo", "arguments": `{"marker":"native-tool-marker"}`}}}}
 		reason = "tool_calls"
+	} else if last["role"] == "user" && strings.Contains(string(lastContent), "invoke group member query") {
+		delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "probe-group-query", "type": "function", "function": map[string]any{"name": "groupbot_collaborate", "arguments": `{"operation":"list_members"}`}}}}
+		reason = "tool_calls"
 	}
 	for index, chunk := range []map[string]any{
 		{"id": "fixture", "object": "chat.completion.chunk", "model": "fixture", "choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": nil}}},

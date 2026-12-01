@@ -71,6 +71,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("PUT /api/v1/agents/{id}/native-profile", a.rebindNativeAgent)
 	mux.HandleFunc("GET /api/v1/conversations/{id}/native-sessions", a.nativeSessions)
 	mux.HandleFunc("GET /api/v1/conversations/{id}/native-deliveries", a.nativeMessageDeliveries)
+	mux.HandleFunc("POST /api/v1/native/collaboration", a.nativeCollaboration)
 	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
 	mux.HandleFunc("GET /api/v1/groups", a.groups)
 	mux.HandleFunc("POST /api/v1/groups", a.createGroup)
@@ -157,6 +158,10 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 				problem(w, 403, "origin_rejected", "Origin is not allowed")
 				return
 			}
+		}
+		if r.URL.Path == "/api/v1/native/collaboration" && r.Method == http.MethodPost {
+			a.nativeCollaboration(w, r)
+			return
 		}
 		header := r.Header.Get("Authorization")
 		if !strings.HasPrefix(header, "Bearer ") || token == "" || subtle.ConstantTimeCompare([]byte(strings.TrimPrefix(header, "Bearer ")), []byte(a.token)) != 1 {

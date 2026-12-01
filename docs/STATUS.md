@@ -1,31 +1,34 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-01。**原生私聊 Web 工程闭环与执行回调 fencing 子切片已交付；`v3-p0-delivery` 正在推进原生群聊/子话题路由和逐事件 Inbox/outbox。Phase 0/P0 真实整体验收仍未完成。**
+更新时间：2026-12-02。**原生私聊 Web 工程闭环已交付；`v3-p0-delivery` 正在推进原生群聊/子话题的可靠增量协作，已补齐受限 scoped Extension 只读查询与操作审计子切片，但完整可靠投递契约仍未验收。Phase 0/P0 真实整体验收仍未完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。旧进度保留在 [STATUS-v2.md](STATUS-v2.md)，不继承旧 P0/P1 或 A/E 完成状态。
 
 ## 当前用户可以做什么
 
 - 在**独立原生开发库**中，通过 **Web 设置/Agent/私聊** 或 owner HTTP API 引用已有 Profile、创建原生 Agent/私聊、发送当前输入，查看流式输出、取消并查询 Session 状态。[使用步骤](NATIVE-CHAT-DEVELOPMENT.md)。需要显式 `native_extension` 和可用 user systemd/cgroup v2；未配置执行端时仍返回 `409 native_chat_unavailable`。
-- 当前为可信本地、手动私聊，原生进程串行，模型工具全部拒绝；用户原生扩展仍拥有账号权限，**不是沙箱或自治资格**。Profile 保存/执行端接线不等于登录、模型和常用扩展已验证。
+- 当前为可信本地、手动原生聊天，原生执行串行；私聊拒绝模型工具，原生群聊仅开放服务端 Run/fence 绑定、审计的只读成员/组状态查询，其余模型工具拒绝。用户原生扩展仍拥有账号权限，**不是沙箱或自治资格**。Profile 保存/执行端接线不等于登录、模型和常用扩展已验证。
 - 桌面/移动 Web 主区域展示原生能力与 Session，刷新恢复运行预览/停止入口，断线重连只补展示；显式换 Profile 创建新上下文，不重放旧记录。状态加载失败/全局 quarantine 禁用发送。真实模型/自治资格不由连接点或 ready 字段证明。
 - 旧部署库、默认执行器没有切换；不宣称真实质量/成本/A/B/长时自治已验收。
 
 ## 当前子切片：原生群聊增量投递（`v3-p0-delivery` 进行中）
 
-- 新增显式 native group 创建；旧 group 保持既有执行路径。原生 main conversation / group-linked subtopic 可按现有结构路由，成员必须为 native Agent；默认无 @ 指向负责人（否则首成员），structured mention IDs 精确指定成员。未选中成员单独记录 exclusion，不因此唤醒。纯文本 `@name` 解析、群聊专用 Web 控件和 extension 协作工具尚未实现。
+- 新增显式 native group 创建；旧 group 保持既有执行路径。原生 main conversation / group-linked subtopic 可按现有结构路由，成员必须为 native Agent；默认无 @ 指向负责人（否则首成员），structured mention IDs 精确指定成员。未选中成员单独记录 exclusion，不因此唤醒。纯文本 `@name` 解析、专门子话题管理 UX 尚未实现；Extension 仅有经 Run/fence 绑定与审计的只读成员/组状态查询，其他工具拒绝。
 - 016 仅在显式 native development DB 追加 native message event 与 per-session delivery 表。业务消息和所有成员的逐事件记录在同一事务写入；回执字段包含 source run/agent、root、revision、priority、attempt、execution fence。助手回复逐成员生成记录，作者自身标记 `native_self_origin`，不自唤醒。delivery API 只读，不做隐式 ACK。
 - Native group input 使用显式成员 Session，仅为被路由成员启动 Run；当前用户指令优先，未确认消息逐事件受限读取，未选中/自身回复不注入。attempt 在提交前仍为 0，提交 barrier 之后按 fence 单次推进；完成事务逐项 settle/ack；失败、取消、重启 unknown 留存，禁止自动 replay。Native scheduler job 在手动模式拒绝。
-- 原生 Extension 探针现校验当前 RPC Session ID、配置的 Session 文件、Extension 源路径及工具拒绝标记；错 Session 在 submit/Provider 请求前拒绝。此为可信本地一致性校验，不是加密认证或服务端授权凭证。
+- 原生 Extension 探针校验 RPC Session ID、配置的 Session 文件、Extension 源路径及 `owner-bearer-not-exposed-v1` 标记；错 Session 在 submit/Provider 请求前拒绝。此为可信本地一致性校验，不是加密认证或服务端授权凭证。
+- 新增有限的 Group Run-scoped 协作查询：服务端生成 256-bit 每次执行凭证，只在内存保留摘要并绑定 Run/Session/Agent/Group/fence，剔除同名继承变量后仅送入本次 Pi 子进程环境；GroupBot owner bearer 不传给 Extension。API 只开放只读 `list_members` / `get_group_state`，校验当前 open fence、运行态和组成员身份。凭证执行结束撤销，最长有效期 2h。它不是沙箱；同账号其他可信本机扩展可访问进程环境，且没有组织写操作授权。
+- 新增 operation-ID 绑定审计表：同 Run/operation ID + 相同操作重放相同结果，变更操作冲突；未授权操作被拒绝并留下不含原始 prompt 的审计结果。Extension 的 `groupbot_collaborate` 工具仅由有 scoped capability 的群聊进程注册，Pi 其他模型工具仍阻断。Pi 1.7.0 + synthetic Provider 真实 Extension 工具调用已进入群聊 E2E。
+- 未授权发送消息、唤醒/派发 Run、任务/记忆/权限变更、文件操作与审批均拒绝；UI 当前不展示逐事件投递/协作审计台账。未知 delivery 仍不能重放，可靠投递完整故障/恢复矩阵仍未验。
 - Web 原生组创建、成员选择、明确至少一名成员、成员状态列表和逐成员结构化 @ 复用现有聊天工作台；幂等重试会绑定 mention 内容。`web/src/views/App.test.tsx` 验证原生组只提交所选 native Agent，并验证发送的精确 member ID。`DESIGN.md` 增补既有设计系统约束。
 - **Web T**：TypeScript、Vitest **18/18**、Vite production build 通过；Chromium 148 在桌面 1440×1000/移动 390×844 实际载入原生组 mock-server 工作流，检查创建后成员状态和精确 @ 控件可见，并审阅截图。截图是本地 UI fixture，不是完整 API E2E或人工验收。未做跨浏览器/真机/无障碍认证。
 - 离组时拒绝 busy/quarantined 成员撤权；可撤权时旧原生 Session retired。相同 binding generation 不得复用旧上下文，须显式 rebind 新 generation 才可重新加入。此过程不证明已发送模型信息可撤回。
-- **T**：`go test ./...`、`go vet ./...`、`go build ./cmd/groupbot`、`git diff --check` 通过。`go test -race ./internal/storage ./internal/api ./internal/service` 三个包通过（storage 144.946s）；群聊核心 race 用例另 ×3。一次早期 120s 整体命令超时且无日志，保留为失败/未计通过。016 dry-run rollback/upgrade 与默认 001–013 路径测试通过。随后真实 Pi 1.7.0 + 本机 synthetic Provider 群聊/API 产品测试 **3 次 race** 通过：owner HTTP 创建两个成员/原生主群、无 @ 仅 leader、structured mention 仅 reviewer、assistant author self-exclusion、子话题每 Agent 独立 Session，恰好三次 Provider 请求。首次 E2E 断言误假设子话题只创建目标成员 Session，失败后按真实成员 Session 映射改测并复跑；失败未算通过。仍未完成全量 race、群聊 Web 操作、scoped Extension 身份认证/幂等审计及所有崩溃边界。
+- **T**：`go test ./...`、`go vet ./...`、`go build ./cmd/groupbot`、`git diff --check` 通过。`go test -race ./internal/storage ./internal/api ./internal/service` 三个包通过（storage 144.946s）；群聊核心 race 用例另 ×3。一次早期 120s 整体命令超时且无日志，保留为失败/未计通过。016 dry-run rollback/upgrade 与默认 001–013 路径测试通过。随后真实 Pi 1.7.0 + 本机 synthetic Provider 群聊/API 产品测试 **3 次 race** 通过：owner HTTP 创建两个成员/原生主群、无 @ 仅 leader、structured mention 仅 reviewer、assistant author self-exclusion、子话题每 Agent 独立 Session，恰好三次 Provider 请求。首次 E2E 断言误假设子话题只创建目标成员 Session，失败后按真实成员 Session 映射改测并复跑；失败未算通过。当时未完成的 scoped Extension 身份认证/幂等审计已由追加子切片补齐有限只读范围；完整群聊 Web 投递状态/审计展示与所有崩溃边界仍未完成。
 - 投递台账新增 `after=<conversation_seq>&limit=1..199` 只读分页；服务端按完整业务事件分页，再返回全部成员回执，`next_cursor` 只跨越已返回的完整事件，`has_more` 明确是否仍有事件，不等同于 delivery ACK。Pi + synthetic Provider 群聊 E2E 以双成员每页实测边界，没有拆开一个事件或跳过序号，3 次 race 通过（22.677s）。
 - 修正重要指令保留语义：未被选中成员保持无 Run 的 pending event，不启动模型；该成员之后被精确 @ 唤醒时，NativeInput 会增量带入此前尚 pending 的群聊事件，并与当前用户消息同批提交/结算。017 只回填 016 历史 writer 的 `not_selected`、无 run、attempt=0 记录；不触碰已提交/未知 delivery。存储单测模拟旧行并执行 migration，Pi 实际 CLI/synthetic Provider E2E 检查 reviewer 后续请求同时含先前未路由用户事件和当前 mention 内容，3 次 race 通过（18.286s）；Provider 总调用数仍精确为显式路由的三次，无额外 wakeup。
 - 存储负例验证 group delivery 在 durable submitted 后无 ACK/settled 的结果保持 unknown、attempt=1；关闭原 fence 后无 queued run 可自动 claim/replay。unknown reconciliation 不在该切片开放。
-- 本轮最终 `go test ./...` 通过；存储/API/服务/execution Pi race 包通过（storage 122.520s，API/service/execution Pi 使用已通过缓存）；unknown group delivery 专项 storage race ×3 通过。vet/diff check 通过。
-- 该代码仍是 delivery 中间切片，不是 `v3-p0-delivery` 完成：无 Extension→服务端协作工具/scoped authorization、审计与受限 idempotency；pending batch 投递协议和崩溃 unknown 逐事件核对仍需继续验证。
+- 本轮基础检查 `go test ./...`、storage/API/service/execution Pi race、unknown group delivery 专项 race ×3 通过；本次 scoped collaboration 收尾后重新运行完整 `go test -p 1 -count=1 -race ./...` **233 个测试通过、14 个包**，`go vet ./...`、build、Extension/Web typecheck、format、Web production build 通过。完整原生群聊 + 实际 Extension 只读工具调用的 Pi 1.7.0/synthetic Provider 产品测试 race ×3 通过。一个与 Go race 并发运行的 Web case 超过默认 5s，隔离重跑该用例与全套 `npm run test:web` 均通过；无超时放宽。
+- [ADR 0023](adr/0023-native-group-scoped-collaboration-tools.md) 与 [证据](evidence/v3-p0-delivery-scoped-collaboration.json) 记录了有限 Extension 授权和审计/idempotency 工程切片。`v3-p0-delivery` 仍未完成：UI 尚无逐事件投递/协作审计展示，pending batch 投递与逐事件 ACK、并发/取消域及完整崩溃 unknown 核对仍须补测；不宣称完整可靠投递或 exactly-once。
 
 - 群聊接入前发现并复现：部分回调只凭 Run ID，混合身份可影响另一引用/展示；已收尾的 unknown 运行可被第二次 CompleteNative 改成 settled。首轮 **25 个叶负例失败**，没有隐藏该失败或称旧实现已满足此边界。
 - 新增开发库专用 **015 migration**、单调 Session execution fence 和 open/closed/abandoned claim。每次领取事务分配 fence；输入、submitted/accepted、delta/progress/收尾按数据库身份+当前 claim 核验。收尾原子关闭回调权限，Recover 废止遗留 claim，资源未知仍 quarantine。取消不是释放证据。
@@ -97,7 +100,7 @@
 | 真实登录、常用扩展、真实连续性/摘要质量/故障、完整 usage/后台来源与 A/B | 后置真实验收；需 Profile/模型与有限额度，未授权不调用；费用 unknown 不补零，5% 仅目标、当前 inconclusive |
 | 72h 三成员自治、24h 空闲及后续混合组/竞品 | 功能、安全、授权满足后真实运行；不以模拟或加速替代，仍为最终验收待办 |
 
-已知硬边界继续有效：父 PID/连接退出不证明后代停止；Agent abort 不覆盖独立 RPC bash；新建返回 ref 不代表已持久；原生缺失 usage 归零不是零费用。旧部署默认执行链仍是 `internal/service → Context Assembler → SDK Worker / Codex ephemeral`，尚未切换。新开发模式私聊已经绕过该链；薄产品 Extension 当前只做受限生命周期/工具拒绝，不是组织权限/协作工具。
+已知硬边界继续有效：父 PID/连接退出不证明后代停止；Agent abort 不覆盖独立 RPC bash；新建返回 ref 不代表已持久；原生缺失 usage 归零不是零费用。旧部署默认执行链仍是 `internal/service → Context Assembler → SDK Worker / Codex ephemeral`，尚未切换。新开发模式原生路径已经绕过该链；薄产品 Extension 提供受限生命周期及 native Group Run-scoped 只读成员/组状态查询，但没有组织写操作或通用权限，也不是沙箱。
 
 ## Git 交付
 

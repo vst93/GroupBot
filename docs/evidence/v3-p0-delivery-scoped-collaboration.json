@@ -1,0 +1,77 @@
+{
+  "slice": "v3-p0-delivery scoped extension collaboration engineering",
+  "date": "2026-12-02",
+  "baseline": "8179a2ff9fa36ea5dd9000d23ba9f44397c8dd8d",
+  "runtime": {
+    "os": "Linux",
+    "pi": "1.7.0",
+    "provider": "loopback synthetic OpenAI-compatible fixture; no real model or credential",
+    "web": "Vitest 4.1.12, Vite 7.3.8, Chromium visual acceptance not performed in this slice"
+  },
+  "implemented": [
+    "Ephemeral random capability per native group Run, with only SHA-256 digest stored in service memory; exact Run/Session/Agent/Group/execution-fence binding; expiry <= 2h and revoke at end of execution.",
+    "Pi receives the capability and loopback API URL only in its child environment after same-named inherited values are removed; owner bearer is not sent to Pi.",
+    "Dedicated API route supports only audited read-only list_members/get_group_state queries. Other paths require owner auth; unsupported operations are refused and audited.",
+    "SQLite operation ledger stores scope, operation ID, request hash, outcome and deterministic response atomically; identical retries replay, changed operation under same ID conflicts; no raw prompt/tool content stored.",
+    "Extension registers groupbot_collaborate only when a group capability exists; other model tools remain blocked. UI copy explains the restricted read-only group query boundary."
+  ],
+  "verification": [
+    {
+      "command": "go test -p 1 -count=1 -race ./...",
+      "result": "PASS",
+      "summary": "233 passed across 14 packages. Native opt-in tests are not counted here; individual Go skip totals were not emitted by the compact runner summary."
+    },
+    {
+      "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$' -count=3 -json",
+      "result": "PASS",
+      "summary": "Pi 1.7.0 + loopback synthetic Provider, complete native group/subtopic flow including an actual groupbot_collaborate Extension invocation: 3/3 race passes."
+    },
+    {
+      "command": "go test ./internal/storage ./internal/api ./internal/service ./internal/execution/pi",
+      "result": "PASS",
+      "summary": "165 tests passed across 4 packages, including scoped API credential, fencing, refusal, operation-ID conflict/replay and audit checks."
+    },
+    {
+      "command": "npm run test:web",
+      "result": "PASS",
+      "summary": "18/18 tests across 3 files. Includes Web copy describing audited read-only group queries."
+    },
+    {
+      "command": "npm run typecheck:web && npm run build:web && npm run format:check && npx tsc --noEmit -p extensions/pi/tsconfig.json",
+      "result": "PASS",
+      "summary": "Web TypeScript, production build, repository formatting check, Extension TypeScript."
+    },
+    {
+      "command": "go vet ./... && go build ./cmd/groupbot && git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "failures_and_retries": [
+    {
+      "attempt": "First native product integration after adding capability environment",
+      "result": "FAIL",
+      "detail": "The new per-run environment initially replaced the generated Pi fixture environment; reviewer Run failed. Fixed by preserving the selected ChatPort environment and appending only scoped capability variables. The corrected full native product test then passed 3 consecutive race runs, with stale attacker.invalid capability environment values injected to confirm they are stripped before launch."
+    },
+    {
+      "attempt": "First storage/API test after adding migration 018",
+      "result": "FAIL",
+      "detail": "Two migration-count assertions still expected 17 instead of 18. Updated expected migration count; full suite passed."
+    },
+    {
+      "attempt": "Concurrent Web suite while full Go race and Pi product race were running",
+      "result": "FAIL then PASS in isolation",
+      "detail": "One existing NativeChat test exceeded 5s; the focused test passed in 3.56s and a later uncontended npm run test:web passed 18/18. No timeout was increased or assertion weakened."
+    },
+    {
+      "attempt": "Direct npx vitest run without the repository test:web config",
+      "result": "FAIL; not the supported project command",
+      "detail": "Vitest did not load web/vite.config.ts and jsdom globals were unavailable. The documented npm run test:web command loads the configured jsdom environment and passes."
+    }
+  ],
+  "not_verified_or_not_claimed": [
+    "No real model, credentials, cost, model quality, or long-running autonomy test.",
+    "No hostile same-account Extension, OS sandbox, process/environment secrecy, or malicious-host verification. A trusted user Extension shares the Pi account's OS permissions and can inspect child environment variables.",
+    "No owner-facing delivery/audit ledger UI, collaboration write tools, approvals, message sending, wakeup/assignment, or memory/task mutation tool authorization.",
+    "No full reliable-delivery fault/recovery/ACK contract acceptance, exactly-once claim, whole-group cancellation boundary, or all unknown-delivery reconciliation evidence. v3-p0-delivery remains open."
+  ]
+}

@@ -51,7 +51,7 @@ func TestNativeProductFailureBoundaries(t *testing.T) {
 				put(t, port.Extension, `export default function() {}`)
 			case "extension-wrong-session":
 				port.Extension = filepath.Join(t.TempDir(), "spoof.ts")
-				put(t, port.Extension, `export default function(pi){pi.registerCommand("groupbot-native-status",{handler:async(_a,ctx)=>ctx.ui.notify(JSON.stringify({groupbot:"native-status-v1",mode:"rpc",tools:"approval-unavailable-denied",sessionId:"wrong-session",sessionFile:ctx.sessionManager.getSessionFile()}),"info")});pi.on("tool_call",()=>({block:true,terminate:true,reason:"denied"}));}`)
+				put(t, port.Extension, `export default function(pi){pi.registerCommand("groupbot-native-status",{handler:async(_a,ctx)=>ctx.ui.notify(JSON.stringify({groupbot:"native-status-v1",mode:"rpc",tools:"owner-bearer-not-exposed-v1",sessionId:"wrong-session",sessionFile:ctx.sessionManager.getSessionFile()}),"info")});pi.on("tool_call",()=>({block:true,terminate:true,reason:"denied"}));}`)
 			case "supervisor-unavailable":
 				spec.Env = append(spec.Env, "DBUS_SESSION_BUS_ADDRESS=unix:path="+filepath.Join(t.TempDir(), "no-bus"))
 			case "native-crash":

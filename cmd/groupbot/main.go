@@ -118,10 +118,19 @@ func serve(root string) error {
 	if cfg.CodexPath != "" {
 		router.Codex = &runtime.Codex{BinaryPath: cfg.CodexPath, DataDir: filepath.Join(root, "runtimes", "codex")}
 	}
+	listener, err := net.Listen("tcp", cfg.Listen)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
 	var worker *service.Service
 	limits := service.Limits{PerAgent: cfg.MaxAgentRuns, PerGroup: cfg.MaxGroupRuns}
 	if cfg.NativeDevelopment && cfg.NativeExtension != "" {
-		worker, err = service.StartNative(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes, &native.ChatPort{Extension: cfg.NativeExtension}, filepath.Join(root, "runtimes", "pi-native"), limits)
+		_, port, splitErr := net.SplitHostPort(listener.Addr().String())
+		if splitErr != nil {
+			return splitErr
+		}
+		worker, err = service.StartNative(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes, &native.ChatPort{Extension: cfg.NativeExtension, APIURL: "http://127.0.0.1:" + port}, filepath.Join(root, "runtimes", "pi-native"), limits)
 	} else {
 		worker, err = service.Start(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes, limits)
 	}
@@ -129,10 +138,6 @@ func serve(root string) error {
 		return err
 	}
 	defer worker.Close()
-	listener, err := net.Listen("tcp", cfg.Listen)
-	if err != nil {
-		return err
-	}
 	models := runtime.ModelViews(cfg.Models)
 	for i := range models {
 		if models[i].Runtime == "codex" {

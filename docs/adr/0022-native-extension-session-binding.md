@@ -13,8 +13,8 @@
 1. 先从 RPC `get_state` 读取当前 Session ID 与闲置状态，再调用来源路径精确匹配的 `groupbot-native-status` Extension command。
 2. Extension 返回的 `sessionId` 必须等于 RPC 当前 Session ID；`sessionFile` 必须等于本次 `ChatSpec.SessionFile`。协议版本、RPC mode、明确拒绝模型工具标志仍必须匹配。任一不符均在 durable submitted barrier 前拒绝执行，无 prompt write、无 Provider 请求。
 3. 该绑定是受信任本机 Extension 的一致性/错误配置检查，不是加密身份凭据，不防同一可信账户中恶意/被篡改 Extension、宿主逃逸或 PI profile 被接管。Personal Profile 中的其他扩展仍可能执行其 OS 权限。
-4. 此检查不授予 extension 到 GroupBot API 的工具权限。目前仍没有 group scoped collab tool；未绑定/未授权请求不得访问组织业务 API。真正的服务端短期凭证、操作级授权、审计/idempotency 仍是 delivery 后续事项。
+4. 此检查本身不授予 extension 到 GroupBot API 的工具权限。后续 ADR 0023 单独引入有限的 Group Run-scoped 只读协作能力；Session 一致性检查不是 API 凭证，也不扩大其操作范围。
 
 ## 验证
 
-真实 Pi CLI + synthetic Provider 产品集成通过；另用伪造错误 session ID 的 Extension fixture 验证在 submit/provider-call 前拒绝，三次 race 重复。无真实模型、个人凭证或用户数据。
+真实 Pi CLI + synthetic Provider 产品集成通过；另用伪造错误 session ID 的 Extension fixture 验证在 submit/provider-call 前拒绝，三次 race 重复。无真实模型、个人凭证或用户数据。协作凭证及操作审计的追加工程证据见 [ADR 0023](0023-native-group-scoped-collaboration-tools.md)。

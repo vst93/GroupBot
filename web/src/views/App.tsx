@@ -1288,7 +1288,7 @@ export function App() {
                 ? "原生执行已暂停：存在资源状态未知的会话。"
                 : !serviceStatus?.native_chat_ready
                   ? "原生执行端未接通，暂不能发送。"
-                  : "可信本地手动模式；Agent 各自使用独立 Session，模型工具未开放。费用未知。"}
+                  : "可信本地手动模式；Agent 各自使用独立 Session。群聊仅开放经审计的只读成员/组状态查询，其余工具拒绝。费用未知。"}
             </p>
             {nativeLoadError && <p role="alert">{nativeLoadError}</p>}
             <ul>
@@ -1505,7 +1505,9 @@ export function App() {
               </form>
               <p className="composer-disclaimer">
                 {nativeConversation
-                  ? "仅可信本地手动聊天。工具执行未开放；原生扩展不是沙箱。"
+                  ? nativeGroupConversation
+                    ? "仅可信本地手动群聊；只读协作查询受 Run 授权和审计约束，其他工具拒绝。原生扩展不是沙箱。"
+                    : "仅可信本地手动私聊；模型工具执行拒绝。原生扩展不是沙箱。"
                   : "Agent 的输出可能不准确。运行与工具权限由 GroupBot 服务端控制。"}
               </p>
             </div>
@@ -2731,7 +2733,7 @@ function SectionOverlay({
                 {serviceStatus.native_chat_ready
                   ? "执行端已接通，运行时仍会校验 Profile、监督及原生引用。"
                   : "执行端未接通，请配置 native_extension 后重启服务。"}{" "}
-                当前仅可信本地手动私聊；原生进程串行、工具拒绝、费用未知，不提供自治资格。
+                当前仅可信本地手动聊天；原生进程串行，只有群聊可调用经审计的只读成员/组状态查询，其余工具拒绝；费用未知，不提供自治资格。
               </p>
             ) : models.length === 0 ? (
               <p className="settings-empty">

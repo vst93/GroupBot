@@ -225,7 +225,10 @@ describe("GroupBot web shell", () => {
         native: true,
       }),
     );
-    await screen.findByRole("region", { name: "原生小组执行状态" });
+    const groupStatus = await screen.findByRole("region", {
+      name: "原生小组执行状态",
+    });
+    expect(groupStatus).toHaveTextContent("经审计的只读成员/组状态查询");
     await user.click(
       await screen.findByRole("checkbox", { name: nativeAgent.name }),
     );
