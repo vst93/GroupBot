@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,6 +21,130 @@ import (
 	"groupbot/internal/service"
 	"groupbot/internal/storage"
 )
+
+func TestNativeProductGroupPiCrashPreservesUnknownDelivery(t *testing.T) {
+	if os.Getenv("GROUPBOT_NATIVE_CHAT_TEST") != "1" {
+		t.Skip("explicit native product test opt-in requires systemd user manager")
+	}
+	port, spec, provider, agentDir := productFixture(t)
+	port.Env = append([]string(nil), spec.Env...)
+	put(t, filepath.Join(agentDir, "extensions", "fixture-crash.ts"), `export default function(pi){pi.on("before_agent_start",()=>{process.kill(process.pid,"SIGKILL")})}`)
+	root := t.TempDir()
+	database := filepath.Join(root, "data", "groupbot.db")
+	store, err := storage.OpenNativeDevelopment(database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := store.SaveNativeProfile(context.Background(), "owner", "", 0, storage.NativeProfile{
+		Name: "Group crash fixture", BinaryPath: spec.Binary, CWD: spec.CWD, AgentDir: agentDir,
+		TrustMode: "personal_trusted_local", MaxRunSeconds: 30,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leader, err := store.CreateNativeAgent(context.Background(), "owner", "Shutdown leader", "", profile.ID, profile.Generation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := store.CreateNativeGroup(context.Background(), "owner", "Crash group", []string{leader.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessionsDir := filepath.Join(root, "runtimes", "pi-native")
+	worker, err := service.StartNative(store, runtime.Mock{}, 2, 16384, &port, sessionsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const token = "fixture-group-shutdown-owner"
+	server := httptest.NewServer(api.New(worker, token, api.Options{NativeDevelopment: true}))
+	port.APIURL = server.URL
+	workerClosed, storeClosed := false, false
+	defer func() {
+		if !workerClosed {
+			worker.Close()
+		}
+		server.Close()
+		if !storeClosed {
+			store.Close()
+		}
+	}()
+	_, run, _, err := store.Send(context.Background(), "owner", group.MainConversationID, "crashed-group-turn", "must remain unknown after Pi crash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.Changed()
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	for {
+		signal := worker.EventSignal()
+		got, runErr := store.Run(ctx, "owner", run.ID)
+		if runErr != nil {
+			t.Fatal(runErr)
+		}
+		if got.Status != "queued" && got.Status != "running" {
+			break
+		}
+		select {
+		case <-signal:
+		case <-ctx.Done():
+			t.Fatal("GroupBot did not observe the killed Pi child")
+		}
+	}
+	// The extension kills Pi before a Provider request can return. The service
+	// may not infer ACK, success, or replay from transport/process termination.
+	worker.Close()
+	workerClosed = true
+	got, err := store.Run(context.Background(), "owner", run.ID)
+	if err != nil || got.Status != "interrupted" {
+		code := ""
+		if got.ErrorCode != nil {
+			code = *got.ErrorCode
+		}
+		rows, _ := store.NativeMessageDeliveries(context.Background(), "owner", group.MainConversationID, 0, 200)
+		states := []string{}
+		for _, row := range rows {
+			states = append(states, row.State+"/"+strconv.Itoa(row.Attempt)+"/"+row.RunID)
+		}
+		t.Fatalf("crashed Run status=%q code=%q deliveries=%v err=%v", got.Status, code, states, err)
+	}
+	if err = store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	storeClosed = true
+	store, err = storage.OpenNativeDevelopment(database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeClosed = false
+	if err = store.Recover(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	deliveries, err := store.NativeMessageDeliveries(context.Background(), "owner", group.MainConversationID, 0, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, item := range deliveries {
+		if item.MessageID == run.MessageID && item.AgentID == leader.ID && item.RunID == run.ID {
+			if item.State != "unknown" || item.Attempt != 1 {
+				t.Fatalf("interrupted group delivery was not preserved unknown: %+v", item)
+			}
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("submitted group delivery disappeared on service crash/reopen")
+	}
+	if provider.count() != 0 {
+		t.Fatalf("crashed Pi reached the synthetic Provider: %d calls", provider.count())
+	}
+	if _, err = store.ClaimAvailable(context.Background(), storage.ClaimLimits{Native: true}); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("unknown Run was automatically claimable after restart: %v", err)
+	}
+	if provider.count() != 0 {
+		t.Fatalf("crashed group Run reached the synthetic Provider: %d", provider.count())
+	}
+}
 
 func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 	if os.Getenv("GROUPBOT_NATIVE_CHAT_TEST") != "1" {

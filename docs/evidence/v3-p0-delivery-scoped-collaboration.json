@@ -58,6 +58,11 @@
       "summary": "Real Pi CLI 1.7.0 + synthetic Provider group/subtopic product integration passed with current Web build available. It holds one member's Provider request, verifies a distinct-session Run remains queued with no overlapping native process, then verifies both member Runs settle; pending earlier events are still delivered, so the reviewer turn performs its expected extra tool call. This test does not assert rendered browser ledgers."
     },
     {
+      "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductGroupPiCrashPreservesUnknownDelivery$' -count=3",
+      "result": "PASS",
+      "summary": "3/3 race passes. Under the actual GroupBot native Service, a fixture Pi Extension kills its own Pi CLI process before Provider work. The Run settles as interrupted, its per-member delivery remains unknown/attempt=1 through SQLite close/reopen and Recover, and it is not claimable/replayed. This does not kill the Go server process or prove OS resource release."
+    },
+    {
       "command": "go test -race ./internal/storage -run '^TestNativeGroup(RestartPreservesUnknownAndPendingEvents|CancellationQuarantinesOnlySubmittedRun|RoutingAndIncrementalSettlement)$' -count=3",
       "result": "PASS",
       "summary": "9/9 group storage test executions. Verifies per-event/session ACK scope, retained non-target pending delivery, self-origin exclusion, cancellation marking only the submitted Run unknown, SQLite close/reopen recovery preserving queued important instructions and unknown state, independent-member backlog preservation, stale ACK rejection and no automatic claim through quarantine. Does not establish Pi process/OS-resource release."
@@ -122,6 +127,11 @@
       "attempt": "First serialized native group integration assertion for exact Provider call count",
       "result": "FAIL; corrected expected count",
       "detail": "The new follow-up reviewer Session correctly received earlier pending group events, including the earlier explicit tool-query instruction, so the synthetic Provider made an additional expected tool call. The serial boundary assertion (only one Provider request while the first was held) had passed; the final count was corrected to account for that expected backlog call, then the full product test passed 3 race repetitions."
+    },
+    {
+      "attempt": "Graceful GroupBot service close while a native group Provider request was held",
+      "result": "FAIL; not counted as the Pi crash/restart contract",
+      "detail": "An early test expected the Run to end interrupted but observed status=failed and code=native_cancelled. The assertion was not weakened or represented as crash evidence; this scenario was superseded by a distinct actual Pi child self-kill test under the GroupBot service, which deterministically verifies interrupted/unknown/no-replay across SQLite reopen. Graceful-close outcome remains a separate follow-up boundary."
     }
   ],
   "not_verified_or_not_claimed": [
@@ -129,6 +139,6 @@
     "No hostile same-account Extension, OS sandbox, process/environment secrecy, or malicious-host verification. A trusted user Extension shares the Pi account's OS permissions and can inspect child environment variables.",
     "No collaboration write tools, approvals, message sending, wakeup/assignment, or memory/task mutation tool authorization.",
     "The new Chromium images are from a deterministic UI-only API fixture, not the real backend; its stream shows reconnecting. No human user acceptance, Safari/physical-device validation or WCAG audit is claimed.",
-    "No end-to-end GroupBot service + Pi child crash/restart matrix, OS-resource-release proof, owner-operated safe unknown reconciliation, whole-group cancellation feature, or full reliable-delivery contract acceptance. No exactly-once claim. v3-p0-delivery remains open."
+    "Only one GroupBot service + Pi child self-crash scenario is exercised; no full crash matrix across Go server kill/restart and all submitted/accepted boundaries. No OS-resource-release proof, owner-operated safe unknown reconciliation, whole-group cancellation feature, or full reliable-delivery contract acceptance. No exactly-once claim. v3-p0-delivery remains open."
   ]
 }
