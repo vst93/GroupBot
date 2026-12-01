@@ -48,3 +48,5 @@
 前一审计切片提交 **`415eaa22ec2feed810b6dd3985cd568a6bc00618`**（`feat: establish v3 migration audit and native Pi RPC probes`）已成功 `git push origin main`；随后 `git ls-remote origin refs/heads/main` 返回相同完整 SHA，未强推。该记录仅确认审计/并行实验切片交付，不表示 Phase 0 整体验收完成。本状态记录的提交与同步以 Git 日志为准。
 
 前一压缩/usage 实验提交 **`9a797f40a4e06b168f8a51df6b1b1c343d0ad74b`**（`test: verify native Pi compaction recovery and usage provenance`）已成功推送 `origin/main`，随后 `git ls-remote` 返回同一完整 SHA；没有生产切换、真实模型调用或阶段完成声明。`v3-phase0-native` 继续进行中，个人登录/真实模型额度、完整成本来源及生产安全边界仍待验证。
+
+本轮退出等待/监督实验提交 **`42d47d57be541f4be7928948c77830a43186ac46`**（`fix: bound RPC exit and verify native supervision failure modes`）已成功推送 `origin/main`，`git ls-remote` 完整 SHA 一致。18/18 检查、6 个新增用例及相关回归 3 次 race 通过；只交付实验边界及 harness 修复，未宣称生产监督/资源释放、完整安全隔离或 Phase 0 完成。
