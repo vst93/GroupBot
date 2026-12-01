@@ -39,4 +39,6 @@
 
 ## Git 交付
 
-仓库 `git@github.com:vst93/GroupBot.git`，工作/目标分支 `main`；起点与远端核对为 `6aadf73e9ed383c89fc5f202341ca788965c3a8d`。本切片已通过上述检查，当前等待 commit/push；实际同步结果在执行后更新，未提前宣称已推送。
+仓库 `git@github.com:vst93/GroupBot.git`，工作/目标分支 `main`；起点与远端核对为 `6aadf73e9ed383c89fc5f202341ca788965c3a8d`。
+
+本切片提交 **`415eaa22ec2feed810b6dd3985cd568a6bc00618`**（`feat: establish v3 migration audit and native Pi RPC probes`）已成功 `git push origin main`；随后 `git ls-remote origin refs/heads/main` 返回相同完整 SHA，未强推。该记录仅确认审计/并行实验切片交付，不表示 Phase 0 整体验收完成。本状态记录的提交与同步以 Git 日志为准。
