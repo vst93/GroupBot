@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -121,6 +122,84 @@ func TestNativeGroupRoutingAndIncrementalSettlement(t *testing.T) {
 		t.Fatal("subtopic reused another native session")
 	}
 	_ = private
+}
+
+func TestNativeGroupRestartPreservesUnknownAndPendingEvents(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "group-recovery.db")
+	s, err := OpenNativeDevelopment(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	profile, err := s.SaveNativeProfile(ctx, "owner", "", 0, NativeProfile{Name: "Pi", BinaryPath: "/usr/bin/pi", CWD: "/work", TrustMode: "personal_trusted_local", MaxRunSeconds: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leader, err := s.CreateNativeAgent(ctx, "owner", "Leader", "", profile.ID, profile.Generation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reviewer, err := s.CreateNativeAgent(ctx, "owner", "Reviewer", "", profile.ID, profile.Generation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := s.CreateNativeGroup(ctx, "owner", "Restart boundary", []string{leader.ID, reviewer.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, activeRun, _, err := s.Send(ctx, "owner", group.MainConversationID, "first", "possibly submitted instruction")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, queuedRuns, _, err := s.SendMessage(ctx, "owner", group.MainConversationID, "next", "important reviewer instruction", []string{reviewer.ID})
+	if err != nil || len(queuedRuns) != 1 || queuedRuns[0].SessionID == activeRun.SessionID {
+		t.Fatalf("queue independent reviewer run: %+v %v", queuedRuns, err)
+	}
+	claimed := claimNative(t, s)
+	if claimed.ID != activeRun.ID {
+		t.Fatalf("claimed run=%s want %s", claimed.ID, activeRun.ID)
+	}
+	if _, err = s.NativeInput(ctx, claimed); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.NativeDeliverySubmitted(ctx, claimed, "leader-native-id"); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = OpenNativeDevelopment(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err = s.Recover(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var activeState, otherMemberState, queuedState sql.NullString
+	if err = s.db.QueryRow(`SELECT d.state FROM native_message_deliveries d JOIN messages m ON m.id=d.message_id WHERE m.conversation_id=? AND m.content=? AND d.session_id=?`, group.MainConversationID, "possibly submitted instruction", activeRun.SessionID).Scan(&activeState); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.db.QueryRow(`SELECT d.state FROM native_message_deliveries d JOIN messages m ON m.id=d.message_id JOIN sessions n ON n.id=d.session_id WHERE m.conversation_id=? AND m.content=? AND n.agent_id=?`, group.MainConversationID, "possibly submitted instruction", reviewer.ID).Scan(&otherMemberState); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.db.QueryRow(`SELECT d.state FROM native_message_deliveries d JOIN messages m ON m.id=d.message_id WHERE m.conversation_id=? AND m.content=? AND d.session_id=?`, group.MainConversationID, "important reviewer instruction", queuedRuns[0].SessionID).Scan(&queuedState); err != nil {
+		t.Fatal(err)
+	}
+	if !activeState.Valid || activeState.String != "unknown" || !otherMemberState.Valid || otherMemberState.String != "pending" || !queuedState.Valid || queuedState.String != "pending" {
+		t.Fatalf("restart delivery states: submitted=%+v non-target=%+v queued-important=%+v", activeState, otherMemberState, queuedState)
+	}
+	active, err := s.Run(ctx, "owner", activeRun.ID)
+	if err != nil || active.Status != "interrupted" {
+		t.Fatalf("active run recovery: %+v %v", active, err)
+	}
+	queued, err := s.Run(ctx, "owner", queuedRuns[0].ID)
+	if err != nil || queued.Status != "queued" {
+		t.Fatalf("important queued instruction recovery: %+v %v", queued, err)
+	}
+	if _, err = s.ClaimAvailable(ctx, ClaimLimits{Native: true}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown group delivery replayed after restart: %v", err)
+	}
 }
 
 func TestNativeGroupCancellationQuarantinesOnlySubmittedRun(t *testing.T) {

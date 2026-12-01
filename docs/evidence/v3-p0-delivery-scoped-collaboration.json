@@ -20,7 +20,7 @@
     {
       "command": "go test -p 1 -count=1 -race ./...",
       "result": "PASS",
-      "summary": "234 passed across 14 packages after adding group per-event ACK/cancellation boundary assertions. Native opt-in tests are not counted here; individual Go skip totals were not emitted by the compact runner summary."
+      "summary": "235 passed across 14 packages after adding group per-event ACK, cancellation isolation and SQLite restart/recovery assertions. Native opt-in tests are not counted here; individual Go skip totals were not emitted by the compact runner summary."
     },
     {
       "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$' -count=3 -json",
@@ -43,9 +43,9 @@
       "summary": "Real Pi CLI 1.7.0 + synthetic Provider group/subtopic product integration passed with current Web build available. This test does not assert the browser delivery-ledger UI."
     },
     {
-      "command": "go test -race ./internal/storage -run '^TestNativeGroup(CancellationQuarantinesOnlySubmittedRun|RoutingAndIncrementalSettlement)$' -count=3",
+      "command": "go test -race ./internal/storage -run '^TestNativeGroup(RestartPreservesUnknownAndPendingEvents|CancellationQuarantinesOnlySubmittedRun|RoutingAndIncrementalSettlement)$' -count=3",
       "result": "PASS",
-      "summary": "6/6 group storage test executions. Verifies per-event/session ACK scope, retained non-target pending delivery, self-origin exclusion, cancellation marking only the submitted Run unknown, independent-member backlog preservation, stale ACK rejection and no automatic claim through quarantine."
+      "summary": "9/9 group storage test executions. Verifies per-event/session ACK scope, retained non-target pending delivery, self-origin exclusion, cancellation marking only the submitted Run unknown, SQLite close/reopen recovery preserving queued important instructions and unknown state, independent-member backlog preservation, stale ACK rejection and no automatic claim through quarantine. Does not establish Pi process/OS-resource release."
     },
     {
       "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductFailureBoundaries$' -count=1",
