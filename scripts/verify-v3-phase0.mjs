@@ -33,6 +33,7 @@ const checks = [
     ],
   ],
   ["npx", ["--no-install", "tsc", "-p", "extensions/pi/tsconfig.json"]],
+  ["node", ["--test", "extensions/pi/usage-observation.test.ts"]],
   ["gofmt", ["-l", "probes/pirpc", "probes/migration"], true],
   ["go", ["vet", "./..."]],
   ["npm", ["run", "format:check"]],
@@ -83,6 +84,8 @@ const report = {
     "Direct process-group kill does not contain Pi detached shell children.",
     "Transient systemd cgroup mitigation is opt-in, not integrated into production; not a filesystem/network sandbox.",
     "Native zero usage can mean missing provider usage; never bill as measured zero.",
+    "Read-only provider_stream_event observations distinguish absent/zero/partial OpenAI-compatible assistant usage only. No request IDs; do not sum cumulative receipts.",
+    "Pi 1.7.0 native summary calls emit no raw provider-stream receipt in the tested path. Normalized compaction totals alone cannot establish usage provenance or full costs.",
     "Personal cacheWarming/retry/extensions may initiate work; metadata probe does not certify idle-cost or autonomy.",
     "Personal login, real model continuity, cache/quality/cost A/B and production migration rollback remain unverified.",
   ],
@@ -92,6 +95,18 @@ const report = {
         "Initial tool fixture assumed string content; native CLI sent content blocks, so no echo call occurred.",
       resolution:
         "Handle user content blocks in fixture; require actual tool_execution_end and 5 provider requests, then rerun.",
+    },
+    {
+      issue:
+        "Initial threshold test subscribed after the second settled event, missing compaction already emitted after agent_end and before agent_settled.",
+      resolution:
+        "Mark before the triggering prompt and assert agent_end -> compaction_start/end -> agent_settled; native code/settings unchanged.",
+    },
+    {
+      issue:
+        "Initial overflow-success test expected one summary request; native split-span recovery made separate history and prefix summary requests (6 total including seeded turns and retry).",
+      resolution:
+        "Assert both actual summary requests, combined normalized output usage and ordered retry lifecycle; no weakening to an unbounded request count.",
     },
   ],
   checks: [],

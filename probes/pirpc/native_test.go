@@ -125,12 +125,15 @@ func inventory(t *testing.T, c *Client) map[string]any {
 }
 
 type providerFixture struct {
-	mu            sync.Mutex
-	requests      []map[string]any
-	entered       chan struct{}
-	release       chan struct{}
-	hold, noUsage bool
-	retries       int
+	mu              sync.Mutex
+	requests        []map[string]any
+	entered         chan struct{}
+	release         chan struct{}
+	hold, noUsage   bool
+	retries         int
+	usageJSON       string // optional synthetic usage, including explicit zero/partial values
+	overflows       int
+	summaryFailures int
 }
 
 func (f *providerFixture) serve(w http.ResponseWriter, r *http.Request) {
@@ -140,15 +143,34 @@ func (f *providerFixture) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid fixture request", 400)
 		return
 	}
+	messages := request["messages"].([]any)
+	first, _ := json.Marshal(messages[0])
+	summary := strings.Contains(string(first), "context summarization assistant")
 	f.mu.Lock()
 	f.requests = append(f.requests, request)
-	hold, entered, release, noUsage := f.hold, f.entered, f.release, f.noUsage
+	hold, entered, release, noUsage, usageJSON := f.hold, f.entered, f.release, f.noUsage, f.usageJSON
+	overflow := !summary && f.overflows > 0
+	if overflow {
+		f.overflows--
+	}
+	summaryFail := summary && f.summaryFailures > 0
+	if summaryFail {
+		f.summaryFailures--
+	}
 	f.hold = false
 	retry := f.retries > 0
 	if retry {
 		f.retries--
 	}
 	f.mu.Unlock()
+	if overflow {
+		http.Error(w, `{"error":{"message":"maximum context length exceeded","code":"context_length_exceeded"}}`, 400)
+		return
+	}
+	if summaryFail {
+		http.Error(w, `{"error":{"message":"fixture summary rejected","code":"invalid_request_error"}}`, 400)
+		return
+	}
 	if retry {
 		http.Error(w, "fixture temporarily overloaded", 503)
 		return
@@ -162,12 +184,13 @@ func (f *providerFixture) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
-	messages := request["messages"].([]any)
 	last := messages[len(messages)-1].(map[string]any)
 	delta := map[string]any{"role": "assistant", "content": "fixture reply"}
 	reason := "stop"
 	lastContent, _ := json.Marshal(last["content"])
-	if last["role"] == "user" && strings.Contains(string(lastContent), "call echo") {
+	if summary {
+		delta["content"] = "fixture native summary marker"
+	} else if last["role"] == "user" && strings.Contains(string(lastContent), "call echo") {
 		delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "probe-echo", "type": "function", "function": map[string]any{"name": "groupbot_probe_echo", "arguments": `{"marker":"native-tool-marker"}`}}}}
 		reason = "tool_calls"
 	}
@@ -179,7 +202,10 @@ func (f *providerFixture) serve(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "data: %s\n\n", encoded)
 	}
 	if !noUsage {
-		fmt.Fprint(w, "data: {\"id\":\"fixture\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":{\"prompt_tokens\":24,\"completion_tokens\":3,\"total_tokens\":27,\"prompt_tokens_details\":{\"cached_tokens\":8}}}\n\n")
+		if usageJSON == "" {
+			usageJSON = `{"prompt_tokens":24,"completion_tokens":3,"total_tokens":27,"prompt_tokens_details":{"cached_tokens":8}}`
+		}
+		fmt.Fprintf(w, "data: {\"id\":\"fixture\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":%s}\n\n", usageJSON)
 	}
 	fmt.Fprint(w, "data: [DONE]\n\n")
 }

@@ -13,7 +13,7 @@
 | Node | v26.2.0 | 用户 Pi CLI 自身运行依赖 |
 | Pi CLI | 1.7.0，用户安装的 `pi` | `pi --help` 核对 `--mode rpc`、`-e`、`--session`；不是项目 SDK 启动器 |
 | SQLite 驱动/引擎 | modernc.org/sqlite v1.63.0 / SQLite 3.54.1 | 真实临时库 WAL/FTS5/事务/恢复 |
-| 原生 RPC | Pi 1.7.0 JSONL，无 JSON-RPC 2.0 envelope | get_state/get_commands/prompt/steer/follow_up/clear_queue/abort/get_messages/get_session_stats/bash |
+| 原生 RPC | Pi 1.7.0 JSONL，无 JSON-RPC 2.0 envelope | get_state/get_commands/prompt/steer/follow_up/clear_queue/abort/compact/get_messages/get_session_stats/bash |
 | 生产旧实现 | 源码起点 6aadf73，schema 001–013 | 保留待迁移，不是新原生执行器 |
 | systemd | 本机 user manager + cgroup v2 | 临时 service 故障实验；非生产部署、安全沙箱或所有宿主支持承诺 |
 
@@ -38,17 +38,17 @@ GROUPBOT_PI_RPC_BINARY="$(command -v pi)" go test -count=1 -race -v ./probes/pir
 - JSONL 只按 LF/CRLF 拆分，接受字符串内 U+2028/U+2029；有帧/总采样容量限制。先订阅后提交，按 command ID 匹配回复；读取事件不因 ACK 返回而停止。stderr 与协议分离，当前丢弃原生诊断正文以防扩展泄密；生产需安全诊断引用，尚未实现。
 - 同一 canonical 路径使用 Linux advisory lock 防止**harness 之间**双写。原生终端、旧执行器和 hardlink 别名不保证遵守该锁，测试仅用新建私有临时 Session，不打开用户正在用的 Session。生产还需统一 ownership/fencing。
 - `Cancel` 先 clear_queue 再 abort：只 abort 时原生队列仍可能继续。进程关闭有期限并清理其进程组；这不覆盖脱离组的子进程，见下面负面结果。没有自动重试投递或未知副作用。
-- `extensions/pi/phase0-probe.ts` 只有只读元数据命令、无副作用确认对话、echo 测试工具；不 hook/重写 system prompt、模型 payload、历史、压缩或原生工具。仅经 `-e` 加载，不全局安装。**它不是生产协作 Extension，没有实现 scoped credential/组织工具授权。**
+- `extensions/pi/phase0-probe.ts` 提供只读元数据命令、无副作用确认对话、echo 测试工具和只读 `provider_stream_event` 数字观测；不重写 system prompt、模型 payload、历史、压缩或原生工具，不追加 Session 条目。仅经 `-e` 加载，不全局安装。**它不是生产协作 Extension，没有实现 scoped credential/组织工具授权，也不是完整记账适配器。**
 - `/groupbot-probe-inventory` 提交前先经 get_commands 确认存在，避免扩展加载失败后 slash 文本落到模型；handled ACK 不等待不存在的 agent_settled。
 
 ## 实测结果与证据等级
 
 | 场景 / 可重复步骤 | 预期 | 实际 / 证据 | 判定与限制 |
 |---|---|---|---|
-| 个人配置：`TestPersonalProfileMetadataOnly` | 不复制配置、不发模型任务，读取 Pi 已加载资源，前后关键文件相同 | 继承默认 provider `magpie` / model `group/dsv41`；16 skills、1 context file、4 packages、25 extension commands，其中 20 来自 package；settings/models/auth 内容比较相同；未观察 agent_start | **元数据部分通过**；登录可用性、常用扩展功能与真实调用未验；不承诺所有配置/扩展外部行为 |
+| 个人配置：`TestPersonalProfileMetadataOnly` | 不复制配置、不发模型任务，读取 Pi 已加载资源，前后关键文件相同 | 继承默认 provider `magpie` / model `group/dsv41`；最新复跑 17 skills（前一审计切片为 16，按实际资源快照记录）、1 context file、4 packages、25 extension commands，其中 20 来自 package；settings/models/auth 内容比较相同；未观察 agent_start | **元数据部分通过**；登录可用性、常用扩展功能与真实调用未验；不承诺所有配置/扩展外部行为 |
 | 临时 Profile：`TestNativeContinuityInheritanceAndTools` | CLI 自行加载 auth/models/settings/Skill/Extension/package/AGENTS | local Provider 校验测试认证；加载 canary 资源及工具；5 次合成请求跨多任务与重启，Session ID/file 相同，历史标记各出现一次，真实工具 transcript 恢复 | **真实 CLI + 合成模型通过**；不是个人真实模型/成本质量证据 |
 | ACK/排队：`TestNativeQueueRetryCancelAndCrash` | ACK 不等于完成；运行中 steer/follow_up 到达最终 settled | 阻塞 Provider 时先收到 started ACK 而无 settled；解锁后 3 次模型请求处理原任务/steer/follow-up | **真实 CLI + fixture 通过**，尚无产品 delivery 状态机 |
-| 原生重试：同测试注入 HTTP 503 | agent_end 后可能继续，不能提前结束业务 Run | 出现 auto_retry_start、2 个 agent_end 后最终 agent_settled | **真实 CLI + fixture 通过**；压缩/overflow 重试还未验证 |
+| 原生重试：同测试注入 HTTP 503 | agent_end 后可能继续，不能提前结束业务 Run | 出现 auto_retry_start、2 个 agent_end 后最终 agent_settled | **真实 CLI + fixture 通过**；压缩/overflow 另见下表，真实模型仍待验 |
 | 取消：同测试 clear_queue → abort | 待处理 follow-up 不得继续触发模型 | 原生 settled.aborted=true，排队请求未执行 | **真实 CLI + fixture 通过**；已发生外部副作用不回滚 |
 | SIGKILL：同测试在 Provider 接收后杀进程、恢复原 ref | 无 settled 则不声称完成，不自动重放 | client 返回 unresolved delivery unknown；恢复可读中断 user marker，无新的 Provider 请求 | **真实 CLI + fixture 通过**；无 DB delivery 持久化，非 exactly-once/掉电 fsync 证明 |
 | 审批：`TestNativeApprovalAndParallelConfiguration` | approve/deny/timeout 匹配请求 ID | 三种 UI 确认结果正确；无业务动作 | **传输通过**，不是 A21 的身份/资源/参数/时效授权验收 |
@@ -56,11 +56,39 @@ GROUPBOT_PI_RPC_BINARY="$(command -v pi)" go test -count=1 -race -v ./probes/pir
 | 协议故障/引用校验：`client_test.go` | 乱帧/超大帧/退出/超时拒绝，不重试；快完成不丢失 | fake CLI 覆盖上述及 20 并发 ID 回复、missing/corrupt/torn/wrong-cwd/symlink/existing-new 拒绝 | **确定性客户端测试通过**，不冒充原生/模型质量证据 |
 | SQLite/旧业务回归 | WAL、中文检索、事务队列、唯一认领、备份/恢复有效 | probes/sqlite、probes/migration、storage/backup race 等通过；完整命令见 JSON | **复用基础通过**；不是 v3 native ref 迁移/回滚完成 |
 
+### 本轮补测：原生压缩、故障恢复和 usage 来源
+
+代码：`probes/pirpc/compaction_test.go`、`extensions/pi/usage-observation.ts`。只为生成的临时 Profile 配置小的 `keepRecentTokens=20`；不改用户 Profile，也不由平台生成或插入摘要。Provider 返回确定性摘要文本，**仅验证原生机制，不验证摘要质量或真实成本**。
+
+| 场景 / 测试 | 预期 | 实际 | 判定与限制 |
+|---|---|---|---|
+| `TestNativeManualCompactionAndRestart` | 原生摘要追加、原始历史保留，同 ref 重开不重放 | 两轮后 1 次原生摘要请求、1 条非 hook compaction；文件原前缀不变；重启同 ID、零自动请求；下次请求只有原生 summary+保留尾部+新输入，各一次，无已摘要旧 marker | N 通过；不是摘要语义/质量验收 |
+| `TestNativeThresholdCompaction` | 不关闭原生自动压缩，确认发生时机 | 合成高 usage 触发 `agent_end → compaction_start/end → agent_settled`；无重复回复；新输入未因旧 usage 再次压缩 | N 通过；必须订阅到 settled，不能按 agent_end 结算 |
+| `TestNativeOverflowRecovery/summary-success` | Provider overflow 后由 Pi 修复上下文再重试 | 2 次种子请求 + 1 次失败请求 + **2 次摘要（history/prefix）** + 1 次重试；两个 agent_end 后 settled；原生 context_edit 保留失败原文而移出模型投影，只有 1 条 compaction，归一化摘要 output=6（合成） | N 通过；不能把 1 条 compaction 等同 1 次模型调用 |
+| `TestNativeOverflowRecovery/summary-failure` | 摘要失败不伪造成功、不盲重试 | 失败请求及遗漏编辑仍在，compaction_end 带 error、willRetry=false；0 条 compaction，4 次请求、1 个 agent_end；重启无自动请求 | N 通过；settled 仅表示静止，不表示成功 |
+| `TestNativeCancelManualCompaction` | 清队列/abort 可取消摘要 | 阻塞摘要被取消、RPC compact 返回失败、compaction_end.aborted=true；历史文件不变、无 compaction；重开不重试，下次显式输入可执行 | N 通过；取消不保证零费用 |
+| `TestNativeCrashDuringCompaction` | SIGKILL 后不推断完成或自动重做 | compact unresolved/unknown，原历史不变；重开无摘要/新请求，下次显式输入可继续 | N 通过；仅该故障窗口，不是所有 fsync/掉电窗口 |
+| `TestNativeUsageObservation` | 区分 reported/omitted/zero/partial，不补造数字 | 普通 assistant 回复中已报告/显式零/部分值有各 1 条数字回执；缺失无回执；缺失与显式零的原生 totals 同为零；未报告字段/null 保留 | N 通过；仅已测 OpenAI-compatible SSE，非通用 Provider 支持 |
+| `TestNativeSummaryMissingUsage` 与 manual 测试 | 验证原生摘要也有观测覆盖，不能据接口推断 | **无论摘要发送有效 usage 或完全省略，raw hook 均零回执**；后者 native summary usage 全零；有效 usage 会进入原生汇总 | **完整 usage 覆盖失败**；见 F01，保持 unknown |
+| `usage-observation.test.ts` | 不泄露流正文/headers/任意 usage 字段，不改输入 | 3 项 Node 测试：只输出数字白名单；未报告/非法/负数/非安全整数不强转；缓存大于输入不推导负 uncached；冻结输入不变 | T 通过；没有实现请求关联/累计值去重/预算 |
+
+本轮 `node scripts/verify-v3-phase0.mjs --personal --systemd` **17/17 检查通过**。补测的 11 个 CLI 叶用例另以 `go test -count=3 -race` 连续复跑通过；命令如下，逐项最新原始输出在 JSON 的 `go test ... ./probes/pirpc` 检查项中。个人元数据复跑关键配置前后相同，Skills 计数为这次快照，不以旧计数硬编码能力。
+
+```sh
+GROUPBOT_PI_RPC_BINARY="$(command -v pi)" go test -count=3 -race -v ./probes/pirpc \
+  -run 'TestNative(UsageObservation|ManualCompaction|ThresholdCompaction|OverflowRecovery|CancelManual|SummaryMissing|CrashDuring)'
+node --test extensions/pi/usage-observation.test.ts
+```
+
 ### 实际失败 F01：缺失 usage 被原生归一化为零
 
 `TestNativeMissingUsageIsNotMeasuredZero` 中 Provider 完全不发送 usage，但 `get_session_stats` 返回 input/output/cacheRead/cacheWrite/total 全为 0。这与 Provider 真正报告 0 无法仅凭 RPC totals 区分。已报告 usage 的 fixture 中归一化 input=80、output=15、cacheRead=40、total=135（5 次合成请求），**这些不是实际 Token 或费用**。
 
-处理：保留未知，不以原生零值记账；后续只读、无上下文修改的原始 usage 观测方案需验证传输覆盖，供应商账单费用仍独立。不得从 schema 字段存在推断已能可靠统计真实成本。缺失 usage 测试“PASS”是成功复现限制，**不是 A28 已完成**。
+局部改善：通过只读 `provider_stream_event` 获取已解析的 OpenAI-compatible usage（不是原始 HTTP 字节）；仅发送 `promptTokens/outputTokens/totalTokens/cacheReadTokens` 数字白名单，uncached 仅在输入/缓存均有效且缓存不超输入时相减，cacheWrite/实际费用保持 null。缺失字段不补零，不输出正文、headers、任意嵌套内容，不修改 Provider 对象。unsupported API/无 usage 事件不发回执，**没有回执=unknown，不能断言没调用**。
+
+**新确认的覆盖缺口**：Pi 1.7.0 默认原生摘要请求未触发该 hook；有效和缺失 usage 两种摘要都实测零回执。源码交叉检查显示原生 Agent 的流回调与默认摘要的调用选项不同，仅作解释，不替代上述运行证据。不为了补齐观测而注册/替换 Provider、接管摘要或改 Pi 源码。当前 `compaction_end.result.usage` / Session totals 仍只是归一化值。
+
+处理：保留未知，不以原生零值记账；观测无 request ID，累计 usage 可能重复，**禁止直接累计回执**。summary、background、重试的逐调用关联/去重及其他 Provider/传输覆盖仍待验证；真实费用需要独立可信来源或明确估算。不从 schema 字段存在推断已能可靠统计成本。缺失 usage 测试“PASS”是成功复现限制，**不是 A28 已完成**。
 
 ### 实际失败 F02：直接进程组终止遗漏原生 detached shell
 
@@ -76,13 +104,15 @@ GROUPBOT_PI_RPC_BINARY="$(command -v pi)" go test -count=1 -race -v ./probes/pir
 
 ### 本次开发失败记录
 
+本轮初测阈值测试在第二轮 settled 后才取 mark，等待 compaction_end 超时；日志显示压缩已在该轮 agent_end 后、settled 前完成。修复为触发前订阅并严格断言顺序。overflow 初测预期总请求 5，实际 6；核对两次原生 summary 请求（history+prefix）和合并摘要 usage 后，固定断言 6 及两个 agent_end，不放宽为任意请求数。修正后 11 个新增 CLI 用例连续 3 次 race 通过，17 项整套检查通过。上述失败/修正也写入 JSON developmentFailures。
+
 首轮工具 fixture 未触发 echo：测试假定 OpenAI `content` 为字符串，而 Pi 发送 content blocks，结果 3 次请求且未见工具执行。修正 fixture 按 user content 表示识别标记，重跑达到实际 `tool_execution_end` 与 5 次请求；不是修改 Pi 或放宽工具通过条件。此修复后本地检查通过。前期一次源码索引 rg 表达式括号错误已改正重跑，不影响源码或验收结果。
 
 ## 尚未完成的出口
 
 1. **真实 Profile/模型调用和额度确认**：目前仅继承元数据；需用户确认是否采用当前 Profile/默认模型及允许的请求/时长或费用额度，不需要把密钥发到聊天。
 2. **原生终端 A vs 接入单 Pi B**：未执行。须相同项目快照/工具配置/任务与验收、至少 3 次，记录冷/热缓存和时间窗口、质量/Token/实际费用与 unknown、中位数/范围；5% 是目标，当前结论 `inconclusive`，不使用合成 Provider 或 SDK 当真实对照。
-3. **原生压缩、overflow、usage 原始来源与后台成本**：保留原生上下文所有权，验证自动行为而非关闭/重写；登录/常用扩展/RPC 兼容性和并发认证刷新需真实配置实测。
+3. **真实压缩质量、完整 usage 来源与后台成本**：本轮已补测合成 Provider 下的原生压缩/overflow/取消/崩溃；真实摘要质量仍未验。普通回复的只读 usage 观测局部通过，但摘要 raw hook 覆盖失败、后台和其他传输未验；保留 unknown，不关闭/接管原生行为。登录/常用扩展/RPC 兼容性和并发认证刷新需真实配置实测。
 4. **持久投递与生产安全能力**：本实验无组织 DB delivery、scoped credential、完整审批绑定、生产进程监督/OS 隔离、健康恢复状态机，不把负面实验“通过”当能力验收。
 5. **旧原生文件兼容与真实数据转换**：暂未获得部署快照；未执行生产 profile/ref/delivery 迁移、数量/权限核对、备份恢复和回滚演练。现有备份回归只证明旧方案基础。
 6. **P0 72h 三成员自治、24h 空闲，三 Pi/竞品及 P1 混合组**：均未执行。不能用短时本地 fixture、预设数据或旧报告替代。

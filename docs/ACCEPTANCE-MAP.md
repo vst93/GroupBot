@@ -9,9 +9,9 @@
 | ID | 验收预期 | 当前实际 / 证据 | 状态与下一验证 |
 |---|---|---|---|
 | A01 | 用户原生模型、登录、Skills、常用扩展加载且不改全局配置 | P：个人默认模型及资源计数；settings/models/auth 前后一致。N：生成 Profile 的实际认证和资源 canary | 部分；个人登录和常用扩展功能需 R |
-| A02 | RPC 生命周期与真实完成事件 | N：ACK 不等于 settled；503 重试出现多个 agent_end；最终 agent_settled | 部分；真实模型及压缩/overflow 路径待验 |
+| A02 | RPC 生命周期与真实完成事件 | N：ACK 不等于 settled；503/overflow 多个 agent_end；原生阈值压缩在 end 后、settled 前完成；摘要失败不重试 | 部分；合成压缩/恢复通过，真实模型待验 |
 | A03 | 同成员同会话连续多任务不新建 Session | N：多轮与工具链同 ID/file | 部分；产品 Agent×Conversation×Profile mapping 尚未迁移 |
-| A04 | 进程退出后恢复原生历史、不平台重放 | N：关闭/重开原 ref，历史与工具标记各一次，打开不调用 Provider | 部分；真实模型、生产恢复/损坏处理待验 |
+| A04 | 进程退出后恢复原生历史、不平台重放 | N：关闭/重开原 ref，历史/工具及原生压缩投影恢复，无平台重放；打开不调用 Provider | 部分；真实模型、生产恢复/损坏处理待验 |
 | A05 | 运行中消息按能力 steer/排队 | N：阻塞中 steer+follow_up，最终 3 次请求完成 | 部分；产品队列与真实模型待验 |
 | A06 | 同 Session 单写者、跨组并行 | T/N：harness 路径锁；两个 cwd/ref 独立进展 | 部分；终端/旧 Worker 不守该锁，产品 fencing 未接入 |
 | A07 | 私聊/项目会话隔离 | N：两个临时 Session 不串 marker；T：旧 service 隔离回归 | 部分；新产品映射与真实场景待验 |
@@ -29,13 +29,13 @@
 | A19 | 旧进程未停不重分配冲突资源 | N：发现 detached shell 存活；临时 systemd cgroup 可清理 | **裸进程组方案失败**；生产监督/资源核对未验 |
 | A20 | Workspace 锁与真实隔离区别明确 | D/T：旧锁仅约束 Go write_resource；N：父 PID 退出不含子组 | 边界已说明；OS 文件/网络隔离未验 |
 | A21 | 审批绑定身份/资源/参数、不可扩大 | N：只有 approve/deny/timeout 传输；T：旧提案 hash/revision | 未完成；过期、执行绑定与越权负例待验 |
-| A22 | 暂停/取消阻止新工作并处理进程组 | N：clear_queue+abort 成功；裸父组 SIGKILL 不覆盖 detached shell | 部分且有失败；生产 cgroup/暂停/监督器故障待验 |
+| A22 | 暂停/取消阻止新工作并处理进程组 | N：clear_queue+abort 及摘要取消成功；裸父组 SIGKILL 不覆盖 detached shell | 部分且有失败；生产 cgroup/暂停/监督器故障待验 |
 | A23 | 无有效事件零模型调用 | N：短时打开/恢复不发请求；P：cacheWarming=idle | 未完成；原生后台行为与实际 24h 待验 |
 | A24 | 依赖完成自动推进、不依赖通知 | 现有 Job 仅显式入队，无完整 Group Loop | 待实现/验收 |
 | A25 | 失败退避、无进展暂停 | T：旧租约过期保守 interrupted；不具备完整进展监测 | 待组织循环/Watchdog 实现与实测 |
 | A26 | Artifact 关联真实测试证据 | T：旧 Artifact/Owner approve 只采纳模型声明 | 待实际工具/测试证据与评审验收 |
 | A27 | 普通聊天不强制 Task | T：旧私聊/群聊不强制 Task | 部分；新执行链真实交互待验 |
-| A28 | 未知费用不视为零 | N：Provider 无 usage 时 Pi totals=0；报告保持 actualCostUSD=null | **可靠 usage 缺口已复现**；生产统计/预算待验 |
+| A28 | 未知费用不视为零 | N：普通回复 raw hook 区分缺失/显式零/部分值；原生摘要有/无 usage 均无 hook 回执；费用=null | **完整 usage 覆盖失败**；不累计无请求关联的流式回执，生产统计/预算待验 |
 | A29 | 无中央推理/每任务总结 | D：未发现强制 Brain；N：harness 只透传新输入 | 部分；全产品路径切换及实际调用追踪待验 |
 | A30 | 单成员原生对照成本/质量 | 尚无 R；合成 tokens 不计入成本对照 | 待原生终端 A vs 单 Pi B ≥3 次，当前 inconclusive |
 | A31 | 72h 自治及故障注入报告 | 仅短时 N 故障实验 | 待 P0 72h 三成员真实运行，不能以模拟替代 |

@@ -3,11 +3,20 @@
 import { createHash } from "node:crypto";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { observeUsage } from "./usage-observation.ts";
 
 const hash = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 export default function (pi: ExtensionAPI) {
+  // Read-only numeric allowlist. Never serialize headers, prompts, stream
+  // content, arbitrary provider fields, or mutate/replace native payloads.
+  pi.on("provider_stream_event", (event, ctx) => {
+    const observation = observeUsage(event.api, event.data);
+    if (observation !== null) {
+      ctx.ui.notify(JSON.stringify({ probe: "usage", ...observation }), "info");
+    }
+  });
   pi.registerCommand("groupbot-probe-inventory", {
     description: "Read-only Phase 0 resource inventory; no model call",
     handler: async (_args, ctx) => {

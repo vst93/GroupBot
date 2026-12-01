@@ -26,7 +26,7 @@ A 为**原生 Pi 终端**，B 为单 Pi 的 GroupBot 原生接入；相同快照
 
 ## 用量与证据规则
 
-- 已复现 Provider 不发送 usage 时原生 RPC totals 全零，因此 `get_session_stats` 数字不能独立证明真实零 Token。需要验证 raw Provider usage 的只读观测覆盖；不改 payload、上下文或 provider 流。
+- 已复现 Provider 不发送 usage 时原生 RPC totals 全零，因此 `get_session_stats` 数字不能独立证明真实零 Token。只读 raw usage 白名单已在 OpenAI-compatible 普通回复通过缺失/显式零/部分值实验，但原生摘要有/无 usage 都不触发 raw hook；无 request ID，不能直接累计流式回执。仍需验证完整观测来源及后台/重试关联，不改 payload、上下文或 provider 流来补齐。
 - 分别记录 uncached input、cache read/write、output、价格来源/日期、实际费用与未知。原生目录估算不是账单，缺失项保持 unknown/null；累计事件不重复相加。
 - 原生重试、压缩、预热、失败和后台调用都计入；不得只比较成功前台轮次。每成果成本以全部相关费用/通过验收数计算，零成果单独报告。
 - B 相对 A 额外总 Token 中位数尽量 ≤5% 是实验目标，不是保证；质量不达标、样本波动或 usage 缺失则标失败/inconclusive，不虚构节省率。
