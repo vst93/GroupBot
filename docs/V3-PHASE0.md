@@ -1,6 +1,6 @@
 # v3 Phase 0：原生 Pi 并行验证报告
 
-日期：2026-12-01。依据：`plan-v3/PLAN.md`、`NATIVE_INTEGRATION.md`、`ACCEPTANCE.md`、`BENCHMARKS.md`。**Phase 0 未完成；未切换生产执行链；不得进入依赖本验证的 P0 产品切换。**
+日期：2026-12-01。依据：`plan-v3/PLAN.md`、`NATIVE_INTEGRATION.md`、`ACCEPTANCE.md`、`BENCHMARKS.md`。**技术准备已收口，可进入 P0 产品开发；真实整体验收后补，生产执行链尚未切换。** 用户已确认该时序调整，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。不再将真实额度或所有未知边界作为无凭证产品开发前置门槛；生产数据迁移和自治安全资格不因此放宽。
 
 迁移审计见 [V3-MIGRATION-AUDIT.md](V3-MIGRATION-AUDIT.md)，验收追踪见 [ACCEPTANCE-MAP.md](ACCEPTANCE-MAP.md)。本切片没有改 UI、业务数据库或用户 Pi 全局配置。
 
@@ -16,6 +16,7 @@
 | 原生 RPC | Pi 1.7.0 JSONL，无 JSON-RPC 2.0 envelope | get_state/get_commands/prompt/steer/follow_up/clear_queue/abort/abort_bash/compact/get_messages/get_session_stats/bash |
 | 生产旧实现 | 源码起点 6aadf73，schema 001–013 | 保留待迁移，不是新原生执行器 |
 | systemd | 260.2-2-arch，本机 user manager + cgroup v2 | 临时 service 故障实验；非生产部署、安全沙箱或所有宿主支持承诺 |
+| bubblewrap | 0.11.2，非特权 namespaces | 生成的离线 Profile；只验证已列负例，不是在线模型/生产自治资格 |
 
 实施前已完整读取安装版 `rpc.md`、`rpc-commands.md`、`json.md`、`rpc-extension-ui.md`、`extensions.md`、配置/CLI/Session/消息/资源等相关文档，以及 RPC/Extension 示例。Pi MIT 许可证副本见 `docs/licenses/pi-1.7.0-MIT.txt`。文档和源码观察单列，不作为实际运行证据。
 
@@ -26,11 +27,14 @@ node scripts/verify-v3-phase0.mjs
 # 显式：附加个人配置元数据检查及临时 systemd user service 故障实验
 node scripts/verify-v3-phase0.mjs --personal --systemd
 
+# 可选生成 Profile 的离线 namespace 实验，不挂载个人配置
+node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox
+
 # 仅运行原生 CLI 集成（普通 go test 不会擅自启动个人模型）
 GROUPBOT_PI_RPC_BINARY="$(command -v pi)" go test -count=1 -race -v ./probes/pirpc
 ```
 
-报告：`docs/evidence/v3-phase0-local.json`。`localChecksPassed=true` 只表示所列自动化测试通过，`phase0Accepted=false` 明确整体验收未完成。普通 `go test ./...` 不设置 opt-in 时会跳过真实 CLI 测试，**跳过不是通过**。该脚本保留原始测试 stdout/stderr；只提交复核过的脱敏结果，不提交原生 Session、配置、用户历史和凭证。
+报告：`docs/evidence/v3-phase0-local.json`。`localChecksPassed=true` 只表示所列自动化测试通过，`phase0Accepted=false` 明确整体验收未完成。普通 `go test ./...` 不设置 opt-in 时会跳过真实 CLI 测试，**跳过不是通过**。全量代码回归显式关闭 native opt-in，之后独立执行完整 `-v ./probes/pirpc` 专项；报告 `nativeProbeEnvironment` 标注环境，避免重复并行重型 CLI 启动。该脚本保留原始测试 stdout/stderr；只提交复核过的脱敏结果，不提交原生 Session、配置、用户历史和凭证。
 
 ## 实现边界
 
@@ -72,7 +76,7 @@ GROUPBOT_PI_RPC_BINARY="$(command -v pi)" go test -count=1 -race -v ./probes/pir
 | `TestNativeSummaryMissingUsage` 与 manual 测试 | 验证原生摘要也有观测覆盖，不能据接口推断 | **无论摘要发送有效 usage 或完全省略，raw hook 均零回执**；后者 native summary usage 全零；有效 usage 会进入原生汇总 | **完整 usage 覆盖失败**；见 F01，保持 unknown |
 | `usage-observation.test.ts` | 不泄露流正文/headers/任意 usage 字段，不改输入 | 3 项 Node 测试：只输出数字白名单；未报告/非法/负数/非安全整数不强转；缓存大于输入不推导负 uncached；冻结输入不变 | T 通过；没有实现请求关联/累计值去重/预算 |
 
-压缩切片当时 `node scripts/verify-v3-phase0.mjs --personal --systemd` **17/17 检查通过**（当前监督切片新增 systemd 版本检查后为 18/18）。补测的 11 个 CLI 叶用例另以 `go test -count=3 -race` 连续复跑通过；命令如下，逐项最新原始输出在 JSON 的 `go test ... ./probes/pirpc` 检查项中。个人元数据复跑关键配置前后相同，Skills 计数为这次快照，不以旧计数硬编码能力。
+压缩切片当时 `node scripts/verify-v3-phase0.mjs --personal --systemd` **17/17 检查通过**（后续监督切片为 18/18，本次加 sandbox 的完整入口为 19/19）。补测的 11 个 CLI 叶用例另以 `go test -count=3 -race` 连续复跑通过；命令如下，逐项最新原始输出在 JSON 的 `go test ... ./probes/pirpc` 检查项中。个人元数据复跑关键配置前后相同，Skills 计数为这次快照，不以旧计数硬编码能力。
 
 ```sh
 GROUPBOT_PI_RPC_BINARY="$(command -v pi)" go test -count=3 -race -v ./probes/pirpc \
@@ -80,7 +84,7 @@ GROUPBOT_PI_RPC_BINARY="$(command -v pi)" go test -count=3 -race -v ./probes/pir
 node --test extensions/pi/usage-observation.test.ts
 ```
 
-### 本轮补测：进程监督与拒绝边界
+### 监督切片：进程监督与拒绝边界
 
 代码：`probes/pirpc/supervision_test.go`，共享 test-only transient launcher；harness 只修复退出等待，未增加生产监督、权限或自动资源释放逻辑。此处“控制端退出”指 `systemd-run` waiter 被杀，**没有停止/破坏用户 systemd manager**。
 
@@ -101,7 +105,23 @@ GROUPBOT_PI_RPC_BINARY="$(command -v pi)" GROUPBOT_PI_SYSTEMD_PROBE=1 \
   -run '(TestChildExit|TestCgroupPopulation|TestNative(Systemd|AbortDoesNot|UnavailableSupervisor)|TestFastSettled|TestProtocol)'
 ```
 
-未来生产必须持久关联 unit / invocation / 执行代次及资源，核对原生进程与所有后代、外部副作用；观察超时/权限错误/引用代次不符保持 unknown。测试中对先前已核对存在的 cgroup 允许“被移除 + 已知 shell 终止 + heartbeat 停止”的联合结论，**孤立的 not-found 不是生产可重分配证据**。可执行文件/网络/凭证边界、manager 故障、恶意逃逸、重启后资源 fencing 尚未验证，继续拒绝 Autonomous 资格。
+未来生产必须持久关联 unit / invocation / 执行代次及资源，核对原生进程与所有后代、外部副作用；观察超时/权限错误/引用代次不符保持 unknown。测试中对先前已核对存在的 cgroup 允许“被移除 + 已知 shell 终止 + heartbeat 停止”的联合结论，**孤立的 not-found 不是生产可重分配证据**。离线文件/网络边界已作下面有限负例；在线出口/凭证隔离、manager 故障、恶意逃逸、重启后资源 fencing 尚未验证，继续拒绝 Autonomous 资格。
+
+### 隔离实验收尾（不继续扩展）：离线 Profile 与持久化边界
+
+代码：`probes/pirpc/isolation_test.go`；入口 `--sandbox`，bubblewrap 0.11.2。要求本机 managed Pi 安装布局及非特权 user/mount/PID/network 等 namespaces，必需挂载或能力不可用就拒绝，不提权、不用 try/share-net 回退。仅挂载 `/usr`、指定 Pi 安装、诊断扩展和生成的测试 Profile/workspace/Session，不挂载个人 HOME、全局凭证、宿主 `/run`/Docker/DBus。指定配置资源只读，生成的原生 state/锁、workspace/Session 允许写入。它是 **test-only 离线 Isolated Profile**，不是 Personal Profile 的透明替代，也不能访问在线模型。
+
+| 场景 / 测试 | 预期 | 实际 | 判定与限制 |
+|---|---|---|---|
+| `TestNativeOfflineSandboxBoundaries` | 明确挂载/环境/网络边界，不只宣称独立 HOME | 可写 workspace；选定配置可读不可写；宿主 synthetic canary 的绝对路径/symlink/traversal/proc-root 读取受阻；外层 env marker 不继承、运行时 socket 路径不可见；宿主正向可连接的 loopback listener 在内不可达；NoNewPrivs/空有效 capability/禁止新 userns 通过 | N 通过；不读取真实秘密。内部被授权挂载的 auth 对进程可读，不声称凭证对 Agent 隐藏或任意恶意逃逸安全 |
+| 同测试新引用 | 新建返回 ref 不等于 durable | 仅 setup/RPC bash 不产生 Session 文件，关闭后恢复明确拒绝 | **原生持久化边界已确认**；不得把启动 ACK 当持久接收 |
+| `TestNativeOfflineSandboxLauncherDeath` | launcher 被杀后 detached 后代停止 | 本次隔离域内的 setsid heartbeat 停止，不将 namespace PID 当宿主 PID 发信号 | N 局部通过；未证明任意进程树/资源限额或生产组合监督 |
+| `TestNativeSandboxMissingMountRefused` | 必需 mount 缺失时拒绝 | 仅删除本次生成 Profile，启动失败，无 Session、无模型调用、无裸 CLI 回退 | N 通过；不删除用户配置 |
+| `TestNativeOfflineSandboxResume` | 原生真实文件可在隔离内恢复，不平台重放 | 隔离外只用 1 次本机合成请求生成原生文件，隔离内以同 ref/ID 重开两次并持久保存 bash 条目；内部零请求 | N 通过；不是在线隔离模型/真实质量证据 |
+
+这 4 个测试在暂停前连续 3 次 race 通过，恢复后完整 `node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox` **19/19 检查通过**；无真实模型 prompt。完整当前证据见 [v3-phase0-local.json](evidence/v3-phase0-local.json)，首次全量失败见 [v3-phase0-isolation-first-failure.json](evidence/v3-phase0-isolation-first-failure.json)。未启用 systemd/sandbox 的默认入口为 17 项，跳过不表示能力通过。全量 Go 回归关闭 native opt-in、之后独立执行全部原生专项，避免重复重型进程争用；原测试时限/断言未放宽。
+
+失败与修复：整个 Profile 只读时 Pi 创建 `trust.json.lock` 报 EROFS，改为只保护指定配置/资源、允许生成状态目录写；初测误以为 bash-only 会话已有持久文件，现明确拒绝其恢复，并另用真实原生文件验证。首次全量 Go 运行旧 `TestCodexCancellationKillsDescendantProcessGroup` / `TestPiBridgeCancellationAbortsHTTP` 超过 3s/5s 启动期限；两项不改代码独立 3 次 race 通过，怀疑重型并发争用，未证明不存在其他时序问题。调整调度后一次重跑被用户暂停中断，**不计为通过**；只有本次完整复跑计为成功。初次失败原始报告保留，不以新成功抹去。
 
 ### 实际失败 F01：缺失 usage 被原生归一化为零
 
@@ -133,7 +153,7 @@ GROUPBOT_PI_RPC_BINARY="$(command -v pi)" GROUPBOT_PI_SYSTEMD_PROBE=1 \
 
 首轮工具 fixture 未触发 echo：测试假定 OpenAI `content` 为字符串，而 Pi 发送 content blocks，结果 3 次请求且未见工具执行。修正 fixture 按 user content 表示识别标记，重跑达到实际 `tool_execution_end` 与 5 次请求；不是修改 Pi 或放宽工具通过条件。此修复后本地检查通过。前期一次源码索引 rg 表达式括号错误已改正重跑，不影响源码或验收结果。
 
-## 尚未完成的出口
+## 后置验收与产品实现待办（不再阻塞无凭证开发）
 
 1. **真实 Profile/模型调用和额度确认**：目前仅继承元数据；需用户确认是否采用当前 Profile/默认模型及允许的请求/时长或费用额度，不需要把密钥发到聊天。
 2. **原生终端 A vs 接入单 Pi B**：未执行。须相同项目快照/工具配置/任务与验收、至少 3 次，记录冷/热缓存和时间窗口、质量/Token/实际费用与 unknown、中位数/范围；5% 是目标，当前结论 `inconclusive`，不使用合成 Provider 或 SDK 当真实对照。
@@ -144,4 +164,4 @@ GROUPBOT_PI_RPC_BINARY="$(command -v pi)" GROUPBOT_PI_SYSTEMD_PROBE=1 \
 
 ## 结论
 
-可以保留现有业务模块并沿原生 CLI 路径继续 Phase 0；目前证据支持“并行验证路径可运行”，不支持“v3 P0 已实现”“真实模型登录已验证”“额外 Token ≤5%”或“无人值守稳定”。失败及缺口保持可见，未绕过到功能/UI 扩张。
+**技术准备到此收口，下一项实质工作为 `v3-p0-chat`：原生 Profile／Session → 私聊 → 流式 Web。** 现有证据支持用完整 CLI＋合成 Provider 验产品工程链路，不支持“v3 P0 已实现”“真实模型登录已验证”“额外 Token ≤5%”或“无人值守稳定”。依据用户授权将真实验收后置，未知能力按 ADR 0016 分配到对应产品/安全/后置验收任务；不再连续扩展探针，不提前切用户数据或开放自治。

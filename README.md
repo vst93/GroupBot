@@ -2,7 +2,7 @@
 
 Autonomous agents, working together.
 
-以群聊为核心的自托管通用 Agent 组织。**唯一开发基线是 [plan-v3/](plan-v3/README.md)，当前处于 v3 Phase 0：现有代码审计与完整 Pi CLI RPC + Extension 验证。**
+以群聊为核心的自托管通用 Agent 组织。**唯一开发基线是 [plan-v3/](plan-v3/README.md)，原生技术准备已收口，下一项实质工作是 P0：Profile／Session → 私聊 → 流式 Web。真实模型验收后补，不再阻塞无凭证产品开发。**
 
 目标是高效、稳定、低 Token 消耗和长期自主迭代，而非接入更多工具。原生 Agent 独占模型上下文、Session、Compaction 和缓存；GroupBot 管理组织状态。无内嵌 Pi SDK、无平台历史装配、无强制中央 Agent 或 Brain + Hands。
 
@@ -15,7 +15,8 @@ Autonomous agents, working together.
 - [Phase 0 实测、失败与待验证](docs/V3-PHASE0.md)
 - [v3 A01–A38 验收映射](docs/ACCEPTANCE-MAP.md)
 - [原生所有权与并行迁移 ADR](docs/adr/0014-v3-native-ownership-and-parallel-probe.md)
-- [真实模型测试前置要求](docs/REAL-MODEL-TESTING.md)
+- [产品先行与后置验收 ADR](docs/adr/0016-v3-bounded-phase0-and-product-first.md)
+- [后置真实模型测试及授权要求](docs/REAL-MODEL-TESTING.md)
 
 ## v3 Phase 0 验证
 
@@ -32,9 +33,11 @@ node scripts/verify-v3-phase0.mjs
 ```sh
 # 个人配置只读元数据（不发模型 prompt）+ 临时 user systemd service 故障实验
 node scripts/verify-v3-phase0.mjs --personal --systemd
+# 另加生成 Profile 的离线文件/网络隔离实验（不使用个人配置）
+node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox
 ```
 
-`--personal` 会加载用户的原生扩展/Packages：与日常 Pi 一样具有当前账号权限，不能把 `--offline` 或无模型 prompt 当安全沙箱/零网络保证。`--systemd` 需要可用的 user manager/cgroup v2，不写全局服务配置。
+`--personal` 会加载用户的原生扩展/Packages：与日常 Pi 一样具有当前账号权限，不能把 `--offline` 或无模型 prompt 当安全沙箱/零网络保证。`--systemd` 需要可用的 user manager/cgroup v2，不写全局服务配置。`--sandbox` 需要 bubblewrap、可用的非特权 namespaces 和本机 managed Pi 安装布局；只验证离线临时 Profile，不是个人配置/在线模型/生产自治验收。
 
 输出在 `docs/evidence/v3-phase0-local.json`。本地检查成功**不代表 Phase 0 整体验收通过**。当前已复现：缺失 Provider usage 会被 Pi 归一化为零；裸进程组终止不能覆盖原生 detached shell。临时 systemd cgroup 的 MainPID 崩溃、控制端丢失后的独立超时与显式停止已补测，但不是文件/网络沙箱或生产监督。Agent abort 不覆盖独立 RPC bash；连接退出也不代表 cgroup 已停止。原生压缩/overflow/摘要取消与崩溃已通过真实 CLI＋合成 Provider 测试；普通回复 usage 只读观测局部通过，但摘要 raw hook 没有回执。真实模型登录、摘要质量、A/B 成本质量仍待验证，费用保持 unknown。
 
@@ -71,7 +74,7 @@ go vet ./...
 
 旧 `npm run verify:phase0`、`npm run verify:p0` 仅为历史回归入口，会生成旧命名报告；不能用来宣称 v3 阶段通过。旧阶段结果见 [STATUS-v2.md](docs/STATUS-v2.md)，ADR 0001–0013 的冲突架构由 ADR 0014 取代。
 
-按 **Phase 0 → P0 可自治 Pi 组织 → P1 ACP/长期运行强化 → P2 成长与生态** 推进。Web/PWA 优先，不开发原生桌面/手机客户端；Phase 0 不扩展 UI。通过验收的切片提交并推送到已确认的 `origin/main`，不强推。新版迁移与引用核对全部完成后清理旧 `plan/`，当前暂留历史对照。
+按 **技术准备 → P0 聊天及协作闭环 → P1 ACP/长期运行强化 → P2 成长与生态** 实现。依据用户最新授权，真实模型、A/B 与长时运行验收后补，不阻塞不依赖它们的工程开发，但不提前宣称验收完成。停止新增 Phase 0 探针，下一步接通原生私聊与流式 Web。Web/PWA 优先，不开发原生桌面/手机客户端；生产迁移、自治安全资格不后补。通过验收的切片提交并推送到已确认的 `origin/main`，不强推。新版迁移与引用核对全部完成后清理旧 `plan/`，当前暂留历史对照。
 
 ## 许可证
 

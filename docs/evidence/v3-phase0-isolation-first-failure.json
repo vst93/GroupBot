@@ -1,0 +1,216 @@
+{
+  "generatedAt": "2026-12-01T09:38:22.395Z",
+  "baseline": "plan-v3; Phase 0 parallel experiment, production path unchanged",
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "kernel": "7.0.10-2-cachyos"
+  },
+  "personalMetadataProbe": true,
+  "transientSystemdProbe": true,
+  "offlineSandboxProbe": true,
+  "modelEvidence": "synthetic provider only; personal probe is metadata-only",
+  "remoteModelRequestsSubmittedByHarness": 0,
+  "actualCostUSD": null,
+  "nativeVsIntegratedTokenOverhead": "inconclusive: real A/B not run",
+  "phase0Accepted": false,
+  "knownLimitations": [
+    "Direct process-group kill does not contain Pi detached shell children.",
+    "Agent clear_queue/abort does not cancel direct RPC bash; abort_bash and process checks are separate.",
+    "Transport/waiter exit is not native cgroup exit. Bounded stdout/stderr drain reports unknown, never permission to release resources.",
+    "Transient systemd cgroup mitigation is opt-in, not integrated into production; not a filesystem/network sandbox.",
+    "Offline bubblewrap probe uses only generated Profile/resources and the installed runtime, not Personal Profile; all networking blocked, no online-model or full autonomy acceptance.",
+    "Approved profile state/workspace/session mounts remain writable; credential visibility inside the allowed process, resource ceilings, online egress and malicious escape resistance are not proven.",
+    "Pi does not persist a new session containing only setup/RPC bash entries; returned reference alone is not durable acceptance.",
+    "Native zero usage can mean missing provider usage; never bill as measured zero.",
+    "Read-only provider_stream_event observations distinguish absent/zero/partial OpenAI-compatible assistant usage only. No request IDs; do not sum cumulative receipts.",
+    "Pi 1.7.0 native summary calls emit no raw provider-stream receipt in the tested path. Normalized compaction totals alone cannot establish usage provenance or full costs.",
+    "Personal cacheWarming/retry/extensions may initiate work; metadata probe does not certify idle-cost or autonomy.",
+    "Personal login, real model continuity, cache/quality/cost A/B and production migration rollback remain unverified."
+  ],
+  "developmentFailures": [
+    {
+      "issue": "Initial tool fixture assumed string content; native CLI sent content blocks, so no echo call occurred.",
+      "resolution": "Handle user content blocks in fixture; require actual tool_execution_end and 5 provider requests, then rerun."
+    },
+    {
+      "issue": "Initial threshold test subscribed after the second settled event, missing compaction already emitted after agent_end and before agent_settled.",
+      "resolution": "Mark before the triggering prompt and assert agent_end -> compaction_start/end -> agent_settled; native code/settings unchanged."
+    },
+    {
+      "issue": "Initial overflow-success test expected one summary request; native split-span recovery made separate history and prefix summary requests (6 total including seeded turns and retry).",
+      "resolution": "Assert both actual summary requests, combined normalized output usage and ordered retry lifecycle; no weakening to an unbounded request count."
+    },
+    {
+      "issue": "An early supervision test could finish via pipe-triggered native shutdown, falsely suggesting the configured runtime deadline had fired.",
+      "resolution": "Freeze only fixture Pi MainPID before killing its waiter; assert RPC exits within 2s while cgroup remains populated, then require actual systemd Result=timeout and stopped shell/heartbeat."
+    },
+    {
+      "issue": "Inherited stdout can hide direct-child exit; bounding stdout alone still left os/exec stderr copying blocked until the descendant exited.",
+      "resolution": "Reap independently, bound stdout drain and set Cmd.WaitDelay for inherited stderr; fixture holds both pipes, unresolved exit returns within 1s without claiming child cleanup."
+    },
+    {
+      "issue": "Mounting the entire generated Profile read-only prevented Pi startup: EROFS creating trust.json.lock.",
+      "resolution": "Keep selected synthetic settings/models/auth/resources read-only but allow generated native state/lock directory writes; no personal profile mounts or host configuration changes."
+    },
+    {
+      "issue": "Initial offline bash-only test expected a resumable file, but Pi defers session creation until a user/assistant message exists.",
+      "resolution": "Assert missing initial reference is refused; separately seed an actual native file with one local synthetic call, then verify offline reopen twice without replay or further requests."
+    }
+  ],
+  "checks": [
+    {
+      "command": "go version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 5,
+      "stdout": "go version go1.26.3-X:nodwarf5 linux/amd64\n",
+      "stderr": ""
+    },
+    {
+      "command": "node --version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 7,
+      "stdout": "v26.2.0\n",
+      "stderr": ""
+    },
+    {
+      "command": "pi --version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 262,
+      "stdout": "1.7.0\n",
+      "stderr": ""
+    },
+    {
+      "command": "systemd-run --version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 5,
+      "stdout": "systemd 260 (260.2-2-arch)\n+PAM +AUDIT -SELINUX +APPARMOR -IMA +IPE +SMACK +SECCOMP +GCRYPT +GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 +KMOD +LIBCRYPTSETUP +LIBCRYPTSETUP_PLUGINS +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD +BPF_FRAMEWORK +BTF +XKBCOMMON +UTMP +LIBARCHIVE\n",
+      "stderr": ""
+    },
+    {
+      "command": "bwrap --version",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 2,
+      "stdout": "bubblewrap 0.11.2\n",
+      "stderr": ""
+    },
+    {
+      "command": "npx --no-install prettier --check extensions/pi/*.{ts,json} scripts/verify-v3-phase0.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 682,
+      "stdout": "Checking formatting...\nAll matched files use Prettier code style!\n",
+      "stderr": ""
+    },
+    {
+      "command": "npx --no-install tsc -p extensions/pi/tsconfig.json",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 2688,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --test extensions/pi/usage-observation.test.ts",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 286,
+      "stdout": "✔ only whitelisted numeric usage escapes; the input is unchanged (3.334601ms)\n✔ reported zero differs from missing, null, partial and unsupported usage (0.522422ms)\n✔ malformed counts are not coerced or used to invent uncached tokens (0.403687ms)\nℹ tests 3\nℹ suites 0\nℹ pass 3\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 208.539869\n",
+      "stderr": ""
+    },
+    {
+      "command": "gofmt -l probes/pirpc probes/migration",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 20,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "go vet ./...",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 756,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "npm run format:check",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 3028,
+      "stdout": "\n> groupbot@0.0.0 format:check\n> prettier --check \"workers/pi/*.mjs\" \"workers/pi/src/*.ts\" \"workers/pi/tsconfig.json\" \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" \"web/**/*.{ts,tsx,css,json,html}\" package.json\n\nChecking formatting...\nAll matched files use Prettier code style!\n",
+      "stderr": ""
+    },
+    {
+      "command": "npm test",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 38943,
+      "stdout": "\n> groupbot@0.0.0 test\n> npm run build:worker && node --test workers/pi/*.test.mjs\n\n\n> groupbot@0.0.0 build:worker\n> tsc -p workers/pi/tsconfig.json\n\n✔ SIGKILL at provider-pending preserves history without replaying unknown effects (6123.503522ms)\n✔ SIGKILL at tool-effect preserves history without replaying unknown effects (4056.645889ms)\n✔ only explicitly approved TypeScript extension loads with discovery disabled (1020.227483ms)\n✔ tool_result hook bounds native read output while retaining errors and full source (131.950646ms)\n✔ tool_result hook preserves error status when changing result text (210.002118ms)\n✔ a failing output hook reports an error but leaves original output available (78.361666ms)\n✔ live probe requires explicit credentials, model and request authorization (7.761365ms)\n✔ wire usage preserves unknowns and replaces cumulative fields without summing (6.8634ms)\n✔ real SDK HTTP path runs four samples within five requests and strips secrets (1045.335559ms)\n✔ request cap blocks the next SDK round trip before any second HTTP request (109.518984ms)\n✔ provider rate limit is not retried and the error body is not retained (159.605695ms)\n✔ missing provider usage remains unknown even when SDK normalizes it to zero (255.898091ms)\n✔ unresponsive provider is cancelled by the request timeout (213.156014ms)\n✔ HTTP redirects are rejected without forwarding authorization (80.516436ms)\n✔ openai-responses HTTP adapter respects request/output limits and exposes raw usage (85.755683ms)\n✔ anthropic-messages HTTP adapter respects request/output limits and exposes raw usage (322.981327ms)\n✔ correct text without the requested tool call does not pass tool acceptance (88.002211ms)\n✔ total deadline cancels an in-flight request before its longer request timeout (162.95264ms)\n✔ credential echoed by a provider is redacted before entering SDK transcript state (99.588369ms)\n✔ CLI check rejects absent configuration and never prints a configured credential (4086.368641ms)\n✔ SDK embeds, streams, persists and restores incremental context and synthetic usage (237.054024ms)\n✔ SDK invokes an explicit custom tool through the real agent loop (142.983137ms)\n✔ SDK cancels an active provider and rejects an ambiguous overlapping prompt (59.567332ms)\n✔ separate SDK sessions do not share conversation context (61.717508ms)\n✔ explicit resource loader does not discover workspace extensions or instructions (61.11797ms)\n✔ custom injection is queryable after persistence but SDK does not deduplicate batch IDs (74.263709ms)\n✔ persisted compaction rebuilds bounded context while retaining raw history (118.358722ms)\n✔ SDK skips a torn trailing line and separates subsequent appends (44.118289ms)\n✔ agents can create bounded tasks only under an active Goal (5.618068ms)\n✔ goal artifact and approval tools are explicit Go-backed capabilities (1.237455ms)\n✔ native worker uses openai-completions, observes usage and restores a committed snapshot (8878.862747ms)\n✔ native worker uses openai-responses, observes usage and restores a committed snapshot (4365.330943ms)\n✔ native worker uses anthropic-messages, observes usage and restores a committed snapshot (3373.887461ms)\n✔ uncommitted native work cannot enter later context; conflicts and budget reject before HTTP (4825.096671ms)\n✔ provider-reflected keys are redacted across chunks and before native persistence; no implicit extensions (1249.50601ms)\n✔ native restore appends new authorized context once and rebuilds when the confirmed prefix changes (3685.816366ms)\n✔ native openai-completions tool callback, aggregate usage, redaction and committed tool history (3460.143089ms)\n✔ native openai-responses tool callback, aggregate usage, redaction and committed tool history (3993.122748ms)\n✔ native anthropic-messages tool callback, aggregate usage, redaction and committed tool history (3533.90336ms)\nℹ tests 39\nℹ suites 0\nℹ pass 39\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 37669.089935\n",
+      "stderr": ""
+    },
+    {
+      "command": "npm run typecheck:web",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 860,
+      "stdout": "\n> groupbot@0.0.0 typecheck:web\n> tsc -p web/tsconfig.json --noEmit\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "npm run test:web",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 6048,
+      "stdout": "\n> groupbot@0.0.0 test:web\n> vitest run --config web/vite.config.ts\n\n\n RUN  v4.1.12 /home/tar/workspace/GroupBot/web\n\n\n Test Files  2 passed (2)\n      Tests  8 passed (8)\n   Start at  17:39:10\n   Duration  5.24s (transform 575ms, setup 255ms, import 890ms, tests 3.12s, environment 1.96s)\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "go test -count=1 -race ./...",
+      "passed": false,
+      "exitCode": 1,
+      "durationMs": 82461,
+      "stdout": "?   \tgroupbot/cmd/groupbot\t[no test files]\nok  \tgroupbot/internal/api\t39.282s\nok  \tgroupbot/internal/backup\t13.015s\nok  \tgroupbot/internal/config\t1.124s\nok  \tgroupbot/internal/contextengine\t1.326s\n--- FAIL: TestCodexCancellationKillsDescendantProcessGroup (3.00s)\n    codex_test.go:220: child did not start heartbeat: stat /tmp/TestCodexCancellationKillsDescendantProcessGroup994458001/001/child-heartbeat: no such file or directory\n--- FAIL: TestPiBridgeCancellationAbortsHTTP (5.04s)\n    pi_test.go:100: provider never called\nFAIL\nFAIL\tgroupbot/internal/runtime\t29.794s\nok  \tgroupbot/internal/service\t56.953s\nok  \tgroupbot/internal/storage\t74.472s\nok  \tgroupbot/internal/webui\t1.154s\nok  \tgroupbot/probes/migration\t6.796s\nok  \tgroupbot/probes/pirpc\t77.213s\nok  \tgroupbot/probes/protocol\t4.567s\nok  \tgroupbot/probes/sqlite\t1.964s\nFAIL\n",
+      "stderr": ""
+    },
+    {
+      "command": "go build -trimpath -o .tmp/v3-phase0/groupbot ./cmd/groupbot",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 1041,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "go test -count=1 -race -v ./probes/pirpc",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 37601,
+      "stdout": "=== RUN   TestRPCChild\n--- PASS: TestRPCChild (0.00s)\n=== RUN   TestFastSettledAndConcurrentResponses\n--- PASS: TestFastSettledAndConcurrentResponses (0.02s)\n=== RUN   TestProtocolFailureAndNoRetry\n=== RUN   TestProtocolFailureAndNoRetry/broken\n=== RUN   TestProtocolFailureAndNoRetry/oversized\n=== RUN   TestProtocolFailureAndNoRetry/exit\n=== RUN   TestProtocolFailureAndNoRetry/hang\n--- PASS: TestProtocolFailureAndNoRetry (0.37s)\n    --- PASS: TestProtocolFailureAndNoRetry/broken (0.06s)\n    --- PASS: TestProtocolFailureAndNoRetry/oversized (0.09s)\n    --- PASS: TestProtocolFailureAndNoRetry/exit (0.06s)\n    --- PASS: TestProtocolFailureAndNoRetry/hang (0.16s)\n=== RUN   TestReferenceValidation\n=== RUN   TestReferenceValidation/missing\n=== RUN   TestReferenceValidation/corrupt\n=== RUN   TestReferenceValidation/torn\n=== RUN   TestReferenceValidation/wrong-cwd\n=== RUN   TestReferenceValidation/symlink\n=== RUN   TestReferenceValidation/exists\n--- PASS: TestReferenceValidation (0.00s)\n    --- PASS: TestReferenceValidation/missing (0.00s)\n    --- PASS: TestReferenceValidation/corrupt (0.00s)\n    --- PASS: TestReferenceValidation/torn (0.00s)\n    --- PASS: TestReferenceValidation/wrong-cwd (0.00s)\n    --- PASS: TestReferenceValidation/symlink (0.00s)\n    --- PASS: TestReferenceValidation/exists (0.00s)\n=== RUN   TestChildExitDoesNotWaitForInheritedStdout\n    client_test.go:187: direct child reaped despite descendant holding stdout/stderr; bounded drain per pipe, unresolved delivery unknown; surviving descendant explicitly cleaned, not claimed stopped\n--- PASS: TestChildExitDoesNotWaitForInheritedStdout (0.21s)\n=== RUN   TestNativeUsageObservation\n=== RUN   TestNativeUsageObservation/reported\n    compaction_test.go:148: parsed OpenAI-compatible usage: case=reported receipts=1; absent fields/cost UNKNOWN; no billing claim\n=== RUN   TestNativeUsageObservation/omitted\n    compaction_test.go:148: parsed OpenAI-compatible usage: case=omitted receipts=0; absent fields/cost UNKNOWN; no billing claim\n=== RUN   TestNativeUsageObservation/zero\n    compaction_test.go:148: parsed OpenAI-compatible usage: case=zero receipts=1; absent fields/cost UNKNOWN; no billing claim\n=== RUN   TestNativeUsageObservation/partial\n    compaction_test.go:148: parsed OpenAI-compatible usage: case=partial receipts=1; absent fields/cost UNKNOWN; no billing claim\n--- PASS: TestNativeUsageObservation (3.06s)\n    --- PASS: TestNativeUsageObservation/reported (0.70s)\n    --- PASS: TestNativeUsageObservation/omitted (0.76s)\n    --- PASS: TestNativeUsageObservation/zero (0.79s)\n    --- PASS: TestNativeUsageObservation/partial (0.81s)\n=== RUN   TestNativeManualCompactionAndRestart\n    compaction_test.go:210: native manual compaction appended once; raw history retained; restart reuses ID and native summary+kept tail without replay; summary usage counted in totals, but raw usage hook has ZERO receipts (coverage gap)\n--- PASS: TestNativeManualCompactionAndRestart (1.39s)\n=== RUN   TestNativeThresholdCompaction\n    compaction_test.go:238: synthetic usage triggers native threshold compaction AFTER agent_end and BEFORE agent_settled; no retry; next explicit prompt does not recompact stale usage\n--- PASS: TestNativeThresholdCompaction (0.82s)\n=== RUN   TestNativeOverflowRecovery\n=== RUN   TestNativeOverflowRecovery/summary-success\n    compaction_test.go:331: native overflow summary-success: requests=6 agent_end=2; omitted attempt retained as raw entries; restart has zero automatic replay\n=== RUN   TestNativeOverflowRecovery/summary-failure\n    compaction_test.go:331: native overflow summary-failure: requests=4 agent_end=1; omitted attempt retained as raw entries; restart has zero automatic replay\n--- PASS: TestNativeOverflowRecovery (2.79s)\n    --- PASS: TestNativeOverflowRecovery/summary-success (1.35s)\n    --- PASS: TestNativeOverflowRecovery/summary-failure (1.44s)\n=== RUN   TestNativeCancelManualCompaction\n    compaction_test.go:365: clear_queue+abort cancels manual native summary; no compaction entry or rewrite; reopen does not retry, next explicit prompt works\n--- PASS: TestNativeCancelManualCompaction (1.47s)\n=== RUN   TestNativeSummaryMissingUsage\n    compaction_test.go:391: provider omitted summary usage; native result normalizes to zero and raw hook emits no receipt; UNKNOWN summary cost, same hook gap as reported usage\n--- PASS: TestNativeSummaryMissingUsage (0.85s)\n=== RUN   TestNativeCrashDuringCompaction\n    compaction_test.go:423: SIGKILL during native summary leaves command unresolved/unknown; original history intact; reopen does not re-run summary; next explicit prompt succeeds\n--- PASS: TestNativeCrashDuringCompaction (1.39s)\n=== RUN   TestNativeOfflineSandboxBoundaries\n    isolation_test.go:191: offline bwrap + actual Pi: approved workspace writable; selected config readonly, generated native state writable; host canary/symlink/traversal/proc-root/env/socket paths blocked; host loopback unreachable; no new userns/caps; zero model calls; bash-only new Session has NO durable file and resume is refused; NOT Personal Profile or online-model acceptance\n--- PASS: TestNativeOfflineSandboxBoundaries (1.13s)\n=== RUN   TestNativeOfflineSandboxLauncherDeath\n    isolation_test.go:233: killing own bubblewrap launcher stops detached sandbox heartbeat via PID namespace/parent-death boundary; no host PID interpretation or model call; cgroup/resource ceilings still separate\n--- PASS: TestNativeOfflineSandboxLauncherDeath (1.32s)\n=== RUN   TestNativeSandboxMissingMountRefused\n    isolation_test.go:253: missing generated mandatory profile mount rejects startup; no bare CLI fallback, session file or model request\n--- PASS: TestNativeSandboxMissingMountRefused (0.01s)\n=== RUN   TestNativeOfflineSandboxResume\n    isolation_test.go:285: one synthetic seed call outside sandbox; existing native ref reopens twice offline with same ID and persisted bash entry; zero requests inside sandbox, no replay; not online isolated-model verification\n--- PASS: TestNativeOfflineSandboxResume (2.64s)\n=== RUN   TestNativeContinuityInheritanceAndTools\n    native_test.go:323: real Pi CLI; synthetic provider: requests=5; same native ID/file; tool transcript restored; normalized tokens=map[cacheRead:40 cacheWrite:0 input:80 output:15 total:135]; actual cost UNKNOWN\n--- PASS: TestNativeContinuityInheritanceAndTools (1.66s)\n=== RUN   TestNativeQueueRetryCancelAndCrash\n    native_test.go:397: ACK before settlement; steer/follow-up drained; retry agent_end=2 before final settlement; cancel clears queue; SIGKILL reopen causes zero replay\n--- PASS: TestNativeQueueRetryCancelAndCrash (1.58s)\n=== RUN   TestNativeApprovalAndParallelConfiguration\n    native_test.go:459: two real Pi processes progress independently; auth/settings/models byte-identical; approve/deny/timeout transport only (not A21 authorization)\n--- PASS: TestNativeApprovalAndParallelConfiguration (2.27s)\n=== RUN   TestNativeMissingUsageIsNotMeasuredZero\n    native_test.go:487: provider omitted usage; native normalized counters=map[cacheRead:0 cacheWrite:0 input:0 output:0 total:0]; accounting must remain UNKNOWN, not zero; no cost claim\n--- PASS: TestNativeMissingUsageIsNotMeasuredZero (0.65s)\n=== RUN   TestPersonalProfileMetadataOnly\n    native_test.go:519: personal metadata ONLY: provider=magpie model=group/dsv41 skills=17 contextFiles=1 packages=4 extensionCommands=25 packageCommands=20 cacheWarming=idle autoCompaction=true autoRetry=true; config unchanged; login usability NOT verified\n--- PASS: TestPersonalProfileMetadataOnly (0.78s)\n=== RUN   TestNativeDetachedShellCrashBoundary\n    native_test.go:556: CAPABILITY FAILURE A19/A22: native detached bash survived Pi SIGKILL and harness group kill; resource remains UNKNOWN; require cgroup/container supervision before Autonomous\n--- PASS: TestNativeDetachedShellCrashBoundary (0.85s)\n=== RUN   TestNativeSystemdCgroupCrashCleanup\n    native_test.go:589: transient user systemd service: SIGKILL native Pi MainPID -> detached shell stops; cgroup/shell/heartbeat checked; no config changes; not filesystem/network isolation or production integration\n--- PASS: TestNativeSystemdCgroupCrashCleanup (0.86s)\n=== RUN   TestCgroupPopulationUnknownIsNotEmpty\n--- PASS: TestCgroupPopulationUnknownIsNotEmpty (0.00s)\n=== RUN   TestNativeSystemdSupervisorLossAndDeadline\n    supervision_test.go:286: frozen Pi + killed systemd-run waiter leaves cgroup live after bounded RPC exit: no resource release; independently enforced 6s RuntimeMaxSec + 1s stop timeout stops TERM-ignoring shell, systemd Result=timeout; no model request; not an OS sandbox\n--- PASS: TestNativeSystemdSupervisorLossAndDeadline (7.50s)\n=== RUN   TestNativeSystemdExplicitStop\n    supervision_test.go:311: explicit systemd stop escalates TERM-ignoring detached shell; verified known cgroup, shell state and stopped heartbeat; no model request; no production resource-release claim\n--- PASS: TestNativeSystemdExplicitStop (1.72s)\n=== RUN   TestNativeAbortDoesNotCancelDirectRPCBash\n    supervision_test.go:358: CAPABILITY BOUNDARY: clear_queue+abort leaves direct RPC bash heartbeat running; abort_bash plus command result and actual shell check required; agent idle is not all-processes idle\n--- PASS: TestNativeAbortDoesNotCancelDirectRPCBash (0.80s)\n=== RUN   TestNativeUnavailableSupervisorFailsClosed\n    supervision_test.go:382: missing private test bus rejects supervised startup; no fallback, native session or model request; actual user manager unchanged\n--- PASS: TestNativeUnavailableSupervisorFailsClosed (0.01s)\nPASS\nok  \tgroupbot/probes/pirpc\t37.157s\n",
+      "stderr": ""
+    },
+    {
+      "command": "go test -count=1 -race -v ./probes/sqlite ./probes/migration",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 2083,
+      "stdout": "=== RUN   TestWALChineseSearch\n    sqlite_test.go:52: SQLite 3.54.1; WAL enabled\n--- PASS: TestWALChineseSearch (0.04s)\n=== RUN   TestTransactionalMigrationAndReopen\n--- PASS: TestTransactionalMigrationAndReopen (0.01s)\n=== RUN   TestConcurrentUpdatesAndClaim\n--- PASS: TestConcurrentUpdatesAndClaim (0.09s)\nPASS\nok  \tgroupbot/probes/sqlite\t1.149s\n=== RUN   TestCurrentSchemaInventory\n    audit_test.go:64: temporary DB only: 13 applied migrations; 38 tables (includes FTS internals); integrity=ok; no foreign key violations\n    audit_test.go:65: tables: agent_drives, agents, approval_requests, artifacts, context_batch_items, context_batch_memories, context_batches, conversations, events, goals, groups, handoffs, inbox, memberships, memories, memory_audit, memory_fts, memory_fts_config, memory_fts_data, memory_fts_docsize, memory_fts_idx, memory_sources, message_submissions, messages, missions, resource_locks, resource_writes, runs, scheduler_jobs, schema_migrations, session_context_items, sessions, sqlite_sequence, tasks, tool_audit, tool_calls, usage_records, workspace_roots\n--- PASS: TestCurrentSchemaInventory (0.69s)\nPASS\nok  \tgroupbot/probes/migration\t1.701s\n",
+      "stderr": ""
+    },
+    {
+      "command": "go test -count=1 -race -v ./internal/backup ./internal/storage",
+      "passed": true,
+      "exitCode": 0,
+      "durationMs": 31083,
+      "stdout": "=== RUN   TestBackupRestorePreservesAuthorityAndExcludesWorkspaces\n--- PASS: TestBackupRestorePreservesAuthorityAndExcludesWorkspaces (1.02s)\n=== RUN   TestBackupRequiresExclusiveStoreAndRejectsRuntimeSymlink\n--- PASS: TestBackupRequiresExclusiveStoreAndRejectsRuntimeSymlink (0.92s)\n=== RUN   TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase\n=== RUN   TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/traversal\n=== RUN   TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/symlink\n=== RUN   TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/checksum\n=== RUN   TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/corrupt-database\n--- PASS: TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase (0.04s)\n    --- PASS: TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/traversal (0.01s)\n    --- PASS: TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/symlink (0.01s)\n    --- PASS: TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/checksum (0.01s)\n    --- PASS: TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/corrupt-database (0.01s)\nPASS\nok  \tgroupbot/internal/backup\t2.994s\n=== RUN   TestApprovalRequestsBindActionAndRejectSecretLikeArguments\n--- PASS: TestApprovalRequestsBindActionAndRejectSecretLikeArguments (0.76s)\n=== RUN   TestGoalArtifactAndApprovalEvidenceClosure\n--- PASS: TestGoalArtifactAndApprovalEvidenceClosure (1.04s)\n=== RUN   TestRejectedGoalArtifactAllowsOwnerToResetCompletedTask\n--- PASS: TestRejectedGoalArtifactAllowsOwnerToResetCompletedTask (0.87s)\n=== RUN   TestGoalCompletionRequiresArtifactApprovedForLatestTaskAttempt\n--- PASS: TestGoalCompletionRequiresArtifactApprovedForLatestTaskAttempt (0.91s)\n=== RUN   TestMissionGoalTaskLinkAndExplicitGoalTransitions\n--- PASS: TestMissionGoalTaskLinkAndExplicitGoalTransitions (0.77s)\n=== RUN   TestAgentDriveOwnerRevisionAndBounds\n--- PASS: TestAgentDriveOwnerRevisionAndBounds (0.60s)\n=== RUN   TestMissionPauseBlocksGoalDispatchUntilExplicitResume\n--- PASS: TestMissionPauseBlocksGoalDispatchUntilExplicitResume (0.63s)\n=== RUN   TestFiveMemberRoutingAndConcurrentFanoutIdempotency\n--- PASS: TestFiveMemberRoutingAndConcurrentFanoutIdempotency (0.75s)\n=== RUN   TestGroupOwnershipMembershipAndSessionBoundaries\n--- PASS: TestGroupOwnershipMembershipAndSessionBoundaries (0.70s)\n=== RUN   TestGroupContextUsesBoundedUnreadWindowAndAcknowledgedProjection\n--- PASS: TestGroupContextUsesBoundedUnreadWindowAndAcknowledgedProjection (1.38s)\n=== RUN   TestNewMemberReceivesBoundedExistingConversationWithoutWaking\n--- PASS: TestNewMemberReceivesBoundedExistingConversationWithoutWaking (1.05s)\n=== RUN   TestDurableJobIdempotencyLeaseFencingAndWatchdog\n--- PASS: TestDurableJobIdempotencyLeaseFencingAndWatchdog (0.63s)\n=== RUN   TestGroupPauseIsRevisionedAndCancelsUnstartedJobs\n--- PASS: TestGroupPauseIsRevisionedAndCancelsUnstartedJobs (0.59s)\n=== RUN   TestGoalPauseSuspendsQueuedJobsAndResumeReleasesThem\n--- PASS: TestGoalPauseSuspendsQueuedJobsAndResumeReleasesThem (0.58s)\n=== RUN   TestTaskOnlySchedulerJobInheritsGoalPauseScope\n--- PASS: TestTaskOnlySchedulerJobInheritsGoalPauseScope (0.57s)\n=== RUN   TestCreateJobRollsBackWhenQueuedEventInsertFails\n--- PASS: TestCreateJobRollsBackWhenQueuedEventInsertFails (0.58s)\n=== RUN   TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage\n--- PASS: TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage (0.74s)\n=== RUN   TestConcurrentMemoryRevisionHasOneWinnerAndAuditedHistory\n--- PASS: TestConcurrentMemoryRevisionHasOneWinnerAndAuditedHistory (0.68s)\n=== RUN   TestAgentMemoryProposalSearchRevisionOriginAndRevocation\n--- PASS: TestAgentMemoryProposalSearchRevisionOriginAndRevocation (0.81s)\n=== RUN   TestMemorySourcesDeleteAndMarkdownExportStayScoped\n--- PASS: TestMemorySourcesDeleteAndMarkdownExportStayScoped (0.67s)\n=== RUN   TestMemoryContextBatchPinsRevision\n--- PASS: TestMemoryContextBatchPinsRevision (0.77s)\n=== RUN   TestLiveMemoryDeduplicationIsScopeAndOriginAware\n--- PASS: TestLiveMemoryDeduplicationIsScopeAndOriginAware (0.63s)\n=== RUN   TestConcurrentIdempotencyAndOwnership\n--- PASS: TestConcurrentIdempotencyAndOwnership (0.68s)\n=== RUN   TestQueuedContextIncludesPriorReplyButNotFutureUser\n--- PASS: TestQueuedContextIncludesPriorReplyButNotFutureUser (0.65s)\n=== RUN   TestRestartReconcilesUnknownRunAndRetainsQueuedMessages\n--- PASS: TestRestartReconcilesUnknownRunAndRetainsQueuedMessages (0.70s)\n=== RUN   TestMigrationChecksumDetectsUnexpectedSchemaEdit\n--- PASS: TestMigrationChecksumDetectsUnexpectedSchemaEdit (0.58s)\n=== RUN   TestSessionQueueUsesMessageOrderEvenWhenWallClockMovesBack\n--- PASS: TestSessionQueueUsesMessageOrderEvenWhenWallClockMovesBack (0.57s)\n=== RUN   TestUpgradeFromOriginalSchemaPreservesReferencesAndUsage\n--- PASS: TestUpgradeFromOriginalSchemaPreservesReferencesAndUsage (0.58s)\n=== RUN   TestNativeCompletionRequiresMatchingReceipt\n--- PASS: TestNativeCompletionRequiresMatchingReceipt (0.55s)\n=== RUN   TestGroupMigrationPreservesNativeCommitChain\n--- PASS: TestGroupMigrationPreservesNativeCommitChain (0.59s)\n=== RUN   TestBackfillLegacyTaskCompletionRunUsesLastClaim\n--- PASS: TestBackfillLegacyTaskCompletionRunUsesLastClaim (0.01s)\n=== RUN   TestBackfillTaskScopedSchedulerJobGoal\n--- PASS: TestBackfillTaskScopedSchedulerJobGoal (0.01s)\n=== RUN   TestCodexRuntimeMigrationPreservesLegacyGroupGraph\n--- PASS: TestCodexRuntimeMigrationPreservesLegacyGroupGraph (0.62s)\n=== RUN   TestToolsBindIdentityScopeSnapshotAndBoundedOriginals\n--- PASS: TestToolsBindIdentityScopeSnapshotAndBoundedOriginals (0.73s)\n=== RUN   TestHandoffConcurrentReplayCancellationAndRecovery\n--- PASS: TestHandoffConcurrentReplayCancellationAndRecovery (0.85s)\n=== RUN   TestHandoffSemanticDeduplicationLoopAndDepthBudgets\n--- PASS: TestHandoffSemanticDeduplicationLoopAndDepthBudgets (0.78s)\n=== RUN   TestHandoffRootFanoutBudgetAndAtomicRollback\n--- PASS: TestHandoffRootFanoutBudgetAndAtomicRollback (0.84s)\n=== RUN   TestCreateTaskToolRequiresActiveGoalAndIsIdempotent\n--- PASS: TestCreateTaskToolRequiresActiveGoalAndIsIdempotent (0.70s)\n=== RUN   TestConcurrentAgentsCannotCreateDuplicateGoalTask\n--- PASS: TestConcurrentAgentsCannotCreateDuplicateGoalTask (0.64s)\n=== RUN   TestExactTaskFingerprintConcurrentClaimAndIndependentReview\n--- PASS: TestExactTaskFingerprintConcurrentClaimAndIndependentReview (0.63s)\n=== RUN   TestResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock\n--- PASS: TestResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock (0.80s)\n=== RUN   TestWorkspaceTraversalSymlinkAndCrossOwnerBoundaries\n--- PASS: TestWorkspaceTraversalSymlinkAndCrossOwnerBoundaries (0.77s)\n=== RUN   TestPreparedResourceWriteRecoveryRequiresOwnerResolution\n--- PASS: TestPreparedResourceWriteRecoveryRequiresOwnerResolution (0.67s)\nPASS\nok  \tgroupbot/internal/storage\t30.659s\n",
+      "stderr": ""
+    }
+  ],
+  "localChecksPassed": false
+}

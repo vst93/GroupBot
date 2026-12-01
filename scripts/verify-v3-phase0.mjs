@@ -6,7 +6,7 @@ import { arch, platform, release } from "node:os";
 // Native integration uses generated profiles + a loopback synthetic provider.
 const flags = new Set(process.argv.slice(2));
 for (const flag of flags) {
-  if (!["--personal", "--systemd"].includes(flag)) {
+  if (!["--personal", "--systemd", "--sandbox"].includes(flag)) {
     throw new Error(`Unknown flag: ${flag}`);
   }
 }
@@ -17,12 +17,14 @@ const env = {
   GROUPBOT_PI_RPC_BINARY: binary,
   GROUPBOT_PI_PERSONAL_PROBE: flags.has("--personal") ? "1" : "0",
   GROUPBOT_PI_SYSTEMD_PROBE: flags.has("--systemd") ? "1" : "0",
+  GROUPBOT_PI_SANDBOX_PROBE: flags.has("--sandbox") ? "1" : "0",
 };
 const checks = [
   ["go", ["version"]],
   ["node", ["--version"]],
   [binary, ["--version"]],
   ...(flags.has("--systemd") ? [["systemd-run", ["--version"]]] : []),
+  ...(flags.has("--sandbox") ? [["bwrap", ["--version"]]] : []),
   [
     "npx",
     [
@@ -76,6 +78,7 @@ const report = {
   environment: { platform: platform(), arch: arch(), kernel: release() },
   personalMetadataProbe: flags.has("--personal"),
   transientSystemdProbe: flags.has("--systemd"),
+  offlineSandboxProbe: flags.has("--sandbox"),
   modelEvidence: "synthetic provider only; personal probe is metadata-only",
   remoteModelRequestsSubmittedByHarness: 0,
   actualCostUSD: null,
@@ -86,6 +89,9 @@ const report = {
     "Agent clear_queue/abort does not cancel direct RPC bash; abort_bash and process checks are separate.",
     "Transport/waiter exit is not native cgroup exit. Bounded stdout/stderr drain reports unknown, never permission to release resources.",
     "Transient systemd cgroup mitigation is opt-in, not integrated into production; not a filesystem/network sandbox.",
+    "Offline bubblewrap probe uses only generated Profile/resources and the installed runtime, not Personal Profile; all networking blocked, no online-model or full autonomy acceptance.",
+    "Approved profile state/workspace/session mounts remain writable; credential visibility inside the allowed process, resource ceilings, online egress and malicious escape resistance are not proven.",
+    "Pi does not persist a new session containing only setup/RPC bash entries; returned reference alone is not durable acceptance.",
     "Native zero usage can mean missing provider usage; never bill as measured zero.",
     "Read-only provider_stream_event observations distinguish absent/zero/partial OpenAI-compatible assistant usage only. No request IDs; do not sum cumulative receipts.",
     "Pi 1.7.0 native summary calls emit no raw provider-stream receipt in the tested path. Normalized compaction totals alone cannot establish usage provenance or full costs.",
@@ -123,13 +129,44 @@ const report = {
       resolution:
         "Reap independently, bound stdout drain and set Cmd.WaitDelay for inherited stderr; fixture holds both pipes, unresolved exit returns within 1s without claiming child cleanup.",
     },
+    {
+      issue:
+        "Mounting the entire generated Profile read-only prevented Pi startup: EROFS creating trust.json.lock.",
+      resolution:
+        "Keep selected synthetic settings/models/auth/resources read-only but allow generated native state/lock directory writes; no personal profile mounts or host configuration changes.",
+    },
+    {
+      issue:
+        "Initial offline bash-only test expected a resumable file, but Pi defers session creation until a user/assistant message exists.",
+      resolution:
+        "Assert missing initial reference is refused; separately seed an actual native file with one local synthetic call, then verify offline reopen twice without replay or further requests.",
+    },
+    {
+      issue:
+        "First all-opt-in full Go race run failed legacy cancellation startup deadlines: TestCodexCancellationKillsDescendantProcessGroup (3s heartbeat), TestPiBridgeCancellationAbortsHTTP (5s provider). Native/sandbox package passed separately.",
+      resolution:
+        "Both unchanged legacy tests passed 3 isolated race repetitions. Separate baseline Go regressions from the explicit native-probe pass to avoid duplicate concurrent heavyweight CLI startup; retain original test deadlines and record skips separately.",
+    },
   ],
   checks: [],
 };
 for (const [command, args, emptyStdout] of checks) {
   const start = performance.now();
+  // Run the full codebase regression without opt-in native experiments; these
+  // run explicitly in the later -v ./probes/pirpc check. Avoid duplicate heavy
+  // CLI startup competing with legacy 3–5s startup deadlines across packages.
+  const baselineGo = command === "go" && args.includes("./...");
+  const checkEnv = baselineGo
+    ? {
+        ...env,
+        GROUPBOT_PI_RPC_BINARY: "",
+        GROUPBOT_PI_PERSONAL_PROBE: "0",
+        GROUPBOT_PI_SYSTEMD_PROBE: "0",
+        GROUPBOT_PI_SANDBOX_PROBE: "0",
+      }
+    : env;
   const result = spawnSync(command, args, {
-    env,
+    env: checkEnv,
     encoding: "utf8",
     timeout: 180000,
     maxBuffer: 8 * 1024 * 1024,
@@ -140,6 +177,9 @@ for (const [command, args, emptyStdout] of checks) {
     (!emptyStdout || !result.stdout.trim());
   report.checks.push({
     command: [command, ...args].join(" "),
+    nativeProbeEnvironment: baselineGo
+      ? "disabled; tested separately"
+      : "selected opt-ins",
     passed,
     exitCode: result.status,
     durationMs: Math.round(performance.now() - start),

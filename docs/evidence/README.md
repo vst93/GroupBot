@@ -1,6 +1,7 @@
 # 证据版本与保留规则
 
 - `v3-phase0-local.json`：新版 Phase 0 并行实验与迁移基础回归。`localChecksPassed` 不代表 `phase0Accepted`；具体预期/结果/限制见 [V3-PHASE0.md](../V3-PHASE0.md)。存在成功复现的能力失败，不能把测试 PASS 当产品能力通过。
+- `v3-phase0-isolation-first-failure.json`：隔离切片首次完整回归失败原始记录，旧执行器 3s/5s 启动超时。后来完整成功结果不覆盖此失败；被用户暂停的中间重跑没有完整报告，不算通过。当前入口将全量代码回归和显式 native opt-in 专项分开调度，记录各自环境。
 - `phase-0-*`、`p0-*`、`p1-*`（包括截图）：**旧 v2 阶段证据**。其 A/E 编号、SDK/Context Engine、Codex App Server 或旧模拟长期门槛不映射成 v3 完成状态。参考 [STATUS-v2.md](../STATUS-v2.md) 和 [ACCEPTANCE-MAP-v2.md](../ACCEPTANCE-MAP-v2.md)。保留历史，不抹去失败，不复用为新版真实质量/成本结论。
 - 新回归可能重跑旧测试；报告必须明确“旧实现复用基础”，不改写其架构含义。旧脚本仍会写旧报告路径，使用时应审查差异而非覆盖原验收结论。
 - 只提交复核过的脱敏测试输出。运行数据、数据库、原生 Session、原始模型 payload、凭证、隐藏推理及 `.pi` 状态不在公开证据范围。

@@ -2,6 +2,8 @@
 
 日期：2026-12-01。状态：**采纳新版边界；Phase 0 实验已运行，生产迁移未实施。**
 
+> 后续时序调整：[ADR 0016](0016-v3-bounded-phase0-and-product-first.md) 依据用户明确授权收口技术准备、先接通产品，真实验收后补；本 ADR 的原生所有权/数据安全边界保持有效。
+
 ## 背景
 
 用户指定 `plan-v3/` 完整替换 v2，并要求先审计、不得推倒重来。旧服务具备可复用组织状态、权限、SQLite、Web/PWA，但生产 Pi SDK Worker 和 Context Assembler、Codex 每 Run ephemeral thread 与 v3 原生上下文权威冲突。旧 A/E、阶段进度和真实模型后补豁免不能作为新版门槛已通过的证据。
