@@ -104,6 +104,8 @@
 
 ## Git 交付
 
+本次 Group Run-scoped 只读协作与审计子切片：**`7b62887f04a3e2aaa8c6510cdfd8f51d8040932b`**（`feat: scope and audit native group collaboration queries`）已推送 `origin/main`；该子切片不代表 `v3-p0-delivery` 完成。`git ls-remote` 核对与推送后工作树状态将在本状态记录提交时复核。
+
 原生执行 fencing 子切片：**`8bcce5f55b708da8594df359ae7bc2ecbf9a9335`**（`fix: fence native execution callbacks and final settlement`）已推送 `origin/main`，`git ls-remote` 返回同一完整 SHA，推送后工作树干净。`v3-p0-delivery` 继续进行，群聊/完整可靠投递尚未交付。本状态补记自身同步以 Git 日志为准。
 
 本次原生 Web 工程闭环：**`55c0889fc0fb868e034d4e49955b728835c4c516`**（`feat: complete native private chat Web engineering loop`）已推送 `origin/main`，`git ls-remote` 返回同一完整 SHA，推送后工作树干净。`v3-p0-chat` 工程契约完成，下一任务为 `v3-p0-delivery`；Phase 0/P0/真实模型整体验收未完成。本状态补记自身同步以 Git 日志为准。
