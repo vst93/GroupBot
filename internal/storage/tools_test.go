@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -306,5 +307,52 @@ func TestCreateTaskToolRequiresActiveGoalAndIsIdempotent(t *testing.T) {
 	items, err := s.Tasks(ctx, "owner", g.ID, 0, 20)
 	if err != nil || len(items) != 1 {
 		t.Fatalf("failed attempt left task side effect: %+v %v", items, err)
+	}
+}
+
+func TestConcurrentAgentsCannotCreateDuplicateGoalTask(t *testing.T) {
+	s, g, agents := groupFixture(t)
+	ctx := context.Background()
+	goal, err := s.CreateGoal(ctx, "owner", g.ID, GoalSpec{Title: "concurrent decomposition", Objective: "deduplicate shared work under a Goal", AcceptanceCriteria: []string{"only one task row"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := groupSend(t, s, g.MainConversationID, "concurrent-create-task", "Create a task", agents[0].ID, agents[1].ID)
+	if len(runs) != 2 {
+		t.Fatalf("expected two authorized member runs, got %d", len(runs))
+	}
+	claimedRuns := []Run{claimed(t, s), claimed(t, s)}
+	args := map[string]any{"goal_id": goal.ID, "title": "Shared focused test", "work_type": "test", "target": "scheduler", "target_version": "current", "lane": "execute"}
+	results := make(chan runtime.ToolResult, 2)
+	var wg sync.WaitGroup
+	for i, run := range claimedRuns {
+		wg.Add(1)
+		go func(i int, run Run) {
+			defer wg.Done()
+			results <- callTool(s, run, fmt.Sprintf("create-task-%d", i), "create_task", args)
+		}(i, run)
+	}
+	wg.Wait()
+	close(results)
+	success, conflict := 0, 0
+	for result := range results {
+		if result.Error == "" {
+			success++
+		} else if result.Error == "task_creation_conflict" {
+			conflict++
+		} else {
+			t.Fatalf("unexpected concurrent task result: %+v", result)
+		}
+	}
+	items, err := s.Tasks(ctx, "owner", g.ID, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if success != 1 || conflict != 1 || len(items) != 1 || items[0].GoalID != goal.ID {
+		t.Fatalf("task dedupe failed: success=%d conflict=%d tasks=%+v", success, conflict, items)
 	}
 }

@@ -1,0 +1,25 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Concurrent Task decomposition by two active Group members under the same Goal and identical work fingerprint.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "sqlite": "modernc.org/sqlite project driver",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/storage -run TestConcurrentAgentsCannotCreateDuplicateGoalTask -count=10",
+      "result": "passed (10/10)"
+    }
+  ],
+  "scenario": [
+    "Create two active member Runs in one Group and an active Goal.",
+    "Concurrently execute create_task from both Runs with distinct tool call IDs but identical Goal and work fingerprint.",
+    "Exactly one call creates a Task; the other receives task_creation_conflict; one pending Task row remains."
+  ],
+  "limits": [
+    "Concurrent deterministic local calls validate SQLite uniqueness/transaction behavior, not multi-Agent reasoning or task quality.",
+    "No model requests were made."
+  ]
+}
