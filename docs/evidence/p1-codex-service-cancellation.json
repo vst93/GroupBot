@@ -1,0 +1,27 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Service-level cancellation of a Codex App Server Run while its turn is active.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "codex_cli_real_turns": 0,
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/service -run TestServiceCancelPersistsActiveCodexRunAsCancelled -count=1",
+      "result": "passed"
+    }
+  ],
+  "scenario": [
+    "Queue a Codex Group Run through SQLite and Go Service/Router.",
+    "A fake App Server accepts the restrictive thread policy, starts an inProgress turn and signals readiness without completing it.",
+    "Call the Owner Service cancellation API while the Codex Runtime is active.",
+    "Verify persisted Run remains cancelled after subprocess shutdown and no partial assistant output is published."
+  ],
+  "limits": [
+    "The peer is a local fake App Server, not a real Codex CLI model turn; no model requests were made.",
+    "Cancellation after turn start may have uncertain external side effects. Persisted cancellation and process termination do not roll back work already accepted by an external system."
+  ]
+}
