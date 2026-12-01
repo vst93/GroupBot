@@ -113,6 +113,132 @@ describe("GroupBot web shell", () => {
         ?.content,
     ).toBe("先确认目标");
   });
+  it("creates an explicitly native group with only selected native members", async () => {
+    const nativeAgent = { ...agent, runtime: "pi-native" };
+    const group = {
+      id: "native-group-1",
+      name: "原生协作组",
+      leader_id: nativeAgent.id,
+      main_conversation_id: "native-main-1",
+      native: true,
+    };
+    const groupConversation = {
+      ...conversation,
+      id: group.main_conversation_id,
+      group_id: group.id,
+      agent_id: "",
+      title: "Main",
+    };
+    let createBody: unknown;
+    let sendBody: unknown;
+    let groupCreated = false;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        if (path.endsWith("/api/v1/status"))
+          return json({
+            version: "test",
+            native_development: true,
+            native_chat_ready: true,
+          });
+        if (path.endsWith("/api/v1/models")) return json({ items: [] });
+        if (path.endsWith("/api/v1/agents"))
+          return json({ items: [nativeAgent] });
+        if (path.endsWith("/api/v1/groups") && init?.method === "POST") {
+          createBody = JSON.parse(String(init.body));
+          groupCreated = true;
+          return json(group, 201);
+        }
+        if (path.endsWith("/api/v1/groups"))
+          return json({ items: groupCreated ? [group] : [] });
+        if (path.endsWith(`/api/v1/groups/${group.id}/members`))
+          return json({
+            items: [
+              {
+                agent_id: nativeAgent.id,
+                name: nativeAgent.name,
+                archived: false,
+              },
+            ],
+          });
+        if (
+          path.endsWith("/api/v1/conversations/native-main-1/messages") &&
+          init?.method === "POST"
+        ) {
+          sendBody = JSON.parse(String(init.body));
+          return json(
+            {
+              message: {
+                ...message,
+                id: "native-user-1",
+                conversation_id: groupConversation.id,
+                content: "请检查",
+              },
+              runs: [],
+              replayed: false,
+            },
+            202,
+          );
+        }
+        if (path.endsWith("/api/v1/conversations"))
+          return json({ items: [groupConversation] });
+        if (path.includes("/events?after=latest"))
+          return json({ items: [], next_cursor: 0 });
+        if (path.includes("/events"))
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(
+                  new TextEncoder().encode(": connected\\n\\n"),
+                );
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "text/event-stream" } },
+          );
+        if (path.includes("/run-state")) return json({ items: [] });
+        return json({ items: [] });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: /小组0/ }));
+    await user.click(
+      (await screen.findAllByRole("button", { name: "创建小组" }))[0],
+    );
+    await user.type(screen.getByLabelText("小组名称"), "原生协作组");
+    await user.click(
+      screen.getByRole("checkbox", { name: "使用 Pi 原生成员" }),
+    );
+    const dialog = screen.getByRole("dialog");
+    const submit = within(dialog).getByRole("button", { name: "创建" });
+    expect(submit).toBeDisabled();
+    await user.click(
+      screen.getByRole("checkbox", { name: /研究伙伴 · Pi 原生/ }),
+    );
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+    await waitFor(() =>
+      expect(createBody).toEqual({
+        name: "原生协作组",
+        member_ids: [nativeAgent.id],
+        native: true,
+      }),
+    );
+    await screen.findByRole("region", { name: "原生小组执行状态" });
+    await user.click(
+      await screen.findByRole("checkbox", { name: nativeAgent.name }),
+    );
+    await user.type(screen.getByLabelText("撰写消息"), "请检查");
+    await user.click(screen.getByRole("button", { name: "发送消息" }));
+    await waitFor(() =>
+      expect(sendBody).toEqual({
+        content: "请检查",
+        mentions: [nativeAgent.id],
+      }),
+    );
+  });
+
   it("loads a conversation and renders durable history and workspace navigation", async () => {
     installApi();
     render(<App />);

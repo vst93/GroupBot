@@ -19,7 +19,7 @@
 
 ## 已知缺口
 
-群聊 Web 专属创建/成员/子话题/mention UI、Extension 本地调用身份绑定与 scoped authorization、完整 idempotency/audit、按目标 Session 查询与 cursor、群聊故障矩阵与全量 race 仍未交付。真实 Pi CLI + synthetic Provider 的产品 E2E 已验证基本默认路由/结构化 mention/self-exclusion/子话题 Session，各 3 次 race；不构成真实模型或完整可靠投递验收。不得宣称完整可靠投递或 exactly-once。
+Web 已新增 native 组创建/成员筛选、成员状态、逐成员结构化 @，创建/mention 组合有 Vitest 与 Chromium fixture 检查；专属子话题管理 UX、生产化错误/重试状态仍有缺口。Extension→服务端 scoped authorization、完整 idempotency/audit、按目标 Session 查询与 cursor、群聊故障矩阵与全量 race 仍未交付。真实 Pi CLI + synthetic Provider 的产品 E2E 已验证基本默认路由/结构化 mention/self-exclusion/子话题 Session，各 3 次 race；不构成真实模型或完整可靠投递验收。不得宣称完整可靠投递或 exactly-once。
 
 ## 取舍
 

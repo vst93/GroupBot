@@ -109,6 +109,10 @@ export function App() {
   const [nativeSessions, setNativeSessions] = useState<NativeSession[]>([]);
   const [nativeLoading, setNativeLoading] = useState(false);
   const [nativeLoadError, setNativeLoadError] = useState("");
+  const [groupMembers, setGroupMembers] = useState<Member[]>([]);
+  const [groupMembersLoading, setGroupMembersLoading] = useState(false);
+  const [groupMembersError, setGroupMembersError] = useState("");
+  const [groupMentions, setGroupMentions] = useState<string[]>([]);
   const nativeRequest = useRef(0);
   const [models, setModels] = useState<Model[]>([]);
   const [activeId, setActiveId] = useState(
@@ -166,7 +170,8 @@ export function App() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const idempotencyRef = useRef<
-    { key: string; content: string; conversation: string } | undefined
+    | { key: string; content: string; conversation: string; mentions: string[] }
+    | undefined
   >(undefined);
   const activeRef = useRef(activeId);
   activeRef.current = activeId;
@@ -180,7 +185,7 @@ export function App() {
       setNotice("网络已恢复，正在补发会话事件…");
       if (activeRef.current) {
         void refreshMessages(activeRef.current);
-        if (isNative) void refreshNative(activeRef.current);
+        if (nativeConversation) void refreshNative(activeRef.current);
       }
     }
   });
@@ -314,19 +319,31 @@ export function App() {
     [runs, activeId],
   );
   const isNative = activeAgent?.runtime === "pi-native";
+  const nativeGroupConversation = Boolean(activeGroup?.native);
+  const nativeConversation = isNative || nativeGroupConversation;
   const currentNativeSession = [...nativeSessions]
     .reverse()
     .find((item) => item.state !== "retired");
   const nativeBlocked =
-    isNative &&
+    nativeConversation &&
     (!serviceStatus?.native_chat_ready ||
       serviceStatus?.native_execution_blocked ||
-      (nativeLoading && !currentNativeSession) ||
       Boolean(nativeLoadError) ||
-      (!currentNativeSession &&
-        !nativeSessions.some((s) => s.state === "retired")) ||
-      (currentNativeSession &&
-        ["degraded", "quarantined"].includes(currentNativeSession.state)));
+      (isNative &&
+        ((nativeLoading && !currentNativeSession) ||
+          (!currentNativeSession &&
+            !nativeSessions.some((s) => s.state === "retired")) ||
+          (currentNativeSession &&
+            ["degraded", "quarantined"].includes(
+              currentNativeSession.state,
+            )))) ||
+      (nativeGroupConversation &&
+        (nativeLoading ||
+          groupMembersLoading ||
+          Boolean(groupMembersError) ||
+          nativeSessions.some((s) =>
+            ["degraded", "quarantined"].includes(s.state),
+          ))));
   const refreshNative = useCallback(async (conversationId: string) => {
     const request = ++nativeRequest.current;
     setNativeLoading(true);
@@ -362,13 +379,44 @@ export function App() {
     setNativeSessions([]);
     setNativeLoadError("");
     setNativeLoading(false);
-    if (isNative && activeId) void refreshNative(activeId);
-  }, [activeId, isNative, refreshNative]);
+    if (nativeConversation && activeId) void refreshNative(activeId);
+  }, [activeId, nativeConversation, refreshNative]);
+  useEffect(() => {
+    let current = true;
+    setGroupMembers([]);
+    setGroupMentions([]);
+    setGroupMembersError("");
+    if (!nativeGroupConversation || !activeGroup) {
+      setGroupMembersLoading(false);
+      return () => {
+        current = false;
+      };
+    }
+    setGroupMembersLoading(true);
+    void api
+      .members(activeGroup.id)
+      .then((members) => {
+        if (current)
+          setGroupMembers(members.filter((member) => !member.archived));
+      })
+      .catch((error) => {
+        if (current)
+          setGroupMembersError(
+            error instanceof Error ? error.message : "无法读取小组成员",
+          );
+      })
+      .finally(() => {
+        if (current) setGroupMembersLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [activeGroup?.id, nativeGroupConversation]);
   // A different conversation can quarantine shared native resources. Refresh
   // only while this conversation has queued/active work; no model heartbeat.
   useEffect(() => {
     if (
-      !isNative ||
+      !nativeConversation ||
       !activeId ||
       (!activeRuns.some((r) => ["queued", "running"].includes(r.status)) &&
         currentNativeSession?.state !== "busy")
@@ -378,7 +426,7 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [
     activeId,
-    isNative,
+    nativeConversation,
     activeRuns,
     currentNativeSession?.state,
     refreshNative,
@@ -416,7 +464,7 @@ export function App() {
     (event: StreamEvent) => {
       if (event.conversation_id !== activeRef.current) return;
       if (
-        isNative &&
+        nativeConversation &&
         [
           "native.session",
           "native.profile_changed",
@@ -498,7 +546,7 @@ export function App() {
         }
       }
     },
-    [isNative, refreshNative, refreshMessages],
+    [nativeConversation, refreshNative, refreshMessages],
   );
 
   const loadOlderMessages = useCallback(async () => {
@@ -605,7 +653,7 @@ export function App() {
         setConnection(state);
         if (state === "live" && activeId) {
           void refreshMessages(activeId);
-          if (isNative) void refreshNative(activeId);
+          if (nativeConversation) void refreshNative(activeId);
         }
         if (state === "live" && notice.startsWith("网络已恢复")) setNotice("");
       },
@@ -657,8 +705,8 @@ export function App() {
     event?.preventDefault();
     const content = draft.trim();
     if (!content || !active || sending || nativeBlocked) return;
-    if (isNative && content.startsWith("/")) {
-      setPageError("原生私聊只接收对话输入，不执行斜杠命令。");
+    if (nativeConversation && content.startsWith("/")) {
+      setPageError("原生聊天只接收对话输入，不执行斜杠命令。");
       return;
     }
     if (!online) {
@@ -669,7 +717,9 @@ export function App() {
     if (
       idempotencyRef.current &&
       (idempotencyRef.current.content !== content ||
-        idempotencyRef.current.conversation !== active.id)
+        idempotencyRef.current.conversation !== active.id ||
+        idempotencyRef.current.mentions.join("\\0") !==
+          [...groupMentions].sort().join("\\0"))
     ) {
       setPageError(
         "上一条发送结果尚未确认。请回到原会话，以原内容重试以核对投递，不要换内容重发。",
@@ -681,16 +731,19 @@ export function App() {
         key: crypto.randomUUID(),
         content,
         conversation: active.id,
+        mentions: [...groupMentions].sort(),
       };
     const key = idempotencyRef.current.key;
     setSending(true);
     setPageError("");
     try {
-      const result = await api.send(active.id, content, [], key);
+      const mentions = nativeGroupConversation ? [...groupMentions].sort() : [];
+      const result = await api.send(active.id, content, mentions, key);
       idempotencyRef.current = undefined;
       if (activeRef.current !== active.id) return;
       setDraft("");
       setDeferredMessage("");
+      setGroupMentions([]);
       setRuns((current) => [
         ...current.filter(
           (run) => !result.runs.some((next) => next.id === run.id),
@@ -735,7 +788,7 @@ export function App() {
           item.id === run.id ? { ...item, status: cancelled.status } : item,
         ),
       );
-      if (isNative) void refreshNative(run.conversation_id);
+      if (nativeConversation) void refreshNative(run.conversation_id);
     } catch (error) {
       if (activeRef.current === run.conversation_id)
         setPageError(error instanceof Error ? error.message : "停止失败");
@@ -1215,6 +1268,49 @@ export function App() {
           </div>
         )}
 
+        {active && nativeGroupConversation && (
+          <section
+            className="native-group-status"
+            aria-label="原生小组执行状态"
+          >
+            <div className="native-group-status-heading">
+              <strong>Pi 原生小组 · 手动触发</strong>
+              <button
+                className="text-button"
+                onClick={() => void refreshNative(active.id)}
+                disabled={nativeLoading}
+              >
+                {nativeLoading ? "正在刷新…" : "刷新状态"}
+              </button>
+            </div>
+            <p>
+              {serviceStatus?.native_execution_blocked
+                ? "原生执行已暂停：存在资源状态未知的会话。"
+                : !serviceStatus?.native_chat_ready
+                  ? "原生执行端未接通，暂不能发送。"
+                  : "可信本地手动模式；Agent 各自使用独立 Session，模型工具未开放。费用未知。"}
+            </p>
+            {nativeLoadError && <p role="alert">{nativeLoadError}</p>}
+            <ul>
+              {groupMembers.map((member) => {
+                const session = [...nativeSessions]
+                  .reverse()
+                  .find(
+                    (item) =>
+                      item.agent_id === member.agent_id &&
+                      item.state !== "retired",
+                  );
+                const label = session?.state ?? "等待首次消息";
+                return (
+                  <li key={member.agent_id}>
+                    <span>{member.name}</span>
+                    <span>{label}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         {active && isNative && (
           <NativeSessionStatus
             sessions={nativeSessions}
@@ -1323,6 +1419,35 @@ export function App() {
                 </div>
               )}
               <form className="composer" onSubmit={submitMessage}>
+                {nativeGroupConversation && (
+                  <fieldset className="native-mention-picker">
+                    <legend>精确 @ 回复成员（可多选）</legend>
+                    <div className="native-mention-options">
+                      {groupMembers.map((member) => (
+                        <label key={member.agent_id}>
+                          <input
+                            type="checkbox"
+                            checked={groupMentions.includes(member.agent_id)}
+                            onChange={(event) =>
+                              setGroupMentions((current) =>
+                                event.target.checked
+                                  ? [...current, member.agent_id]
+                                  : current.filter(
+                                      (id) => id !== member.agent_id,
+                                    ),
+                              )
+                            }
+                            disabled={nativeBlocked || sending}
+                          />
+                          {member.name}
+                        </label>
+                      ))}
+                    </div>
+                    <small>
+                      不选择时由负责人优先响应；选择多位成员时按各自独立会话逐一排队。
+                    </small>
+                  </fieldset>
+                )}
                 <textarea
                   ref={textareaRef}
                   rows={1}
@@ -1379,7 +1504,7 @@ export function App() {
                 </div>
               </form>
               <p className="composer-disclaimer">
-                {isNative
+                {nativeConversation
                   ? "仅可信本地手动聊天。工具执行未开放；原生扩展不是沙箱。"
                   : "Agent 的输出可能不准确。运行与工具权限由 GroupBot 服务端控制。"}
               </p>
@@ -1592,10 +1717,11 @@ export function App() {
             setSelectedAgent(agent.id);
             setModal("conversation");
           }}
-          onCreateGroup={async (name, memberIds) => {
+          onCreateGroup={async (name, memberIds, native) => {
             const group = await api.createGroup({
               name,
               member_ids: memberIds,
+              ...(native ? { native: true } : {}),
             });
             setGroups((items) => [group, ...items]);
             const updated = await api.conversations();
@@ -1898,7 +2024,11 @@ function CreateModal({
     model: string,
     profile?: NativeProfile,
   ) => Promise<void>;
-  onCreateGroup: (name: string, members: string[]) => Promise<void>;
+  onCreateGroup: (
+    name: string,
+    members: string[],
+    native: boolean,
+  ) => Promise<void>;
   onCreateConversation: (agentId: string, title: string) => Promise<void>;
   onCreateThread: (groupId: string, title: string) => Promise<void>;
 }) {
@@ -1946,6 +2076,7 @@ function CreateModal({
   const [selected, setSelected] = useState<string[]>(
     initialGroupId ? ["__group__"] : [],
   );
+  const [nativeGroup, setNativeGroup] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const title =
@@ -1968,7 +2099,8 @@ function CreateModal({
             ? profiles.find((p) => p.id === profileId)
             : undefined,
         );
-      else if (modal === "group") await onCreateGroup(name.trim(), selected);
+      else if (modal === "group")
+        await onCreateGroup(name.trim(), selected, nativeGroup);
       else if (
         groups.length &&
         (selected.includes("__group__") || initialGroupId)
@@ -1987,7 +2119,14 @@ function CreateModal({
           ? profiles.some((p) => p.id === profileId)
           : runtime === "mock" || Boolean(modelId))
       : modal === "group"
-        ? Boolean(name.trim())
+        ? Boolean(name.trim()) &&
+          (!nativeGroup ||
+            (selected.length > 0 &&
+              selected.every(
+                (id) =>
+                  agents.find((agent) => agent.id === id)?.runtime ===
+                  "pi-native",
+              )))
         : groups.length
           ? selected.includes("__group__") || initialGroupId
             ? Boolean(groupId)
@@ -2145,18 +2284,47 @@ function CreateModal({
                 placeholder="例如：产品研发组…"
                 required
               />
-              <span className="field-label">添加成员（可选）</span>
+              <span className="field-label">
+                {nativeGroup ? "原生成员（至少一名）" : "添加成员（可选）"}
+              </span>
               {nativeDevelopment && (
-                <p className="field-hint">
-                  原生 Agent 当前仅支持私聊，暂不能加入小组。
-                </p>
+                <div className="native-group-choice">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={nativeGroup}
+                      onChange={(event) => {
+                        const enabled = event.target.checked;
+                        setNativeGroup(enabled);
+                        setSelected((items) =>
+                          items.filter((id) =>
+                            agents.some(
+                              (agent) =>
+                                agent.id === id &&
+                                (agent.runtime === "pi-native") === enabled,
+                            ),
+                          ),
+                        );
+                      }}
+                    />
+                    使用 Pi 原生成员
+                  </label>
+                  <p className="field-hint">
+                    手动触发、可信本地模式；按成员隔离
+                    Session，模型工具暂不开放。
+                  </p>
+                </div>
               )}
               <div className="member-picker">
                 {agents.length === 0 ? (
                   <p>创建 Agent 后，可以将成员添加到小组。</p>
                 ) : (
                   agents
-                    .filter((agent) => agent.runtime !== "pi-native")
+                    .filter((agent) =>
+                      nativeGroup
+                        ? agent.runtime === "pi-native"
+                        : agent.runtime !== "pi-native",
+                    )
                     .map((agent) => (
                       <label key={agent.id}>
                         <input
@@ -2171,11 +2339,19 @@ function CreateModal({
                           }
                         />
                         <Bot size={15} />
-                        <span>{agent.name}</span>
+                        <span>
+                          {agent.name}
+                          {nativeGroup ? " · Pi 原生" : ""}
+                        </span>
                       </label>
                     ))
                 )}
               </div>
+              {nativeGroup && selected.length === 0 && (
+                <p className="field-hint native-group-hint">
+                  至少选择一名原生 Agent，才能创建原生小组。
+                </p>
+              )}
             </>
           ) : (
             <>
@@ -2455,7 +2631,7 @@ function SectionOverlay({
                     <p>Group ID · {shortId(group.id)}</p>
                   </div>
                   <span className="entity-state">
-                    <span /> 可用
+                    <span /> {group.native ? "Pi 原生 · 手动" : "可用"}
                   </span>
                   <button
                     className="secondary-button entity-action"

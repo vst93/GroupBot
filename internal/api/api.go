@@ -451,6 +451,17 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 			failure(w, err)
 			return
 		}
+		if c.GroupID != "" {
+			nativeGroup, err := a.service.Store.NativeGroup(r.Context(), owner, c.GroupID)
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			if nativeGroup && !a.service.NativeChatEnabled() {
+				problem(w, 409, "native_chat_unavailable", "Native group execution port is not connected")
+				return
+			}
+		}
 		if c.AgentID != "" {
 			agent, err := a.service.Store.Agent(r.Context(), owner, c.AgentID)
 			if err != nil {

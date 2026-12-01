@@ -15,6 +15,7 @@ type Group struct {
 	LeaderID           string `json:"leader_id"`
 	MainConversationID string `json:"main_conversation_id"`
 	CreatedAt          string `json:"created_at"`
+	Native             bool   `json:"native"`
 }
 type Member struct {
 	AgentID  string `json:"agent_id"`
@@ -60,7 +61,7 @@ func (s *Store) createGroup(ctx context.Context, owner, name string, agents []st
 		return Group{}, err
 	}
 	defer tx.Rollback()
-	g := Group{ID: id(), Name: name, MainConversationID: id(), CreatedAt: now()}
+	g := Group{ID: id(), Name: name, MainConversationID: id(), CreatedAt: now(), Native: native}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO groups(id,owner_id,name,main_conversation_id,created_at) VALUES(?,?,?,?,?)", g.ID, owner, g.Name, g.MainConversationID, g.CreatedAt); err != nil {
 		return g, err
 	}

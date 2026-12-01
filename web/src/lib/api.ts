@@ -161,7 +161,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
-  createGroup: (body: { name: string; member_ids: string[] }) =>
+  createGroup: (body: {
+    name: string;
+    member_ids: string[];
+    native?: boolean;
+  }) =>
     request<Group>("/api/v1/groups", {
       method: "POST",
       body: JSON.stringify(body),

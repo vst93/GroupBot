@@ -2418,6 +2418,32 @@ kbd {
   font-size: 9px;
   line-height: 1.55;
 }
+.native-group-choice {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid #dbe4ec;
+  border-radius: 6px;
+  background: #f6f8fa;
+}
+.native-group-choice > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #344455;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.native-group-choice input {
+  accent-color: var(--blue);
+}
+.native-group-choice .field-hint,
+.native-group-hint {
+  color: #596777;
+  font-size: 14px;
+  line-height: 1.55;
+}
 .member-picker {
   display: flex;
   max-height: 180px;
@@ -3819,6 +3845,80 @@ kbd {
 .native-profiles .primary-button {
   background: var(--blue-ink);
   color: white;
+}
+.native-group-status {
+  padding: 12px 16px;
+  border-bottom: 1px solid #e5eaf0;
+  background: #f7f9fb;
+  color: var(--ink);
+}
+.native-group-status-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.native-group-status p,
+.native-group-status li {
+  margin: 6px 0 0;
+  color: var(--ink-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.native-group-status ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+.native-group-status li {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+.native-group-status li span:last-child {
+  color: #536d87;
+}
+.native-mention-picker {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px;
+  margin: 0 0 8px;
+  border: 1px solid #d5dfe8;
+  border-radius: 6px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+}
+.native-mention-picker legend {
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.native-mention-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  max-height: 76px;
+  overflow-y: auto;
+}
+.native-mention-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.native-mention-options input {
+  accent-color: var(--blue);
+}
+.native-mention-picker small {
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.45;
 }
 .native-session-status {
   flex: 0 0 auto;

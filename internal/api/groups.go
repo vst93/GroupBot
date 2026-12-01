@@ -12,10 +12,22 @@ func (a *API) groups(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
+	for i := range items {
+		items[i].Native, err = a.service.Store.NativeGroup(r.Context(), owner, items[i].ID)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+	}
 	write(w, 200, map[string]any{"items": items})
 }
 func (a *API) group(w http.ResponseWriter, r *http.Request) {
 	item, err := a.service.Store.Group(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	item.Native, err = a.service.Store.NativeGroup(r.Context(), owner, item.ID)
 	if err != nil {
 		failure(w, err)
 		return
@@ -70,6 +82,11 @@ func (a *API) updateGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, err := a.service.Store.UpdateGroup(r.Context(), owner, r.PathValue("id"), body.Name, body.Leader)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	item.Native, err = a.service.Store.NativeGroup(r.Context(), owner, item.ID)
 	if err != nil {
 		failure(w, err)
 		return

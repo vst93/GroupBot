@@ -86,6 +86,9 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 	leader, reviewer := createAgent("Group leader"), createAgent("Group reviewer")
 	var group storage.Group
 	decode(request("POST", "/groups", map[string]any{"name": "Native group", "native": true, "member_ids": []string{leader.ID, reviewer.ID}}, "", 201), &group)
+	if !group.Native {
+		t.Fatal("created group response lost native mode")
+	}
 	wait := func(run storage.Run) storage.Run {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

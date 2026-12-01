@@ -41,6 +41,7 @@ export type Group = {
   name: string;
   leader_id: string;
   main_conversation_id: string;
+  native?: boolean;
 };
 export type Conversation = {
   id: string;
