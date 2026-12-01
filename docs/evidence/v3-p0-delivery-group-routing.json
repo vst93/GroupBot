@@ -18,7 +18,8 @@
     "Product Extension handshake checks exact RPC session ID and configured native Session file before submit; wrong-session Extension denied before model call",
     "Membership revoke retires contexts and requires explicit rebind before rejoin",
     "Native Web group creation and member selection, per-member status, structured mention controls, and mention-bound uncertain-send key",
-    "Native scheduler job creation refused"
+    "Native scheduler job creation refused",
+    "Unknown group delivery after durable submit remains unknown/attempt=1 and cannot be automatically claimed or replayed"
   ],
   "verification": {
     "command": "go test ./...; go test -race ./internal/execution/pi ./probes/pirpc",
@@ -31,13 +32,14 @@
     "command4": "env GROUPBOT_PI_RPC_BINARY=$(command -v pi) GROUPBOT_NATIVE_CHAT_TEST=1 go test -count=3 -race ./probes/pirpc -run '^TestNativeProductFailureBoundaries/extension-wrong-session$'",
     "result4": "passed in 91.183s; wrong Session ID blocked before submit and Provider invocation",
     "web": "npm run typecheck:web; npm run test:web (18/18); npm run build:web; Chromium 148 1440x1000 and 390x844 mock-server UI flow screenshot reviewed by assistant (no human review)",
-    "finalRace": "go test -race ./internal/storage ./internal/api ./internal/service ./internal/execution/pi passed; storage 147.827s, api 27.189s, service 39.392s, execution Pi cached from passing run",
+    "finalRace": "go test -race ./internal/storage ./internal/api ./internal/service ./internal/execution/pi passed; storage 122.520s, API/service/execution Pi cached from passing run; group-unknown storage focused suite ×3 race passed (14.643s)",
     "earlierAttempt": "service/storage/API race command initially timed out at 120s without log; subsequent run passed; first E2E assertion incorrectly expected one thread session and failed before corrected three-run verification",
     "migration": "016 dry-run rollback and v15 development upgrade with 016/017 through existing native migration test; ordinary DB remains migrations 001-013; 017 backfill tested against simulated old exclusion row",
     "coverage": [
       "default leader and explicit structured mention",
       "unselected member does not wake but its user event remains pending; later reviewer run included prior pending user event plus current mention",
       "two-member whole-event pagination with limit=1 neither split nor skipped sequence; no implicit ACK",
+      "unknown submitted delivery is not automatically claimable/replayed",
       "assistant reply excluded from own Session",
       "membership revoke requires new binding generation"
     ]

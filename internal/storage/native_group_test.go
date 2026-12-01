@@ -137,3 +137,35 @@ func TestNativeGroupMembershipRevocationRequiresNewBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestNativeGroupUnknownDeliveryDoesNotReplay(t *testing.T) {
+	s, _, a, _ := nativeFixture(t)
+	ctx := context.Background()
+	g, err := s.CreateNativeGroup(ctx, "owner", "Unknown delivery", []string{a.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, run, _, err := s.Send(ctx, "owner", g.MainConversationID, "one", "uncertain group instruction")
+	if err != nil {
+		t.Fatalf("send: %+v %v", run, err)
+	}
+	r := claimNative(t, s)
+	if _, err = s.NativeInput(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.NativeDeliverySubmitted(ctx, r, "group-native-id"); err != nil {
+		t.Fatal(err)
+	}
+	// No ACK/settlement evidence: closing the callback claim preserves unknown.
+	if err = s.CompleteNative(ctx, r, NativeOutcome{Code: "native_unknown", Stopped: true}); err != nil {
+		t.Fatal(err)
+	}
+	var state string
+	var attempt int
+	if err = s.db.QueryRow("SELECT state,attempt FROM native_message_deliveries WHERE message_id=? AND session_id=?", run.MessageID, run.SessionID).Scan(&state, &attempt); err != nil || state != "unknown" || attempt != 1 {
+		t.Fatalf("unknown event delivery=%q attempt=%d err=%v", state, attempt, err)
+	}
+	if _, err = s.ClaimAvailable(ctx, ClaimLimits{Native: true}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown group delivery was automatically replayed: %v", err)
+	}
+}
