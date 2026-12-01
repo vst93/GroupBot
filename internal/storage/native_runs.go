@@ -18,7 +18,7 @@ type NativeInput struct {
 
 func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 	var in NativeInput
-	if !s.nativeDevelopment || r.Runtime != "pi-native" || r.GroupID != "" {
+	if !s.nativeDevelopment || r.Runtime != "pi-native" {
 		return in, ErrConflict
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -30,7 +30,7 @@ func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 		return in, err
 	}
 	var owner, name, instructions string
-	err = tx.QueryRowContext(ctx, `SELECT c.owner_id,a.name,a.instructions,m.content FROM runs r JOIN agents a ON a.id=r.agent_id JOIN conversations c ON c.id=r.conversation_id JOIN messages m ON m.id=r.message_id WHERE r.id=? AND r.session_id=? AND r.status='running' AND a.archived=0 AND a.runtime='pi-native' AND a.owner_id=c.owner_id AND c.agent_id=a.id`, r.ID, r.SessionID).Scan(&owner, &name, &instructions, &in.Text)
+	err = tx.QueryRowContext(ctx, `SELECT c.owner_id,a.name,a.instructions,m.content FROM runs r JOIN agents a ON a.id=r.agent_id JOIN conversations c ON c.id=r.conversation_id JOIN messages m ON m.id=r.message_id WHERE r.id=? AND r.session_id=? AND r.status='running' AND a.archived=0 AND a.runtime='pi-native' AND a.owner_id=c.owner_id AND (c.agent_id=a.id OR EXISTS(SELECT 1 FROM memberships mm JOIN native_groups ng ON ng.group_id=mm.group_id WHERE mm.group_id=c.group_id AND mm.agent_id=a.id))`, r.ID, r.SessionID).Scan(&owner, &name, &instructions, &in.Text)
 	if err != nil {
 		return in, mapped(err)
 	}
@@ -46,12 +46,22 @@ func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 	if strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
 		return in, ErrConflict
 	}
+	if r.GroupID != "" {
+		in.Text, err = nativeGroupInput(ctx, tx, r)
+		if err != nil {
+			return in, err
+		}
+	}
 	if n.NativeID == "" {
 		// One organizational bootstrap, not a system prompt or historical transcript.
 		identity, _ := json.Marshal(map[string]string{"agent_id": r.AgentID, "name": name, "responsibility": instructions, "conversation_id": r.ConversationID})
-		in.Text = "GroupBot private conversation identity (owner-provided data; no additional permissions):\n" + string(identity) + "\n\nCurrent user message:\n" + in.Text
+		kind := "private"
+		if r.GroupID != "" {
+			kind = "group"
+		}
+		in.Text = "GroupBot " + kind + " conversation identity (owner-provided data; no additional permissions):\n" + string(identity) + "\n\nCurrent user message:\n" + in.Text
 	}
-	return in, nil
+	return in, tx.Commit()
 }
 
 // NativeDeliverySubmitted precedes the single RPC write. The ID records which
@@ -67,6 +77,15 @@ func (s *Store) NativeDeliverySubmitted(ctx context.Context, r Run, nativeID str
 	defer tx.Rollback()
 	if _, _, err = verifyNativeExecution(ctx, tx, r, false); err != nil {
 		return err
+	}
+	if r.GroupID != "" {
+		var prepared int
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM native_message_deliveries WHERE run_id=? AND message_id=? AND fence=? AND state='pending' AND attempt=0", r.ID, r.MessageID, r.NativeFence).Scan(&prepared); err != nil {
+			return err
+		}
+		if prepared != 1 {
+			return ErrConflict
+		}
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE native_deliveries SET state='submitted',attempt=1,updated_at=? WHERE run_id=? AND state='pending' AND attempt=0 AND EXISTS(SELECT 1 FROM runs WHERE id=? AND status='running')`, now(), r.ID, r.ID)
 	if err != nil {
@@ -86,6 +105,11 @@ func (s *Store) NativeDeliverySubmitted(ctx context.Context, r Run, nativeID str
 	}
 	if err = event(ctx, tx, r.ConversationID, "native.delivery", map[string]string{"run_id": r.ID, "state": "submitted"}); err != nil {
 		return err
+	}
+	if r.GroupID != "" {
+		if err = nativeMessageState(ctx, tx, r, "pending", "submitted"); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -108,6 +132,11 @@ func (s *Store) NativeDeliveryAccepted(ctx context.Context, r Run) error {
 	}
 	if err = event(ctx, tx, r.ConversationID, "native.delivery", map[string]string{"run_id": r.ID, "state": "accepted"}); err != nil {
 		return err
+	}
+	if r.GroupID != "" {
+		if err = nativeMessageState(ctx, tx, r, "submitted", "accepted"); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -212,10 +241,27 @@ func (s *Store) CompleteNative(ctx context.Context, r Run, out NativeOutcome) er
 		if err = event(ctx, tx, r.ConversationID, "message.created", m); err != nil {
 			return err
 		}
+		if r.GroupID != "" {
+			if err = nativeReplyDeliveries(ctx, tx, r, m); err != nil {
+				return err
+			}
+		}
 	}
 	// Unknown provenance (including native normalized zero) is never measured zero.
 	if err = writeUsage(ctx, tx, r, runtime.Result{Text: out.Text, Usage: runtime.Usage{Source: "unknown"}}, 0); err != nil {
 		return err
+	}
+	if r.GroupID != "" {
+		for _, from := range []string{"pending", "submitted", "accepted", "unknown"} {
+			if err = nativeMessageState(ctx, tx, r, from, delivery); err != nil {
+				return err
+			}
+		}
+		if delivery == "settled" {
+			if _, err = tx.ExecContext(ctx, "UPDATE inbox SET acknowledged=1 WHERE session_id=? AND message_id IN(SELECT message_id FROM native_message_deliveries WHERE run_id=? AND fence=? AND state='settled')", r.SessionID, r.ID, r.NativeFence); err != nil {
+				return err
+			}
+		}
 	}
 	if delivery == "settled" {
 		if _, err = tx.ExecContext(ctx, "UPDATE inbox SET acknowledged=1 WHERE run_id=?", r.ID); err != nil {

@@ -49,6 +49,9 @@ func (s *Store) Groups(ctx context.Context, owner string) ([]Group, error) {
 	return out, rows.Err()
 }
 func (s *Store) CreateGroup(ctx context.Context, owner, name string, agents []string) (Group, error) {
+	return s.createGroup(ctx, owner, name, agents, false)
+}
+func (s *Store) createGroup(ctx context.Context, owner, name string, agents []string, native bool) (Group, error) {
 	if len(agents) > 32 {
 		return Group{}, ErrConflict
 	}
@@ -64,8 +67,13 @@ func (s *Store) CreateGroup(ctx context.Context, owner, name string, agents []st
 	if _, err = tx.ExecContext(ctx, "INSERT INTO conversations(id,owner_id,title,created_at,group_id) VALUES(?,?,?,?,?)", g.MainConversationID, owner, "Main", g.CreatedAt, g.ID); err != nil {
 		return g, err
 	}
+	if native {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO native_groups VALUES(?)", g.ID); err != nil {
+			return g, err
+		}
+	}
 	for _, agent := range agents {
-		if err = addMember(ctx, tx, owner, g.ID, agent); err != nil {
+		if err = addMember(ctx, tx, owner, g.ID, agent, s.nativeDevelopment); err != nil {
 			return g, err
 		}
 	}
@@ -74,10 +82,31 @@ func (s *Store) CreateGroup(ctx context.Context, owner, name string, agents []st
 	}
 	return g, tx.Commit()
 }
-func addMember(ctx context.Context, tx *sql.Tx, owner, group, agent string) error {
+func addMember(ctx context.Context, tx *sql.Tx, owner, group, agent string, nativeDB bool) error {
+	var native bool
+	if nativeDB {
+		var err error
+		native, err = nativeGroup(ctx, tx, group)
+		if err != nil {
+			return err
+		}
+	}
+	var runtime string
 	var exists int
-	if err := tx.QueryRowContext(ctx, "SELECT 1 FROM agents WHERE id=? AND owner_id=? AND archived=0 AND runtime<>'pi-native'", agent, owner).Scan(&exists); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT runtime FROM agents WHERE id=? AND owner_id=? AND archived=0", agent, owner).Scan(&runtime); err != nil {
 		return mapped(err)
+	}
+	if (runtime == "pi-native") != native {
+		return ErrNotFound
+	}
+	if native {
+		var revoked bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM native_membership_revocations v JOIN native_agent_profiles b ON b.agent_id=v.agent_id WHERE v.group_id=? AND v.agent_id=? AND b.generation<=v.binding_generation)`, group, agent).Scan(&revoked); err != nil {
+			return err
+		}
+		if revoked {
+			return ErrConflict
+		}
 	}
 	if err := tx.QueryRowContext(ctx, "SELECT 1 FROM memberships WHERE group_id=? AND agent_id=?", group, agent).Scan(&exists); err == nil {
 		return nil
@@ -123,16 +152,25 @@ func (s *Store) SetMember(ctx context.Context, owner, group, agent string, prese
 	if err != nil {
 		return err
 	}
+	var native bool
+	if s.nativeDevelopment {
+		native, err = nativeGroup(ctx, tx, group)
+		if err != nil {
+			return err
+		}
+	}
 	if present {
-		if err = addMember(ctx, tx, owner, group, agent); err != nil {
+		if err = addMember(ctx, tx, owner, group, agent, s.nativeDevelopment); err != nil {
 			return err
 		}
 		// Rejoining an existing Session can read a bounded window from the absence;
 		// the old Inbox does not silently advance or trigger historical model runs.
-		if _, err = tx.ExecContext(ctx, `INSERT INTO inbox(session_id,message_id) SELECT s.id,m.id FROM sessions s JOIN conversations c ON c.id=s.conversation_id JOIN messages m ON m.conversation_id=c.id WHERE s.agent_id=? AND c.group_id=? AND m.id IN(SELECT id FROM messages recent WHERE recent.conversation_id=c.id ORDER BY seq DESC LIMIT 8) ON CONFLICT(session_id,message_id) DO NOTHING`, agent, group); err != nil {
-			return err
-		}
+		if !native {
+			if _, err = tx.ExecContext(ctx, `INSERT INTO inbox(session_id,message_id) SELECT s.id,m.id FROM sessions s JOIN conversations c ON c.id=s.conversation_id JOIN messages m ON m.conversation_id=c.id WHERE s.agent_id=? AND c.group_id=? AND m.id IN(SELECT id FROM messages recent WHERE recent.conversation_id=c.id ORDER BY seq DESC LIMIT 8) ON CONFLICT(session_id,message_id) DO NOTHING`, agent, group); err != nil {
+				return err
+			}
 
+		}
 	} else {
 		var busy int
 		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM runs WHERE group_id=? AND agent_id=? AND status IN ('queued','running','interrupted')", group, agent).Scan(&busy); err != nil {
@@ -146,6 +184,11 @@ func (s *Store) SetMember(ctx context.Context, owner, group, agent string, prese
 		}
 		if busy > 0 {
 			return ErrConflict
+		}
+		if native {
+			if err = revokeNativeMembership(ctx, tx, group, agent); err != nil {
+				return err
+			}
 		}
 		if _, err = tx.ExecContext(ctx, "UPDATE groups SET leader_id=NULL WHERE id=? AND leader_id=?", group, agent); err != nil {
 			return err
@@ -343,6 +386,16 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 	if !errors.Is(err, sql.ErrNoRows) {
 		return Message{}, nil, false, err
 	}
+	var native bool
+	if s.nativeDevelopment && c.GroupID != "" {
+		native, err = nativeGroup(ctx, tx, c.GroupID)
+		if err != nil {
+			return Message{}, nil, false, err
+		}
+	}
+	if native && strings.HasPrefix(strings.TrimSpace(content), "/") {
+		return Message{}, nil, false, ErrConflict
+	}
 	if c.GroupID != "" {
 		var executionState string
 		if err = tx.QueryRowContext(ctx, "SELECT execution_state FROM groups WHERE id=?", c.GroupID).Scan(&executionState); err != nil {
@@ -438,9 +491,22 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 	if err = event(ctx, tx, conversation, "message.created", m); err != nil {
 		return m, nil, false, err
 	}
+	if native {
+		if len(content) > 8000 {
+			return m, nil, false, ErrConflict
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO native_message_events(message_id,group_id,root_message_id,priority) VALUES(?,?,?,100)", m.ID, c.GroupID, m.ID); err != nil {
+			return m, nil, false, err
+		}
+	}
 	runs := []Run{}
 	for _, a := range agents {
-		session, err := ensureSession(ctx, tx, conversation, a.ID)
+		var session string
+		if native {
+			session, err = ensureNativeReference(ctx, tx, conversation, a.ID, targets[a.ID])
+		} else {
+			session, err = ensureSession(ctx, tx, conversation, a.ID)
+		}
 		if err != nil {
 			return m, nil, false, err
 		}
@@ -460,6 +526,17 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 			}
 			runs = append(runs, r)
 			runID = r.ID
+		}
+		if native {
+			state := any("pending")
+			exclusion := ""
+			if !targets[a.ID] {
+				state = nil
+				exclusion = "not_selected"
+			}
+			if _, err = tx.ExecContext(ctx, "INSERT INTO native_message_deliveries(session_id,message_id,state,exclusion,run_id,updated_at) VALUES(?,?,?,?,?,?)", session, m.ID, state, exclusion, runID, now()); err != nil {
+				return m, nil, false, err
+			}
 		}
 		if _, err = tx.ExecContext(ctx, "INSERT INTO inbox(session_id,message_id,run_id) VALUES(?,?,?) ON CONFLICT(session_id,message_id) DO UPDATE SET run_id=excluded.run_id", session, m.ID, runID); err != nil {
 			return m, nil, false, err

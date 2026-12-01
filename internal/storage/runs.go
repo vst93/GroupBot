@@ -54,7 +54,7 @@ func (s *Store) ClaimAvailable(ctx context.Context, limits ClaimLimits) (Run, er
 		return Run{}, err
 	}
 	defer tx.Rollback()
-	query := "SELECT " + runColumns + " FROM runs r WHERE status='queued' AND NOT EXISTS (SELECT 1 FROM runs active WHERE active.session_id=r.session_id AND active.status IN ('running','interrupted')) AND NOT EXISTS (SELECT 1 FROM runs earlier WHERE earlier.session_id=r.session_id AND earlier.status='queued' AND earlier.input_seq<r.input_seq)"
+	query := "SELECT " + runColumns + " FROM runs r WHERE status='queued' AND (r.group_id IS NULL OR EXISTS(SELECT 1 FROM memberships m JOIN groups g ON g.id=m.group_id WHERE m.group_id=r.group_id AND m.agent_id=r.agent_id AND g.execution_state='running')) AND NOT EXISTS (SELECT 1 FROM runs active WHERE active.session_id=r.session_id AND active.status IN ('running','interrupted')) AND NOT EXISTS (SELECT 1 FROM runs earlier WHERE earlier.session_id=r.session_id AND earlier.status='queued' AND earlier.input_seq<r.input_seq)"
 	if !limits.Native {
 		query += " AND r.runtime<>'pi-native'"
 	} else {
@@ -383,6 +383,11 @@ func (s *Store) Cancel(ctx context.Context, owner, runID string) (Run, error) {
 		if _, err = tx.ExecContext(ctx, "UPDATE native_sessions SET state='quarantined',error_code='cancel_requires_reconciliation' WHERE session_id=?", r.SessionID); err != nil {
 			return r, err
 		}
+		if r.GroupID != "" {
+			if _, err = tx.ExecContext(ctx, "UPDATE native_message_deliveries SET state='unknown',updated_at=? WHERE run_id=? AND state IN ('pending','submitted','accepted')", now(), r.ID); err != nil {
+				return r, err
+			}
+		}
 		if _, err = tx.ExecContext(ctx, "UPDATE native_deliveries SET state='unknown',updated_at=? WHERE run_id=? AND state<>'settled'", now(), r.ID); err != nil {
 			return r, err
 		}
@@ -438,6 +443,11 @@ func (s *Store) Recover(ctx context.Context) error {
 		if r.Runtime == "pi-native" {
 			if _, err = tx.ExecContext(ctx, "UPDATE native_sessions SET state='quarantined',error_code='recovery_required' WHERE session_id=?", r.SessionID); err != nil {
 				return err
+			}
+			if r.GroupID != "" {
+				if _, err = tx.ExecContext(ctx, "UPDATE native_message_deliveries SET state='unknown',updated_at=? WHERE run_id=? AND state IN ('pending','submitted','accepted')", now(), r.ID); err != nil {
+					return err
+				}
 			}
 			if _, err = tx.ExecContext(ctx, "UPDATE native_deliveries SET state='unknown',updated_at=? WHERE run_id=? AND state<>'settled'", now(), r.ID); err != nil {
 				return err

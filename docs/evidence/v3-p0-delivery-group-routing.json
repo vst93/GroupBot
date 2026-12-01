@@ -1,0 +1,51 @@
+{
+  "slice": "v3-p0-delivery-group-routing-incremental-outbox",
+  "status": "partial-engineering-slice",
+  "acceptance": "P0 group delivery remains incomplete; no real-model or delivery-reliability acceptance claimed",
+  "date": "2026-12-01",
+  "environment": {
+    "go": "go1.26.3-X:nodwarf5 linux/amd64",
+    "sqlite": "modernc v1.63.0",
+    "provider": "not exercised in this sub-slice",
+    "credentials": "none"
+  },
+  "implementation": [
+    "Explicit native group marker and owner-scoped member validation",
+    "Group main/subtopic references use member-specific native sessions",
+    "Structured mention routing and leader/first-member default; unselected deliveries are auditable exclusions",
+    "Migration 016 per-message/per-session delivery metadata with native self-origin exclusion",
+    "Read-only native-deliveries endpoint",
+    "Membership revoke retires contexts and requires explicit rebind before rejoin",
+    "Native scheduler job creation refused"
+  ],
+  "verification": {
+    "command": "go test ./...",
+    "result": "passed",
+    "command2": "go test -race ./internal/storage -run '^TestNativeGroup' -count=3",
+    "result2": "passed",
+    "command3": "go test -race ./internal/storage ./internal/api ./internal/service",
+    "result3": "passed; storage 144.946s, api/service cached",
+    "earlierAttempt": "same race command timed out at 120s without log; not counted as pass",
+    "migration": "016 dry-run rollback and v15 upgrade covered by existing native fencing migration test; ordinary DB remains migrations 001-013",
+    "coverage": [
+      "default leader and explicit structured mention",
+      "unselected member does not wake",
+      "assistant reply excluded from own Session",
+      "membership revoke requires new binding generation"
+    ]
+  },
+  "not_verified": [
+    "full race suite",
+    "actual Pi CLI group end-to-end and crash-window/fault injection matrix",
+    "plain-text @ parsing",
+    "native group/subtopic Web UX and browser validation",
+    "extension identity/auth binding, operation audit and idempotent scoped authorization",
+    "cursor-safe delivery pagination and complete per-event ACK semantics",
+    "real-model quality, usage, cost, or production eligibility"
+  ],
+  "known_limit": "Intermediate product slice only; queued, submitted, accepted, settled and unknown must not be interpreted as exactly-once or OS resource release.",
+  "related": [
+    "docs/adr/0021-native-group-routing-and-incremental-delivery.md",
+    "docs/STATUS.md"
+  ]
+}

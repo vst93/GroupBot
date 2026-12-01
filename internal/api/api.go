@@ -70,6 +70,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/agents/{id}/native-profile", a.nativeBinding)
 	mux.HandleFunc("PUT /api/v1/agents/{id}/native-profile", a.rebindNativeAgent)
 	mux.HandleFunc("GET /api/v1/conversations/{id}/native-sessions", a.nativeSessions)
+	mux.HandleFunc("GET /api/v1/conversations/{id}/native-deliveries", a.nativeMessageDeliveries)
 	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
 	mux.HandleFunc("GET /api/v1/groups", a.groups)
 	mux.HandleFunc("POST /api/v1/groups", a.createGroup)

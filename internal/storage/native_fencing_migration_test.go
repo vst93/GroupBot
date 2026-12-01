@@ -13,7 +13,7 @@ import (
 func TestNativeFencingMigrationDryRunRollbackAndRecovery(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
-	path := filepath.Join(root, "v14.db")
+	path := filepath.Join(root, "v15.db")
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +38,7 @@ func TestNativeFencingMigrationDryRunRollbackAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, file := range files {
-		if file.Name() > "014_native_chat.sql" {
+		if file.Name() > "015_native_execution_fencing.sql" {
 			continue
 		}
 		body, err := migrations.ReadFile("migrations/" + file.Name())
@@ -89,7 +89,7 @@ func TestNativeFencingMigrationDryRunRollbackAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	backup := filepath.Join(root, "v14-backup.db")
+	backup := filepath.Join(root, "v15-backup.db")
 	if err = os.WriteFile(backup, bytes, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestNativeFencingMigrationDryRunRollbackAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback()
-	body, err := migrations.ReadFile("migrations/015_native_execution_fencing.sql")
+	body, err := migrations.ReadFile("migrations/016_native_group_delivery.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestNativeFencingMigrationDryRunRollbackAndRecovery(t *testing.T) {
 	if err = tx.Rollback(); err != nil {
 		t.Fatal(err)
 	}
-	if err = db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name='native_execution_claims'").Scan(&count); err != nil || count != 0 {
+	if err = db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name='native_message_deliveries'").Scan(&count); err != nil || count != 0 {
 		t.Fatal("dry run was not rolled back")
 	}
 	db.Close()
@@ -156,7 +156,7 @@ func TestNativeFencingMigrationDryRunRollbackAndRecovery(t *testing.T) {
 	if _, err = store.ClaimAvailable(ctx, ClaimLimits{Native: true}); err == nil {
 		t.Fatal("upgraded unknown resource was reused")
 	}
-	for table, want := range map[string]int{"agents": 1, "messages": 2, "runs": 2, "native_profiles": 1, "native_sessions": 1, "native_deliveries": 2, "native_execution_claims": 0, "schema_migrations": 15} {
+	for table, want := range map[string]int{"agents": 1, "messages": 2, "runs": 2, "native_profiles": 1, "native_sessions": 1, "native_deliveries": 2, "native_execution_claims": 0, "schema_migrations": 16} {
 		if err = store.db.QueryRow("SELECT count(*) FROM " + table).Scan(&count); err != nil || count != want {
 			t.Fatalf("%s count=%d want=%d err=%v", table, count, want, err)
 		}
@@ -167,14 +167,14 @@ func TestNativeFencingMigrationDryRunRollbackAndRecovery(t *testing.T) {
 	if err = store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	// Restoring the generated v14 backup is the rollback, not a reverse migration.
+	// Restoring the generated v15 backup is the rollback, not a reverse migration.
 	restored, err := sql.Open("sqlite", backup+"?_pragma=foreign_keys(1)")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer restored.Close()
-	if err = restored.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&count); err != nil || count != 14 {
-		t.Fatal("backup no longer v14")
+	if err = restored.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&count); err != nil || count != 15 {
+		t.Fatal("backup no longer v15")
 	}
 	var state, content string
 	if err = restored.QueryRow("SELECT status FROM runs WHERE id=?", first.ID).Scan(&state); err != nil || state != "running" {

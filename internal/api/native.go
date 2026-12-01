@@ -113,3 +113,16 @@ func (a *API) nativeSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	write(w, 200, map[string]any{"items": items})
 }
+
+func (a *API) nativeMessageDeliveries(w http.ResponseWriter, r *http.Request) {
+	if !a.nativeMode(w) {
+		return
+	}
+	// Read-only first 200 delivery records; no implicit acknowledgement.
+	items, err := a.service.Store.NativeMessageDeliveries(r.Context(), owner, r.PathValue("id"), 0, 200)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"items": items})
+}

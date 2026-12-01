@@ -6,6 +6,7 @@
 - `v3-p0-native-execution.json`：完整 Pi CLI + 本机合成 Provider 的手动私聊执行/HTTP/SSE 子切片；含三次产品 race、共享 transport 回归、全量 Go skip 清单及首次旧 SDK 失败。不代表 Web/真实质量/费用/自治验收。
 - `v3-p0-native-web.json`、`v3-native-web/`：原生 Profile/Session/实际 CLI/流式 Web 工程闭环、实际 native JSONL 备份恢复、桌面/移动浏览器及助手图像审阅。保留失败/中断/skip；不是 R 或 P0 整体验收。旧 smoke 输出另存临时目录，不覆盖历史快照。
 - `v3-p0-delivery-fencing.json`：可靠投递任务的回调身份/执行代次/一次性收尾子切片，含首次复现失败、014→015 开发库迁移与完整原生产品回归；不是群聊/完整可靠投递完成或 OS 资源 fencing 证明。
+- `v3-p0-delivery-group-routing.json`：显式 native group、structured mention 路由、逐成员事件记录、撤权换上下文子切片；`go test ./...` 与群聊专项 race 通过。完整 race 命令超时未计通过；无 Pi 群聊 E2E、Web 或 Extension scoped auth 验收。
 - `phase-0-*`、`p0-*`、`p1-*`（包括截图）：**旧 v2 阶段证据**。其 A/E 编号、SDK/Context Engine、Codex App Server 或旧模拟长期门槛不映射成 v3 完成状态。参考 [STATUS-v2.md](../STATUS-v2.md) 和 [ACCEPTANCE-MAP-v2.md](../ACCEPTANCE-MAP-v2.md)。保留历史，不抹去失败，不复用为新版真实质量/成本结论。
 - 新回归可能重跑旧测试；报告必须明确“旧实现复用基础”，不改写其架构含义。旧脚本仍会写旧报告路径，使用时应审查差异而非覆盖原验收结论。
 - 只提交复核过的脱敏测试输出。运行数据、数据库、原生 Session、原始模型 payload、凭证、隐藏推理及 `.pi` 状态不在公开证据范围。

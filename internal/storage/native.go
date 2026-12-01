@@ -201,7 +201,7 @@ func (s *Store) RebindNativeAgent(ctx context.Context, owner, agent, profileID s
 }
 
 func eventNativeBinding(ctx context.Context, tx *sql.Tx, b NativeBinding) error {
-	rows, err := tx.QueryContext(ctx, "SELECT id FROM conversations WHERE agent_id=?", b.AgentID)
+	rows, err := tx.QueryContext(ctx, "SELECT DISTINCT c.id FROM conversations c LEFT JOIN sessions s ON s.conversation_id=c.id WHERE c.agent_id=? OR s.agent_id=?", b.AgentID, b.AgentID)
 	if err != nil {
 		return err
 	}
@@ -228,16 +228,31 @@ func eventNativeBinding(ctx context.Context, tx *sql.Tx, b NativeBinding) error 
 }
 
 func ensureNativeSession(ctx context.Context, tx *sql.Tx, conversation, agent string) (string, error) {
+	return ensureNativeReference(ctx, tx, conversation, agent, true)
+}
+func ensureNativeReference(ctx context.Context, tx *sql.Tx, conversation, agent string, usable bool) (string, error) {
 	var generation, profileGeneration int
 	var profileID string
-	err := tx.QueryRowContext(ctx, `SELECT b.generation,b.profile_id,b.profile_generation FROM native_agent_profiles b JOIN agents a ON a.id=b.agent_id JOIN conversations c ON c.agent_id=a.id WHERE c.id=? AND a.id=? AND a.archived=0 AND c.group_id IS NULL AND c.owner_id=a.owner_id`, conversation, agent).Scan(&generation, &profileID, &profileGeneration)
+	var group string
+	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(group_id,'') FROM conversations WHERE id=?", conversation).Scan(&group); err != nil {
+		return "", mapped(err)
+	}
+	scope := "c.agent_id=a.id AND c.group_id IS NULL"
+	if group != "" {
+		scope = "EXISTS(SELECT 1 FROM memberships m WHERE m.group_id=c.group_id AND m.agent_id=a.id)"
+	}
+	query := `SELECT b.generation,b.profile_id,b.profile_generation FROM native_agent_profiles b JOIN agents a ON a.id=b.agent_id JOIN conversations c ON c.id=? WHERE a.id=? AND a.archived=0 AND c.owner_id=a.owner_id AND ` + scope
+	if group != "" {
+		query = strings.Replace(query, "FROM memberships m WHERE", "FROM memberships m JOIN native_groups g ON g.group_id=m.group_id WHERE", 1)
+	}
+	err := tx.QueryRowContext(ctx, query, conversation, agent).Scan(&generation, &profileID, &profileGeneration)
 	if err != nil {
 		return "", mapped(err)
 	}
 	var session, state string
 	err = tx.QueryRowContext(ctx, "SELECT s.id,n.state FROM sessions s JOIN native_sessions n ON n.session_id=s.id WHERE s.conversation_id=? AND s.agent_id=? AND s.generation=?", conversation, agent, generation).Scan(&session, &state)
 	if err == nil {
-		if state != "new" && state != "ready" && state != "busy" {
+		if state == "retired" || (usable && state != "new" && state != "ready" && state != "busy") {
 			return "", ErrConflict
 		}
 		return session, nil

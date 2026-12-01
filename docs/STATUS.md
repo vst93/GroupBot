@@ -1,6 +1,6 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-01。**原生私聊 Web 工程闭环已交付；正在推进群聊/可靠投递。执行回调身份与单调代次、一次性收尾子切片已通过，群聊/完整可靠投递尚未接通。Phase 0/P0 真实整体验收仍未完成。**
+更新时间：2026-12-01。**原生私聊 Web 工程闭环与执行回调 fencing 子切片已交付；`v3-p0-delivery` 正在推进原生群聊/子话题路由和逐事件 Inbox/outbox。Phase 0/P0 真实整体验收仍未完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。旧进度保留在 [STATUS-v2.md](STATUS-v2.md)，不继承旧 P0/P1 或 A/E 完成状态。
 
@@ -11,7 +11,14 @@
 - 桌面/移动 Web 主区域展示原生能力与 Session，刷新恢复运行预览/停止入口，断线重连只补展示；显式换 Profile 创建新上下文，不重放旧记录。状态加载失败/全局 quarantine 禁用发送。真实模型/自治资格不由连接点或 ready 字段证明。
 - 旧部署库、默认执行器没有切换；不宣称真实质量/成本/A/B/长时自治已验收。
 
-## 当前子切片：原生执行回调 fencing（`v3-p0-delivery` 进行中）
+## 当前子切片：原生群聊增量投递（`v3-p0-delivery` 进行中）
+
+- 新增显式 native group 创建；旧 group 保持既有执行路径。原生 main conversation / group-linked subtopic 可按现有结构路由，成员必须为 native Agent；默认无 @ 指向负责人（否则首成员），structured mention IDs 精确指定成员。未选中成员单独记录 exclusion，不因此唤醒。纯文本 `@name` 解析、群聊专用 Web 控件和 extension 协作工具尚未实现。
+- 016 仅在显式 native development DB 追加 native message event 与 per-session delivery 表。业务消息和所有成员的逐事件记录在同一事务写入；回执字段包含 source run/agent、root、revision、priority、attempt、execution fence。助手回复逐成员生成记录，作者自身标记 `native_self_origin`，不自唤醒。delivery API 只读，不做隐式 ACK。
+- Native group input 使用显式成员 Session，仅为被路由成员启动 Run；当前用户指令优先，未确认消息逐事件受限读取，未选中/自身回复不注入。attempt 在提交前仍为 0，提交 barrier 之后按 fence 单次推进；完成事务逐项 settle/ack；失败、取消、重启 unknown 留存，禁止自动 replay。Native scheduler job 在手动模式拒绝。
+- 离组时拒绝 busy/quarantined 成员撤权；可撤权时旧原生 Session retired。相同 binding generation 不得复用旧上下文，须显式 rebind 新 generation 才可重新加入。此过程不证明已发送模型信息可撤回。
+- **T**：`go test ./...`、`go vet ./...`、`go build ./cmd/groupbot`、`git diff --check` 通过。`go test -race ./internal/storage ./internal/api ./internal/service` 三个包通过（storage 144.946s）；群聊核心 race 用例另 ×3。一次早期 120s 整体命令超时且无日志，保留为失败/未计通过。016 dry-run rollback/upgrade 与默认 001–013 路径测试通过。还未完成全量 race、真实 CLI 群聊 E2E、Web 操作、scoped Extension 身份认证/幂等审计及所有崩溃边界。
+- 该代码是 delivery 中间切片，不是 `v3-p0-delivery` 完成。
 
 - 群聊接入前发现并复现：部分回调只凭 Run ID，混合身份可影响另一引用/展示；已收尾的 unknown 运行可被第二次 CompleteNative 改成 settled。首轮 **25 个叶负例失败**，没有隐藏该失败或称旧实现已满足此边界。
 - 新增开发库专用 **015 migration**、单调 Session execution fence 和 open/closed/abandoned claim。每次领取事务分配 fence；输入、submitted/accepted、delta/progress/收尾按数据库身份+当前 claim 核验。收尾原子关闭回调权限，Recover 废止遗留 claim，资源未知仍 quarantine。取消不是释放证据。
@@ -19,7 +26,7 @@
 - **T**：完整 Go race **227 个含父/子通过事件、215 个叶测试、13 个包**，40 测试及 1 无测试包 skip 单列；随后新增并发收尾负例，fencing/迁移专项 **53 叶 × 3 次 race** 通过。vet/build/Extension/Web 类型及 Web **17/17** 回归通过。
 - **N**：实际 CLI＋合成 Provider 的完整产品专项 **14 叶 × 3 次 race**（含浏览器/原生文件备份），HTTP fence 1→2→3、伪造回调不入 SSE、重启原引用续聊通过。无个人凭证或真实模型请求。
 - **迁移**：生成 014 开发库 → 015 dry run/rollback/外键/计数/0600/备份回滚及未知运行 Recover 通过；新旧 Session ID/file 未替换。默认部署仍 001–013，未改历史 checksum，未迁移用户数据。
-- [ADR 0020](adr/0020-native-execution-callback-fencing.md)、[证据](evidence/v3-p0-delivery-fencing.json)。**`v3-p0-delivery` 不完成**：下一子切片为主群聊/子话题与逐事件增量投递，之后 scoped Extension 鉴权、并发/取消/故障核对和 Web；本修复不代替这些交付或真实验收。
+- [ADR 0020](adr/0020-native-execution-callback-fencing.md)、[证据](evidence/v3-p0-delivery-fencing.json)。**`v3-p0-delivery` 仍未完成**：本回调 fencing 子切片不代替群聊、可靠投递、scoped Extension 鉴权、并发/取消/故障核对、Web 或真实验收。
 
 ## 前一工程交付：原生私聊 Web 闭环
 

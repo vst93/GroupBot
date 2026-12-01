@@ -123,6 +123,15 @@ func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (Sche
 		return SchedulerJob{}, err
 	}
 	defer tx.Rollback()
+	if s.nativeDevelopment {
+		native, err := nativeGroup(ctx, tx, spec.GroupID)
+		if err != nil {
+			return SchedulerJob{}, err
+		}
+		if native {
+			return SchedulerJob{}, ErrConflict
+		}
+	} // No native background authorization in manual mode.
 	var state string
 	if err = tx.QueryRowContext(ctx, "SELECT execution_state FROM groups WHERE id=? AND owner_id=?", spec.GroupID, owner).Scan(&state); err != nil {
 		return SchedulerJob{}, mapped(err)

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"groupbot/internal/storage"
 	"net/http"
 	"strings"
 )
@@ -23,6 +24,7 @@ func (a *API) group(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) createGroup(w http.ResponseWriter, r *http.Request) {
 	var body struct {
+		Native  bool     `json:"native"`
 		Name    string   `json:"name"`
 		Members []string `json:"member_ids"`
 	}
@@ -34,7 +36,16 @@ func (a *API) createGroup(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_group", "Provide a name up to 120 characters and at most 32 members")
 		return
 	}
-	item, err := a.service.Store.CreateGroup(r.Context(), owner, body.Name, body.Members)
+	var item storage.Group
+	var err error
+	if body.Native {
+		if !a.nativeMode(w) {
+			return
+		}
+		item, err = a.service.Store.CreateNativeGroup(r.Context(), owner, body.Name, body.Members)
+	} else {
+		item, err = a.service.Store.CreateGroup(r.Context(), owner, body.Name, body.Members)
+	}
 	if err != nil {
 		failure(w, err)
 		return
