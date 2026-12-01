@@ -54,16 +54,17 @@ func (a *API) tasks(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) createTask(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ConversationID  string `json:"conversation_id"`
-		Title           string `json:"title"`
-		WorkType        string `json:"work_type"`
-		Target          string `json:"target"`
-		TargetVersion   string `json:"target_version"`
-		Lane            string `json:"lane"`
-		Variant         string `json:"variant"`
-		WorkspaceRootID string `json:"workspace_root_id"`
-		ResourcePath    string `json:"resource_path"`
-		GoalID          string `json:"goal_id"`
+		ConversationID  string   `json:"conversation_id"`
+		Title           string   `json:"title"`
+		WorkType        string   `json:"work_type"`
+		Target          string   `json:"target"`
+		TargetVersion   string   `json:"target_version"`
+		Lane            string   `json:"lane"`
+		Variant         string   `json:"variant"`
+		WorkspaceRootID string   `json:"workspace_root_id"`
+		ResourcePath    string   `json:"resource_path"`
+		GoalID          string   `json:"goal_id"`
+		DependsOn       []string `json:"depends_on"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -76,7 +77,7 @@ func (a *API) createTask(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_task", "Provide bounded task identity, target and version fields")
 		return
 	}
-	item, err := a.service.Store.CreateTask(r.Context(), owner, r.PathValue("id"), body.ConversationID, storage.TaskSpec{Title: body.Title, WorkType: body.WorkType, Target: body.Target, TargetVersion: body.TargetVersion, Lane: body.Lane, Variant: body.Variant, WorkspaceRootID: body.WorkspaceRootID, ResourcePath: body.ResourcePath, GoalID: body.GoalID})
+	item, err := a.service.Store.CreateTask(r.Context(), owner, r.PathValue("id"), body.ConversationID, storage.TaskSpec{Title: body.Title, WorkType: body.WorkType, Target: body.Target, TargetVersion: body.TargetVersion, Lane: body.Lane, Variant: body.Variant, WorkspaceRootID: body.WorkspaceRootID, ResourcePath: body.ResourcePath, GoalID: body.GoalID, DependsOn: body.DependsOn})
 	if err != nil {
 		failure(w, err)
 		return

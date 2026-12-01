@@ -155,6 +155,9 @@ func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (Sche
 		if status != "pending" {
 			return SchedulerJob{}, ErrConflict
 		}
+		if !taskDependenciesReady(ctx, tx, spec.TaskID) {
+			return SchedulerJob{}, ErrConflict
+		}
 		if spec.GoalID != "" && taskGoal != spec.GoalID {
 			return SchedulerJob{}, ErrConflict
 		}
@@ -218,7 +221,16 @@ func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration
 	}
 	defer tx.Rollback()
 	var id string
-	err = tx.QueryRowContext(ctx, "SELECT j.id FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id LEFT JOIN tasks linked_task ON linked_task.id=j.task_id WHERE j.status='queued' AND g.execution_state='running' AND (COALESCE(j.goal_id,linked_task.goal_id) IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=COALESCE(j.goal_id,linked_task.goal_id) AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active'))) AND (j.task_id IS NULL OR EXISTS(SELECT 1 FROM tasks task WHERE task.id=j.task_id AND task.group_id=j.group_id AND task.status='pending')) ORDER BY j.created_at,j.id LIMIT 1").Scan(&id)
+	query := "SELECT j.id FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id LEFT JOIN tasks linked_task ON linked_task.id=j.task_id WHERE j.status='queued' AND g.execution_state='running' AND (COALESCE(j.goal_id,linked_task.goal_id) IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=COALESCE(j.goal_id,linked_task.goal_id) AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active'))) AND (j.task_id IS NULL OR EXISTS(SELECT 1 FROM tasks task WHERE task.id=j.task_id AND task.group_id=j.group_id AND task.status='pending'))"
+	var dependenciesEnabled int
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='task_dependencies'").Scan(&dependenciesEnabled); err != nil {
+		return SchedulerJob{}, err
+	}
+	if dependenciesEnabled > 0 {
+		query += " AND (j.task_id IS NULL OR NOT EXISTS(SELECT 1 FROM task_dependencies d JOIN tasks predecessor ON predecessor.id=d.depends_on_task_id WHERE d.task_id=j.task_id AND predecessor.status!='completed'))"
+	}
+	query += " ORDER BY j.created_at,j.id LIMIT 1"
+	err = tx.QueryRowContext(ctx, query).Scan(&id)
 	if err != nil {
 		return SchedulerJob{}, mapped(err)
 	}

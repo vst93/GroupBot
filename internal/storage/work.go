@@ -22,30 +22,34 @@ type WorkspaceRoot struct {
 	CreatedAt string `json:"created_at"`
 }
 type Task struct {
-	Cursor          int64  `json:"cursor"`
-	ID              string `json:"id"`
-	GroupID         string `json:"group_id"`
-	GoalID          string `json:"goal_id"`
-	ConversationID  string `json:"conversation_id"`
-	Title           string `json:"title"`
-	WorkType        string `json:"work_type"`
-	Target          string `json:"target"`
-	TargetVersion   string `json:"target_version"`
-	Lane            string `json:"lane"`
-	Variant         string `json:"variant"`
-	Fingerprint     string `json:"fingerprint"`
-	WorkspaceRootID string `json:"workspace_root_id"`
-	ResourcePath    string `json:"resource_path"`
-	Status          string `json:"status"`
-	ClaimedBy       string `json:"claimed_by"`
-	ClaimRunID      string `json:"claim_run_id"`
-	CompletionRunID string `json:"completion_run_id"`
-	CreatedByRunID  string `json:"created_by_run_id"`
-	ResultNote      string `json:"result_note"`
-	CreatedAt       string `json:"created_at"`
-	UpdatedAt       string `json:"updated_at"`
+	Cursor          int64    `json:"cursor"`
+	ID              string   `json:"id"`
+	GroupID         string   `json:"group_id"`
+	GoalID          string   `json:"goal_id"`
+	DependsOn       []string `json:"depends_on"`
+	ConversationID  string   `json:"conversation_id"`
+	Title           string   `json:"title"`
+	WorkType        string   `json:"work_type"`
+	Target          string   `json:"target"`
+	TargetVersion   string   `json:"target_version"`
+	Lane            string   `json:"lane"`
+	Variant         string   `json:"variant"`
+	Fingerprint     string   `json:"fingerprint"`
+	WorkspaceRootID string   `json:"workspace_root_id"`
+	ResourcePath    string   `json:"resource_path"`
+	Status          string   `json:"status"`
+	ClaimedBy       string   `json:"claimed_by"`
+	ClaimRunID      string   `json:"claim_run_id"`
+	CompletionRunID string   `json:"completion_run_id"`
+	CreatedByRunID  string   `json:"created_by_run_id"`
+	ResultNote      string   `json:"result_note"`
+	CreatedAt       string   `json:"created_at"`
+	UpdatedAt       string   `json:"updated_at"`
 }
-type TaskSpec struct{ Title, WorkType, Target, TargetVersion, Lane, Variant, WorkspaceRootID, ResourcePath, GoalID string }
+type TaskSpec struct {
+	Title, WorkType, Target, TargetVersion, Lane, Variant, WorkspaceRootID, ResourcePath, GoalID string
+	DependsOn                                                                                    []string
+}
 
 const taskColumns = "t.rowid,t.id,t.group_id,COALESCE(t.goal_id,''),t.conversation_id,t.title,t.work_type,t.target,t.target_version,t.lane,t.variant,t.fingerprint,COALESCE(t.workspace_root_id,''),t.resource_path,t.status,COALESCE(t.claimed_by,''),COALESCE(t.claim_run_id,''),COALESCE(t.completion_run_id,''),COALESCE(t.created_by_run_id,''),t.result_note,t.created_at,t.updated_at"
 
@@ -185,9 +189,30 @@ func createTaskTx(ctx context.Context, tx *sql.Tx, owner, group, conversation, c
 	stamp := now()
 	task := Task{ID: id(), GroupID: group, GoalID: spec.GoalID, ConversationID: conversation, Title: spec.Title, WorkType: spec.WorkType, Target: spec.Target, TargetVersion: spec.TargetVersion, Lane: spec.Lane, Variant: spec.Variant, WorkspaceRootID: spec.WorkspaceRootID, ResourcePath: spec.ResourcePath, CreatedByRunID: createdBy, Status: "pending", CreatedAt: stamp, UpdatedAt: stamp}
 	task.Fingerprint = workFingerprint(group, spec, resourceIdentity)
+	task.DependsOn = append([]string(nil), spec.DependsOn...)
 	_, err := tx.ExecContext(ctx, `INSERT INTO tasks(id,group_id,conversation_id,title,work_type,target,target_version,lane,variant,fingerprint,workspace_root_id,resource_path,created_by_run_id,created_at,updated_at,goal_id) VALUES(?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),?,NULLIF(?,''),?,?,NULLIF(?,''))`, task.ID, group, conversation, task.Title, task.WorkType, task.Target, task.TargetVersion, task.Lane, task.Variant, task.Fingerprint, task.WorkspaceRootID, task.ResourcePath, createdBy, stamp, stamp, task.GoalID)
 	if err != nil {
 		return Task{}, mappedConstraint(err)
+	}
+	if len(spec.DependsOn) > 32 {
+		return Task{}, ErrConflict
+	}
+	seenDependencies := map[string]bool{}
+	for _, dependencyID := range spec.DependsOn {
+		if dependencyID == task.ID || seenDependencies[dependencyID] {
+			return Task{}, ErrConflict
+		}
+		seenDependencies[dependencyID] = true
+		var dependencyGroup, dependencyGoal, dependencyStatus string
+		if err := tx.QueryRowContext(ctx, "SELECT group_id,COALESCE(goal_id,''),status FROM tasks WHERE id=?", dependencyID).Scan(&dependencyGroup, &dependencyGoal, &dependencyStatus); err != nil {
+			return Task{}, mapped(err)
+		}
+		if dependencyGroup != group || dependencyGoal != task.GoalID || dependencyStatus == "cancelled" {
+			return Task{}, ErrConflict
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT INTO task_dependencies(task_id,depends_on_task_id,created_at) VALUES(?,?,?)", task.ID, dependencyID, stamp); err != nil {
+			return Task{}, mappedConstraint(err)
+		}
 	}
 	if err = event(ctx, tx, conversation, "task.created", task); err != nil {
 		return Task{}, err
@@ -195,6 +220,9 @@ func createTaskTx(ctx context.Context, tx *sql.Tx, owner, group, conversation, c
 	return task, nil
 }
 func (s *Store) CreateTask(ctx context.Context, owner, group, conversation string, spec TaskSpec) (Task, error) {
+	if len(spec.DependsOn) > 0 && !s.nativeDevelopment {
+		return Task{}, ErrConflict
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Task{}, err
@@ -214,19 +242,55 @@ func (s *Store) Tasks(ctx context.Context, owner, group string, after int64, lim
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	items := []Task{}
 	for rows.Next() {
 		item, err := scanTask(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
 		items = append(items, item)
 	}
-	return items, rows.Err()
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	if err = rows.Close(); err != nil {
+		return nil, err
+	}
+	for i := range items {
+		if err = s.loadTaskDependencies(ctx, &items[i]); err != nil {
+			return nil, err
+		}
+	}
+	return items, nil
 }
 func (s *Store) Task(ctx context.Context, owner, id string) (Task, error) {
-	return scanTask(s.db.QueryRowContext(ctx, "SELECT "+taskColumns+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=?", id, owner))
+	item, err := scanTask(s.db.QueryRowContext(ctx, "SELECT "+taskColumns+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=?", id, owner))
+	if err != nil {
+		return item, err
+	}
+	return item, s.loadTaskDependencies(ctx, &item)
+}
+func (s *Store) loadTaskDependencies(ctx context.Context, task *Task) error {
+	task.DependsOn = []string{}
+	var enabled int
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='task_dependencies'").Scan(&enabled); err != nil || enabled == 0 {
+		return err
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT depends_on_task_id FROM task_dependencies WHERE task_id=? ORDER BY depends_on_task_id", task.ID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			return err
+		}
+		task.DependsOn = append(task.DependsOn, id)
+	}
+	return rows.Err()
 }
 func (s *Store) ResolveTask(ctx context.Context, owner, id, action string) (Task, error) {
 	s.resourceMu.Lock()
@@ -343,6 +407,9 @@ func claimTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.T
 	if task.Status != "pending" {
 		return toolError("task_unavailable")
 	}
+	if !taskDependenciesReady(ctx, tx, task.ID) {
+		return toolError("task_blocked")
+	}
 	if task.GoalID != "" {
 		var status, missionStatus string
 		if err := tx.QueryRowContext(ctx, "SELECT g.status,COALESCE(m.status,'active') FROM goals g LEFT JOIN missions m ON m.id=g.mission_id WHERE g.id=? AND g.group_id=?", task.GoalID, r.GroupID).Scan(&status, &missionStatus); err != nil {
@@ -454,7 +521,88 @@ func updateTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.
 	if err = event(ctx, tx, task.ConversationID, eventType, task); err != nil {
 		return toolError("tool_storage_error")
 	}
+	if status == "completed" {
+		if err = enqueueReadyDependentJobs(ctx, tx, r, task.ID); err != nil {
+			return toolError("tool_storage_error")
+		}
+	}
 	return toolOutput(task)
+}
+
+func taskDependenciesReady(ctx context.Context, tx *sql.Tx, taskID string) bool {
+	var exists, blocked int
+	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='task_dependencies'").Scan(&exists); err != nil || exists == 0 {
+		return true
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM task_dependencies d JOIN tasks predecessor ON predecessor.id=d.depends_on_task_id WHERE d.task_id=? AND predecessor.status!='completed'`, taskID).Scan(&blocked); err != nil {
+		return false
+	}
+	return blocked == 0
+}
+
+func enqueueReadyDependentJobs(ctx context.Context, tx *sql.Tx, r Run, completedTaskID string) error {
+	var enabled int
+	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='task_dependencies'").Scan(&enabled); err != nil || enabled == 0 {
+		return err
+	}
+	var executionState string
+	if err := tx.QueryRowContext(ctx, "SELECT execution_state FROM groups WHERE id=?", r.GroupID).Scan(&executionState); err != nil {
+		return err
+	}
+	if executionState != "running" {
+		return nil
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT t.id,t.goal_id,t.conversation_id FROM task_dependencies d JOIN tasks t ON t.id=d.task_id WHERE d.depends_on_task_id=? AND t.status='pending' AND NOT EXISTS(SELECT 1 FROM task_dependencies all_deps JOIN tasks predecessor ON predecessor.id=all_deps.depends_on_task_id WHERE all_deps.task_id=t.id AND predecessor.status!='completed') ORDER BY t.created_at,t.id`, completedTaskID)
+	if err != nil {
+		return err
+	}
+	type readyTask struct{ id, goalID, conversationID string }
+	var ready []readyTask
+	for rows.Next() {
+		var item readyTask
+		if err = rows.Scan(&item.id, &item.goalID, &item.conversationID); err != nil {
+			rows.Close()
+			return err
+		}
+		ready = append(ready, item)
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	if err = rows.Close(); err != nil {
+		return err
+	}
+	for _, item := range ready {
+		key := "task-dependency/" + item.id
+		stamp := now()
+		var goalValue any
+		if item.goalID != "" {
+			goalValue = item.goalID
+		}
+		jobID := id()
+		payload := `{"source":"dependency_completed"}`
+		result, e := tx.ExecContext(ctx, `INSERT OR IGNORE INTO scheduler_jobs(id,owner_id,group_id,goal_id,task_id,agent_id,event_key,payload,created_at,updated_at) SELECT ?,g.owner_id,?,?,?, ?,?,?,?,? FROM groups g WHERE g.id=? AND g.execution_state='running' AND (? IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=? AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active')))`, jobID, r.GroupID, goalValue, item.id, r.AgentID, key, payload, stamp, stamp, r.GroupID, goalValue, item.goalID)
+		if e != nil {
+			return e
+		}
+		n, e := result.RowsAffected()
+		if e != nil || n == 0 {
+			if e != nil {
+				return e
+			}
+			continue
+		}
+		var job SchedulerJob
+		job, e = scanJob(tx.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM scheduler_jobs WHERE id=?", jobID))
+		if e != nil {
+			return e
+		}
+		if err = event(ctx, tx, item.conversationID, "scheduler.job_queued", job); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func markRunTasksNeedsReview(ctx context.Context, tx *sql.Tx, runID, reason string) error {

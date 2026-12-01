@@ -1,0 +1,49 @@
+{
+  "generatedAt": "2026-12-02",
+  "scope": "P0 autonomy engineering sub-slice: persisted same-Goal Task dependencies gate scheduling and completion transactionally queues newly unblocked successor Tasks.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "database": "generated SQLite development database with explicit native-development migrations through 021",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/storage ./internal/api",
+      "result": "passed; 141 tests across 2 packages"
+    },
+    {
+      "command": "go test -p 1 -count=1 ./...",
+      "result": "passed; 237 tests across 14 packages"
+    },
+    {
+      "command": "go test -p 1 -count=1 -race ./...",
+      "result": "passed; 237 tests across 14 packages"
+    },
+    {
+      "command": "go vet ./... && go build ./cmd/groupbot",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ],
+  "behaviors_tested": [
+    "Migration 021 creates an indexed task_dependencies relation without modifying prior migration checksums.",
+    "Task dependency creation validates same group and Goal scope, rejects duplicate/self references and cancelled prerequisites, and is bounded to 32 prerequisites.",
+    "Task-only scheduler job creation rejects a blocked Task; ClaimJob also filters prerequisites that are not completed.",
+    "A claimed task can only complete under its claiming Agent/Run and with a linked Artifact; completion and successor Job/event enqueue occur in the same SQLite transaction.",
+    "Completion of the final prerequisite automatically queues a unique scheduler Job for the successor; the successor is claimable by the fenced scheduler.",
+    "Legacy/default databases do not apply migration 021, continue to support Tasks with no dependencies, and explicitly reject dependency configuration until the native development migration path is enabled."
+  ],
+  "limitations": [
+    "This is a deterministic storage/API engineering slice, not model behavior, actual test execution, production authorization, or autonomous operation evidence.",
+    "Artifacts remain submitted claims; this slice does not add an independently verified test-result executor or establish that a claimed test command actually ran.",
+    "Successor routing currently uses the predecessor Run's Agent; owner reassignment and policy/skill-aware routing are not implemented.",
+    "No bounded retry/backoff, no-progress watchdog/pause policy, transactional usage/cost budget, or complete Drive loop is implemented in this slice.",
+    "Native-development migrations remain opt-in. No default executor or user database was switched; no unattended autonomy was enabled."
+  ],
+  "passed": true,
+  "acceptance": "Partial P0 autonomy implementation only. The v3-p0-autonomy task and P0 acceptance remain incomplete."
+}

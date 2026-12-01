@@ -254,3 +254,61 @@ func TestCreateJobRollsBackWhenQueuedEventInsertFails(t *testing.T) {
 		t.Fatalf("retry after rolled-back transaction: %+v %v", created, err)
 	}
 }
+
+func TestTaskDependenciesGateClaimsAndAutoQueueSuccessors(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenNativeDevelopment(t.TempDir() + "/dependencies.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	agent, err := s.CreateAgent(ctx, "owner", "dependency agent", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := s.CreateGroup(ctx, "owner", "dependency group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := s.CreateGoal(ctx, "owner", group.ID, GoalSpec{Title: "dependency goal", Objective: "advance only after evidence-backed prerequisite", AcceptanceCriteria: []string{"successor queued"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "first", WorkType: "test", Target: "dependency", TargetVersion: "1", Lane: "execute", GoalID: goal.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "next", WorkType: "test", Target: "dependency", TargetVersion: "2", Lane: "execute", GoalID: goal.ID, DependsOn: []string{first.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.CreateJob(ctx, "owner", JobSpec{GroupID: group.ID, GoalID: goal.ID, TaskID: next.ID, AgentID: agent.ID, EventKey: "blocked-next"}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("blocked task scheduled: %v", err)
+	}
+	run := groupSend(t, s, group.MainConversationID, "start-first", "Work on first", agent.ID)[0]
+	run = claimed(t, s)
+	if result := callTool(s, run, "claim-first", "claim_task", map[string]any{"task_id": first.ID}); result.Error != "" {
+		t.Fatalf("claim first: %+v", result)
+	}
+	if result := callTool(s, run, "artifact-first", "register_artifact", map[string]any{"task_id": first.ID, "kind": "test", "title": "Test evidence", "summary": "A real test command completed for the first task."}); result.Error != "" {
+		t.Fatalf("register first artifact: %+v", result)
+	}
+	if result := callTool(s, run, "complete-first", "update_task", map[string]any{"task_id": first.ID, "action": "complete", "note": "Tests passed."}); result.Error != "" {
+		t.Fatalf("complete first: %+v", result)
+	}
+	jobs, err := s.Jobs(ctx, "owner", group.ID)
+	if err != nil || len(jobs) != 1 || jobs[0].TaskID != next.ID || jobs[0].Status != "queued" {
+		t.Fatalf("dependency completion did not queue exactly one successor: %+v %v", jobs, err)
+	}
+	claimedJob, err := s.ClaimJob(ctx, "scheduler", time.Minute)
+	if err != nil || claimedJob.TaskID != next.ID {
+		t.Fatalf("ready successor was not claimable: %+v %v", claimedJob, err)
+	}
+	if _, err = s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "cycle attempt", WorkType: "test", Target: "dependency", TargetVersion: "3", Lane: "execute", GoalID: goal.ID, DependsOn: []string{next.ID, next.ID}}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("duplicate dependency accepted: %v", err)
+	}
+}

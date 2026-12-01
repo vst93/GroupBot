@@ -1,6 +1,6 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-02。**原生私聊 Web 工程闭环已交付；`v3-p0-delivery` 的受限原生群聊/子话题增量协作工程切片通过其本地测试契约（含 scoped Extension、逐事件 ACK/unknown 恢复和双台账 UI）。这不是 exactly-once、OS 资源释放或真实模型验收；Phase 0/P0 正式整体验收仍未完成。**
+更新时间：2026-12-02。**原生私聊 Web 工程闭环已交付；`v3-p0-delivery` 的受限原生群聊/子话题增量协作工程切片通过其本地测试契约（含 scoped Extension、逐事件 ACK/unknown 恢复和双台账 UI）。`v3-p0-autonomy` 正推进：本轮完成了受限开发库里的持久 Task 依赖门控与完成后 successor Job 自动唤醒子切片。此子切片不等于完整 Durable Group Loop、真实测试证据、预算/退避/无进展暂停、无人值守自治或真实模型验收；Phase 0/P0 正式整体验收仍未完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。旧进度保留在 [STATUS-v2.md](STATUS-v2.md)，不继承旧 P0/P1 或 A/E 完成状态。
 
@@ -10,6 +10,13 @@
 - 当前为可信本地、手动原生聊天，原生执行串行；私聊拒绝模型工具，原生群聊仅开放服务端 Run/fence 绑定、审计的只读成员/组状态查询，其余模型工具拒绝。用户原生扩展仍拥有账号权限，**不是沙箱或自治资格**。Profile 保存/执行端接线不等于登录、模型和常用扩展已验证。
 - 桌面/移动 Web 主区域展示原生能力与 Session，刷新恢复运行预览/停止入口，断线重连只补展示；显式换 Profile 创建新上下文，不重放旧记录。状态加载失败/全局 quarantine 禁用发送。真实模型/自治资格不由连接点或 ready 字段证明。
 - 旧部署库、默认执行器没有切换；不宣称真实质量/成本/A/B/长时自治已验收。
+
+## 当前推进：P0 Goal/Task 依赖调度（`v3-p0-autonomy` 子切片）
+
+- 新增开发库 migration 021，保存同 Group、同 Goal 的有界 Task 依赖；拒绝跨域、重复、自引用和已取消前置任务。旧/default 数据库不自动升级；未启用显式原生开发迁移时，依赖配置明确拒绝。
+- Scheduler Job 的创建和 claim 均检查前置 Task 完成。Task 由其当前 claim Agent/Run 提交 Artifact 并完成时，在同一 SQLite 事务中为新解锁的 successor 插入唯一 event key 的 Job 和事件；因此无需成员自行通知下一步。组/Goal/Mission 的已有暂停门控继续生效。
+- **T**：`go test -race ./internal/storage ./internal/api` 141 tests/2 packages、`go vet ./internal/storage ./internal/api`、`git diff --check` 通过。新增测试覆盖 blocked enqueue、状态门控、唯一 successor 创建及 fence claim。无远程模型请求。
+- 架构与限制见 [ADR 0025](adr/0025-task-dependency-gating-and-successor-wakeup.md) 及 [工程证据](evidence/v3-p0-autonomy-dependencies.json)。这不是自主执行授权；artifact 仍是声明，未验证实际测试命令执行；failure backoff、no-progress watchdog/pause、预算及未知费用处理、Drive loop 尚未完成。P0 整体验收未通过。
 
 ## 本次交付：P0 作用域记忆（`v3-p0-memory` 工程切片通过）
 
