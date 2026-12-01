@@ -124,25 +124,35 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	// Diagnostics are deliberately not exposed: native extensions may log secrets.
 	cmd.Stderr = io.Discard
-	stdout, err := cmd.StdoutPipe()
+	// os/exec copies non-file stderr; a descendant can inherit that pipe too.
+	cmd.WaitDelay = 100 * time.Millisecond
+	// Own the pipe lifetime: an escaped descendant can inherit stdout after
+	// the direct child exits. Never wait for EOF before reaping that child.
+	stdout, output, err := os.Pipe()
 	if err != nil {
 		lock.Close()
 		return nil, err
 	}
+	cmd.Stdout = output
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
+		output.Close()
 		stdout.Close()
 		lock.Close()
 		return nil, err
 	}
 	if err = cmd.Start(); err != nil {
+		output.Close()
 		stdin.Close()
 		stdout.Close()
 		lock.Close()
 		return nil, err
 	}
+	output.Close()
 	c := &Client{cmd: cmd, stdin: stdin, lock: lock, changed: make(chan struct{}), done: make(chan struct{})}
-	go c.read(stdout)
+	readDone := make(chan error, 1)
+	go func() { readDone <- c.read(stdout) }()
+	go c.reap(stdout, readDone)
 	state, err := c.Call(ctx, "get_state", nil)
 	var actual struct {
 		SessionFile string `json:"sessionFile"`
@@ -163,7 +173,7 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 
 func (c *Client) signal() { close(c.changed); c.changed = make(chan struct{}) }
 
-func (c *Client) read(stdout io.Reader) {
+func (c *Client) read(stdout io.Reader) error {
 	scanner := bufio.NewScanner(stdout) // ScanLines splits LF/CRLF, not U+2028/2029.
 	scanner.Buffer(make([]byte, 4096), MaxFrame)
 	var readErr error
@@ -187,10 +197,24 @@ func (c *Client) read(stdout io.Reader) {
 	if readErr == nil {
 		readErr = scanner.Err()
 	}
-	if readErr != nil {
-		_ = syscall.Kill(-c.cmd.Process.Pid, syscall.SIGKILL)
+	if readErr != nil && !errors.Is(readErr, os.ErrClosed) {
+		c.Kill()
 	}
+	return readErr
+}
+
+func (c *Client) reap(stdout *os.File, readDone <-chan error) {
 	waitErr := c.cmd.Wait()
+	var readErr error
+	select {
+	case readErr = <-readDone:
+	case <-time.After(100 * time.Millisecond):
+		// Permit buffered final records to drain, but don't trust inherited
+		// stdout as a process-liveness signal. Remaining delivery is unknown.
+		_ = stdout.Close()
+		readErr = errors.Join(errors.New("stdout remained open after child exit"), <-readDone)
+	}
+	_ = stdout.Close()
 	c.mu.Lock()
 	c.err = errors.Join(errors.New("RPC process exited; unresolved delivery is unknown"), readErr, waitErr)
 	c.signal()
@@ -303,7 +327,8 @@ func (c *Client) Close() {
 		case <-c.done:
 		case <-time.After(2 * time.Second):
 		}
-		// Also kill descendants that outlived an orderly parent exit.
+		// Best effort for this process group only. Not proof detached children
+		// stopped, nor authorization to release shared resources.
 		c.Kill()
 		<-c.done
 		_ = c.lock.Close()

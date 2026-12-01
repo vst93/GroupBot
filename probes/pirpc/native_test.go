@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -564,66 +563,12 @@ func TestNativeDetachedShellCrashBoundary(t *testing.T) {
 }
 
 func TestNativeSystemdCgroupCrashCleanup(t *testing.T) {
-	if os.Getenv("GROUPBOT_PI_SYSTEMD_PROBE") != "1" {
-		t.Skip("requires explicit opt-in and a working user systemd manager")
-	}
-	spec, f, _ := fixture(t)
-	unit := fmt.Sprintf("groupbot-phase0-%d", time.Now().UnixNano())
-	// A transient user service, not a global config edit. Killing its MainPID
-	// makes systemd kill all remaining members, including detached shell groups.
-	args := []string{"systemd-run", "--user", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "--unit=" + unit, "--working-directory=" + spec.CWD, "--property=KillMode=control-group", "--property=TimeoutStopSec=2s", "--property=RuntimeMaxSec=30s"}
-	for _, value := range spec.Env {
-		args = append(args, "--setenv="+value)
-	}
-	args = append(args, spec.Binary)
-	quoted := make([]string, len(args))
-	for i, arg := range args {
-		quoted[i] = "'" + strings.ReplaceAll(arg, "'", "'\\''") + "'"
-	}
-	launcher := filepath.Join(filepath.Dir(spec.CWD), "supervised-pi")
-	put(t, launcher, "#!/bin/sh\nexec "+strings.Join(quoted, " ")+" \"$@\"\n")
-	if err := os.Chmod(launcher, 0700); err != nil {
-		t.Fatal(err)
-	}
-	spec.Binary = launcher
-	// Connecting to the user manager needs the caller's XDG_RUNTIME_DIR/bus.
-	for _, key := range []string{"XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"} {
-		if v := os.Getenv(key); v != "" {
-			spec.Env = append(spec.Env, key+"="+v)
-		}
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = exec.CommandContext(ctx, "systemctl", "--user", "stop", unit).Run()
-	})
+	spec, f, unit := supervisedFixture(t, 30)
 	c := start(t, spec)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	done := make(chan error, 1)
-	go func() {
-		_, err := c.Call(ctx, "bash", map[string]any{"command": "echo $$ > child.pid; while true; do echo tick >> heartbeat; sleep 0.03; done"})
-		done <- err
-	}()
-	var child int
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		b, _ := os.ReadFile(filepath.Join(spec.CWD, "child.pid"))
-		if _, err := fmt.Sscanf(string(b), "%d", &child); err == nil && child > 1 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if child <= 1 {
-		t.Fatal("supervised shell did not start")
-	}
-	defer syscall.Kill(-child, syscall.SIGKILL)
-	pidBytes, err := exec.CommandContext(ctx, "systemctl", "--user", "show", unit, "--property=MainPID", "--value").Output()
+	done := nativeHeartbeat(t, c, spec.CWD, false)
+	properties := unitProperties(t, unit)
 	var pid int
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fmt.Sscanf(string(pidBytes), "%d", &pid); err != nil || pid <= 1 {
+	if _, err := fmt.Sscanf(properties["MainPID"], "%d", &pid); err != nil || pid <= 1 {
 		t.Fatal("invalid service MainPID")
 	}
 	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
@@ -631,20 +576,15 @@ func TestNativeSystemdCgroupCrashCleanup(t *testing.T) {
 	}
 	select {
 	case <-c.done:
-	case <-ctx.Done():
+	case <-time.After(5 * time.Second):
 		t.Fatal("supervised service did not exit")
 	}
 	if err := <-done; err == nil {
 		t.Fatal("crashed shell falsely completed")
 	}
-	before, _ := os.ReadFile(filepath.Join(spec.CWD, "heartbeat"))
-	time.Sleep(150 * time.Millisecond)
-	after, _ := os.ReadFile(filepath.Join(spec.CWD, "heartbeat"))
-	if len(after) != len(before) {
-		t.Fatal("cgroup failed to stop detached shell")
-	}
+	requireStoppedGroup(t, properties["ControlGroup"], spec.CWD)
 	if f.count() != 0 {
 		t.Fatal("crash test called model")
 	}
-	t.Log("transient user systemd service: SIGKILL native Pi MainPID -> detached shell heartbeat stops; no config changes; not filesystem/network isolation or production integration")
+	t.Log("transient user systemd service: SIGKILL native Pi MainPID -> detached shell stops; cgroup/shell/heartbeat checked; no config changes; not filesystem/network isolation or production integration")
 }

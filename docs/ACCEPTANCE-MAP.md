@@ -26,10 +26,10 @@
 | A16 | 崩溃未知投递不盲重放 | N：SIGKILL 后 unknown，重开不自动请求 | 部分；生产持久 attempt/receipt 核对待验 |
 | A17 | 服务重启恢复组织状态 | T：旧 storage/service 恢复回归通过 | 部分；原生执行引用/投递一体恢复待验 |
 | A18 | 唯一认领及执行代次 | T：旧 Task 唯一认领与 Job fence/lease | 部分；原生 Run 代次与资源生存期待验 |
-| A19 | 旧进程未停不重分配冲突资源 | N：发现 detached shell 存活；临时 systemd cgroup 可清理 | **裸进程组方案失败**；生产监督/资源核对未验 |
+| A19 | 旧进程未停不重分配冲突资源 | N：detached shell/连接退出后 cgroup 存活已复现；独立 timeout/显式 stop 清理，bus 不可用拒绝 | **裸进程组方案失败**；无生产资源准入/fencing，unknown 不可当空 |
 | A20 | Workspace 锁与真实隔离区别明确 | D/T：旧锁仅约束 Go write_resource；N：父 PID 退出不含子组 | 边界已说明；OS 文件/网络隔离未验 |
 | A21 | 审批绑定身份/资源/参数、不可扩大 | N：只有 approve/deny/timeout 传输；T：旧提案 hash/revision | 未完成；过期、执行绑定与越权负例待验 |
-| A22 | 暂停/取消阻止新工作并处理进程组 | N：clear_queue+abort 及摘要取消成功；裸父组 SIGKILL 不覆盖 detached shell | 部分且有失败；生产 cgroup/暂停/监督器故障待验 |
+| A22 | 暂停/取消阻止新工作并处理进程组 | N：Agent/摘要取消成功；独立 RPC bash 需 abort_bash；裸组杀进程不足，cgroup stop/独立时限通过 | 部分且有失败；生产暂停、manager 故障/OS 边界待验 |
 | A23 | 无有效事件零模型调用 | N：短时打开/恢复不发请求；P：cacheWarming=idle | 未完成；原生后台行为与实际 24h 待验 |
 | A24 | 依赖完成自动推进、不依赖通知 | 现有 Job 仅显式入队，无完整 Group Loop | 待实现/验收 |
 | A25 | 失败退避、无进展暂停 | T：旧租约过期保守 interrupted；不具备完整进展监测 | 待组织循环/Watchdog 实现与实测 |

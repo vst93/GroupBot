@@ -36,7 +36,7 @@ node scripts/verify-v3-phase0.mjs --personal --systemd
 
 `--personal` 会加载用户的原生扩展/Packages：与日常 Pi 一样具有当前账号权限，不能把 `--offline` 或无模型 prompt 当安全沙箱/零网络保证。`--systemd` 需要可用的 user manager/cgroup v2，不写全局服务配置。
 
-输出在 `docs/evidence/v3-phase0-local.json`。本地检查成功**不代表 Phase 0 整体验收通过**。当前已复现：缺失 Provider usage 会被 Pi 归一化为零；裸进程组终止不能覆盖原生 detached shell。临时 systemd cgroup 能缓解本机该故障，但不是文件/网络沙箱或生产监督。原生压缩/overflow/摘要取消与崩溃已通过真实 CLI＋合成 Provider 测试；普通回复 usage 只读观测局部通过，但摘要 raw hook 没有回执。真实模型登录、摘要质量、A/B 成本质量仍待验证，费用保持 unknown。
+输出在 `docs/evidence/v3-phase0-local.json`。本地检查成功**不代表 Phase 0 整体验收通过**。当前已复现：缺失 Provider usage 会被 Pi 归一化为零；裸进程组终止不能覆盖原生 detached shell。临时 systemd cgroup 的 MainPID 崩溃、控制端丢失后的独立超时与显式停止已补测，但不是文件/网络沙箱或生产监督。Agent abort 不覆盖独立 RPC bash；连接退出也不代表 cgroup 已停止。原生压缩/overflow/摘要取消与崩溃已通过真实 CLI＋合成 Provider 测试；普通回复 usage 只读观测局部通过，但摘要 raw hook 没有回执。真实模型登录、摘要质量、A/B 成本质量仍待验证，费用保持 unknown。
 
 ## 运行现有服务（迁移前参考）
 

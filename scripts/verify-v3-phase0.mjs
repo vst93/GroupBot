@@ -22,6 +22,7 @@ const checks = [
   ["go", ["version"]],
   ["node", ["--version"]],
   [binary, ["--version"]],
+  ...(flags.has("--systemd") ? [["systemd-run", ["--version"]]] : []),
   [
     "npx",
     [
@@ -82,6 +83,8 @@ const report = {
   phase0Accepted: false,
   knownLimitations: [
     "Direct process-group kill does not contain Pi detached shell children.",
+    "Agent clear_queue/abort does not cancel direct RPC bash; abort_bash and process checks are separate.",
+    "Transport/waiter exit is not native cgroup exit. Bounded stdout/stderr drain reports unknown, never permission to release resources.",
     "Transient systemd cgroup mitigation is opt-in, not integrated into production; not a filesystem/network sandbox.",
     "Native zero usage can mean missing provider usage; never bill as measured zero.",
     "Read-only provider_stream_event observations distinguish absent/zero/partial OpenAI-compatible assistant usage only. No request IDs; do not sum cumulative receipts.",
@@ -107,6 +110,18 @@ const report = {
         "Initial overflow-success test expected one summary request; native split-span recovery made separate history and prefix summary requests (6 total including seeded turns and retry).",
       resolution:
         "Assert both actual summary requests, combined normalized output usage and ordered retry lifecycle; no weakening to an unbounded request count.",
+    },
+    {
+      issue:
+        "An early supervision test could finish via pipe-triggered native shutdown, falsely suggesting the configured runtime deadline had fired.",
+      resolution:
+        "Freeze only fixture Pi MainPID before killing its waiter; assert RPC exits within 2s while cgroup remains populated, then require actual systemd Result=timeout and stopped shell/heartbeat.",
+    },
+    {
+      issue:
+        "Inherited stdout can hide direct-child exit; bounding stdout alone still left os/exec stderr copying blocked until the descendant exited.",
+      resolution:
+        "Reap independently, bound stdout drain and set Cmd.WaitDelay for inherited stderr; fixture holds both pipes, unresolved exit returns within 1s without claiming child cleanup.",
     },
   ],
   checks: [],
