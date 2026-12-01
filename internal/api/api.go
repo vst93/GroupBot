@@ -47,6 +47,11 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/status", func(w http.ResponseWriter, r *http.Request) {
+		blocked, err := a.service.Store.NativeExecutionBlocked(r.Context())
+		if err != nil {
+			failure(w, err)
+			return
+		}
 		runtimes := []string{"mock"}
 		if a.service.NativeChatEnabled() {
 			runtimes = append(runtimes, "pi-native")
@@ -57,7 +62,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 		if a.options.CodexEnabled {
 			runtimes = append(runtimes, "codex")
 		}
-		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single", "native_development": a.options.NativeDevelopment, "native_chat_ready": a.service.NativeChatEnabled()})
+		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single", "native_development": a.options.NativeDevelopment, "native_chat_ready": a.service.NativeChatEnabled(), "native_execution_blocked": blocked})
 	})
 	mux.HandleFunc("GET /api/v1/profiles", a.nativeProfiles)
 	mux.HandleFunc("POST /api/v1/profiles", a.createNativeProfile)
@@ -113,6 +118,14 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/conversations/{id}/messages", a.messages)
 	mux.HandleFunc("POST /api/v1/conversations/{id}/messages", a.send)
 	mux.HandleFunc("GET /api/v1/conversations/{id}/events", a.events)
+	mux.HandleFunc("GET /api/v1/conversations/{id}/run-state", func(w http.ResponseWriter, r *http.Request) {
+		state, err := a.service.Store.ConversationRunState(r.Context(), owner, r.PathValue("id"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		write(w, 200, state)
+	})
 	mux.HandleFunc("GET /api/v1/runs/{id}", a.run)
 	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", a.cancel)
 	mux.HandleFunc("GET /api/v1/runs/{id}/usage", a.usage)

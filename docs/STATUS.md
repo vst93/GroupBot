@@ -1,17 +1,28 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-01。**P0 原生私聊执行/API 子切片通过：完整 Pi CLI、同原生引用续聊、队列、SSE、取消与失败处理已接入；Web Profile/状态闭环仍待接。Phase 0/P0 真实整体验收后补，不阻塞开发。**
+更新时间：2026-12-01。**P0 首个原生私聊工程闭环通过：Profile／Session → 实际 Pi CLI → 流式 Web、停止/错误/恢复、实际原生文件备份恢复已验证。下一切片为群聊/子话题与可靠增量协作。Phase 0/P0 真实整体验收仍未完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。旧进度保留在 [STATUS-v2.md](STATUS-v2.md)，不继承旧 P0/P1 或 A/E 完成状态。
 
 ## 当前用户可以做什么
 
-- 在**独立原生开发库**中，通过 owner HTTP API 引用已有 Profile、创建原生 Agent/私聊、发送当前输入，订阅 SSE、取消并查询 Session 状态。[使用步骤](NATIVE-CHAT-DEVELOPMENT.md)。需要显式 `native_extension` 和可用 user systemd/cgroup v2；未配置执行端时仍返回 `409 native_chat_unavailable`。
+- 在**独立原生开发库**中，通过 **Web 设置/Agent/私聊** 或 owner HTTP API 引用已有 Profile、创建原生 Agent/私聊、发送当前输入，查看流式输出、取消并查询 Session 状态。[使用步骤](NATIVE-CHAT-DEVELOPMENT.md)。需要显式 `native_extension` 和可用 user systemd/cgroup v2；未配置执行端时仍返回 `409 native_chat_unavailable`。
 - 当前为可信本地、手动私聊，原生进程串行，模型工具全部拒绝；用户原生扩展仍拥有账号权限，**不是沙箱或自治资格**。Profile 保存/执行端接线不等于登录、模型和常用扩展已验证。
-- 旧 Web/PWA 仍可运行，消息/SSE 基础可复用；**原生 Profile 创建/选择、能力说明、Session 错误/停止/恢复显示尚未接通和完成浏览器验收**。
+- 桌面/移动 Web 主区域展示原生能力与 Session，刷新恢复运行预览/停止入口，断线重连只补展示；显式换 Profile 创建新上下文，不重放旧记录。状态加载失败/全局 quarantine 禁用发送。真实模型/自治资格不由连接点或 ready 字段证明。
 - 旧部署库、默认执行器没有切换；不宣称真实质量/成本/A/B/长时自治已验收。
 
-## 当前产品子切片：原生手动私聊执行与 HTTP/SSE
+## 当前工程交付：原生私聊 Web 闭环
+
+- 复用现有聊天工作台，新增 `NativeChat.tsx` 的 Profile 登记、引用查看、显式换绑和 Session 状态；Agent 原生配置不使用平台模型，原生成员不加入旧群聊。`DESIGN.md` 记录既有设计系统与功能边界。
+- `GET /conversations/{id}/run-state` 在同一 SQLite 读事务中返回展示 cursor/Run/受限流式预览；刷新可恢复运行和停止入口，再接 SSE。只读业务展示，不重组 Pi 历史。全局隔离状态经 `/status.native_execution_blocked` 呈现，没有新解除接口。
+- 修复迟到请求/流事件跨会话、发送响应覆盖新 Run、离线 SSE 未立即断开导致错误条残留；网络/5xx 未知投递保留当前页面原 key/原文，不能换内容自动重发。取消不被误报为资源释放。
+- **T**：完整 `go test -p 1 -count=1 -race -json ./...` **174 个含父/子通过事件、163 个叶测试、13 个包通过**；40 个测试 skip、1 个无测试包单列。Web **17/17**；vet/build/gofmt/diff、Extension/Web 类型、Prettier 通过。旧 UI Chromium **11 + 5** 项回归通过，不升级为 v3 组织验收。
+- **N**：实际 Pi 1.7.0＋生成 Profile＋本机合成 Provider，**14 个产品叶用例 × 3 race 重复通过**；含实际原生 JSONL 停机备份/新数据根私有恢复、同 ID/ref 续聊且不写原文件。最终状态文案调整后浏览器再 **3/3** 通过。未访问个人模型/凭证。
+- **浏览器/视觉**：Chromium 148，1440×1000 / 390×844；Profile/Agent/私聊、Tab/Shift+Tab/Esc/焦点返还、流式中刷新、空闲重启、离线/重连、移动停止、缺文件 degraded、换绑确认、loading/503/刷新。助手审阅实际截图及溢出；不是人类用户验收，未声称 Safari/真机/全站无障碍资格。
+- **保留失败**：过早取消曾 quarantine 并阻止另一会话；旧 ready/sleep 导致测试提前读回复；错误 DOM 选择器；一次整套外层超时中断；离线残留消息错误；旧 smoke 计数陈旧而退出码未报错。分别修复测试等待/选择器、online 展示刷新和请求代次、总报告断言，未放宽产品安全条件。全部细节与哈希保留。
+- [ADR 0019](adr/0019-native-chat-web-and-display-recovery.md)、[Web QA/截图](NATIVE-CHAT-WEB-QA.md)、[工程证据](evidence/v3-p0-native-web.json)。**`v3-p0-chat` 工程契约达到；Git 交付核对见下。** 真实模型/成本/A/B/72h/24h 保留待办；群聊可靠投递、组织权限、并发/自动核对留给下一切片，不返回无限 Phase 0。
+
+## 前一子切片：原生手动私聊执行与 HTTP/SSE（历史交付快照）
 
 - 已验证 RPC transport 提升至 `internal/execution/pi/`，原 `probes/pirpc` 复用别名；新增 `ChatPort`、systemd user supervisor、`extensions/pi/groupbot.ts` 及 native service/storage 路径。绕过旧 Assembler/SDK，只发当前输入，新上下文附加一次组织身份。
 - 每 turn 冷启动完整 CLI，复用 Profile、native ID/file。submitted 事务成功才写 prompt；关联 ACK 后记 accepted，等待 agent_settled，再核对 cgroup 停止和原生文件。未知/损坏不重放、不重建；取消赢过迟到输出。usage/费用保持 unknown/null。
@@ -55,7 +66,7 @@
 
 | 缺口 | 归属与处理 |
 |---|---|
-| Profile generation、独立 Session、单写者、私聊流式 Web、错误/停止/恢复 | **进行中 `v3-p0-chat`**：引用/队列/实际 CLI＋合成 Provider/HTTP/SSE 子切片已过；下一步现有 Web 原生配置与状态闭环 |
+| Profile generation、独立 Session、单写者、私聊流式 Web、错误/停止/恢复 | **`v3-p0-chat` 工程通过**：引用/队列/实际 CLI＋合成 Provider/Web/状态/备份恢复已过；真实质量及部署迁移仍未验 |
 | 持久五态投递/attempt/fencing、scoped credential、群聊/子话题、幂等 | `v3-p0-delivery`；当前切片也不得盲重放 unknown 或暴露无授权组织工具 |
 | 生产监督/OS 边界/审批/资源锁，manager 故障、在线网络策略/资源限额 | `v3-p0-safety`；未满足要求的模式拒绝，可信本地手动能力与自治资格分开 |
 | 默认执行器与用户数据切换、原生引用转换 | 相应迁移切片：先暂停/进程与副作用核对、备份/dry run/数量外键权限/回滚；不双写、不静默重建、不删除旧历史 |
@@ -65,6 +76,8 @@
 已知硬边界继续有效：父 PID/连接退出不证明后代停止；Agent abort 不覆盖独立 RPC bash；新建返回 ref 不代表已持久；原生缺失 usage 归零不是零费用。旧部署默认执行链仍是 `internal/service → Context Assembler → SDK Worker / Codex ephemeral`，尚未切换。新开发模式私聊已经绕过该链；薄产品 Extension 当前只做受限生命周期/工具拒绝，不是组织权限/协作工具。
 
 ## Git 交付
+
+本次原生 Web 工程闭环的提交与远端核对将在本节补记；只有实际 push/远端一致后才完成任务，不把本地测试当已推送。
 
 本次原生执行/API 子切片：**`ce1f2f44282274fe4d78ad0a83a020da789ce6c1`**（`feat: connect supervised native Pi private chat execution`）已推送 `origin/main`，`git ls-remote` 返回同一完整 SHA；推送后源码工作树干净。任务仍在进行，Web/真实验收未完成。本状态补记自身同步以 Git 日志为准。
 

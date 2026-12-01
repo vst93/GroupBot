@@ -1,6 +1,6 @@
-# 原生手动私聊开发入口（执行/API 子切片）
+# 原生手动私聊开发入口（Web／CLI／API）
 
-**当前 CLI/HTTP/SSE 已接通；Web 原生 Profile 表单、能力与 Session 状态闭环仍待接。** 仅用于独立开发数据目录、可信本地、手动私聊，不用于迁移部署库或无人值守。依据 [ADR 0017](adr/0017-native-chat-profile-storage.md)、[ADR 0018](adr/0018-native-manual-chat-execution.md)。
+**当前可通过 Web 登记 Profile、创建原生 Agent/私聊、流式交互及查看停止/恢复状态；实际 CLI＋合成 Provider 工程闭环已通过，真实模型验收待补。** 仅用于独立开发数据目录、可信本地、手动私聊，不用于迁移部署库或无人值守。依据 [ADR 0017](adr/0017-native-chat-profile-storage.md)、[ADR 0018](adr/0018-native-manual-chat-execution.md)、[ADR 0019](adr/0019-native-chat-web-and-display-recovery.md)。
 
 ## 模式与前提
 
@@ -28,6 +28,17 @@
 5. `GET /api/v1/status` 的 `native_chat_ready=true` 表示服务已连接执行端，**不是 Profile/登录/systemd/真实模型/UI 验证成功**。具体 Profile 的路径、扩展、监督与原生引用在运行时验证，不能满足则失败且不裸启动。
 
 普通模式仍只打开 001–013；原生模式只接受新库或已有 014 开发库。开关不是生产迁移授权。回滚使用一致备份，不用旧二进制直接打开新 schema。
+
+## Web 主路径
+
+1. 打开服务地址，用该数据目录的 owner token 登录。**设置 → 登记 Profile**：填写服务主机上的 CLI/cwd/可选原生配置目录、每次运行时限，确认可信本地权限。路径不是浏览器文件上传，不能填写凭证。
+2. **Agent → 创建 Agent**：原生开发模式选择“Pi 原生”，从已有 Profile 选择版本。无需平台模型配置；未登记时先回设置。没有执行 Extension 时只可登记，不能聊天。
+3. 创建私聊，核对主区域的 Session 状态及“Profile 与能力边界”，再按已授权额度输入。Enter 发送，Shift+Enter 换行；原生斜杠命令拒绝。流式中可继续排队输入或停止当前 Run。
+4. 刷新页面会恢复当前会话、正在运行的展示预览及停止入口；断线期间服务继续执行，重连只补展示，不再次发模型输入。加载/状态错误/全局 quarantine 禁用发送，使用“刷新原生状态”核对；不要把绿色网络连接点当模型或资源成功证据。
+5. 原生状态 new/ready/busy/degraded/quarantined/retired 与 Run queued/running/cancelled/failed 分开。停止后查看 Session，不盲重发未知指令；当前没有自动解除 quarantine 的入口。
+6. **Agent → 执行 Profile** 可按需展开换绑。明确勾选新上下文确认；旧聊天仍可读，但旧历史不会交给新 Profile。排队/运行/未知资源时服务端拒绝换绑，不能靠新建会话绕过。
+
+当前原生 Profile 修订 API 可用，Web 先提供登记/选择/查看/换绑；修订已有版本需下方 PUT API。发送遇到网络/5xx 时当前页面保留相同请求 key 和原文；核对投递前不要刷新页面、换内容或跨会话重发。跨页面持久待发送草稿仍未提供。键盘、桌面/移动及状态证据见 [Web QA](NATIVE-CHAT-WEB-QA.md)。
 
 ## API 顺序
 
@@ -76,15 +87,17 @@
 
 常见代码：`native_configuration_unavailable`（已有路径不可用）、`native_extension_unavailable`（产品 Extension 未验证）、`native_open_failed`（引用/启动失败）、`native_tool_approval_required`（当前模式无工具授权）、`native_model_failed`、`native_deadline`、`native_cancelled`、`native_persistence_failed`、`native_resource_unknown`。原因未观察完整时保持 `native_unknown`；原始 Provider/扩展错误不直接展示，以免泄漏凭证。
 
+`GET /conversations/{id}/run-state` 提供同一读事务的展示 cursor、活动/interrupted 与近期 Run、受限流式预览。Web 由此从边界接续 SSE；预览截断会标注，不读取/重建 Pi 历史。`GET /status` 的 `native_execution_blocked=true` 表示全局有 quarantined Session，不能从其他会话绕过。
+
 修订 Profile 用 `PUT /profiles/{id}`，完整配置加 `expected_generation`；旧版本/现有绑定不变。更换绑定用 `PUT /agents/{id}/native-profile`，携带 `profile_id`、`profile_generation`、当前绑定 `expected_generation`、`new_context_acknowledged=true`。有排队/运行/interrupted/未知资源时拒绝；旧聊天和引用保留，新上下文不重放旧历史。**新建上下文不是恢复原生历史**。
 
 ## 数据与工程验证
 
-原生文件位于数据根 `runtimes/pi-native/`，DB 保存相对 UUID 文件引用与真实原生 ID。备份只包含 GroupBot 自有文件及外部配置引用，不复制外部 Profile/凭证。未知资源时拒绝一致性备份。生成库的迁移/外键/数量/权限/回滚与备份回归通过，不代表部署切换或真实原生备份恢复已资格化。
+原生文件位于数据根 `runtimes/pi-native/`，DB 保存相对 UUID 文件引用与真实原生 ID。备份只包含 GroupBot 自有文件及外部配置引用，不复制外部 Profile/凭证。未知资源时拒绝一致性备份。生成库的迁移/外键/数量/权限/回滚与备份回归通过；新增实际 CLI 生成的 native JSONL 停机备份、私有权限恢复到新数据根、同 ID/ref 续聊测试通过，原数据根未被恢复执行器写入。仅使用合成 Provider，不代表用户数据部署切换或真实模型恢复已资格化。
 
 ```sh
 # 整套代码回归：与耗资源 CLI/前端任务分开，保留 skip 清单
-GROUPBOT_PI_RPC_BINARY='' GROUPBOT_NATIVE_CHAT_TEST=0 \
+GROUPBOT_PI_RPC_BINARY='' GROUPBOT_NATIVE_CHAT_TEST=0 GROUPBOT_NATIVE_WEB_TEST=0 \
   go test -p 1 -count=1 -race ./...
 go vet ./...
 go build ./cmd/groupbot
@@ -94,6 +107,12 @@ npx tsc -p extensions/pi/tsconfig.json --noEmit
 GROUPBOT_PI_RPC_BINARY="$(command -v pi)" GROUPBOT_NATIVE_CHAT_TEST=1 \
   go test -count=3 -race -v ./probes/pirpc -run '^TestNativeProduct'
 GROUPBOT_NATIVE_CHAT_TEST=1 go test -count=3 -race ./internal/execution/pi
+
+# 构建后测试真实 Go API/CLI 浏览器路径；Chromium 默认 /usr/bin/chromium
+npm run typecheck:web && npm run test:web && npm run build:web
+GROUPBOT_PI_RPC_BINARY="$(command -v pi)" GROUPBOT_NATIVE_CHAT_TEST=1 \
+  GROUPBOT_NATIVE_WEB_TEST=1 go test -count=3 -race ./probes/pirpc \
+  -run '^TestNativeProductWebBrowser$'
 ```
 
-证据：[数据/API](evidence/v3-p0-profile-data.json)、[执行/API 及失败记录](evidence/v3-p0-native-execution.json)。下一项继续现有 Web 的 Profile 选择与原生 Session/停止/错误/恢复显示，补桌面、移动、键盘、空白/加载/断线和端到端验证。真实模型质量、完整费用、终端 A/B、72h/24h 仍是后置必需验收。
+证据：[数据/API](evidence/v3-p0-profile-data.json)、[执行/API 及失败记录](evidence/v3-p0-native-execution.json)、[Web/实际文件备份恢复及失败记录](evidence/v3-p0-native-web.json)。下一产品切片为群聊/子话题与可靠增量协作，不重复扩展 Phase 0。真实模型质量、完整费用、终端 A/B、72h/24h 仍是后置必需验收。

@@ -1,5 +1,9 @@
 import type {
   Agent,
+  ServiceStatus,
+  NativeProfile,
+  NativeBinding,
+  NativeSession,
   ApprovalRequest,
   Artifact,
   Conversation,
@@ -102,9 +106,37 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 const list = <T>(path: string) =>
   request<{ items: T[] }>(path).then((value) => value.items ?? []);
 export const api = {
-  status: () =>
-    request<{ version: string; runtimes: string[]; event_transport: string }>(
-      "/api/v1/status",
+  status: () => request<ServiceStatus>("/api/v1/status"),
+  profiles: () => list<NativeProfile>("/api/v1/profiles"),
+  createProfile: (
+    body: Omit<NativeProfile, "id" | "generation"> & {
+      trust_acknowledged: boolean;
+    },
+  ) =>
+    request<NativeProfile>("/api/v1/profiles", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  nativeBinding: (id: string) =>
+    request<NativeBinding>(
+      `/api/v1/agents/${encodeURIComponent(id)}/native-profile`,
+    ),
+  rebindNative: (
+    id: string,
+    body: {
+      profile_id: string;
+      profile_generation: number;
+      expected_generation: number;
+      new_context_acknowledged: boolean;
+    },
+  ) =>
+    request<NativeBinding>(
+      `/api/v1/agents/${encodeURIComponent(id)}/native-profile`,
+      { method: "PUT", body: JSON.stringify(body) },
+    ),
+  nativeSessions: (id: string) =>
+    list<NativeSession>(
+      `/api/v1/conversations/${encodeURIComponent(id)}/native-sessions`,
     ),
   models: () => list<Model>("/api/v1/models"),
   agents: () => list<Agent>("/api/v1/agents"),
@@ -118,7 +150,13 @@ export const api = {
     ),
   members: (id: string) =>
     list<Member>(`/api/v1/groups/${encodeURIComponent(id)}/members`),
-  createAgent: (body: { name: string; runtime: string; model_id?: string }) =>
+  createAgent: (body: {
+    name: string;
+    runtime: string;
+    model_id?: string;
+    profile_id?: string;
+    profile_generation?: number;
+  }) =>
     request<Agent>("/api/v1/agents", {
       method: "POST",
       body: JSON.stringify(body),
@@ -355,6 +393,13 @@ export const api = {
     request<Run>(`/api/v1/runs/${encodeURIComponent(runId)}/cancel`, {
       method: "POST",
     }),
+  runState: (id: string) =>
+    request<{
+      cursor: number;
+      runs: Run[];
+      previews: Record<string, string>;
+      preview_truncated: Record<string, boolean>;
+    }>(`/api/v1/conversations/${encodeURIComponent(id)}/run-state`),
   eventsUrl: (conversationId: string) =>
     `/api/v1/conversations/${encodeURIComponent(conversationId)}/events`,
   eventPage: (conversationId: string, after: number | "latest") =>

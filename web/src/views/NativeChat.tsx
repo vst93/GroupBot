@@ -1,0 +1,522 @@
+import { useEffect, useRef, useState } from "react";
+import { CircleAlert, RefreshCw, ShieldCheck } from "lucide-react";
+import { api, ApiError } from "../lib/api";
+import type { NativeBinding, NativeProfile, NativeSession } from "../lib/types";
+
+export function nativeError(code?: string | null) {
+  const explanations: Record<string, string> = {
+    native_configuration_unavailable:
+      "原生路径不可用。请检查服务账号可访问的 CLI、工作目录和 Profile 目录。",
+    native_open_failed:
+      "无法打开原生会话。请核对文件、Profile 和原生版本；系统没有重建历史。",
+    native_extension_unavailable:
+      "产品扩展未能加载。请检查 native_extension 与原生扩展兼容性。",
+    native_supervision_unavailable:
+      "无法确认进程监督。请检查用户 systemd 与 cgroup；不会裸启动回退。",
+    native_resource_unknown:
+      "原生进程资源状态未知。已暂停新的原生执行，需要先核对进程及副作用。",
+    native_unknown:
+      "投递结果尚未确认。不要重复发送这条指令，请先核对原生会话。",
+    native_model_failed:
+      "原生模型请求失败。请在原生工具中检查登录、模型和服务状态。",
+    native_deadline: "已达到本次运行时限。请查看会话状态，确认资源是否停止。",
+    native_cancelled: "已请求停止。会话状态会继续反映结算与资源核对结果。",
+    native_tool_approval_required:
+      "当前手动聊天不允许工具执行；本次工具操作已拒绝。",
+    native_persistence_failed:
+      "投递状态保存失败。请检查服务存储，不要盲目重发。",
+    native_reference_unconfirmed:
+      "原生会话文件尚未确认，不能继续使用此上下文。",
+    recovery_required:
+      "服务重启时发现未完成的运行。状态未知，系统没有自动重跑。",
+    cancel_requires_reconciliation:
+      "停止请求已记录，正在等待资源核对；尚不能视为进程已停止。",
+    native_chat_unavailable:
+      "服务尚未接通原生执行端。请配置 native_extension 后重启服务。",
+  };
+  return code
+    ? (explanations[code] ?? `原生执行异常（${code}）。请检查服务与会话状态。`)
+    : "";
+}
+
+export function nativeRequestError(error: unknown) {
+  if (error instanceof ApiError && error.code === "conflict")
+    return "配置或状态已变化，或存在排队/运行/未知工作。请刷新后核对；不要重复提交未知指令。";
+  return error instanceof Error
+    ? error.message
+    : "请求失败，请检查连接后重试。";
+}
+
+export function ProfileManager({
+  profiles,
+  onSaved,
+  onRefresh,
+}: {
+  profiles: NativeProfile[];
+  onSaved: (profile: NativeProfile) => void;
+  onRefresh: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [name, setName] = useState("");
+  const [binary, setBinary] = useState("");
+  const [cwd, setCwd] = useState("");
+  const [agentDir, setAgentDir] = useState("");
+  const [seconds, setSeconds] = useState(120);
+  const [trusted, setTrusted] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
+  const close = () => {
+    if (pending) return;
+    if (
+      (name || binary || cwd || agentDir) &&
+      !window.confirm("放弃尚未保存的 Profile 引用？")
+    )
+      return;
+    setEditing(false);
+    addRef.current?.focus();
+  };
+  return (
+    <section
+      className="settings-card native-profiles"
+      aria-labelledby="profiles-title"
+    >
+      <div className="settings-card-head">
+        <div className="context-icon blue">
+          <ShieldCheck size={16} />
+        </div>
+        <div>
+          <h2 id="profiles-title">原生 Profile</h2>
+          <p>引用已有配置，不复制模型或凭证</p>
+        </div>
+        <button
+          className="icon-button"
+          aria-label="刷新 Profile"
+          disabled={pending}
+          onClick={() => {
+            setError("");
+            void onRefresh().catch((e) => setError(nativeRequestError(e)));
+          }}
+        >
+          <RefreshCw size={16} />
+        </button>
+      </div>
+      {profiles.length === 0 ? (
+        <p className="settings-empty">
+          尚无 Profile。先登记服务主机上已安装的 Pi，再创建原生 Agent。
+        </p>
+      ) : (
+        <ul className="native-profile-list">
+          {profiles.map((p) => (
+            <li key={p.id}>
+              <div>
+                <strong>{p.name}</strong>
+                <span>
+                  版本 {p.generation} · 每次 {p.max_run_seconds} 秒
+                </span>
+              </div>
+              <code>{p.cwd}</code>
+              <details>
+                <summary>查看引用</summary>
+                <dl>
+                  <dt>CLI</dt>
+                  <dd>
+                    <code>{p.binary_path}</code>
+                  </dd>
+                  <dt>原生配置目录</dt>
+                  <dd>
+                    <code>{p.agent_dir || "继承原生默认目录"}</code>
+                  </dd>
+                </dl>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="native-boundary">
+        可信本地模式，不是沙箱。扩展拥有服务账号权限；当前模型工具执行被拒绝，费用未知。保存引用不验证登录，也不调用模型。
+      </p>
+      {!editing ? (
+        <button
+          ref={addRef}
+          className="secondary-button"
+          onClick={() => {
+            setEditing(true);
+            setError("");
+          }}
+        >
+          登记 Profile
+        </button>
+      ) : (
+        <form
+          className="native-profile-form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setPending(true);
+            setError("");
+            try {
+              const p = await api.createProfile({
+                name: name.trim(),
+                binary_path: binary.trim(),
+                cwd: cwd.trim(),
+                agent_dir: agentDir.trim(),
+                trust_mode: "personal_trusted_local",
+                trust_acknowledged: trusted,
+                max_run_seconds: seconds,
+              });
+              onSaved(p);
+              setName("");
+              setBinary("");
+              setCwd("");
+              setAgentDir("");
+              setTrusted(false);
+              setEditing(false);
+              window.setTimeout(() => addRef.current?.focus(), 0);
+            } catch (e) {
+              setError(nativeRequestError(e));
+            } finally {
+              setPending(false);
+            }
+          }}
+        >
+          <label htmlFor="profile-name">Profile 名称</label>
+          <input
+            id="profile-name"
+            autoFocus
+            required
+            maxLength={80}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <label htmlFor="profile-binary">Pi CLI 绝对路径</label>
+          <input
+            id="profile-binary"
+            required
+            pattern="/.*"
+            spellCheck={false}
+            placeholder="/absolute/path/to/pi"
+            value={binary}
+            onChange={(e) => setBinary(e.target.value)}
+          />
+          <label htmlFor="profile-cwd">工作目录绝对路径</label>
+          <input
+            id="profile-cwd"
+            required
+            pattern="/.*"
+            spellCheck={false}
+            placeholder="/absolute/approved/workspace"
+            value={cwd}
+            onChange={(e) => setCwd(e.target.value)}
+          />
+          <label htmlFor="profile-agent-dir">原生配置目录（可选）</label>
+          <input
+            id="profile-agent-dir"
+            pattern="/.*"
+            spellCheck={false}
+            aria-describedby="profile-dir-hint"
+            value={agentDir}
+            onChange={(e) => setAgentDir(e.target.value)}
+          />
+          <p id="profile-dir-hint" className="field-hint">
+            这些是服务主机上的已有路径，不是浏览器文件。留空继承 Pi
+            默认目录；不填写密钥。
+          </p>
+          <label htmlFor="profile-seconds">每次运行时限（秒）</label>
+          <input
+            id="profile-seconds"
+            type="number"
+            min={5}
+            max={3600}
+            required
+            value={seconds}
+            onChange={(e) => setSeconds(Number(e.target.value))}
+          />
+          <label className="native-confirm">
+            <input
+              type="checkbox"
+              required
+              checked={trusted}
+              onChange={(e) => setTrusted(e.target.checked)}
+            />
+            <span>
+              我信任该 Profile
+              的配置和扩展，理解它继承本地账号权限，不是隔离环境。
+            </span>
+          </label>
+          <div className="native-form-actions">
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={pending}
+              onClick={close}
+            >
+              取消登记
+            </button>
+            <button className="primary-button" disabled={pending} type="submit">
+              {pending ? "保存中…" : "保存 Profile"}
+            </button>
+          </div>
+        </form>
+      )}
+      {error && (
+        <p ref={errorRef} tabIndex={-1} className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function NativeProfileBinding({
+  agentId,
+  profiles,
+  onChanged,
+}: {
+  agentId: string;
+  profiles: NativeProfile[];
+  onChanged: () => void;
+}) {
+  const [binding, setBinding] = useState<NativeBinding>();
+  const [selected, setSelected] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    setError("");
+    void api
+      .nativeBinding(agentId)
+      .then((b) => {
+        if (current) setBinding(b);
+      })
+      .catch((e) => {
+        if (current) setError(nativeRequestError(e));
+      });
+    return () => {
+      current = false;
+    };
+  }, [agentId, open]);
+  const target = profiles.find((p) => p.id === selected);
+  const same =
+    target?.id === binding?.profile_id &&
+    target?.generation === binding?.profile_generation;
+  return (
+    <details
+      className="native-binding"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary>执行 Profile</summary>
+      {binding ? (
+        <p>
+          绑定代次 {binding.generation} · Profile 版本{" "}
+          {binding.profile_generation}
+          <br />
+          {profiles.find((p) => p.id === binding.profile_id)?.name ??
+            binding.profile_id}
+        </p>
+      ) : (
+        <p>正在读取绑定…</p>
+      )}
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!target || !binding || !confirmed || same) return;
+          setBusy(true);
+          setError("");
+          try {
+            setBinding(
+              await api.rebindNative(agentId, {
+                profile_id: target.id,
+                profile_generation: target.generation,
+                expected_generation: binding.generation,
+                new_context_acknowledged: true,
+              }),
+            );
+            setConfirmed(false);
+            setSelected("");
+            onChanged();
+          } catch (e) {
+            setError(nativeRequestError(e));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label>
+          更换为
+          <select
+            value={selected}
+            onChange={(e) => {
+              setSelected(e.target.value);
+              setConfirmed(false);
+            }}
+            required
+          >
+            <option value="">选择另一 Profile 或新版本</option>
+            {profiles.map((p) => (
+              <option value={p.id} key={p.id}>
+                {p.name} · v{p.generation}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="native-confirm">
+          <input
+            type="checkbox"
+            required
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.target.checked)}
+          />
+          <span>
+            我确认启用新上下文。旧聊天和引用保留，但历史不会重放给新 Profile。
+          </span>
+        </label>
+        <button
+          type="submit"
+          className="secondary-button"
+          disabled={busy || !binding || !target || same || !confirmed}
+        >
+          {busy ? "切换中…" : "更换 Profile"}
+        </button>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
+    </details>
+  );
+}
+
+const states: Record<NativeSession["state"], [string, string]> = {
+  new: ["尚未启动", "目前只有会话引用。首次原生回复后才确认文件持久化。"],
+  ready: ["可继续对话", "下次输入沿用同一原生会话；模型和历史由 Pi 管理。"],
+  busy: ["执行或资源核对中", "新输入在服务端排队；停止请求不等于资源已释放。"],
+  degraded: [
+    "会话不可继续",
+    "引用或投递结果未确认。请先核对文件与运行，系统不会重建历史或盲目重发。",
+  ],
+  quarantined: [
+    "资源状态未知",
+    "已暂停新的原生执行。需要核对进程和副作用，不能通过新建会话绕过。",
+  ],
+  retired: ["旧上下文已停用", "该引用仅保留，不会继续投递或重放旧历史。"],
+};
+
+export function NativeSessionStatus({
+  sessions,
+  loading,
+  error,
+  ready,
+  globallyBlocked = false,
+  profiles,
+  onRefresh,
+}: {
+  sessions: NativeSession[];
+  loading: boolean;
+  error: string;
+  ready: boolean;
+  globallyBlocked?: boolean;
+  profiles: NativeProfile[];
+  onRefresh: () => void;
+}) {
+  const current = [...sessions].reverse().find((s) => s.state !== "retired");
+  const blocked =
+    current?.state === "degraded" || current?.state === "quarantined";
+  return (
+    <section
+      className={`native-session-status ${blocked || error || !ready || globallyBlocked ? "native-session-warning" : ""}`}
+      aria-label="原生会话状态"
+      tabIndex={0}
+    >
+      <div className="native-session-heading">
+        <ShieldCheck size={16} />
+        <strong>
+          Pi 原生 ·{" "}
+          {error
+            ? "状态待确认"
+            : globallyBlocked
+              ? "原生执行已暂停"
+              : !ready
+                ? "执行端未接通"
+                : loading && !current
+                  ? "正在读取状态…"
+                  : current
+                    ? states[current.state][0]
+                    : sessions.some((s) => s.state === "retired")
+                      ? "新上下文待启动"
+                      : "等待会话引用"}
+        </strong>
+        <button
+          className="icon-button"
+          aria-label="刷新原生状态"
+          onClick={onRefresh}
+          disabled={loading}
+        >
+          <RefreshCw size={15} />
+        </button>
+      </div>
+      {globallyBlocked && (
+        <p role="status">
+          原生执行已暂停：有会话的资源状态未知。当前新会话也不能绕过，需先核对进程与副作用。
+        </p>
+      )}
+      {!ready && (
+        <p role="status">
+          原生执行端未接通。请在服务配置中设置 native_extension 后重启。
+        </p>
+      )}
+      {error ? (
+        <p role="alert">
+          <CircleAlert size={14} /> {error}。无法确认状态时暂停发送，请刷新。
+        </p>
+      ) : (
+        current && <p role="status">{states[current.state][1]}</p>
+      )}
+      {!current && !loading && sessions.some((s) => s.state === "retired") && (
+        <p>
+          Profile
+          已显式更换。首次输入将创建新上下文，旧记录保留但不会重放；这不是恢复旧历史。
+        </p>
+      )}
+      {current?.error_code &&
+        current.error_code !== "execution_unreconciled" && (
+          <p className="native-error">{nativeError(current.error_code)}</p>
+        )}
+      <details>
+        <summary>Profile 与能力边界</summary>
+        <p>
+          可信本地手动私聊，不是沙箱；模型工具执行暂不允许。发送会调用原生模型，Token
+          与费用未知。
+        </p>
+        {current && (
+          <dl>
+            <dt>Profile</dt>
+            <dd>
+              {profiles.find((p) => p.id === current.profile_id)?.name ??
+                current.profile_id}{" "}
+              · v{current.profile_generation}
+            </dd>
+            <dt>绑定代次</dt>
+            <dd>{current.generation}</dd>
+            <dt>原生 ID</dt>
+            <dd>
+              <code>{current.native_id || "尚未分配"}</code>
+            </dd>
+            <dt>文件引用</dt>
+            <dd>
+              <code>{current.reference}</code>
+            </dd>
+          </dl>
+        )}
+      </details>
+    </section>
+  );
+}

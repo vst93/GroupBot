@@ -2,7 +2,7 @@
 
 唯一开发依据是 `plan-v3/`。先完整阅读 `plan-v3/AGENTS.md`、`README.md` 指定的全部 15 份文档，再检查 `docs/STATUS.md`、`docs/V3-MIGRATION-AUDIT.md`、`docs/V3-PHASE0.md` 和 `docs/adr/`。
 
-- v3 Phase 0 审计与技术准备已收口，下一项实质工作是 **原生 Profile／Session → 私聊 → 流式 Web**。复用已有原生实验，不反复扩大探针范围代替产品推进。旧 `plan/`、ADR 0001–0013、`docs/STATUS-v2.md` 仅作历史，不继承旧完成状态。
+- v3 Phase 0 审计与技术准备已收口，首个 **原生 Profile／Session → 私聊 → 流式 Web** 工程闭环已通过，下一项实质工作是 **群聊/子话题与可靠增量协作**。复用已有原生实验，不反复扩大探针范围代替产品推进。旧 `plan/`、ADR 0001–0013、`docs/STATUS-v2.md` 仅作历史，不继承旧完成状态。
 - 原生 Agent 独占模型上下文、Session、Compaction、模型配置和缓存；GroupBot 独占组织状态。完整用户 Pi CLI + RPC + 薄 Extension，不内嵌 Pi SDK、不重放/装配模型历史、不强制中央 Agent、不采用 Brain + Hands 或动态工具分流。
 - **用户最新明确要求：真实模型后补，先接通产品。** 该授权覆盖此前“真实验证未完成不得开发后续产品”的前置门槛，见 `docs/adr/0016-v3-bounded-phase0-and-product-first.md`；不擅改用户 `plan-v3/`。按 P0 → P1 → P2 实现，每次一个纵向切片；缺真实授权/额度不阻塞无凭证开发。区分工程切片完成与阶段正式验收；真实模型/A/B/72h/24h 仍为必需后置验收，不伪称已通过。
 - 复用现有 Go/SQLite 身份、组、消息、任务、权限、记忆和 Web/PWA。生产切换必须备份、dry run、数据/外键/权限核对、回滚演练；未知副作用不自动重跑，同 Session 不允许新旧执行器同时写入。

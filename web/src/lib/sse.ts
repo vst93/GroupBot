@@ -52,7 +52,13 @@ export function useConversationStream(
     callback.current.onState("connecting");
 
     const accept = (event: Event) => {
-      if (event.cursor > cursor) cursor = event.cursor;
+      if (
+        stopped ||
+        event.conversation_id !== conversationId ||
+        event.cursor <= cursor
+      )
+        return;
+      cursor = event.cursor;
       callback.current.onEvent(event);
     };
     const replay = async () => {
@@ -79,6 +85,10 @@ export function useConversationStream(
             cache: "no-store",
             credentials: "same-origin",
           });
+          if (stopped) {
+            await response.body?.cancel();
+            break;
+          }
           if (!response.ok || !response.body) {
             if (response.status === 401) {
               handleUnauthorized();

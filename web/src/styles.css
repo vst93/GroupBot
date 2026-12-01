@@ -284,7 +284,7 @@ select:focus-visible {
   color: #fff;
   background: #303b49;
   font-weight: 550;
-  box-shadow: inset 2px 0 #6aa0ff;
+  box-shadow: none;
 }
 .nav-item.active svg {
   color: #86b2ff;
@@ -551,7 +551,7 @@ select:focus-visible {
 .conversation-item.selected {
   border-color: #dfe9f7;
   background: #edf4ff;
-  box-shadow: inset 2px 0 #5188e8;
+  box-shadow: none;
 }
 .conversation-avatar {
   display: grid;
@@ -3695,5 +3695,219 @@ kbd {
   }
   .goal-item-actions > button {
     min-height: 34px;
+  }
+}
+
+/* Native chat extends the existing workspace tokens; no second visual system. */
+.native-profiles {
+  grid-column: 1 / -1;
+}
+.native-profiles,
+.native-session-status,
+.native-binding {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.native-profiles h2 {
+  font-size: 16px;
+}
+.native-boundary,
+.native-profiles .settings-empty {
+  color: var(--ink-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.native-boundary {
+  margin: 16px 0;
+  max-width: 70ch;
+}
+.native-profile-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.native-profile-list li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.native-profile-list li > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+}
+.native-profile-list span,
+.native-profile-list code {
+  color: var(--ink-secondary);
+}
+.native-profiles code,
+.native-session-status code {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.native-profiles details,
+.native-session-status details {
+  margin-top: 6px;
+}
+.native-profiles summary,
+.native-session-status summary,
+.native-binding summary {
+  cursor: pointer;
+  color: var(--blue-ink);
+}
+.native-profiles dl,
+.native-session-status dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 12px 0;
+}
+.native-profiles dd,
+.native-session-status dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.native-profile-form {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+}
+.native-profile-form label {
+  margin-top: 8px;
+  color: var(--ink);
+}
+.native-profile-form input:not([type="checkbox"]),
+.native-binding select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+}
+.native-profile-form .field-hint {
+  font-size: 14px;
+  color: var(--ink-secondary);
+}
+.native-profile-form input::placeholder {
+  color: var(--ink-secondary);
+}
+.native-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.native-confirm input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 4px 0 0;
+  accent-color: var(--blue-ink);
+}
+.native-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.native-profiles button,
+.native-binding button {
+  min-height: 44px;
+  font-size: 14px;
+}
+.native-profiles .primary-button {
+  background: var(--blue-ink);
+  color: white;
+}
+.native-session-status {
+  flex: 0 0 auto;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink-secondary);
+  max-height: 32dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.native-session-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+}
+.native-session-heading strong {
+  font-weight: 600;
+}
+.native-session-heading .icon-button {
+  margin-left: auto;
+  min-width: 40px;
+  min-height: 40px;
+  flex-shrink: 0;
+}
+.native-session-status p {
+  margin: 2px 0 6px;
+}
+.native-session-warning {
+  background: var(--amber-soft);
+}
+.native-error {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #934025;
+  overflow-wrap: anywhere;
+}
+.native-binding {
+  grid-column: 1 / -1;
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.native-binding form {
+  display: grid;
+  gap: 12px;
+}
+.native-binding p {
+  overflow-wrap: anywhere;
+}
+.native-binding select {
+  margin-top: 4px;
+}
+.native-profiles .field-error,
+.native-binding .field-error {
+  font-size: 14px;
+  color: #a63338;
+  line-height: 1.6;
+}
+.create-modal:has(#new-agent-profile) label,
+.create-modal:has(#new-agent-profile) input,
+.create-modal:has(#new-agent-profile) select,
+.create-modal:has(#new-agent-profile) .field-hint {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.create-modal:has(#new-agent-profile) .field-hint {
+  color: var(--ink-secondary);
+}
+.create-modal:has(#new-agent-profile) input,
+.create-modal:has(#new-agent-profile) select {
+  min-height: 44px;
+}
+@media (max-width: 700px) {
+  .native-session-status {
+    padding: 8px 16px;
+    max-height: 28dvh;
+  }
+  .native-profiles dl,
+  .native-session-status dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .native-profiles dd,
+  .native-session-status dd {
+    margin-bottom: 8px;
+  }
+  .native-form-actions > button {
+    flex: 1;
   }
 }

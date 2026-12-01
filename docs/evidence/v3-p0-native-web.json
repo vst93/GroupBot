@@ -1,0 +1,346 @@
+{
+  "generatedAt": "2026-12-01T13:48:17.843926+00:00",
+  "scope": "v3 first native private-chat engineering slice: existing Profile -> native Session -> actual CLI -> streaming Web, stop/errors/display recovery and stopped real native-file backup/restore",
+  "evidenceLevels": [
+    "D",
+    "T",
+    "N",
+    "browser",
+    "agent-visual-review"
+  ],
+  "baseCommit": "995b32de08b8de84e34f0980d8ea112ee3c614a7",
+  "engineeringContractPassed": true,
+  "taskLifecycle": "complete only after commit/push and matching remote SHA; see STATUS and Git history",
+  "phase0Accepted": false,
+  "p0Accepted": false,
+  "realModelValidation": "not run; no real-model authorization; required later",
+  "actualCostUSD": null,
+  "autonomousQualified": false,
+  "environment": {
+    "os": "Linux amd64",
+    "kernel": "7.0.10-2-cachyos",
+    "go": "go version go1.26.3-X:nodwarf5 linux/amd64",
+    "node": "v26.2.0",
+    "pi": "1.7.0",
+    "systemd": "systemd 260 (260.2-2-arch)",
+    "chromium": "148.0.7778.178",
+    "react": "19.2.4",
+    "vitest": "4.1.12",
+    "vite": "7.3.8",
+    "provider": "generated Profile/local synthetic Provider; no personal configuration or remote model"
+  },
+  "checks": {
+    "goRace": {
+      "command": "env GROUPBOT_PI_RPC_BINARY='' GROUPBOT_PI_PERSONAL_PROBE=0 GROUPBOT_PI_SYSTEMD_PROBE=0 GROUPBOT_PI_SANDBOX_PROBE=0 GROUPBOT_NATIVE_CHAT_TEST=0 GROUPBOT_NATIVE_WEB_TEST=0 go test -p 1 -count=1 -race -json ./...",
+      "localLog": ".tmp/v3-p0-chat/web-go-final.jsonl",
+      "sha256": "00e3035ec24f9cab65731e1a295e21305030cd403743303c611d51c1fe276d38",
+      "started": "2026-12-01T20:46:59.134690139+08:00",
+      "ended": "2026-12-01T20:49:42.416028109+08:00",
+      "testPassEvents": 174,
+      "leafPassEvents": 163,
+      "packagePassEvents": 13,
+      "skippedTests": [
+        "TestSupervisorPinnedExitEvidence",
+        "TestNativeUsageObservation/reported",
+        "TestNativeUsageObservation/omitted",
+        "TestNativeUsageObservation/zero",
+        "TestNativeUsageObservation/partial",
+        "TestNativeManualCompactionAndRestart",
+        "TestNativeThresholdCompaction",
+        "TestNativeOverflowRecovery/summary-success",
+        "TestNativeOverflowRecovery/summary-failure",
+        "TestNativeCancelManualCompaction",
+        "TestNativeSummaryMissingUsage",
+        "TestNativeCrashDuringCompaction",
+        "TestNativeOfflineSandboxBoundaries",
+        "TestNativeOfflineSandboxLauncherDeath",
+        "TestNativeSandboxMissingMountRefused",
+        "TestNativeOfflineSandboxResume",
+        "TestNativeContinuityInheritanceAndTools",
+        "TestNativeQueueRetryCancelAndCrash",
+        "TestNativeApprovalAndParallelConfiguration",
+        "TestNativeMissingUsageIsNotMeasuredZero",
+        "TestPersonalProfileMetadataOnly",
+        "TestNativeDetachedShellCrashBoundary",
+        "TestNativeSystemdCgroupCrashCleanup",
+        "TestNativeProductAPIStreamingAndRestart",
+        "TestNativeProductBackupRestoreActualReference",
+        "TestNativeProductFailureBoundaries/durable-submit-failed",
+        "TestNativeProductFailureBoundaries/durable-ack-failed",
+        "TestNativeProductFailureBoundaries/extension-missing",
+        "TestNativeProductFailureBoundaries/supervisor-unavailable",
+        "TestNativeProductFailureBoundaries/native-crash",
+        "TestNativeProductFailureBoundaries/native-deadline",
+        "TestNativeProductFailureBoundaries/model-failure",
+        "TestNativeProductRefusesChangedOrCorruptReference",
+        "TestNativeProductPortContinuity",
+        "TestNativeProductPortCancelAndToolDenial",
+        "TestNativeProductWebBrowser",
+        "TestNativeSystemdSupervisorLossAndDeadline",
+        "TestNativeSystemdExplicitStop",
+        "TestNativeAbortDoesNotCancelDirectRPCBash",
+        "TestNativeUnavailableSupervisorFailsClosed"
+      ],
+      "skippedPackages": [
+        "groupbot/cmd/groupbot"
+      ],
+      "failures": [],
+      "countingNote": "174 passing test events includes three parents with only skipped children; 163 genuinely passing leaf tests. Skips never prove native capabilities."
+    },
+    "nativeProduct": {
+      "command": "GROUPBOT_PI_RPC_BINARY=\"$(command -v pi)\" GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_NATIVE_WEB_TEST=1 go test -count=3 -race -json ./probes/pirpc -run '^TestNativeProduct'",
+      "uniqueLeafTests": 14,
+      "repetitions": 3,
+      "localLog": ".tmp/v3-p0-chat/web-native-regression.jsonl",
+      "sha256": "5d5b85bbcebc1195660785776af2b4bb10905ae197962e02a0e39c59e93e02c0",
+      "started": "2026-12-01T21:27:39.374622211+08:00",
+      "ended": "2026-12-01T21:30:27.305373994+08:00",
+      "testPassEvents": 48,
+      "leafPassEvents": 42,
+      "packagePassEvents": 1,
+      "skippedTests": [],
+      "skippedPackages": [],
+      "failures": []
+    },
+    "browserFinal": {
+      "command": "GROUPBOT_PI_RPC_BINARY=\"$(command -v pi)\" GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_NATIVE_WEB_TEST=1 go test -count=3 -race -json ./probes/pirpc -run '^TestNativeProductWebBrowser$'",
+      "reason": "Final title precedence/keyboard-scroll/cancellation-display assertions after product suite",
+      "localLog": ".tmp/v3-p0-chat/web-browser-final.jsonl",
+      "sha256": "1fe80984a5de2b245ad026f555bfb2f8927f305a58a4888a356de5a78b317064",
+      "started": "2026-12-01T21:37:40.097275154+08:00",
+      "ended": "2026-12-01T21:39:09.103553714+08:00",
+      "testPassEvents": 3,
+      "leafPassEvents": 3,
+      "packagePassEvents": 1,
+      "skippedTests": [],
+      "skippedPackages": [],
+      "failures": [],
+      "result": {
+        "scope": "actual Go API + Pi CLI + synthetic local Provider browser engineering",
+        "checks": [
+          "Profile registration through owner Web, explicit trust and existing native references",
+          "native Agent modal Tab/Shift+Tab trap, Escape and trigger focus return",
+          "real Pi CLI streaming, reload snapshot preview, running stop control, settled reply",
+          "service restart and browser reload continue same native ID/file without platform history replay",
+          "offline disables send; server execution continues; reconnect replays display without duplicate user input",
+          "mobile stop persists cancellation, settles resource status, and publishes no cancelled assistant output",
+          "missing native file shows degraded/error, blocks sending, persists after reload without replacement",
+          "explicit Profile change requires new-context confirmation, retires old ref and enables first new input without replay",
+          "browser fault injection: loading and failed native state disable send; explicit refresh recovers without model work"
+        ],
+        "screenshots": ".tmp/v3-p0-chat/web/*.png",
+        "browser": "148.0.7778.178",
+        "pageErrors": [],
+        "realModel": false,
+        "visualHumanReview": false
+      }
+    },
+    "webUnit": {
+      "command": "npm run test:web",
+      "files": 3,
+      "passedTests": 17,
+      "failedTests": 0,
+      "sha256": "e751f0166098d30a9ffb9331d38feb35cb84448eb14b589c7b3267cd2e6d0a64"
+    },
+    "webBuild": {
+      "command": "npm run build:web",
+      "passed": true,
+      "sha256": "47c60359b8523bb85d681b59fcd6450829ab4452e08c28e16bfbf31467621d3c"
+    },
+    "static": {
+      "commands": [
+        "go vet ./...",
+        "go build -o .tmp/v3-p0-chat/groupbot ./cmd/groupbot",
+        "npm run typecheck:web",
+        "npx tsc -p extensions/pi/tsconfig.json --noEmit",
+        "npx prettier --check scripts/smoke{,-native}-web.mjs web/src/lib/{api,sse,types}.ts web/src/views/{App,App.test,NativeChat,NativeChat.test}.tsx web/src/styles.css",
+        "gofmt -l on changed Go files: empty",
+        "git diff --check"
+      ],
+      "passed": true,
+      "sha256": "4365e07395f164c7282f5151447efae228bf15033b2103debda06e5434356196"
+    },
+    "legacyBrowserRegression": {
+      "command": "GROUPBOT_WEB_ARTIFACT_DIR=.tmp/v3-p0-chat/legacy-web node scripts/smoke-web.mjs .tmp/v3-p0-chat/groupbot",
+      "passed": true,
+      "webChecks": 11,
+      "goalChecks": 5,
+      "runtime": "Mock; legacy regression only",
+      "pageErrors": [],
+      "sha256": "1660852413fe158886172773ec61b539bc0f38112269d32999eb8261373ee947"
+    },
+    "backupRestore": {
+      "test": "TestNativeProductBackupRestoreActualReference",
+      "includedInThreeProductRepetitions": true,
+      "observations": [
+        "Stop executor/store before backup",
+        "Actual Pi-generated JSONL copied byte-for-byte",
+        "Restore into new data root with private permissions",
+        "Original external generated Profile references unchanged",
+        "Next turn same native ID/ref; source file unchanged",
+        "Two total synthetic requests; original user marker exactly once in native resumed history"
+      ],
+      "deploymentDataMigrated": false
+    },
+    "migration": {
+      "schemaChanged": false,
+      "historicalChecksumsChanged": false,
+      "priorEvidence": "v3-p0-profile-data.json",
+      "testsRerunInGoSuite": [
+        "TestNativeMigrationDryRunBackupAndRollback",
+        "TestNativeModeIsExplicitAndNeverMigratesLegacyDeployment",
+        "TestNativeReferenceBackupRestoreAndUnknownExecutionRefusal"
+      ],
+      "sourceDeploymentCutover": false
+    },
+    "cleanup": {
+      "activeNativeOrProbeUserUnits": 0,
+      "checkedWith": "systemctl --user list-units --all --no-pager 'groupbot-native-*' 'groupbot-probe-*'"
+    },
+    "documentation": {
+      "changedMarkdownLinks": "pass",
+      "acceptanceInventory": "A01–A38 present",
+      "excludedPaths": "no .pi/.tmp/node_modules/runtime data staged",
+      "commonSecretPatterns": "no matches; not a comprehensive secret detector"
+    }
+  },
+  "retainedFailures": [
+    {
+      "localLog": ".tmp/v3-p0-chat/web-browser-first.log",
+      "sha256": "b7582f47c719da65d08cdaaec37602462efb2f0feea43dfd3f154a937dc5ac42",
+      "actualAndResolution": "Covered old create button selected; scope locator to management overlay and make covered regions inert."
+    },
+    {
+      "localLog": ".tmp/v3-p0-chat/web-browser-second.log",
+      "sha256": "b3eb29bfb3327625641b3f810df3987a33ab080be1c273164577189a4f059c69",
+      "actualAndResolution": "Ready wait timeout; early cancellation path not yet diagnosed, not called passing."
+    },
+    {
+      "localLog": ".tmp/v3-p0-chat/web-browser-third.log",
+      "sha256": "9a35bf9e08cb88dd2f46235aec1e72216ed76f19a5c9f2dd770e80874b4929ee",
+      "actualAndResolution": "Early cancel left native_resource_unknown/quarantined; another new context stayed queued. Correct fail-closed behavior retained; in-flight cancellation test now observes Provider entry first."
+    },
+    {
+      "localLog": ".tmp/v3-p0-chat/web-native-final.jsonl",
+      "sha256": "46905c8aed4b47395130df3afe997d457a3b80a455d9bc0d4788cc24a7b37808",
+      "actualAndResolution": "First of three browser repetitions read 2 replies instead of 3 using sleep/stale ready. Other repetitions passing do not erase failure; now wait on persisted completion."
+    },
+    {
+      "localLog": ".tmp/v3-p0-chat/web-native-confirmed.jsonl",
+      "sha256": "4faae30f6d54cbdeeaadad56358d03bb6974671c4e08ca75ef550ec510234b16",
+      "actualAndResolution": "Three browser failures: new display assertion matched message-body including author/time rather than message-content. Corrected exact text selector; no completion assertions removed."
+    },
+    {
+      "localLog": ".tmp/v3-p0-chat/web-native-passed.jsonl",
+      "sha256": "b3538406882f14aab2cb675d847c957e9da2e9b219e63b97f804e639402d5d8f",
+      "actualAndResolution": "Misleading temporary filename: NOT a pass. Browser error-banner persisted after offline transition; next repetition interrupted by outer 240s command timeout. Fixed online explicit display refresh and request generation; no product deadline change."
+    },
+    {
+      "localLog": ".tmp/v3-p0-chat/web-idempotency-first-failure.log",
+      "sha256": "ebc166776f275a0f8b16dbca08cf0365e293fedc1695a1a5a3818150ac9a7808",
+      "actualAndResolution": "Unit selector expected one notice but existing responsive UI contains two. Changed to assert matching notices and retained key/content assertions."
+    },
+    {
+      "localLog": ".tmp/v3-p0-chat/web-legacy-smoke.log",
+      "sha256": "4ecc863154dd8e5ada7bffa14d84a0d152a92071d853d1d345fcf907205332eb",
+      "actualAndResolution": "Legacy smoke exited 0 but report passed=false: stale four-vs-five Goal check count and missing aggregate assertion. Fixed count plus explicit failure assertion; preserved old evidence files."
+    }
+  ],
+  "visual": {
+    "reviewer": "executing AI assistant, inspected actual images; not a human user",
+    "humanReview": false,
+    "viewports": [
+      "1440x1000",
+      "390x844"
+    ],
+    "notes": "Two rounds; state-first main area, reachable mobile form actions, bounded scrollable details, error title no longer says ready, preserved design system. See NATIVE-CHAT-WEB-QA.md. No full cross-browser/WCAG certification.",
+    "retainedScreenshots": [
+      {
+        "path": "docs/evidence/v3-native-web/desktop-native-degraded.png",
+        "sha256": "19648b6ac3d16b75784cfa765fc49f7ad0ee45137cc5f939187eb6d70f292f1e"
+      },
+      {
+        "path": "docs/evidence/v3-native-web/desktop-native-state-error.png",
+        "sha256": "6cd764cba080fdd40f52bc1650e65dbd9835cd6ab3d5891008a58279d1c8bb79"
+      },
+      {
+        "path": "docs/evidence/v3-native-web/desktop-native-stream.png",
+        "sha256": "e9288dc444379ec8af5147ad81d4782e4c3e1cd2d0cb1ee60bb227bc15317a37"
+      },
+      {
+        "path": "docs/evidence/v3-native-web/mobile-native-chat.png",
+        "sha256": "32834e935de5016ce5cad9aa20780deca9c1a0fbc229b3bea9c46871809d74b4"
+      },
+      {
+        "path": "docs/evidence/v3-native-web/mobile-native-stopped.png",
+        "sha256": "4b3012060ef125762635dd48f001a8faeed49bbc55100c084671130bc93a0f5d"
+      },
+      {
+        "path": "docs/evidence/v3-native-web/mobile-profile-actions.png",
+        "sha256": "d5e8ee65df3008769fd534b466d5e5bd0b7eeb9663bf45e7c70154803128f437"
+      }
+    ],
+    "additionalLocalScreenshots": [
+      {
+        "path": ".tmp/v3-p0-chat/web/desktop-native-degraded.png",
+        "sha256": "19648b6ac3d16b75784cfa765fc49f7ad0ee45137cc5f939187eb6d70f292f1e"
+      },
+      {
+        "path": ".tmp/v3-p0-chat/web/desktop-native-loading.png",
+        "sha256": "5cb7bf3445289f111922d970295eadee9e3bad5701590d02a263a17aa2031cfa"
+      },
+      {
+        "path": ".tmp/v3-p0-chat/web/desktop-native-state-error.png",
+        "sha256": "6cd764cba080fdd40f52bc1650e65dbd9835cd6ab3d5891008a58279d1c8bb79"
+      },
+      {
+        "path": ".tmp/v3-p0-chat/web/desktop-native-stream.png",
+        "sha256": "e9288dc444379ec8af5147ad81d4782e4c3e1cd2d0cb1ee60bb227bc15317a37"
+      },
+      {
+        "path": ".tmp/v3-p0-chat/web/desktop-profile-empty.png",
+        "sha256": "13edf3f2031f9722aaf0d4f8036f66656766acab5b3314516141c0665e36e7cd"
+      },
+      {
+        "path": ".tmp/v3-p0-chat/web/desktop-profile-form.png",
+        "sha256": "0a733944fd04e97f1c842b8b9b17b8ea4ae642a3d307f12181c0f0a9775f31d8"
+      },
+      {
+        "path": ".tmp/v3-p0-chat/web/mobile-native-chat.png",
+        "sha256": "32834e935de5016ce5cad9aa20780deca9c1a0fbc229b3bea9c46871809d74b4"
+      },
+      {
+        "path": ".tmp/v3-p0-chat/web/mobile-native-details.png",
+        "sha256": "a0ca3ad27ce8da9856e5f13efc5573cf1aceda847b523f3d6a018f3b6b89c133"
+      },
+      {
+        "path": ".tmp/v3-p0-chat/web/mobile-native-reference.png",
+        "sha256": "5b2b83c4060c4b8d187565931ccb3a43a85e5a15935cab3d2940c6bfd6d1c5c6"
+      },
+      {
+        "path": ".tmp/v3-p0-chat/web/mobile-native-stopped.png",
+        "sha256": "4b3012060ef125762635dd48f001a8faeed49bbc55100c084671130bc93a0f5d"
+      },
+      {
+        "path": ".tmp/v3-p0-chat/web/mobile-profile-actions.png",
+        "sha256": "d5e8ee65df3008769fd534b466d5e5bd0b7eeb9663bf45e7c70154803128f437"
+      },
+      {
+        "path": ".tmp/v3-p0-chat/web/mobile-profile-form.png",
+        "sha256": "cc4722de3220baaed0cb6f556608997384af360240bd17e0efa3ed057c23292f"
+      }
+    ]
+  },
+  "limitations": [
+    "Trusted local manual only; not sandbox/autonomy. Native extensions retain account privileges.",
+    "All model tools denied; no scoped organization tool access.",
+    "Processes globally serial; any quarantined native ref prevents new native processes. Early cancel may quarantine; no automatic resource reconciliation/unlock.",
+    "Profile save/readiness does not prove login, real-model compatibility, supervisor availability or persisted file.",
+    "Actual usage/cost unknown, never normalized native zero interpreted as measured zero.",
+    "Only explicit native-development DB, no user deployment cutover or production migration qualification.",
+    "Current-page uncertain-send key/content retained; no cross-page pending draft recovery.",
+    "Profile revision editing remains API-only; Web supports register/select/view/explicit rebind.",
+    "Chromium/Linux viewports only; real devices/soft keyboard, Safari/Firefox, screen reader, whole-site WCAG not tested.",
+    "Real model, A/B >=3, complete cost provenance, genuine 72h autonomy/24h idle required later."
+  ]
+}

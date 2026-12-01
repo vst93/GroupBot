@@ -4,6 +4,7 @@
 - `v3-phase0-isolation-first-failure.json`：隔离切片首次完整回归失败原始记录，旧执行器 3s/5s 启动超时。后来完整成功结果不覆盖此失败；被用户暂停的中间重跑没有完整报告，不算通过。当前入口将全量代码回归和显式 native opt-in 专项分开调度，记录各自环境。
 - `v3-p0-profile-data.json`：原生 Profile/Session 数据/API 工程测试汇总；不是 CLI/Web 闭环或真实模型验收。native opt-in 的跳过单列，保留初次旧 API 错误码回归失败及修复。
 - `v3-p0-native-execution.json`：完整 Pi CLI + 本机合成 Provider 的手动私聊执行/HTTP/SSE 子切片；含三次产品 race、共享 transport 回归、全量 Go skip 清单及首次旧 SDK 失败。不代表 Web/真实质量/费用/自治验收。
+- `v3-p0-native-web.json`、`v3-native-web/`：原生 Profile/Session/实际 CLI/流式 Web 工程闭环、实际 native JSONL 备份恢复、桌面/移动浏览器及助手图像审阅。保留失败/中断/skip；不是 R 或 P0 整体验收。旧 smoke 输出另存临时目录，不覆盖历史快照。
 - `phase-0-*`、`p0-*`、`p1-*`（包括截图）：**旧 v2 阶段证据**。其 A/E 编号、SDK/Context Engine、Codex App Server 或旧模拟长期门槛不映射成 v3 完成状态。参考 [STATUS-v2.md](../STATUS-v2.md) 和 [ACCEPTANCE-MAP-v2.md](../ACCEPTANCE-MAP-v2.md)。保留历史，不抹去失败，不复用为新版真实质量/成本结论。
 - 新回归可能重跑旧测试；报告必须明确“旧实现复用基础”，不改写其架构含义。旧脚本仍会写旧报告路径，使用时应审查差异而非覆盖原验收结论。
 - 只提交复核过的脱敏测试输出。运行数据、数据库、原生 Session、原始模型 payload、凭证、隐藏推理及 `.pi` 状态不在公开证据范围。

@@ -24,6 +24,7 @@ await new Promise((resolveClose) => probe.close(resolveClose));
 const base = `http://127.0.0.1:${port}`;
 let server;
 let browser;
+const artifacts = process.env.GROUPBOT_WEB_ARTIFACT_DIR ?? "docs/evidence";
 const checks = [];
 const p1Checks = [];
 const check = (name, fn) => {
@@ -382,30 +383,30 @@ try {
   check("browser console and page errors are clean", () =>
     assert.equal(pageErrors.length, 0),
   );
-  await mkdir("docs/evidence", { recursive: true });
+  await mkdir(artifacts, { recursive: true });
   await copyFile(
     ".tmp/web-smoke/tasks-desktop.png",
-    "docs/evidence/p0-web-tasks-desktop.png",
+    `${artifacts}/p0-web-tasks-desktop.png`,
   );
   await copyFile(
     ".tmp/web-smoke/memory-desktop.png",
-    "docs/evidence/p0-web-memory-desktop.png",
+    `${artifacts}/p0-web-memory-desktop.png`,
   );
   await copyFile(
     ".tmp/web-smoke/management-mobile.png",
-    "docs/evidence/p0-web-settings-mobile.png",
+    `${artifacts}/p0-web-settings-mobile.png`,
   );
   await copyFile(
     ".tmp/web-smoke/chat-mobile.png",
-    "docs/evidence/p0-web-chat-mobile.png",
+    `${artifacts}/p0-web-chat-mobile.png`,
   );
   await copyFile(
     ".tmp/web-smoke/goals-desktop.png",
-    "docs/evidence/p1-goals-desktop.png",
+    `${artifacts}/p1-goals-desktop.png`,
   );
   await copyFile(
     ".tmp/web-smoke/goals-mobile.png",
-    "docs/evidence/p1-goals-mobile.png",
+    `${artifacts}/p1-goals-mobile.png`,
   );
   const installedPackages = JSON.parse(
     execFileSync("npm", ["ls", "--json", "--depth=0"], { encoding: "utf8" }),
@@ -430,18 +431,18 @@ try {
     checks,
     pageErrors,
     screenshots: [
-      "docs/evidence/p0-web-chat-mobile.png",
-      "docs/evidence/p0-web-tasks-desktop.png",
-      "docs/evidence/p0-web-memory-desktop.png",
-      "docs/evidence/p0-web-settings-mobile.png",
+      `${artifacts}/p0-web-chat-mobile.png`,
+      `${artifacts}/p0-web-tasks-desktop.png`,
+      `${artifacts}/p0-web-memory-desktop.png`,
+      `${artifacts}/p0-web-settings-mobile.png`,
     ],
     remoteModelRequests: 0,
     passed:
-      checks.length === 11 && pageErrors.length === 0 && p1Checks.length === 4,
+      checks.length === 11 && pageErrors.length === 0 && p1Checks.length === 5,
   };
-  await mkdir("docs/evidence", { recursive: true });
+  await mkdir(artifacts, { recursive: true });
   await writeFile(
-    "docs/evidence/p0-web.json",
+    `${artifacts}/p0-web.json`,
     `${JSON.stringify(report, null, 2)}\n`,
   );
   const p1Report = {
@@ -452,16 +453,21 @@ try {
     viewport: ["1440x1000", "390x844"],
     checks: p1Checks,
     screenshots: [
-      "docs/evidence/p1-goals-desktop.png",
-      "docs/evidence/p1-goals-mobile.png",
+      `${artifacts}/p1-goals-desktop.png`,
+      `${artifacts}/p1-goals-mobile.png`,
     ],
     pageErrors,
     remoteModelRequests: 0,
     passed: p1Checks.length === 5 && pageErrors.length === 0,
   };
   await writeFile(
-    "docs/evidence/p1-goal-workspace.json",
+    `${artifacts}/p1-goal-workspace.json`,
     `${JSON.stringify(p1Report, null, 2)}\n`,
+  );
+  assert.equal(
+    report.passed,
+    true,
+    `Web browser checks failed: ${JSON.stringify(report)}`,
   );
   assert.equal(
     p1Report.passed,

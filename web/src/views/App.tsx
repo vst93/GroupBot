@@ -42,9 +42,18 @@ import {
   useConversationStream,
   useOnlineStatus,
 } from "../lib/sse";
+import {
+  NativeSessionStatus,
+  NativeProfileBinding,
+  ProfileManager,
+  nativeError,
+} from "./NativeChat";
 import { GoalsManager } from "./GoalsManager";
 import type {
   Agent,
+  NativeProfile,
+  NativeSession,
+  ServiceStatus,
   Conversation,
   Event as StreamEvent,
   Goal,
@@ -79,12 +88,32 @@ export function App() {
   const [token, setToken] = useState("");
   const [loginError, setLoginError] = useState("");
   const [loginPending, setLoginPending] = useState(false);
-  const [section, setSection] = useState<Section>("chats");
+  const [section, setSection] = useState<Section>(() => {
+    const view = new URLSearchParams(location.search).get("view");
+    return [
+      "agents",
+      "groups",
+      "tasks",
+      "goals",
+      "memories",
+      "settings",
+    ].includes(view ?? "")
+      ? (view as Section)
+      : "chats";
+  });
   const [groups, setGroups] = useState<Group[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [serviceStatus, setServiceStatus] = useState<ServiceStatus>();
+  const [profiles, setProfiles] = useState<NativeProfile[]>([]);
+  const [nativeSessions, setNativeSessions] = useState<NativeSession[]>([]);
+  const [nativeLoading, setNativeLoading] = useState(false);
+  const [nativeLoadError, setNativeLoadError] = useState("");
+  const nativeRequest = useRef(0);
   const [models, setModels] = useState<Model[]>([]);
-  const [activeId, setActiveId] = useState("");
+  const [activeId, setActiveId] = useState(
+    () => new URLSearchParams(location.search).get("conversation") ?? "",
+  );
   const [messages, setMessages] = useState<Message[]>([]);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
@@ -94,15 +123,36 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [pageError, setPageError] = useState("");
+  const [messageError, setMessageError] = useState("");
   const [connection, setConnection] = useState<Connection>(
     navigator.onLine ? "connecting" : "offline",
   );
   const [online, setOnline] = useState(navigator.onLine);
+  const [streamStart, setStreamStart] = useState<{
+    conversation: string;
+    cursor: number;
+  }>();
+  const [previewTruncated, setPreviewTruncated] = useState<
+    Record<string, boolean>
+  >({});
   const [runs, setRuns] = useState<Run[]>([]);
   const [streamingText, setStreamingText] = useState<Record<string, string>>(
     {},
   );
-  const [modal, setModal] = useState<Modal>(null);
+  const [modal, setModalState] = useState<Modal>(null);
+  const modalTrigger = useRef<HTMLElement | null>(null);
+  const setModal = useCallback((next: Modal) => {
+    if (next && !modalTrigger.current)
+      modalTrigger.current = document.activeElement as HTMLElement;
+    setModalState(next);
+    if (!next) {
+      const trigger = modalTrigger.current;
+      modalTrigger.current = null;
+      window.setTimeout(() => {
+        if (trigger?.isConnected) trigger.focus();
+      }, 0);
+    }
+  }, []);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
   const [contextOpen, setContextOpen] = useState(true);
@@ -115,15 +165,39 @@ export function App() {
   const listEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const idempotencyRef = useRef("");
+  const idempotencyRef = useRef<
+    { key: string; content: string; conversation: string } | undefined
+  >(undefined);
+  const activeRef = useRef(activeId);
+  activeRef.current = activeId;
   const lastCursor = useRef(0);
   const messageMap = useRef(new Map<string, Message>());
+  const messageRequest = useRef(0);
 
   useOnlineStatus((value) => {
     setOnline(value);
-    if (value) setNotice("网络已恢复，正在补发会话事件…");
+    if (value) {
+      setNotice("网络已恢复，正在补发会话事件…");
+      if (activeRef.current) {
+        void refreshMessages(activeRef.current);
+        if (isNative) void refreshNative(activeRef.current);
+      }
+    }
   });
 
+  useEffect(() => {
+    if (!authenticated) return;
+    const url = new URL(location.href);
+    if (activeId) url.searchParams.set("conversation", activeId);
+    else url.searchParams.delete("conversation");
+    if (section !== "chats") url.searchParams.set("view", section);
+    else url.searchParams.delete("view");
+    history.replaceState(null, "", url);
+  }, [activeId, section, authenticated]);
+  useEffect(() => {
+    if (online && connection === "live")
+      setNotice((value) => (value.startsWith("网络已恢复") ? "" : value));
+  }, [online, connection, notice]);
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -188,13 +262,21 @@ export function App() {
     setLoading(true);
     setPageError("");
     try {
-      const [nextGroups, nextAgents, nextConversations, nextModels] =
-        await Promise.all([
-          api.groups(),
-          api.agents(),
-          api.conversations(),
-          api.models(),
-        ]);
+      const [
+        nextGroups,
+        nextAgents,
+        nextConversations,
+        nextModels,
+        nextStatus,
+      ] = await Promise.all([
+        api.groups(),
+        api.agents(),
+        api.conversations(),
+        api.models(),
+        api.status(),
+      ]);
+      setServiceStatus(nextStatus);
+      setProfiles(nextStatus.native_development ? await api.profiles() : []);
       setGroups(nextGroups);
       setAgents(nextAgents);
       setConversations(nextConversations);
@@ -231,82 +313,89 @@ export function App() {
     () => runs.filter((run) => run.conversation_id === activeId),
     [runs, activeId],
   );
-  const streamEvent = useCallback((event: StreamEvent) => {
-    if (event.cursor <= lastCursor.current) return;
-    lastCursor.current = event.cursor;
-    let data: RuntimeEvent;
+  const isNative = activeAgent?.runtime === "pi-native";
+  const currentNativeSession = [...nativeSessions]
+    .reverse()
+    .find((item) => item.state !== "retired");
+  const nativeBlocked =
+    isNative &&
+    (!serviceStatus?.native_chat_ready ||
+      serviceStatus?.native_execution_blocked ||
+      (nativeLoading && !currentNativeSession) ||
+      Boolean(nativeLoadError) ||
+      (!currentNativeSession &&
+        !nativeSessions.some((s) => s.state === "retired")) ||
+      (currentNativeSession &&
+        ["degraded", "quarantined"].includes(currentNativeSession.state)));
+  const refreshNative = useCallback(async (conversationId: string) => {
+    const request = ++nativeRequest.current;
+    setNativeLoading(true);
     try {
-      data =
-        typeof event.data === "string"
-          ? (JSON.parse(event.data) as RuntimeEvent)
-          : (event.data as RuntimeEvent);
-    } catch {
-      return;
-    }
-    if (event.type === "message.created") {
-      const message = messageFromEvent(data, event.conversation_id);
-      if (message) {
-        messageMap.current.set(message.id, message);
-        setMessages(
-          [...messageMap.current.values()].sort((a, b) => a.seq - b.seq),
-        );
-      }
-    } else if (event.type.startsWith("run.")) {
-      const runId = data.run_id ?? data.id;
-      if (!runId) return;
-      if (event.type === "run.delta" && typeof data.text === "string") {
-        setStreamingText((current) => ({
-          ...current,
-          [runId]: (current[runId] ?? "") + data.text,
-        }));
-      }
+      const [sessions, status] = await Promise.all([
+        api.nativeSessions(conversationId),
+        api.status(),
+      ]);
       if (
-        [
-          "run.completed",
-          "run.failed",
-          "run.cancelled",
-          "run.interrupted",
-        ].includes(event.type)
+        activeRef.current === conversationId &&
+        nativeRequest.current === request
       ) {
-        setStreamingText((current) => {
-          const next = { ...current };
-          delete next[runId];
-          return next;
-        });
+        setNativeSessions(sessions);
+        setServiceStatus(status);
+        setNativeLoadError("");
       }
-      setRuns((current) => {
-        const existing = current.find((run) => run.id === runId);
-        const next: Run = {
-          ...(existing ?? {
-            id: runId,
-            conversation_id: event.conversation_id,
-            agent_id: data.agent_id ?? "",
-            status: "queued",
-          }),
-          status:
-            event.type === "run.delta" || event.type === "run.started"
-              ? "running"
-              : event.type === "run.queued"
-                ? "queued"
-                : event.type.slice("run.".length),
-          error_code: data.error_code ?? existing?.error_code,
-        };
-        return [...current.filter((run) => run.id !== runId), next];
-      });
+    } catch (e) {
       if (
-        event.type === "run.completed" ||
-        event.type === "run.failed" ||
-        event.type === "run.cancelled" ||
-        event.type === "run.interrupted"
-      ) {
-        void refreshMessages(event.conversation_id);
-      }
+        activeRef.current === conversationId &&
+        nativeRequest.current === request
+      )
+        setNativeLoadError(e instanceof Error ? e.message : "状态读取失败");
+    } finally {
+      if (
+        activeRef.current === conversationId &&
+        nativeRequest.current === request
+      )
+        setNativeLoading(false);
     }
   }, []);
-
+  useEffect(() => {
+    nativeRequest.current++;
+    setNativeSessions([]);
+    setNativeLoadError("");
+    setNativeLoading(false);
+    if (isNative && activeId) void refreshNative(activeId);
+  }, [activeId, isNative, refreshNative]);
+  // A different conversation can quarantine shared native resources. Refresh
+  // only while this conversation has queued/active work; no model heartbeat.
+  useEffect(() => {
+    if (
+      !isNative ||
+      !activeId ||
+      (!activeRuns.some((r) => ["queued", "running"].includes(r.status)) &&
+        currentNativeSession?.state !== "busy")
+    )
+      return;
+    const timer = window.setInterval(() => void refreshNative(activeId), 3000);
+    return () => window.clearInterval(timer);
+  }, [
+    activeId,
+    isNative,
+    activeRuns,
+    currentNativeSession?.state,
+    refreshNative,
+  ]);
+  const refreshProfiles = useCallback(async () => {
+    setProfiles(await api.profiles());
+  }, []);
   const refreshMessages = useCallback(async (conversationId: string) => {
+    const request = ++messageRequest.current;
     try {
       const page = await api.messages(conversationId, "latest");
+      if (
+        activeRef.current !== conversationId ||
+        messageRequest.current !== request
+      )
+        return;
+      setMessageError("");
       setHasOlder(page.items.length === 200);
       setMessages((current) => {
         const byId = new Map(current.map((message) => [message.id, message]));
@@ -315,9 +404,102 @@ export function App() {
         return [...byId.values()].sort((a, b) => a.seq - b.seq);
       });
     } catch (error) {
-      setPageError(error instanceof Error ? error.message : "消息同步失败");
+      if (
+        activeRef.current === conversationId &&
+        messageRequest.current === request
+      )
+        setMessageError("消息同步失败。请检查网络后重试，已显示内容会保留。");
     }
   }, []);
+
+  const streamEvent = useCallback(
+    (event: StreamEvent) => {
+      if (event.conversation_id !== activeRef.current) return;
+      if (
+        isNative &&
+        [
+          "native.session",
+          "native.profile_changed",
+          "run.started",
+          "run.queued",
+          "run.cancelled",
+          "run.interrupted",
+        ].includes(event.type)
+      )
+        void refreshNative(event.conversation_id);
+      if (event.cursor <= lastCursor.current) return;
+      lastCursor.current = event.cursor;
+      let data: RuntimeEvent;
+      try {
+        data =
+          typeof event.data === "string"
+            ? (JSON.parse(event.data) as RuntimeEvent)
+            : (event.data as RuntimeEvent);
+      } catch {
+        return;
+      }
+      if (event.type === "message.created") {
+        const message = messageFromEvent(data, event.conversation_id);
+        if (message) {
+          messageMap.current.set(message.id, message);
+          setMessages(
+            [...messageMap.current.values()].sort((a, b) => a.seq - b.seq),
+          );
+        }
+      } else if (event.type.startsWith("run.")) {
+        const runId = data.run_id ?? data.id;
+        if (!runId) return;
+        if (event.type === "run.delta" && typeof data.text === "string") {
+          setStreamingText((current) => ({
+            ...current,
+            [runId]: (current[runId] ?? "") + data.text,
+          }));
+        }
+        if (
+          [
+            "run.completed",
+            "run.failed",
+            "run.cancelled",
+            "run.interrupted",
+          ].includes(event.type)
+        ) {
+          setStreamingText((current) => {
+            const next = { ...current };
+            delete next[runId];
+            return next;
+          });
+        }
+        setRuns((current) => {
+          const existing = current.find((run) => run.id === runId);
+          const next: Run = {
+            ...(existing ?? {
+              id: runId,
+              conversation_id: event.conversation_id,
+              agent_id: data.agent_id ?? "",
+              status: "queued",
+            }),
+            status:
+              event.type === "run.delta" || event.type === "run.started"
+                ? "running"
+                : event.type === "run.queued"
+                  ? "queued"
+                  : event.type.slice("run.".length),
+            error_code: data.error_code ?? existing?.error_code,
+          };
+          return [...current.filter((run) => run.id !== runId), next];
+        });
+        if (
+          event.type === "run.completed" ||
+          event.type === "run.failed" ||
+          event.type === "run.cancelled" ||
+          event.type === "run.interrupted"
+        ) {
+          void refreshMessages(event.conversation_id);
+        }
+      }
+    },
+    [isNative, refreshNative, refreshMessages],
+  );
 
   const loadOlderMessages = useCallback(async () => {
     const oldest = messages[0]?.seq;
@@ -334,6 +516,7 @@ export function App() {
     const oldHeight = scroller.scrollHeight;
     try {
       const page = await api.messages(activeId, oldest);
+      if (activeRef.current !== activeId) return;
       setMessages((current) => {
         const byId = new Map(
           page.items.map((message) => [message.id, message]),
@@ -360,37 +543,74 @@ export function App() {
     lastCursor.current = 0;
     setRuns([]);
     setStreamingText({});
+    setStreamStart(undefined);
+    setPreviewTruncated({});
     setDraft("");
+    setDeferredMessage("");
+    setPageError("");
+    setMessageError("");
     if (!activeId) return;
+    let current = true;
     setLoadingMessages(true);
     void Promise.all([
       refreshMessages(activeId),
       api.conversation(activeId).catch(() => undefined),
+      api.runState(activeId),
     ])
-      .then(([, conversation]) => {
+      .then(([, conversation, snapshot]) => {
+        if (current) {
+          lastCursor.current = snapshot.cursor ?? 0;
+          setRuns(snapshot.runs ?? []);
+          setStreamingText(snapshot.previews ?? {});
+          setPreviewTruncated(snapshot.preview_truncated ?? {});
+          setStreamStart({
+            conversation: activeId,
+            cursor: snapshot.cursor ?? 0,
+          });
+          // Fetch messages after the snapshot boundary; events after cursor are replayed.
+          void refreshMessages(activeId);
+        }
+        if (!current) return;
         if (!conversation?.group_id) {
           setMembers([]);
           return;
         }
-        return api.members(conversation.group_id).then(setMembers);
+        return api.members(conversation.group_id).then((items) => {
+          if (current) setMembers(items);
+        });
       })
-      .catch((error) =>
-        setPageError(error instanceof Error ? error.message : "会话加载失败"),
-      )
-      .finally(() => setLoadingMessages(false));
+      .catch((error) => {
+        if (current)
+          setPageError(error instanceof Error ? error.message : "会话加载失败");
+      })
+      .finally(() => {
+        if (current) setLoadingMessages(false);
+      });
+    return () => {
+      current = false;
+    };
   }, [activeId, refreshMessages]);
 
   useEffect(() => {
-    listEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+    const scroller = document.querySelector<HTMLElement>(".message-scroll");
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }, [messages, activeRuns.length]);
 
-  useConversationStream(activeId || undefined, -1, {
-    onEvent: streamEvent,
-    onState: (state) => {
-      setConnection(state);
-      if (state === "live" && notice.startsWith("网络已恢复")) setNotice("");
+  useConversationStream(
+    streamStart?.conversation === activeId ? activeId : undefined,
+    streamStart?.cursor ?? 0,
+    {
+      onEvent: streamEvent,
+      onState: (state) => {
+        setConnection(state);
+        if (state === "live" && activeId) {
+          void refreshMessages(activeId);
+          if (isNative) void refreshNative(activeId);
+        }
+        if (state === "live" && notice.startsWith("网络已恢复")) setNotice("");
+      },
     },
-  });
+  );
 
   const login = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -436,26 +656,48 @@ export function App() {
   const submitMessage = async (event?: React.FormEvent) => {
     event?.preventDefault();
     const content = draft.trim();
-    if (!content || !active || sending) return;
+    if (!content || !active || sending || nativeBlocked) return;
+    if (isNative && content.startsWith("/")) {
+      setPageError("原生私聊只接收对话输入，不执行斜杠命令。");
+      return;
+    }
     if (!online) {
       setDeferredMessage(content);
       setNotice("当前离线。消息未发送，请联网后重试。");
       return;
     }
-    if (!idempotencyRef.current) idempotencyRef.current = crypto.randomUUID();
-    const key = idempotencyRef.current;
+    if (
+      idempotencyRef.current &&
+      (idempotencyRef.current.content !== content ||
+        idempotencyRef.current.conversation !== active.id)
+    ) {
+      setPageError(
+        "上一条发送结果尚未确认。请回到原会话，以原内容重试以核对投递，不要换内容重发。",
+      );
+      return;
+    }
+    if (!idempotencyRef.current)
+      idempotencyRef.current = {
+        key: crypto.randomUUID(),
+        content,
+        conversation: active.id,
+      };
+    const key = idempotencyRef.current.key;
     setSending(true);
     setPageError("");
     try {
       const result = await api.send(active.id, content, [], key);
-      idempotencyRef.current = "";
+      idempotencyRef.current = undefined;
+      if (activeRef.current !== active.id) return;
       setDraft("");
       setDeferredMessage("");
       setRuns((current) => [
         ...current.filter(
           (run) => !result.runs.some((next) => next.id === run.id),
         ),
-        ...result.runs,
+        ...result.runs.map(
+          (run) => current.find((item) => item.id === run.id) ?? run,
+        ),
       ]);
       setMessages((current) => {
         const next = new Map(current.map((message) => [message.id, message]));
@@ -466,11 +708,18 @@ export function App() {
       setNotice("");
       void refreshMessages(active.id);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 0) {
-        setNotice("网络中断，消息状态尚未确认。重试会安全复用同一请求 ID。");
+      if (
+        error instanceof ApiError &&
+        (error.status === 0 || error.status >= 500)
+      ) {
+        if (activeRef.current === active.id)
+          setNotice(
+            "发送结果尚未确认。请保留原内容重试，系统会复用同一请求 ID 核对投递。",
+          );
       } else {
-        idempotencyRef.current = "";
-        setPageError(error instanceof Error ? error.message : "发送失败");
+        idempotencyRef.current = undefined;
+        if (activeRef.current === active.id)
+          setPageError(error instanceof Error ? error.message : "发送失败");
       }
     } finally {
       setSending(false);
@@ -479,14 +728,17 @@ export function App() {
 
   const cancelRun = async (run: Run) => {
     try {
-      await api.cancel(run.id);
+      const cancelled = await api.cancel(run.id);
+      if (activeRef.current !== run.conversation_id) return;
       setRuns((current) =>
         current.map((item) =>
-          item.id === run.id ? { ...item, status: "cancelling" } : item,
+          item.id === run.id ? { ...item, status: cancelled.status } : item,
         ),
       );
+      if (isNative) void refreshNative(run.conversation_id);
     } catch (error) {
-      setPageError(error instanceof Error ? error.message : "停止失败");
+      if (activeRef.current === run.conversation_id)
+        setPageError(error instanceof Error ? error.message : "停止失败");
     }
   };
 
@@ -497,6 +749,8 @@ export function App() {
     setGroups([]);
     setAgents([]);
     setMessages([]);
+    activeRef.current = "";
+    idempotencyRef.current = undefined;
     setActiveId("");
   };
 
@@ -573,7 +827,14 @@ export function App() {
   }
 
   const shownRuns = activeRuns.filter((run) =>
-    ["queued", "running", "cancelling", "interrupted"].includes(run.status),
+    [
+      "queued",
+      "running",
+      "cancelling",
+      "interrupted",
+      "failed",
+      "cancelled",
+    ].includes(run.status),
   );
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
   const visibleConversations = conversations.filter((conversation) => {
@@ -602,6 +863,7 @@ export function App() {
     <div className={`app-shell ${activeId ? "has-active" : ""}`}>
       <aside
         className={`nav-rail ${mobileNav ? "nav-open" : ""}`}
+        inert={Boolean(modal)}
         aria-label="主导航"
       >
         <div className="rail-brand">
@@ -712,6 +974,7 @@ export function App() {
       <section
         className={`conversation-sidebar ${section !== "chats" ? "sidebar-muted" : ""}`}
         aria-label="会话列表"
+        inert={section !== "chats" || Boolean(modal)}
       >
         <header className="sidebar-heading">
           <div>
@@ -843,7 +1106,10 @@ export function App() {
         </button>
       </section>
 
-      <main className="main-panel">
+      <main
+        className="main-panel"
+        inert={section !== "chats" || Boolean(modal)}
+      >
         <header className="chat-toolbar">
           <button
             className="icon-button chat-back"
@@ -901,14 +1167,37 @@ export function App() {
             </button>
           </div>
         )}
-        {pageError && (
+        {(pageError || messageError) && (
           <div className="error-banner" role="alert">
             <CircleAlert size={16} />
-            <span>{pageError}</span>
+            <span>{pageError || messageError}</span>
             <button
               onClick={() => {
                 setPageError("");
-                if (activeId) void refreshMessages(activeId);
+                setMessageError("");
+                if (activeId) {
+                  void refreshMessages(activeId);
+                  void api
+                    .runState(activeId)
+                    .then((snapshot) => {
+                      if (
+                        activeRef.current !== activeId ||
+                        snapshot.cursor < lastCursor.current
+                      )
+                        return;
+                      setRuns(snapshot.runs ?? []);
+                      setStreamingText(snapshot.previews ?? {});
+                      setPreviewTruncated(snapshot.preview_truncated ?? {});
+                      lastCursor.current = snapshot.cursor;
+                      setStreamStart({
+                        conversation: activeId,
+                        cursor: snapshot.cursor,
+                      });
+                    })
+                    .catch(() =>
+                      setPageError("运行状态读取失败，请检查连接后重试。"),
+                    );
+                }
               }}
             >
               重试
@@ -916,13 +1205,33 @@ export function App() {
             <button
               className="bare-icon"
               aria-label="关闭错误"
-              onClick={() => setPageError("")}
+              onClick={() => {
+                setPageError("");
+                setMessageError("");
+              }}
             >
               <X size={15} />
             </button>
           </div>
         )}
 
+        {active && isNative && (
+          <NativeSessionStatus
+            sessions={nativeSessions}
+            loading={nativeLoading}
+            error={nativeLoadError}
+            ready={Boolean(serviceStatus?.native_chat_ready)}
+            globallyBlocked={Boolean(serviceStatus?.native_execution_blocked)}
+            profiles={profiles}
+            onRefresh={() => {
+              void refreshNative(active.id);
+              void api
+                .status()
+                .then(setServiceStatus)
+                .catch(() => setNativeLoadError("服务状态读取失败"));
+            }}
+          />
+        )}
         {!active ? (
           <EmptyChat
             loading={loading}
@@ -983,7 +1292,11 @@ export function App() {
                       key={run.id}
                       run={run}
                       agent={agents.find((item) => item.id === run.agent_id)}
-                      text={streamingText[run.id] ?? ""}
+                      text={
+                        (previewTruncated[run.id]
+                          ? "[仅显示部分流式预览]\n"
+                          : "") + (streamingText[run.id] ?? "")
+                      }
                       onCancel={() => void cancelRun(run)}
                     />
                   ))}
@@ -1027,7 +1340,7 @@ export function App() {
                   }}
                   placeholder={`发送给 ${activeLabel}…`}
                   aria-label="撰写消息"
-                  disabled={!online}
+                  disabled={!online || nativeBlocked}
                 />
                 <div className="composer-footer">
                   <div className="composer-hints">
@@ -1040,17 +1353,21 @@ export function App() {
                   </div>
                   <div className="composer-actions">
                     <span className="composer-model">
-                      {activeAgent?.runtime === "pi"
-                        ? "Pi runtime"
-                        : activeAgent?.runtime === "codex"
-                          ? "Codex App Server"
-                          : "GroupBot"}
+                      {isNative
+                        ? "Pi 原生 · 费用未知"
+                        : activeAgent?.runtime === "pi"
+                          ? "Pi runtime"
+                          : activeAgent?.runtime === "codex"
+                            ? "Codex App Server"
+                            : "GroupBot"}
                     </span>
                     <button
                       type="submit"
                       className="send-button"
                       aria-label="发送消息"
-                      disabled={!draft.trim() || sending || !online}
+                      disabled={
+                        !draft.trim() || sending || !online || nativeBlocked
+                      }
                     >
                       {sending ? (
                         <LoaderCircle className="spin" size={17} />
@@ -1062,7 +1379,9 @@ export function App() {
                 </div>
               </form>
               <p className="composer-disclaimer">
-                Agent 的输出可能不准确。运行与工具权限由 GroupBot 服务端控制。
+                {isNative
+                  ? "仅可信本地手动聊天。工具执行未开放；原生扩展不是沙箱。"
+                  : "Agent 的输出可能不准确。运行与工具权限由 GroupBot 服务端控制。"}
               </p>
             </div>
           </>
@@ -1070,7 +1389,11 @@ export function App() {
       </main>
 
       {contextOpen && (
-        <aside className="context-panel" aria-label="会话上下文">
+        <aside
+          className="context-panel"
+          aria-label="会话上下文"
+          inert={section !== "chats" || Boolean(modal)}
+        >
           <header className="context-header">
             <div>
               <p className="eyebrow">CONTEXT</p>
@@ -1114,7 +1437,11 @@ export function App() {
                   </div>
                   <div>
                     <dt>模型</dt>
-                    <dd>{activeAgent?.model_id || "未配置"}</dd>
+                    <dd>
+                      {isNative
+                        ? "继承原生 Profile"
+                        : activeAgent?.model_id || "未配置"}
+                    </dd>
                   </div>
                 </dl>
               </section>
@@ -1190,8 +1517,9 @@ export function App() {
                   <Hash size={14} />
                 </div>
                 <p>
-                  数据保存在你的本地 GroupBot
-                  服务中。此切片不会向模型发送会话外内容。
+                  {isNative
+                    ? "GroupBot 保存组织数据；Pi 管理模型历史和配置。所选原生 Profile 也可能加载工作目录指引和扩展资源。"
+                    : "数据保存在你的本地 GroupBot 服务中。此切片不会向模型发送会话外内容。"}
                 </p>
                 <button
                   className="text-button"
@@ -1208,10 +1536,15 @@ export function App() {
       {section !== "chats" && (
         <SectionOverlay
           section={section}
+          modalOpen={Boolean(modal)}
           agents={agents}
           groups={groups}
           conversations={conversations}
           models={models}
+          serviceStatus={serviceStatus}
+          profiles={profiles}
+          onProfileSaved={(p) => setProfiles((items) => [p, ...items])}
+          onRefreshProfiles={refreshProfiles}
           onClose={() => setSection("chats")}
           onCreateAgent={() => setModal("agent")}
           onCreateGroup={() => setModal("group")}
@@ -1233,15 +1566,27 @@ export function App() {
           agents={agents}
           groups={groups}
           models={models}
+          nativeDevelopment={Boolean(serviceStatus?.native_development)}
+          profiles={profiles}
+          onProfiles={() => {
+            setModal(null);
+            setSection("settings");
+          }}
           initialGroupId={selectedGroup}
           initialAgentId={selectedAgent}
           onStartCreateAgent={() => setModal("agent")}
           onClose={() => setModal(null)}
-          onCreateAgent={async (name, runtime, modelId) => {
+          onCreateAgent={async (name, runtime, modelId, profile) => {
             const agent = await api.createAgent({
               name,
               runtime,
               model_id: modelId || undefined,
+              ...(profile
+                ? {
+                    profile_id: profile.id,
+                    profile_generation: profile.generation,
+                  }
+                : {}),
             });
             setAgents((items) => [agent, ...items]);
             setSelectedAgent(agent.id);
@@ -1393,7 +1738,11 @@ function RunIndicator({
         ? "正在停止"
         : run.status === "interrupted"
           ? "运行中断"
-          : "正在思考";
+          : run.status === "failed"
+            ? "运行失败"
+            : run.status === "cancelled"
+              ? "已取消"
+              : "正在执行";
   return (
     <div className="run-indicator">
       <div className="message-avatar agent-message-avatar">
@@ -1401,11 +1750,15 @@ function RunIndicator({
       </div>
       <div className="run-indicator-content">
         <div className="run-indicator-line">
-          <span className="thinking-dots">
-            <i />
-            <i />
-            <i />
-          </span>
+          {["running", "queued", "cancelling"].includes(run.status) ? (
+            <span className="thinking-dots">
+              <i />
+              <i />
+              <i />
+            </span>
+          ) : (
+            <CircleAlert size={14} />
+          )}
           <span>
             {agent?.name ?? "Agent"} · {label}
           </span>
@@ -1416,9 +1769,18 @@ function RunIndicator({
           )}
         </div>
         {text && <div className="streaming-copy">{text}</div>}
+        {run.error_code && (
+          <p className="native-error">
+            {agent?.runtime === "pi-native"
+              ? nativeError(run.error_code)
+              : run.error_code}
+          </p>
+        )}
         {run.status === "interrupted" && (
           <span className="interrupted-copy">
-            本次运行没有完成。你可以检查消息后重新发送。
+            {agent?.runtime === "pi-native"
+              ? "投递或资源状态未知。请先核对，不要盲目重新发送。"
+              : "本次运行没有完成。你可以检查消息后重新发送。"}
           </span>
         )}
       </div>
@@ -1507,6 +1869,9 @@ function CreateModal({
   agents,
   groups,
   models,
+  nativeDevelopment,
+  profiles,
+  onProfiles,
   initialGroupId,
   initialAgentId,
   onStartCreateAgent,
@@ -1520,6 +1885,9 @@ function CreateModal({
   agents: Agent[];
   groups: Group[];
   models: Model[];
+  nativeDevelopment: boolean;
+  profiles: NativeProfile[];
+  onProfiles: () => void;
   initialGroupId: string;
   initialAgentId: string;
   onStartCreateAgent: () => void;
@@ -1528,13 +1896,43 @@ function CreateModal({
     name: string,
     runtime: string,
     model: string,
+    profile?: NativeProfile,
   ) => Promise<void>;
   onCreateGroup: (name: string, members: string[]) => Promise<void>;
   onCreateConversation: (agentId: string, title: string) => Promise<void>;
   onCreateThread: (groupId: string, title: string) => Promise<void>;
 }) {
   const [name, setName] = useState("");
-  const [runtime, setRuntime] = useState("mock");
+  const [runtime, setRuntime] = useState(
+    nativeDevelopment ? "pi-native" : "mock",
+  );
+  const [profileId, setProfileId] = useState(profiles[0]?.id ?? "");
+  const dialogRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || !dialog) return;
+      const elements = [...dialog.querySelectorAll<HTMLElement>("*")].filter(
+        (element) =>
+          element.matches(
+            'button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]',
+          ),
+      );
+      const first = elements[0],
+        last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    dialog?.addEventListener("keydown", keydown);
+    return () => {
+      dialog?.removeEventListener("keydown", keydown);
+    };
+  }, []);
   const [modelId, setModelId] = useState(
     models.find((model) => model.runtime === "pi" && model.configured)?.id ??
       "",
@@ -1565,7 +1963,10 @@ function CreateModal({
         await onCreateAgent(
           name.trim(),
           runtime,
-          runtime === "mock" ? "" : modelId,
+          runtime === "mock" || runtime === "pi-native" ? "" : modelId,
+          runtime === "pi-native"
+            ? profiles.find((p) => p.id === profileId)
+            : undefined,
         );
       else if (modal === "group") await onCreateGroup(name.trim(), selected);
       else if (
@@ -1581,7 +1982,10 @@ function CreateModal({
   };
   const canSubmit =
     modal === "agent"
-      ? Boolean(name.trim()) && (runtime === "mock" || Boolean(modelId))
+      ? Boolean(name.trim()) &&
+        (runtime === "pi-native"
+          ? profiles.some((p) => p.id === profileId)
+          : runtime === "mock" || Boolean(modelId))
       : modal === "group"
         ? Boolean(name.trim())
         : groups.length
@@ -1599,6 +2003,7 @@ function CreateModal({
     >
       <section
         className="create-modal"
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
@@ -1644,6 +2049,9 @@ function CreateModal({
                   );
                 }}
               >
+                {nativeDevelopment && (
+                  <option value="pi-native">Pi 原生 Profile</option>
+                )}
                 <option value="mock">本地 Mock（无需凭证）</option>
                 <option
                   value="pi"
@@ -1666,7 +2074,35 @@ function CreateModal({
                   Codex App Server
                 </option>
               </select>
-              {runtime !== "mock" && (
+              {runtime === "pi-native" && (
+                <>
+                  <label htmlFor="new-agent-profile">已有 Profile</label>
+                  <select
+                    id="new-agent-profile"
+                    value={profileId}
+                    onChange={(e) => setProfileId(e.target.value)}
+                    required
+                  >
+                    {!profiles.length && <option value="">尚无 Profile</option>}
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} · v{p.generation}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="field-hint">
+                    继承原生模型和登录配置。仅可信本地手动私聊，工具执行暂不允许。
+                  </p>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={onProfiles}
+                  >
+                    {profiles.length ? "管理 Profile" : "先登记 Profile"}
+                  </button>
+                </>
+              )}
+              {runtime !== "mock" && runtime !== "pi-native" && (
                 <>
                   <label htmlFor="new-agent-model">已配置模型</label>
                   <select
@@ -1710,27 +2146,34 @@ function CreateModal({
                 required
               />
               <span className="field-label">添加成员（可选）</span>
+              {nativeDevelopment && (
+                <p className="field-hint">
+                  原生 Agent 当前仅支持私聊，暂不能加入小组。
+                </p>
+              )}
               <div className="member-picker">
                 {agents.length === 0 ? (
                   <p>创建 Agent 后，可以将成员添加到小组。</p>
                 ) : (
-                  agents.map((agent) => (
-                    <label key={agent.id}>
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(agent.id)}
-                        onChange={() =>
-                          setSelected((items) =>
-                            items.includes(agent.id)
-                              ? items.filter((item) => item !== agent.id)
-                              : [...items, agent.id],
-                          )
-                        }
-                      />
-                      <Bot size={15} />
-                      <span>{agent.name}</span>
-                    </label>
-                  ))
+                  agents
+                    .filter((agent) => agent.runtime !== "pi-native")
+                    .map((agent) => (
+                      <label key={agent.id}>
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(agent.id)}
+                          onChange={() =>
+                            setSelected((items) =>
+                              items.includes(agent.id)
+                                ? items.filter((item) => item !== agent.id)
+                                : [...items, agent.id],
+                            )
+                          }
+                        />
+                        <Bot size={15} />
+                        <span>{agent.name}</span>
+                      </label>
+                    ))
                 )}
               </div>
             </>
@@ -1856,10 +2299,15 @@ function CreateModal({
 
 function SectionOverlay({
   section,
+  modalOpen,
   agents,
   groups,
   conversations,
   models,
+  serviceStatus,
+  profiles,
+  onProfileSaved,
+  onRefreshProfiles,
   onClose,
   onCreateAgent,
   onCreateGroup,
@@ -1871,10 +2319,15 @@ function SectionOverlay({
   onError,
 }: {
   section: Section;
+  modalOpen: boolean;
   agents: Agent[];
   groups: Group[];
   conversations: Conversation[];
   models: Model[];
+  serviceStatus?: ServiceStatus;
+  profiles: NativeProfile[];
+  onProfileSaved: (p: NativeProfile) => void;
+  onRefreshProfiles: () => Promise<void>;
   onClose: () => void;
   onCreateAgent: () => void;
   onCreateGroup: () => void;
@@ -1898,7 +2351,7 @@ function SectionOverlay({
               ? "记忆"
               : "设置";
   return (
-    <div className="section-overlay">
+    <div className="section-overlay" inert={modalOpen}>
       <header>
         <div>
           <p className="eyebrow">WORKSPACE / {section.toUpperCase()}</p>
@@ -1938,15 +2391,18 @@ function SectionOverlay({
                   <div className="entity-copy">
                     <h3>{agent.name}</h3>
                     <p>
-                      {agent.runtime === "pi"
-                        ? `${agent.model_id || "Pi runtime"} · Pi`
-                        : agent.runtime === "codex"
-                          ? `${agent.model_id} · Codex`
-                          : "本地 Mock runtime"}
+                      {agent.runtime === "pi-native"
+                        ? "Pi 原生 · 可信本地私聊"
+                        : agent.runtime === "pi"
+                          ? `${agent.model_id || "Pi runtime"} · Pi`
+                          : agent.runtime === "codex"
+                            ? `${agent.model_id} · Codex`
+                            : "本地 Mock runtime"}
                     </p>
                   </div>
                   <span className="entity-state">
-                    <span /> 可用
+                    <span />{" "}
+                    {agent.runtime === "pi-native" ? "引用已绑定" : "可用"}
                   </span>
                   <button
                     className="secondary-button entity-action"
@@ -1954,6 +2410,13 @@ function SectionOverlay({
                   >
                     <MessageCircle size={14} /> 新建私聊
                   </button>
+                  {agent.runtime === "pi-native" && (
+                    <NativeProfileBinding
+                      agentId={agent.id}
+                      profiles={profiles}
+                      onChanged={onRefresh}
+                    />
+                  )}
                 </article>
               ))}
             </div>
@@ -2026,6 +2489,13 @@ function SectionOverlay({
       )}
       {section === "settings" && (
         <div className="settings-layout">
+          {serviceStatus?.native_development && (
+            <ProfileManager
+              profiles={profiles}
+              onSaved={onProfileSaved}
+              onRefresh={onRefreshProfiles}
+            />
+          )}
           <section className="settings-card">
             <div className="settings-card-head">
               <div className="context-icon blue">
@@ -2068,11 +2538,26 @@ function SectionOverlay({
                 <Bot size={16} />
               </div>
               <div>
-                <h2>模型与 Runtime</h2>
-                <p>凭证由宿主环境管理</p>
+                <h2>
+                  {serviceStatus?.native_development
+                    ? "原生执行能力"
+                    : "模型与 Runtime"}
+                </h2>
+                <p>
+                  {serviceStatus?.native_development
+                    ? "模型与登录由 Pi 自己管理"
+                    : "凭证由宿主环境管理"}
+                </p>
               </div>
             </div>
-            {models.length === 0 ? (
+            {serviceStatus?.native_development ? (
+              <p className="native-boundary">
+                {serviceStatus.native_chat_ready
+                  ? "执行端已接通，运行时仍会校验 Profile、监督及原生引用。"
+                  : "执行端未接通，请配置 native_extension 后重启服务。"}{" "}
+                当前仅可信本地手动私聊；原生进程串行、工具拒绝、费用未知，不提供自治资格。
+              </p>
+            ) : models.length === 0 ? (
               <p className="settings-empty">
                 尚未配置远程模型。可以先使用本地 Mock runtime。
               </p>

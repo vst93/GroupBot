@@ -1,3 +1,35 @@
+export type ServiceStatus = {
+  version: string;
+  runtimes: string[];
+  event_transport: string;
+  native_development?: boolean;
+  native_chat_ready?: boolean;
+  native_execution_blocked?: boolean;
+};
+export type NativeProfile = {
+  id: string;
+  generation: number;
+  name: string;
+  binary_path: string;
+  cwd: string;
+  agent_dir: string;
+  trust_mode: "personal_trusted_local";
+  max_run_seconds: number;
+};
+export type NativeBinding = {
+  agent_id: string;
+  generation: number;
+  profile_id: string;
+  profile_generation: number;
+};
+export type NativeSession = NativeBinding & {
+  session_id: string;
+  conversation_id: string;
+  reference: string;
+  native_id: string;
+  state: "new" | "ready" | "busy" | "degraded" | "quarantined" | "retired";
+  error_code: string;
+};
 export type Agent = {
   id: string;
   name: string;

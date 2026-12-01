@@ -90,6 +90,7 @@ function installApi() {
 afterEach(() => cleanup());
 
 beforeEach(() => {
+  history.replaceState(null, "", "/");
   localStorage.clear();
   localStorage.setItem("groupbot.owner-token", "valid-token");
   Object.defineProperty(navigator, "onLine", {

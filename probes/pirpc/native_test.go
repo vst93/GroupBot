@@ -133,6 +133,7 @@ type providerFixture struct {
 	usageJSON       string // optional synthetic usage, including explicit zero/partial values
 	overflows       int
 	summaryFailures int
+	streamDelay     time.Duration // product browser fixture only
 }
 
 func (f *providerFixture) serve(w http.ResponseWriter, r *http.Request) {
@@ -147,7 +148,7 @@ func (f *providerFixture) serve(w http.ResponseWriter, r *http.Request) {
 	summary := strings.Contains(string(first), "context summarization assistant")
 	f.mu.Lock()
 	f.requests = append(f.requests, request)
-	hold, entered, release, noUsage, usageJSON := f.hold, f.entered, f.release, f.noUsage, f.usageJSON
+	hold, entered, release, noUsage, usageJSON, streamDelay := f.hold, f.entered, f.release, f.noUsage, f.usageJSON, f.streamDelay
 	overflow := !summary && f.overflows > 0
 	if overflow {
 		f.overflows--
@@ -193,12 +194,20 @@ func (f *providerFixture) serve(w http.ResponseWriter, r *http.Request) {
 		delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "probe-echo", "type": "function", "function": map[string]any{"name": "groupbot_probe_echo", "arguments": `{"marker":"native-tool-marker"}`}}}}
 		reason = "tool_calls"
 	}
-	for _, chunk := range []map[string]any{
+	for index, chunk := range []map[string]any{
 		{"id": "fixture", "object": "chat.completion.chunk", "model": "fixture", "choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": nil}}},
 		{"id": "fixture", "object": "chat.completion.chunk", "model": "fixture", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{}, "finish_reason": reason}}},
 	} {
 		encoded, _ := json.Marshal(chunk)
 		fmt.Fprintf(w, "data: %s\n\n", encoded)
+		if index == 0 && streamDelay > 0 {
+			w.(http.Flusher).Flush()
+			select {
+			case <-time.After(streamDelay):
+			case <-r.Context().Done():
+				return
+			}
+		}
 	}
 	if !noUsage {
 		if usageJSON == "" {

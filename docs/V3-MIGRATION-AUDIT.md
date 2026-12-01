@@ -14,7 +14,7 @@
 
 ## 后续产品实现更新（2026-12-01）
 
-[ADR 0017](adr/0017-native-chat-profile-storage.md) 新增显式新开发库的 migration 014、Profile 引用与绑定代次、Session/ref/delivery 数据/API。普通模式仍 001–013，原生模式拒绝已有部署库；旧 schema/上下文不自动转换。临时数据 dry run/外键/数量/rollback/备份通过，不能替代部署迁移资格。随后 [ADR 0018](adr/0018-native-manual-chat-execution.md) 接通显式开发模式的 CLI/HTTP/SSE；`pi-native` 绕过旧 Assembler/SDK，Web 原生配置/状态仍未接通。未配置 `native_extension` 仍拒绝原生发送。下面 13 migrations/38 tables 与执行路径保留为审计起点，非新开发模式 schema。用户时序变更见 ADR 0016：真实基准后补，开发不再以其为前置。
+[ADR 0017](adr/0017-native-chat-profile-storage.md) 新增显式新开发库的 migration 014、Profile 引用与绑定代次、Session/ref/delivery 数据/API。普通模式仍 001–013，原生模式拒绝已有部署库；旧 schema/上下文不自动转换。临时数据 dry run/外键/数量/rollback/备份通过，不能替代部署迁移资格。随后 [ADR 0018](adr/0018-native-manual-chat-execution.md) 接通显式开发模式的 CLI/HTTP/SSE；`pi-native` 绕过旧 Assembler/SDK，后续 [ADR 0019](adr/0019-native-chat-web-and-display-recovery.md) 已完成 Web 原生配置/状态与实际 CLI 浏览器工程闭环、实际 native JSONL 备份恢复。没有切换旧部署库。未配置 `native_extension` 仍拒绝原生发送。下面 13 migrations/38 tables 与执行路径保留为审计起点，非新开发模式 schema。用户时序变更见 ADR 0016：真实基准后补，开发不再以其为前置。
 
 ## 2. 审计时生产执行路径
 
@@ -60,7 +60,7 @@ cmd/groupbot → internal/config → internal/api → internal/service
 | keep + extend | Mission/Goal/Drive/Jobs | migrations 007/008/013、`goals.go`、`jobs.go`、lease tests | 现有显式 Job、fence、pause 可用；缺依赖自动推进、持续 Group Loop、健康/任务/组织进展分层、退避与完整预算。v3 将这些列为 P0，不沿用旧 P1 排期 |
 | keep + refactor | Artifact / approval_requests | `artifacts.go`、migration 009–011、artifact/approval tests | 记录可保留；Owner 批准只是人工采纳，不是实际测试。需补实际验证证据与审批过期/执行绑定，不把 UI 对话当授权令牌 |
 | keep + refactor | 停机一致性 backup/restore | `internal/backup`、`storage/backup.go`、3 项往返/负例测试 | 现有 DB/配置/runtimes 备份可复用；原生 CLI Session 可能不在 runtimes 内，需覆盖可恢复文件、引用/cwd 和监督进程排空；旧备份测试不证明新引用迁移/回滚 |
-| keep + refactor | React Web/PWA、样式、同源应用壳 | `web/`、`webui/`、Vitest/Chromium 历史证据 | 保留成熟聊天工作台，不重做 UI；P0 再替换模型/Worker 配置为原生 Profile 和能力/降级展示。Phase 0 不扩展界面 |
+| keep + refactor | React Web/PWA、样式、同源应用壳 | `web/`、`webui/`、Vitest/Chromium 历史证据 | 保留成熟聊天工作台，不重做 UI；首个 P0 切片已接原生 Profile 和能力/降级展示，新增只读展示快照；桌面/移动工程浏览器通过。后续原生群聊待接 |
 | refactor | 根指引、状态、验收映射、测试/部署说明 | `AGENTS.md`、`README.md`、`docs/`、`scripts/` | 当前入口指向 v3；旧状态/验收/SDK 实测说明单独标历史；旧 plan 在新版迁移全部核对后清理，不混用 |
 | unknown | 现网 DB、旧 Session 格式/语义、外部 workspace/副作用、账号额度 | 未取得部署快照及真实调用授权 | 切换前需指定部署数据根，停机备份，逐引用检查；不能从同为 JSONL 或版本号相同推断兼容 |
 | unknown | 真实模型质量、费用、冷热缓存、长期稳定性、用户扩展兼容性 | 本次无远程模型任务，只有本地合成 Provider 与个人元数据 | Phase 0/阶段实测后才能下结论；72h、24h、ACP/竞品未执行 |

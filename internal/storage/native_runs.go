@@ -224,3 +224,15 @@ func (s *Store) CompleteNative(ctx context.Context, r Run, out NativeOutcome) er
 	}
 	return tx.Commit()
 }
+
+// NativeExecutionBlocked exposes the same conservative global quarantine gate
+// used by ClaimAvailable. UI must not call a new context "ready" while another
+// native process still has unknown resource ownership.
+func (s *Store) NativeExecutionBlocked(ctx context.Context) (bool, error) {
+	if !s.nativeDevelopment {
+		return false, nil
+	}
+	var blocked bool
+	err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM native_sessions WHERE state='quarantined')").Scan(&blocked)
+	return blocked, err
+}

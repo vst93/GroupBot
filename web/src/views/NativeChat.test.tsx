@@ -1,0 +1,438 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ProfileManager, NativeSessionStatus } from "./NativeChat";
+import { App } from "./App";
+import type { NativeProfile, NativeSession } from "../lib/types";
+
+const profile: NativeProfile = {
+  id: "profile-1",
+  generation: 1,
+  name: "开发 Pi",
+  binary_path: "/usr/bin/pi",
+  cwd: "/work",
+  agent_dir: "",
+  trust_mode: "personal_trusted_local",
+  max_run_seconds: 120,
+};
+const session: NativeSession = {
+  session_id: "session-1",
+  conversation_id: "c-1",
+  agent_id: "a-1",
+  generation: 1,
+  profile_id: profile.id,
+  profile_generation: 1,
+  native_id: "native-id",
+  reference: "native.jsonl",
+  state: "ready",
+  error_code: "",
+};
+const json = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+afterEach(cleanup);
+beforeEach(() => {
+  history.replaceState(null, "", "/");
+  localStorage.setItem("groupbot.owner-token", "fixture-token");
+});
+
+it("saves only explicit trusted Profile references without model or credential fields", async () => {
+  const fetch = vi.fn(async () => json(profile, 201));
+  vi.stubGlobal("fetch", fetch);
+  const saved = vi.fn();
+  const user = userEvent.setup();
+  render(
+    <ProfileManager profiles={[]} onSaved={saved} onRefresh={async () => {}} />,
+  );
+  await user.click(screen.getByRole("button", { name: "登记 Profile" }));
+  await user.type(screen.getByLabelText("Profile 名称"), profile.name);
+  await user.type(
+    screen.getByLabelText("Pi CLI 绝对路径"),
+    profile.binary_path,
+  );
+  await user.type(screen.getByLabelText("工作目录绝对路径"), profile.cwd);
+  await user.click(screen.getByLabelText(/我信任该 Profile/));
+  await user.click(screen.getByRole("button", { name: "保存 Profile" }));
+  await waitFor(() => expect(saved).toHaveBeenCalledWith(profile));
+  const body = JSON.parse(
+    String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body),
+  );
+  expect(body).toEqual({
+    name: profile.name,
+    binary_path: profile.binary_path,
+    cwd: profile.cwd,
+    agent_dir: "",
+    trust_mode: "personal_trusted_local",
+    trust_acknowledged: true,
+    max_run_seconds: 120,
+  });
+});
+
+it("keeps Profile input and focuses the error on save failure", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      json({ error: { code: "conflict", message: "conflict" } }, 409),
+    ),
+  );
+  const user = userEvent.setup();
+  render(
+    <ProfileManager
+      profiles={[]}
+      onSaved={() => {}}
+      onRefresh={async () => {}}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "登记 Profile" }));
+  fireEvent.change(screen.getByLabelText("Profile 名称"), {
+    target: { value: "保持草稿" },
+  });
+  fireEvent.change(screen.getByLabelText("Pi CLI 绝对路径"), {
+    target: { value: "/pi" },
+  });
+  fireEvent.change(screen.getByLabelText("工作目录绝对路径"), {
+    target: { value: "/work" },
+  });
+  await user.click(screen.getByLabelText(/我信任该 Profile/));
+  await user.click(screen.getByRole("button", { name: "保存 Profile" }));
+  expect(await screen.findByRole("alert")).toHaveFocus();
+  expect(screen.getByLabelText("Profile 名称")).toHaveValue("保持草稿");
+});
+
+it("distinguishes unknown resources from a cancelled or resumable session", () => {
+  render(
+    <NativeSessionStatus
+      sessions={[
+        { ...session, state: "quarantined", error_code: "recovery_required" },
+      ]}
+      loading={false}
+      error=""
+      ready
+      profiles={[profile]}
+      onRefresh={() => {}}
+    />,
+  );
+  expect(screen.getByText(/Pi 原生 · 资源状态未知/)).toBeInTheDocument();
+  expect(screen.getByText(/不能通过新建会话绕过/)).toBeInTheDocument();
+  expect(screen.getByText(/系统没有自动重跑/)).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /重新发送/ }),
+  ).not.toBeInTheDocument();
+});
+
+function installNativeApi(state: NativeSession["state"] = "ready") {
+  const agent = {
+    id: "a-1",
+    name: "原生伙伴",
+    runtime: "pi-native",
+    model_id: "",
+  };
+  const c = {
+    id: "c-1",
+    agent_id: agent.id,
+    group_id: "",
+    parent_id: "",
+    title: "原生私聊",
+  };
+  return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const p = String(input);
+    if (p.endsWith("/status"))
+      return json({
+        native_development: true,
+        native_chat_ready: true,
+        runtimes: ["pi-native"],
+      });
+    if (p.endsWith("/profiles")) return json({ items: [profile] });
+    if (p.endsWith("/agents") && init?.method === "POST")
+      return json({ ...agent, id: "a-2" }, 201);
+    if (p.endsWith("/agents")) return json({ items: [agent] });
+    if (p.endsWith("/conversations")) return json({ items: [c] });
+    if (p.endsWith("/c-1")) return json(c);
+    if (p.endsWith("/native-sessions"))
+      return json({ items: [{ ...session, state }] });
+    if (p.endsWith("/run-state"))
+      return json({
+        cursor: 10,
+        runs: [
+          {
+            id: "r-1",
+            conversation_id: c.id,
+            agent_id: agent.id,
+            status: "running",
+          },
+        ],
+        previews: { "r-1": "重连前的输出" },
+        preview_truncated: {},
+      });
+    if (p.includes("/messages?"))
+      return json({
+        items: [
+          {
+            id: "m-1",
+            seq: 1,
+            conversation_id: c.id,
+            role: "user",
+            content: "开始测试",
+          },
+        ],
+      });
+    if (p.includes("/events?")) return json({ items: [], next_cursor: 10 });
+    if (p.endsWith("/events"))
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(": connected\n\n"));
+          },
+        }),
+      );
+    return json({ items: [] });
+  });
+}
+
+it("creates native Agent from Profile without platform model and traps keyboard focus", async () => {
+  const fetch = installNativeApi();
+  vi.stubGlobal("fetch", fetch);
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByText("开始测试");
+  fireEvent.keyDown(window, { key: "2", ctrlKey: true });
+  await user.click(await screen.findByRole("button", { name: "创建 Agent" }));
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByLabelText("运行时")).toHaveValue("pi-native");
+  expect(within(dialog).queryByLabelText("已配置模型")).not.toBeInTheDocument();
+  await user.type(within(dialog).getByLabelText("Agent 名称"), "新的原生伙伴");
+  const submit = within(dialog).getByRole("button", {
+    name: "创建",
+  });
+  expect(submit).not.toBeDisabled();
+  submit.focus();
+  expect(submit).toHaveFocus();
+  await user.tab();
+  expect(
+    within(dialog).getByRole("button", { name: "关闭弹窗" }),
+  ).toHaveFocus();
+  await user.click(submit);
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.some(
+        ([p, i]) => String(p).endsWith("/agents") && i?.method === "POST",
+      ),
+    ).toBe(true),
+  );
+  const body = JSON.parse(
+    String(
+      fetch.mock.calls.find(
+        ([p, i]) => String(p).endsWith("/agents") && i?.method === "POST",
+      )?.[1]?.body,
+    ),
+  );
+  expect(body).toEqual({
+    name: "新的原生伙伴",
+    runtime: "pi-native",
+    profile_id: profile.id,
+    profile_generation: 1,
+  });
+});
+
+it("hydrates running output from snapshot and blocks sending into degraded native history", async () => {
+  const fetch = installNativeApi("degraded");
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  expect(await screen.findByText("重连前的输出")).toBeInTheDocument();
+  expect(screen.getByLabelText("撰写消息")).toBeDisabled();
+  expect(screen.getByText(/Pi 原生 · 会话不可继续/)).toBeInTheDocument();
+  expect(fetch.mock.calls.some(([p]) => String(p).endsWith("/run-state"))).toBe(
+    true,
+  );
+});
+
+it("keeps the current conversation isolated from late message responses", async () => {
+  const base = installNativeApi();
+  let resolveOld!: (response: Response) => void;
+  const old = new Promise<Response>((resolve) => {
+    resolveOld = resolve;
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path.endsWith("/conversations"))
+        return json({
+          items: [
+            {
+              id: "c-1",
+              agent_id: "a-1",
+              title: "First private",
+              group_id: "",
+            },
+            {
+              id: "c-2",
+              agent_id: "a-1",
+              title: "Second private",
+              group_id: "",
+            },
+          ],
+        });
+      if (path.includes("c-1/messages?")) return old;
+      if (path.includes("c-2/messages?"))
+        return json({
+          items: [
+            {
+              id: "second-message",
+              conversation_id: "c-2",
+              seq: 1,
+              role: "user",
+              content: "Second context only",
+            },
+          ],
+        });
+      if (path.endsWith("c-2/run-state"))
+        return json({
+          cursor: 0,
+          runs: [],
+          previews: {},
+          preview_truncated: {},
+        });
+      return base(input, init);
+    }),
+  );
+  render(<App />);
+  await userEvent
+    .setup()
+    .click(await screen.findByRole("button", { name: /Second private/ }));
+  expect(await screen.findByText("Second context only")).toBeInTheDocument();
+  resolveOld(
+    json({
+      items: [
+        {
+          id: "old-message",
+          conversation_id: "c-1",
+          seq: 1,
+          role: "user",
+          content: "Old private content",
+        },
+      ],
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByText("Old private content")).not.toBeInTheDocument(),
+  );
+  expect(screen.getByText("Second context only")).toBeInTheDocument();
+});
+
+it("blocks a new native context when another session has quarantined resources", async () => {
+  const base = installNativeApi("new");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/status"))
+        return json({
+          native_development: true,
+          native_chat_ready: true,
+          native_execution_blocked: true,
+          runtimes: ["pi-native"],
+        });
+      return base(input, init);
+    }),
+  );
+  render(<App />);
+  expect(await screen.findByText(/当前新会话也不能绕过/)).toBeInTheDocument();
+  expect(screen.getByLabelText("撰写消息")).toBeDisabled();
+});
+
+it("keeps uncertain sends bound to the same content and request key after a gateway error", async () => {
+  const base = installNativeApi();
+  const attempts: { key: string | null; content: string }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/messages") && init?.method === "POST") {
+        attempts.push({
+          key: new Headers(init.headers).get("Idempotency-Key"),
+          content: JSON.parse(String(init.body)).content,
+        });
+        if (attempts.length === 1)
+          return json(
+            {
+              error: { code: "gateway_error", message: "gateway unavailable" },
+            },
+            502,
+          );
+        return json({
+          message: {
+            id: "sent",
+            conversation_id: "c-1",
+            seq: 2,
+            role: "user",
+            content: attempts[1].content,
+          },
+          runs: [],
+          replayed: true,
+        });
+      }
+      return base(input, init);
+    }),
+  );
+  render(<App />);
+  const user = userEvent.setup();
+  const composer = await screen.findByLabelText("撰写消息");
+  await waitFor(() => expect(composer).not.toBeDisabled());
+  await user.type(composer, "uncertain instruction");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  expect(
+    (await screen.findAllByText(/发送结果尚未确认/)).length,
+  ).toBeGreaterThan(0);
+  await user.clear(composer);
+  await user.type(composer, "different instruction");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  expect(await screen.findByText(/上一条发送结果尚未确认/)).toBeInTheDocument();
+  expect(attempts).toHaveLength(1);
+  await user.clear(composer);
+  await user.type(composer, "uncertain instruction");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(composer).toHaveValue(""));
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0].key).toBeTruthy();
+  expect(attempts[1]).toEqual(attempts[0]);
+});
+
+it("refreshes display on network recovery even if the existing SSE connection never closes", async () => {
+  const base = installNativeApi();
+  let offline = false;
+  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).includes("/messages?") && offline)
+      throw new TypeError("network offline");
+    return base(input, init);
+  });
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  await screen.findByText("开始测试");
+  offline = true;
+  fireEvent(window, new Event("offline"));
+  expect(screen.getByLabelText("撰写消息")).toBeDisabled();
+  const before = fetch.mock.calls.filter(([p]) =>
+    String(p).includes("/messages?"),
+  ).length;
+  offline = false;
+  fireEvent(window, new Event("online"));
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.filter(([p]) => String(p).includes("/messages?")).length,
+    ).toBeGreaterThan(before),
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText("撰写消息")).not.toBeDisabled(),
+  );
+  expect(
+    fetch.mock.calls.filter(([, init]) => init?.method === "POST"),
+  ).toHaveLength(0);
+});
