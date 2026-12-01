@@ -219,6 +219,22 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 	if !group.Native {
 		t.Fatal("created group response lost native mode")
 	}
+	_, err = store.CreateMemory(context.Background(), "owner", storage.MemorySpec{ScopeType: "group", GroupID: group.ID, Kind: "decision", Content: "NATIVE_GROUP_BOOTSTRAP_CANARY", Status: "active", Sensitivity: "normal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignGroup, err := store.CreateNativeGroup(context.Background(), "owner", "Unrelated project", []string{leader.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.CreateMemory(context.Background(), "owner", storage.MemorySpec{ScopeType: "group", GroupID: foreignGroup.ID, Kind: "fact", Content: "UNRELATED_PROJECT_SECRET", Status: "active", Sensitivity: "normal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.CreateMemory(context.Background(), "owner", storage.MemorySpec{ScopeType: "group", GroupID: group.ID, Kind: "fact", Content: "RESTRICTED_GROUP_SECRET", Status: "active", Sensitivity: "restricted"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	wait := func(run storage.Run) storage.Run {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -257,6 +273,12 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 	}
 	if got := wait(first); got.Status != "completed" {
 		t.Fatalf("leader run: %+v", got)
+	}
+	provider.mu.Lock()
+	firstRequest, _ := json.Marshal(provider.requests[0])
+	provider.mu.Unlock()
+	if !bytes.Contains(firstRequest, []byte("NATIVE_GROUP_BOOTSTRAP_CANARY")) || bytes.Contains(firstRequest, []byte("UNRELATED_PROJECT_SECRET")) || bytes.Contains(firstRequest, []byte("RESTRICTED_GROUP_SECRET")) {
+		t.Fatalf("real Pi CLI bootstrap did not enforce memory scope/sensitivity: %s", firstRequest)
 	}
 	mainDeliveries, err := store.NativeMessageDeliveries(context.Background(), "owner", group.MainConversationID, 0, 200)
 	if err != nil {
@@ -325,6 +347,33 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 	provider.mu.Unlock()
 	if !toolResultSeen {
 		t.Fatal("read-only collaboration tool result did not reach the synthetic Provider")
+	}
+	memoryQueryRun := send(group.MainConversationID, "read-authorized-memory", "invoke native memory search", []string{leader.ID})
+	if got := wait(memoryQueryRun); got.Status != "completed" {
+		code := ""
+		if got.ErrorCode != nil {
+			code = *got.ErrorCode
+		}
+		provider.mu.Lock()
+		lastRequest, _ := json.Marshal(provider.requests[len(provider.requests)-1])
+		provider.mu.Unlock()
+		t.Fatalf("authorized memory search run status=%s error=%s request=%s", got.Status, code, lastRequest)
+	}
+	provider.mu.Lock()
+	memoryToolResultSeen := false
+	for _, request := range provider.requests {
+		encoded, _ := json.Marshal(request)
+		if bytes.Contains(encoded, []byte("NATIVE_GROUP_BOOTSTRAP_CANARY")) && bytes.Contains(encoded, []byte("memory_id")) {
+			memoryToolResultSeen = true
+		}
+		if bytes.Contains(encoded, []byte("UNRELATED_PROJECT_SECRET")) || bytes.Contains(encoded, []byte("RESTRICTED_GROUP_SECRET")) {
+			provider.mu.Unlock()
+			t.Fatalf("native memory tool leaked unauthorized data: %s", encoded)
+		}
+	}
+	provider.mu.Unlock()
+	if !memoryToolResultSeen {
+		t.Fatal("audited native memory search result did not reach the synthetic Provider")
 	}
 	// A second member has a distinct native Session, but the current native
 	// execution policy serializes Pi processes globally. Do not overlap writes;

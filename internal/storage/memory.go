@@ -269,6 +269,22 @@ func (s *Store) Memories(ctx context.Context, owner, scopeType, agent, group, se
 	}
 	return items, rows.Err()
 }
+
+// invalidateNativeMemorySessions fails closed while a process may still own the
+// context, then retires every Session that received this record. Pi history is
+// never rewritten or silently resumed after the authorization/content changes.
+func invalidateNativeMemorySessions(ctx context.Context, tx *sql.Tx, memoryID string) error {
+	var busy int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM native_session_memories sm JOIN native_sessions n ON n.session_id=sm.session_id WHERE sm.memory_id=? AND n.state IN ('busy','quarantined')`, memoryID).Scan(&busy); err != nil {
+		return err
+	}
+	if busy != 0 {
+		return ErrConflict
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE native_sessions SET state='retired',error_code='memory_context_invalidated' WHERE session_id IN(SELECT session_id FROM native_session_memories WHERE memory_id=?) AND state!='retired'`, memoryID)
+	return err
+}
+
 func (s *Store) UpdateMemory(ctx context.Context, owner, id string, patch MemoryPatch) (Memory, error) {
 	if patch.ExpectedRevision < 1 {
 		return Memory{}, ErrConflict
@@ -358,6 +374,11 @@ func (s *Store) UpdateMemory(ctx context.Context, owner, id string, patch Memory
 	if _, err = tx.ExecContext(ctx, "INSERT INTO memory_audit(memory_id,owner_id,action,from_revision,to_revision,content_hash,occurred_at) VALUES(?,?,'updated',?,?,?,?)", m.ID, owner, from, m.Revision, m.ContentHash, m.UpdatedAt); err != nil {
 		return m, err
 	}
+	if s.nativeDevelopment {
+		if err = invalidateNativeMemorySessions(ctx, tx, m.ID); err != nil {
+			return m, err
+		}
+	}
 	return m, tx.Commit()
 }
 func (s *Store) DeleteMemory(ctx context.Context, owner, id string, revision int64) error {
@@ -386,6 +407,11 @@ func (s *Store) DeleteMemory(ctx context.Context, owner, id string, revision int
 	}
 	if dependents > 0 {
 		return ErrConflict
+	}
+	if s.nativeDevelopment {
+		if err = invalidateNativeMemorySessions(ctx, tx, id); err != nil {
+			return err
+		}
 	}
 	if _, err = tx.ExecContext(ctx, "DELETE FROM memories WHERE id=? AND revision=?", id, revision); err != nil {
 		return err
@@ -650,6 +676,34 @@ func memoryReviseTool(ctx context.Context, tx *sql.Tx, r Run, raw json.RawMessag
 		return toolError("tool_storage_error")
 	}
 	return toolOutput(m)
+}
+
+// nativeInitialMemories supplies only a bounded bootstrap for a new native
+// Session. The authorization predicate is applied in SQLite before records are
+// selected; later turns use Pi's own Session and never receive this snapshot again.
+func nativeInitialMemories(ctx context.Context, tx *sql.Tx, r Run) ([]Memory, error) {
+	values := []any{r.ConversationID}
+	values = append(values, memoryAccessArgs(r)...)
+	query := "SELECT " + memoryColumns + " FROM memories m JOIN conversations c ON c.id=? WHERE m.owner_id=c.owner_id AND " + memoryAccessSQL() + " AND m.status='active' AND m.sensitivity='normal' ORDER BY CASE m.scope_type WHEN 'session' THEN 0 WHEN 'membership' THEN 1 WHEN 'group' THEN 2 WHEN 'agent' THEN 3 ELSE 4 END,m.updated_at DESC,m.id LIMIT 32"
+	rows, err := tx.QueryContext(ctx, query, values...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Memory{}
+	contentBytes := 0
+	for rows.Next() {
+		m, scanErr := scanMemory(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		if len(items) == 8 || contentBytes+len(m.Content) > 8*1024 {
+			continue
+		}
+		items = append(items, m)
+		contentBytes += len(m.Content)
+	}
+	return items, rows.Err()
 }
 
 func (s *Store) loadRunMemories(ctx context.Context, r Run) ([]Memory, int, error) {

@@ -34,6 +34,9 @@ func TestNativeScopedCredentialCannotBecomeOwnerAPI(t *testing.T) {
 		t.Fatalf("group: %d %s", status, body)
 	}
 	g := decodeInto[storage.Group](t, body)
+	if _, err := f.store.CreateMemory(ctx, "owner", storage.MemorySpec{ScopeType: "group", GroupID: g.ID, Kind: "fact", Content: "CAPABILITY_MEMORY_CANARY", Status: "active", Sensitivity: "normal"}); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, _, err := f.store.SendMessage(ctx, "owner", g.MainConversationID, "native-capability-test", "query", []string{a.ID}); err != nil {
 		t.Fatal(err)
 	}
@@ -67,6 +70,32 @@ func TestNativeScopedCredentialCannotBecomeOwnerAPI(t *testing.T) {
 	}
 	if status, _ = call(testToken, "owner-token", "list_members"); status != 401 {
 		t.Fatalf("owner token accepted by scoped endpoint: %d", status)
+	}
+	memoryRequest := func(credential string) (int, []byte) {
+		t.Helper()
+		body := `{"operation":"memory_search","operation_id":"memory-search-1","arguments":{"query":"CAPABILITY_MEMORY_CANARY"}}`
+		req, err := http.NewRequest(http.MethodPost, f.server.URL+"/api/v1/native/memory", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+credential)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := f.server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var result json.RawMessage
+		if err = json.NewDecoder(resp.Body).Decode(&result); err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, result
+	}
+	if status, _ = memoryRequest(testToken); status != 401 {
+		t.Fatalf("owner token accepted by native memory endpoint: %d", status)
+	}
+	if status, body := memoryRequest(capability); status != 200 || !strings.Contains(string(body), "CAPABILITY_MEMORY_CANARY") {
+		t.Fatalf("scoped memory query: %d %s", status, body)
 	}
 	status, first := call(capability, "query-1", "list_members")
 	if status != 200 || !strings.Contains(string(first), a.ID) || !strings.Contains(string(first), b.ID) {

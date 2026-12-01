@@ -1,10 +1,10 @@
 # v3 需求与验收证据映射
 
-唯一标准：[plan-v3/ACCEPTANCE.md](../plan-v3/ACCEPTANCE.md) 与 [BENCHMARKS.md](../plan-v3/BENCHMARKS.md)。日期：2026-12-01。旧编号/报告见 [ACCEPTANCE-MAP-v2.md](ACCEPTANCE-MAP-v2.md)，**不继承其通过状态**。
+唯一标准：[plan-v3/ACCEPTANCE.md](../plan-v3/ACCEPTANCE.md) 与 [BENCHMARKS.md](../plan-v3/BENCHMARKS.md)。日期：2026-12-02。旧编号/报告见 [ACCEPTANCE-MAP-v2.md](ACCEPTANCE-MAP-v2.md)，**不继承其通过状态**。
 
 当前版本与逐实验步骤/预期/实际/限制统一见 [V3-PHASE0.md](V3-PHASE0.md)，源码差距见 [V3-MIGRATION-AUDIT.md](V3-MIGRATION-AUDIT.md)。`docs/evidence/v3-phase0-local.json` 保存实际 CLI 1.7.0、Go/Node/SQLite 版本及原始测试输出。以下“部分”均表示整项仍未验收；没有无证据的“不适用”。
 
-新增产品数据/API 子切片见 [ADR 0017](adr/0017-native-chat-profile-storage.md)、[使用说明](NATIVE-CHAT-DEVELOPMENT.md) 和 [T 证据](evidence/v3-p0-profile-data.json)。后续 [ADR 0018](adr/0018-native-manual-chat-execution.md) 已接完整 CLI/HTTP/SSE，见 [T/N 执行证据](evidence/v3-p0-native-execution.json)；[ADR 0019](adr/0019-native-chat-web-and-display-recovery.md) 与 [T/N/Web 证据](evidence/v3-p0-native-web.json) 新增原生 Web、展示快照、状态安全拒绝及真实 native 文件备份恢复。[ADR 0020](adr/0020-native-execution-callback-fencing.md) 与 [fencing 证据](evidence/v3-p0-delivery-fencing.json) 新增持久执行代次、完整身份匹配、一次性结算及 014→015 开发库迁移；不代表 OS 资源 fencing 或完整群聊投递。R 仍待验，以下“部分”不升为整项通过。
+新增产品数据/API 子切片见 [ADR 0017](adr/0017-native-chat-profile-storage.md)、[使用说明](NATIVE-CHAT-DEVELOPMENT.md) 和 [T 证据](evidence/v3-p0-profile-data.json)。后续 [ADR 0018](adr/0018-native-manual-chat-execution.md) 已接完整 CLI/HTTP/SSE，见 [T/N 执行证据](evidence/v3-p0-native-execution.json)；[ADR 0019](adr/0019-native-chat-web-and-display-recovery.md) 与 [T/N/Web 证据](evidence/v3-p0-native-web.json) 新增原生 Web、展示快照、状态安全拒绝及真实 native 文件备份恢复。[ADR 0020](adr/0020-native-execution-callback-fencing.md) 与 [fencing 证据](evidence/v3-p0-delivery-fencing.json) 新增持久执行代次、完整身份匹配、一次性结算及 014→015 开发库迁移；不代表 OS 资源 fencing 或完整群聊投递。[ADR 0024](adr/0024-native-scoped-memory-bootstrap-and-revocation.md) 与 [作用域记忆证据](evidence/v3-p0-memory-scoped-native.json) 记录原生 Session 的有限记忆、按需读取、撤权退休和 A08–A12 工程状态。R 仍待验，以下“部分”不升为整项通过。
 
 证据分级：**D**=文档/源码观察；**T**=确定性 fixture/业务测试；**N**=真实 Pi CLI、合成 Provider；**P**=个人 Profile 元数据、无模型任务；**R**=真实远程模型/账单/基准。本次有 D/T/N/P，**无 R**。
 
@@ -17,11 +17,11 @@
 | A05 | 运行中消息按能力 steer/排队 | N：阻塞中 steer+follow_up，最终 3 次请求完成 | 部分；产品 FIFO 当前消息队列/不提前注入 N 通过，尚不开放 steer；真实模型待验 |
 | A06 | 同 Session 单写者、跨组并行 | T/N：harness 路径锁；两个 cwd/ref 独立进展 | 部分；终端/旧 Worker 不守该锁；当前 Service 原生全局串行，跨会话并行/完整 fencing 待交付 |
 | A07 | 私聊/项目会话隔离 | N：两个临时 Session 不串 marker；T：旧 service 隔离回归 | 部分；新私聊 mapping 隔离 T、产品当前输入/原生连续性 N 通过；项目/真实场景待验 |
-| A08 | 个人助手记忆跨会话有效 | T：旧 Agent scope CRUD/授权有基础 | 待 v3 增量投递与真实模型验证 |
-| A09 | 新成员读取项目共享记忆 | T：旧 Group memory/成员权限可复用 | 待 v3 产品与真实读取验证 |
-| A10 | Membership 记忆权限正确 | T：现有 memory_test.go | 部分；新 Extension 绑定/撤权回归待验 |
-| A11 | 离组撤权、不泄漏私聊 | T：旧业务边界；旧 Worker 重建方案不适用于 v3 | 待原生 Session 停用/授权重建策略与实测 |
-| A12 | 记忆版本/来源/冲突/删除可审计 | T：现有 revision、sources、audit、删除与导出回归 | 部分；新投递及原生引用失效待验 |
+| A08 | 个人助手记忆跨会话有效 | T：SQLite Agent scope、来源/revision/乐观并发；新 native Session 限额 bootstrap 与已有 Session 不重放；私聊 context 查询按 Global/Agent/Session scope 检索 | 部分；synthetic Provider 实际 CLI 工程路径已测，真实跨会话效果及成本待验 |
+| A09 | 新成员读取项目共享记忆 | T/N：native group 新 Session 仅装载当前 Group/成员授权 active normal memory；Pi Extension memory_search 经短期 Run/Session/Agent/fence capability 检索，并由 synthetic Provider 实际调用 | 部分；合成 CLI/Provider 工程验证通过，真实成员实际有效性待验 |
+| A10 | Membership 记忆权限正确 | T：五作用域私聊/组/不同成员/Session 非继承测试；Native `memory_search/read` 在服务端先过滤作用域，foreign memory_read 为 not-found；每次调用写入去内容审计 | 部分；Run capability 不替代 OS sandbox，真实模型待验 |
+| A11 | 离组撤权、不泄漏私聊 | T：当前 run 无权读取 foreign Group/Membership/Agent 与 restricted 内容；撤权阻止 busy/quarantined 状态，既有 native session retire，不以重新加入恢复旧 session；native private bootstrap 和 search 不含项目 scope | 部分；合成数据/API/实际 CLI边界已验证，真实模型及真实用户数据待验 |
+| A12 | 记忆版本/来源/冲突/删除可审计 | T：来源引用、revision 乐观冲突、依赖阻止删除、FTS/source 事务与触发器、CRUD audit 在删除后保留；Web owner create/archive DOM/API 路径 | 部分；工程通过，真实使用/正式 P0 验收待验 |
 | A13 | @ 精确唤醒、普通消息不全员调用 | T：旧五成员路由 fixture | 待新执行链与真实组织验证 |
 | A14 | 自身回复不重复注入 | N：实验仅发送新输入，恢复不复制历史 | 部分；产品私聊只发新用户输入、native 历史中用户各一次 N 通过；群聊因果来源/增量协议待验 |
 | A15 | 重复事件幂等且不漏相关事件 | T/N：新私聊 pending/submitted/accepted/settled/unknown 已接真实 RPC；落库屏障、HTTP 幂等/FIFO、unknown 指令保留通过，ACK 不当作持久处理证明 | 待逐事件状态、去重和遗漏负例 |
@@ -51,7 +51,7 @@
 
 ## 开发准入与正式验收分开
 
-用户已明确“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。下列正式验收继续保留；不再阻塞 P0 及后续不依赖真实证据的开发。技术准备已收口，原生私聊/流式 Web 工程闭环通过，下一切片为群聊/可靠增量投递；必要迁移、安全及模式准入仍在使用能力之前满足。
+用户已明确“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。下列正式验收继续保留；不再阻塞 P0 及后续不依赖真实证据的开发。技术准备、原生私聊 Web 和群聊/增量投递工程切片已交付；当前推进作用域记忆。必要迁移、安全及模式准入仍在使用能力之前满足。
 
 - **技术准备收口**：审计、CLI/故障/隔离实验工程验证通过，允许进入产品开发；Phase 0 真实整体验收仍未完成。详情与历史失败见 V3-PHASE0。
 - **P0**：复核 A01–A32、真实成本质量和 72h/24h；安全/恢复不能推后，不因旧 P0 标“完成”省略新版要求。

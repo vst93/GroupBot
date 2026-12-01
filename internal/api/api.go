@@ -72,6 +72,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/conversations/{id}/native-sessions", a.nativeSessions)
 	mux.HandleFunc("GET /api/v1/conversations/{id}/native-deliveries", a.nativeMessageDeliveries)
 	mux.HandleFunc("POST /api/v1/native/collaboration", a.nativeCollaboration)
+	mux.HandleFunc("POST /api/v1/native/memory", a.nativeMemory)
 	mux.HandleFunc("GET /api/v1/groups/{id}/native-collaboration-audit", a.nativeCollaborationAudit)
 	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
 	mux.HandleFunc("GET /api/v1/groups", a.groups)
@@ -162,6 +163,10 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 		}
 		if r.URL.Path == "/api/v1/native/collaboration" && r.Method == http.MethodPost {
 			a.nativeCollaboration(w, r)
+			return
+		}
+		if r.URL.Path == "/api/v1/native/memory" && r.Method == http.MethodPost {
+			a.nativeMemory(w, r)
 			return
 		}
 		header := r.Header.Get("Authorization")

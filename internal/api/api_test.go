@@ -486,4 +486,8 @@ func TestMemoryCRUDRevisionAuditAndMarkdownAPI(t *testing.T) {
 	if status, _ = f.request(t, "GET", "/api/v1/memories/"+memory.ID, nil, ""); status != 404 {
 		t.Fatalf("deleted memory readable: %d", status)
 	}
+	status, body = f.request(t, "GET", "/api/v1/memories/"+memory.ID+"/audit?limit=10", nil, "")
+	if status != 200 || !bytes.Contains(body, []byte(`"action":"deleted"`)) || !bytes.Contains(body, []byte(`"from_revision":2`)) {
+		t.Fatalf("deletion audit was not retained: %d %s", status, body)
+	}
 }

@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -41,6 +42,79 @@ func nativeSession(t *testing.T, s *Store, c Conversation) NativeSession {
 		t.Fatalf("sessions: %+v %v", ns, err)
 	}
 	return ns[len(ns)-1]
+}
+
+func TestNativeSessionGetsOnlyBoundedAuthorizedMemoryAtBootstrap(t *testing.T) {
+	s, _, a, c := nativeFixture(t)
+	ctx := context.Background()
+	global := createMemory(t, s, MemorySpec{ScopeType: "global", Kind: "fact", Content: "PUBLIC_BOOTSTRAP", Status: "active", Sensitivity: "normal"})
+	personal := createMemory(t, s, MemorySpec{ScopeType: "agent", AgentID: a.ID, Kind: "preference", Content: "PERSONAL_BOOTSTRAP", Status: "active", Sensitivity: "normal"})
+	foreignGroup, err := s.CreateNativeGroup(ctx, "owner", "Foreign project", []string{a.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := createMemory(t, s, MemorySpec{ScopeType: "group", GroupID: foreignGroup.ID, Kind: "decision", Content: "FOREIGN_GROUP_SECRET", Status: "active", Sensitivity: "normal"})
+	membership := createMemory(t, s, MemorySpec{ScopeType: "membership", AgentID: a.ID, GroupID: foreignGroup.ID, Kind: "observation", Content: "FOREIGN_MEMBERSHIP_SECRET", Status: "active", Sensitivity: "normal"})
+	restricted := createMemory(t, s, MemorySpec{ScopeType: "global", Kind: "fact", Content: "RESTRICTED_BOOTSTRAP", Status: "active", Sensitivity: "restricted"})
+	run := send(t, s, c, "bootstrap-first", "first native turn")
+	run, err = s.ClaimAvailable(ctx, ClaimLimits{Native: true})
+	if err != nil || run.ID == "" {
+		t.Fatalf("claim: %+v %v", run, err)
+	}
+	input, err := s.NativeInput(ctx, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(input.Memories) != 2 || input.Memories[0].ID == "" || (input.Memories[0].ID != global.ID && input.Memories[1].ID != global.ID) || (input.Memories[0].ID != personal.ID && input.Memories[1].ID != personal.ID) || input.Memories[0].ID == group.ID || input.Memories[1].ID == group.ID || input.Memories[0].ID == membership.ID || input.Memories[1].ID == membership.ID || input.Memories[0].ID == restricted.ID || input.Memories[1].ID == restricted.ID || !strings.Contains(input.Text, "PUBLIC_BOOTSTRAP") || !strings.Contains(input.Text, "PERSONAL_BOOTSTRAP") || strings.Contains(input.Text, "FOREIGN_GROUP_SECRET") || strings.Contains(input.Text, "FOREIGN_MEMBERSHIP_SECRET") || strings.Contains(input.Text, "RESTRICTED_BOOTSTRAP") {
+		t.Fatalf("wrong new-session bootstrap: %+v", input)
+	}
+	if len(input.Text) > 12*1024 {
+		t.Fatalf("bootstrap exceeded bounded input: %d bytes", len(input.Text))
+	}
+	if err = s.NativeDeliverySubmitted(ctx, run, "native-session-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.NativeDeliveryAccepted(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.CompleteNative(ctx, run, NativeOutcome{Text: "done", Settled: true, Stopped: true, Persisted: true}); err != nil {
+		t.Fatal(err)
+	}
+	second := send(t, s, c, "bootstrap-second", "second native turn")
+	second, err = s.ClaimAvailable(ctx, ClaimLimits{Native: true})
+	if err != nil || second.ID == "" {
+		t.Fatalf("second claim: %+v %v", second, err)
+	}
+	later, err := s.NativeInput(ctx, second)
+	if err != nil || len(later.Memories) != 0 || strings.Contains(later.Text, "PUBLIC_BOOTSTRAP") || strings.Contains(later.Text, "PERSONAL_BOOTSTRAP") {
+		t.Fatalf("memory snapshot repeated into existing Session: %+v %v", later, err)
+	}
+	search, err := s.NativeMemoryQuery(ctx, second.ID, second.SessionID, second.AgentID, second.NativeFence, "memory_search", "private-memory-search", json.RawMessage(`{"query":"BOOTSTRAP"}`))
+	if err != nil || !strings.Contains(string(search), global.ID) || !strings.Contains(string(search), personal.ID) || strings.Contains(string(search), group.ID) || strings.Contains(string(search), membership.ID) || strings.Contains(string(search), restricted.ID) {
+		t.Fatalf("private Session memory search crossed scope: %s %v", search, err)
+	}
+	archived := "archived"
+	if _, err = s.UpdateMemory(ctx, "owner", global.ID, MemoryPatch{ExpectedRevision: 1, Status: &archived}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("active native Run allowed memory revocation: %v", err)
+	}
+	if err = s.NativeDeliverySubmitted(ctx, second, "native-session-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.NativeDeliveryAccepted(ctx, second); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.CompleteNative(ctx, second, NativeOutcome{Text: "done", Settled: true, Stopped: true, Persisted: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.UpdateMemory(ctx, "owner", global.ID, MemoryPatch{ExpectedRevision: 1, Status: &archived}); err != nil {
+		t.Fatalf("archive after settled native context failed: %v", err)
+	}
+	if got := nativeSession(t, s, c); got.State != "retired" || got.ErrorCode != "memory_context_invalidated" {
+		t.Fatalf("memory revocation left old native context usable: %+v", got)
+	}
+	if _, _, _, err = s.SendMessage(ctx, "owner", c.ID, "old-context-reuse", "must not reuse invalidated context", nil); !errors.Is(err, ErrConflict) {
+		t.Fatalf("message reused memory-invalidated native Session: %v", err)
+	}
 }
 
 func TestNativeProfilesAreImmutableReferencesAndOwnerScoped(t *testing.T) {
@@ -305,7 +379,7 @@ func TestNativeModeIsExplicitAndNeverMigratesLegacyDeployment(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if err = s.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&versions); err != nil || versions != 18 {
+	if err = s.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&versions); err != nil || versions != 20 {
 		t.Fatalf("native migrations=%d %v", versions, err)
 	}
 }

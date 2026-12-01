@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+
+	"groupbot/internal/runtime"
 )
 
 var nativeOperationID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,80}$`)
@@ -64,6 +66,89 @@ func (s *Store) NativeCollaborationAudits(ctx context.Context, owner, groupID st
 // NativeCollaborationQuery is a read-only, group-scoped capability endpoint.
 // The audit row and its deterministic result are committed atomically so a
 // retry with the same operation ID cannot repeat or widen the operation.
+func recordNativeMemoryExposure(ctx context.Context, tx *sql.Tx, sessionID string, body json.RawMessage) error {
+	var decoded struct {
+		ID       string `json:"id"`
+		Revision int64  `json:"revision"`
+		Items    []struct {
+			MemoryID string `json:"memory_id"`
+			Revision int64  `json:"revision"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(body, &decoded); err != nil {
+		return err
+	}
+	if decoded.ID != "" && decoded.Revision > 0 {
+		decoded.Items = append(decoded.Items, struct {
+			MemoryID string `json:"memory_id"`
+			Revision int64  `json:"revision"`
+		}{decoded.ID, decoded.Revision})
+	}
+	for _, item := range decoded.Items {
+		if item.MemoryID == "" || item.Revision < 1 {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO native_session_memories(session_id,memory_id,revision,exposed_at) VALUES(?,?,?,?)", sessionID, item.MemoryID, item.Revision, now()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) NativeMemoryQuery(ctx context.Context, runID, sessionID, agentID string, fence int64, operation, operationID string, arguments json.RawMessage) (json.RawMessage, error) {
+	if !s.nativeDevelopment || !nativeOperationID.MatchString(operationID) || len(arguments) > 4096 {
+		return nil, ErrConflict
+	}
+	r := Run{ID: runID, SessionID: sessionID, AgentID: agentID, Runtime: "pi-native", NativeFence: fence}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if err = tx.QueryRowContext(ctx, `SELECT conversation_id,message_id,COALESCE(group_id,'') FROM runs WHERE id=? AND session_id=? AND agent_id=?`, runID, sessionID, agentID).Scan(&r.ConversationID, &r.MessageID, &r.GroupID); err != nil {
+		return nil, ErrInactive
+	}
+	if _, _, err = verifyNativeExecution(ctx, tx, r, false); err != nil {
+		return nil, ErrInactive
+	}
+	var reused int
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM native_memory_tool_audit WHERE run_id=? AND operation_id=?", runID, operationID).Scan(&reused); err != nil {
+		return nil, err
+	}
+	if reused != 0 {
+		return nil, ErrConflict
+	}
+	var result runtime.ToolResult
+	switch operation {
+	case "memory_search":
+		result = memorySearchTool(ctx, tx, r, arguments)
+	case "memory_read":
+		result = memoryReadTool(ctx, tx, r, arguments)
+	default:
+		result = toolError("operation_not_authorized")
+	}
+	outcome := "succeeded"
+	body := result.Output
+	if result.Error != "" {
+		outcome = "denied"
+		body, _ = json.Marshal(map[string]string{"error": result.Error})
+	}
+	if result.Error == "" {
+		if err = recordNativeMemoryExposure(ctx, tx, sessionID, body); err != nil {
+			return nil, err
+		}
+	}
+	requestHash := sha256.Sum256(append(append([]byte(operation), 0), arguments...))
+	resultHash := sha256.Sum256(body)
+	if _, err = tx.ExecContext(ctx, `INSERT INTO native_memory_tool_audit(run_id,operation_id,session_id,agent_id,operation,request_hash,outcome,result_hash,occurred_at) VALUES(?,?,?,?,?,?,?,?,?)`, runID, operationID, sessionID, agentID, operation, hex.EncodeToString(requestHash[:]), outcome, hex.EncodeToString(resultHash[:]), now()); err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return body, nil
+}
+
 func (s *Store) NativeCollaborationQuery(ctx context.Context, runID, sessionID, agentID, groupID string, fence int64, operation, operationID string) (json.RawMessage, error) {
 	if !s.nativeDevelopment || groupID == "" || !nativeOperationID.MatchString(operationID) {
 		return nil, ErrConflict

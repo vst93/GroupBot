@@ -458,6 +458,91 @@ describe("GroupBot web shell", () => {
     ).toBeInTheDocument();
   });
 
+  it("creates and archives an owner-approved memory through the five-scope ledger", async () => {
+    const memory = {
+      id: "memory-1",
+      cursor: 1,
+      scope_type: "global",
+      scope_agent_id: "",
+      scope_group_id: "",
+      scope_session_id: "",
+      kind: "fact",
+      content: "Approved memory canary",
+      revision: 1,
+      status: "active",
+      sensitivity: "normal",
+      tags: ["policy"],
+      source_refs: [],
+      created_at: "2026-12-02T00:00:00Z",
+      updated_at: "2026-12-02T00:00:00Z",
+    };
+    let created: unknown;
+    let updated: unknown;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        if (path.endsWith("/api/v1/memories") && init?.method === "POST") {
+          created = JSON.parse(String(init.body));
+          return json(memory, 201);
+        }
+        if (
+          path.endsWith(`/api/v1/memories/${memory.id}`) &&
+          init?.method === "PATCH"
+        ) {
+          updated = JSON.parse(String(init.body));
+          return json({ ...memory, revision: 2, status: "archived" });
+        }
+        if (path.includes("/api/v1/memories?"))
+          return json({ items: [memory], next_cursor: 1 });
+        if (path.endsWith("/api/v1/status"))
+          return json({ version: "test", runtimes: ["mock"] });
+        if (path.endsWith("/api/v1/models")) return json({ items: [] });
+        if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
+        if (path.endsWith("/api/v1/groups")) return json({ items: [] });
+        if (path.endsWith("/api/v1/conversations"))
+          return json({ items: [conversation] });
+        if (path.includes("/messages?before=latest"))
+          return json({ items: [message], next_cursor: 1 });
+        if (path.includes("/events"))
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(
+                  new TextEncoder().encode(": connected\\n\\n"),
+                );
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "text/event-stream" } },
+          );
+        return json({ items: [] });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText("先确认目标");
+    fireEvent.keyDown(window, { key: "5", ctrlKey: true });
+    expect(
+      await screen.findByText("Approved memory canary"),
+    ).toBeInTheDocument();
+    await user.type(screen.getByLabelText("记忆内容"), "Global support rule");
+    await user.type(screen.getByLabelText("标签"), " support, governance ");
+    await user.click(screen.getByRole("button", { name: "保存记忆" }));
+    await waitFor(() =>
+      expect(created).toMatchObject({
+        scope_type: "global",
+        content: "Global support rule",
+        status: "active",
+        sensitivity: "normal",
+        tags: ["support", "governance"],
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "归档" }));
+    await waitFor(() =>
+      expect(updated).toEqual({ expected_revision: 1, status: "archived" }),
+    );
+  });
+
   it("disables sending while offline and keeps the draft text intact", async () => {
     const fetchMock = installApi();
     render(<App />);

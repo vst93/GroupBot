@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,6 +25,25 @@ func TestNativeCollaborationQueriesAreScopedAuditedAndIdempotent(t *testing.T) {
 	run := claimNative(t, s)
 	if run.GroupID != group.ID {
 		t.Fatalf("claimed wrong group: %+v", run)
+	}
+	shared := createMemory(t, s, MemorySpec{ScopeType: "group", GroupID: group.ID, Kind: "decision", Content: "GROUP_MEMORY_CANARY", Status: "active", Sensitivity: "normal"})
+	privateToMember := createMemory(t, s, MemorySpec{ScopeType: "membership", GroupID: group.ID, AgentID: leader.ID, Kind: "observation", Content: "MEMBERSHIP_MEMORY_CANARY", Status: "active", Sensitivity: "normal"})
+	foreign := createMemory(t, s, MemorySpec{ScopeType: "agent", AgentID: member.ID, Kind: "fact", Content: "FOREIGN_AGENT_MEMORY_CANARY", Status: "active", Sensitivity: "normal"})
+	arguments := json.RawMessage(`{"query":"MEMORY_CANARY"}`)
+	memoryResult, err := s.NativeMemoryQuery(ctx, run.ID, run.SessionID, run.AgentID, run.NativeFence, "memory_search", "memory-search-1", arguments)
+	if err != nil || !bytes.Contains(memoryResult, []byte(shared.ID)) || !bytes.Contains(memoryResult, []byte(privateToMember.ID)) || bytes.Contains(memoryResult, []byte(foreign.ID)) {
+		t.Fatalf("native authorized memory search: %s %v", memoryResult, err)
+	}
+	foreignRead, err := s.NativeMemoryQuery(ctx, run.ID, run.SessionID, run.AgentID, run.NativeFence, "memory_read", "foreign-read-1", json.RawMessage(`{"memory_id":"`+foreign.ID+`"}`))
+	if err != nil || !bytes.Contains(foreignRead, []byte("memory_not_found")) {
+		t.Fatalf("native foreign memory read: %s %v", foreignRead, err)
+	}
+	if _, err = s.NativeMemoryQuery(ctx, run.ID, run.SessionID, run.AgentID, run.NativeFence, "memory_read", "memory-search-1", json.RawMessage(`{"memory_id":"`+shared.ID+`"}`)); !errors.Is(err, ErrConflict) {
+		t.Fatalf("native memory operation ID reuse accepted: %v", err)
+	}
+	var memoryAuditRows int
+	if err = s.db.QueryRow(`SELECT count(*) FROM native_memory_tool_audit WHERE run_id=?`, run.ID).Scan(&memoryAuditRows); err != nil || memoryAuditRows != 2 {
+		t.Fatalf("native memory audit rows=%d err=%v", memoryAuditRows, err)
 	}
 	first, err := s.NativeCollaborationQuery(ctx, run.ID, run.SessionID, run.AgentID, run.GroupID, run.NativeFence, "list_members", "tool-call-1")
 	if err != nil {

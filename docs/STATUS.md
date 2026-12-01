@@ -11,7 +11,18 @@
 - 桌面/移动 Web 主区域展示原生能力与 Session，刷新恢复运行预览/停止入口，断线重连只补展示；显式换 Profile 创建新上下文，不重放旧记录。状态加载失败/全局 quarantine 禁用发送。真实模型/自治资格不由连接点或 ready 字段证明。
 - 旧部署库、默认执行器没有切换；不宣称真实质量/成本/A/B/长时自治已验收。
 
-## 当前子切片：原生群聊增量投递（`v3-p0-delivery` 进行中）
+## 当前子切片：P0 作用域记忆（`v3-p0-memory` 进行中）
+
+- 保留 SQLite 权威、Global/Agent/Group/Membership/Session 不构成继承链的边界。旧 owner API 已提供五作用域 CRUD、source_refs、revision 乐观冲突、来源表/FTS 事务触发器、依赖保护删除、删除后 audit 保留及 Markdown 导出；Web owner 管理覆盖作用域选择、创建、归档和敏感级别控制。
+- 原生 Session 仅在 native ID 为空、真正创建新上下文时加载最多 8 条 active/normal 记忆，记录内容总量最多 8 KiB。授权作用域在 SQLite 查询阶段过滤，再排序/限量；当前输入和有限身份 bootstrap 外不组装旧组织消息或原生历史。已有 Pi Session 保持 Pi 独占历史。
+- 原生薄 Extension 新增 `groupbot_memory` 的只读 `memory_search` / `memory_read`。每 Run 256-bit capability 绑定 Run/Session/Agent/fence，结束撤销；owner bearer 不传给 Pi。查询只读，按当前执行身份先过滤 Global/Agent/Group/Membership/Session 权限和 `restricted` 敏感级别，再返回有限搜索预览或授权记录；去内容审计记录 operation ID、operation、request/result hash、结果和执行身份，重复 operation ID 冲突。不开放写、晋升或跨作用域分享。
+- 新增 `native_session_memories` provenance。每次 bootstrap/search/read 记录暴露过的 record ID/revision，不存正文；修订、归档、敏感度变化或删除遇到 busy/quarantined 上下文时事务拒绝，其他已暴露过的 native Session 原子退役。旧 Pi 文件/历史不修改、不声称擦除，不能自动重用；显式新 Session generation 才可继续。已有离组路径同样 retire 旧 group Session，busy/quarantined 时拒绝撤权；native group 与私聊检索不穿透。OS 同账户 Extension 仍可信本地而非沙箱。
+- **T**：SQLite scope/source/revision/conflict/delete/FTS/export tests；新增 native bootstrap 不重复装配、restricted/foreign scope 排除及 private read 搜索测试。Web Vitest 使用 `--no-file-parallelism` **19/19**，覆盖 create/archive owner UI 请求路径；Web typecheck/build、Extension typecheck/format 通过。默认并行文件调度下既有 NativeChat 5s timeout 测试间歇失败，未改 timeout/assertion。
+- **N**：Pi 1.7.0 + synthetic Provider 原生群聊 E2E **3 次 race**；包含初始 group memory 引导排除无关项目/ restricted 记录，并由实际 Extension 调用 memory_search 后把获准结果送入 synthetic Provider。没有真实模型记忆有效性、费用或质量证据。
+- 完整 Go race **236 测试 / 14 包**通过；`go vet`、build、`git diff --check` 通过。默认并行 Web run 两次出现既有 NativeChat 5s timeout（一次两个、一次一个 case）；`npm run test:web -- --no-file-parallelism` 在不更改 timeout/assertion 下 **19/19** 通过。一次错误 `cd web && npm test` 因 Web package.json 位于仓库根目录失败，使用根 `npm run test:web`。原生 E2E 初试捕获非 native fixture group 拒绝及 middleware 错误 handler 分派；修复测试夹具/分派后三次 race 通过。详情见 [证据](evidence/v3-p0-memory-scoped-native.json)。
+- A08–A12 工程行为部分通过；真实模型、记忆跨任务效果、成本、视觉人工验收和 P0 正式验收仍待补，不宣称通过。架构决策见 [ADR 0024](adr/0024-native-scoped-memory-bootstrap-and-revocation.md)。
+
+## 前一子切片：原生群聊增量投递（`v3-p0-delivery` 工程切片通过）
 
 - 新增显式 native group 创建；旧 group 保持既有执行路径。原生 main conversation / group-linked subtopic 可按现有结构路由，成员必须为 native Agent；默认无 @ 指向负责人（否则首成员），structured mention IDs 精确指定成员。未选中成员单独记录 exclusion，不因此唤醒。纯文本 `@name` 解析、专门子话题管理 UX 尚未实现；Extension 仅有经 Run/fence 绑定与审计的只读成员/组状态查询，其他工具拒绝。
 - 016 仅在显式 native development DB 追加 native message event 与 per-session delivery 表。业务消息和所有成员的逐事件记录在同一事务写入；回执字段包含 source run/agent、root、revision、priority、attempt、execution fence。助手回复逐成员生成记录，作者自身标记 `native_self_origin`，不自唤醒。delivery API 只读，不做隐式 ACK。

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -33,6 +34,42 @@ func (a *API) nativeCollaborationAudit(w http.ResponseWriter, r *http.Request) {
 		next = items[len(items)-1].Cursor
 	}
 	write(w, http.StatusOK, map[string]any{"items": items, "next_cursor": next, "has_more": hasMore})
+}
+
+func (a *API) nativeMemory(w http.ResponseWriter, r *http.Request) {
+	if !a.options.NativeDevelopment {
+		problem(w, 409, "native_development_required", "Native memory tools are unavailable")
+		return
+	}
+	header := r.Header.Get("Authorization")
+	if !strings.HasPrefix(header, "Bearer ") {
+		problem(w, 401, "unauthorized", "A run-scoped credential is required")
+		return
+	}
+	capability, ok := a.service.ValidateNativeCapability(strings.TrimPrefix(header, "Bearer "))
+	if !ok {
+		problem(w, 401, "unauthorized", "The run-scoped credential is invalid or expired")
+		return
+	}
+	var body struct {
+		OperationID string          `json:"operation_id"`
+		Operation   string          `json:"operation"`
+		Arguments   json.RawMessage `json:"arguments"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if len(body.Arguments) == 0 {
+		body.Arguments = json.RawMessage(`{}`)
+	}
+	result, err := a.service.Store.NativeMemoryQuery(r.Context(), capability.RunID, capability.SessionID, capability.AgentID, capability.Fence, body.Operation, body.OperationID, body.Arguments)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(append(result, '\n'))
 }
 
 func (a *API) nativeCollaboration(w http.ResponseWriter, r *http.Request) {

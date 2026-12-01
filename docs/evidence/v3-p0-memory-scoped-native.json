@@ -1,0 +1,78 @@
+{
+  "generatedAt": "2026-12-01T23:20:43Z",
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "go": "go1.26.3-X:nodwarf5 linux/amd64",
+    "node": "v26.2.0",
+    "pi": "1.7.0",
+    "sqliteCli": "3.53.1"
+  },
+  "scope": "P0 scoped memory engineering slice: preserve existing owner CRUD/provenance/revision/audit; bounded authorized bootstrap only for new native Sessions; audited run-scoped memory_search/memory_read via the real Pi Extension; scope/restricted-data denial; Web DOM/API behavior. Synthetic Provider only; no remote-model quality or cost claim.",
+  "implementation": [
+    "Native Session bootstrap selects active normal-sensitivity records only after SQLite scope authorization, up to 8 records and 8 KiB aggregate record content; stores no assembled history and injects the snapshot only while the native Session has no native ID.",
+    "Existing native Sessions retain Pi-owned history. Later relevant reads use Extension memory_search/memory_read with the current Run/Session/Agent/execution-fence capability; authorization is applied before retrieval.",
+    "Native memory tool audit stores operation ID, operation, request/result hashes, outcome and execution identity, not prompts or result content. Reused operation IDs conflict.",
+    "native_session_memories records exposed IDs/revisions. Editing, archiving, sensitivity changes or deletion is blocked while an exposed Session is busy/quarantined; otherwise those native Sessions are atomically retired so old Pi context cannot be reused.",
+    "Owner CRUD remains revision checked; SQLite FTS/source triggers and memory_sources relations are transactionally maintained; referenced/dependent memories cannot be hard-deleted; memory_audit survives deletion.",
+    "Membership removal continues to retire its native Session and refuses removal while execution is busy/quarantined; no old native Session is resumed by rejoining."
+  ],
+  "checks": [
+    {
+      "command": "go test -p 1 -count=1 -race ./...",
+      "passed": true,
+      "result": "236 tests passed, 14 packages"
+    },
+    {
+      "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$' -count=3",
+      "passed": true,
+      "result": "3 actual Pi 1.7.0 + synthetic Provider product runs passed; verified group-memory bootstrap, unrelated/restricted memory exclusion, and Extension-driven audited memory_search reaching Provider context"
+    },
+    {
+      "command": "npm run test:web -- --no-file-parallelism",
+      "passed": true,
+      "result": "19/19 tests, 3 files; test files serialized to avoid contention without changing timeout/assertions"
+    },
+    {
+      "command": "npm run typecheck:web && npm run build:web && npx tsc -p extensions/pi/tsconfig.json --noEmit && npm run format:check",
+      "passed": true,
+      "result": "Web typecheck/build, Pi Extension typecheck and Prettier check passed"
+    },
+    {
+      "command": "go vet ./... && go build -trimpath -o /tmp/groupbot-memory-check ./cmd/groupbot && git diff --check",
+      "passed": true,
+      "result": "all passed"
+    },
+    {
+      "command": "go test -p 1 ./internal/storage ./internal/api ./internal/service",
+      "passed": true,
+      "result": "159 tests passed across 3 packages"
+    }
+  ],
+  "failures": [
+    {
+      "command": "cd web && npm test -- --run",
+      "result": "Failed because the repository has no web/package.json; rerun with root npm run test:web."
+    },
+    {
+      "command": "npm run test:web (default parallel file scheduling)",
+      "result": "The existing NativeChat late-response/gateway-timeout tests intermittently exceed the unchanged 5s timeout, including when run without other tool commands. Serializing test files with --no-file-parallelism passed 19/19. No timeout or assertion was relaxed."
+    },
+    {
+      "command": "go test -p 1 -count=1 -race ./... (first run after migration 020)",
+      "result": "Failed because legacy-mode memory CRUD attempted to query the native-only native_session_memories table. The invalidation hook is now gated to explicit native-development stores; all 236 tests pass."
+    },
+    {
+      "command": "GROUPBOT_NATIVE_CHAT_TEST=1 ... go test ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$'",
+      "result": "Initial integration attempt rejected a non-native fixture group, then native memory endpoint strict decoding exposed a middleware dispatch bug. The fixture now uses an explicit native group and the middleware routes the capability endpoint to its dedicated handler; final race ×3 passed."
+    }
+  ],
+  "limitations": [
+    "Synthetic Provider and deterministic fixtures establish engineering behavior only; no real model, memory usefulness, quality, usage or cost was tested.",
+    "Native Pi Profile and Extension execute with the local account's OS permissions; the scoped token is not a sandbox and the owner bearer is not passed to Pi.",
+    "This does not establish visual human acceptance, WCAG, Safari/physical-device acceptance, exactly-once behavior, full P0 acceptance, or long-running autonomy. Existing memory UI DOM/API tests passed; no new rendered screenshot was captured in this slice.",
+    "P0 authorization and CRUD remain owner-authenticated; native memory tools are read-only. Automated promotion, semantic consolidation and cross-scope learning are not implemented."
+  ],
+  "passed": true,
+  "acceptance": "Engineering slice passed; A08-A12 remain partial until real-model and full P0 evidence is completed."
+}

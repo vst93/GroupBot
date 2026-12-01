@@ -45,12 +45,12 @@ func (s *Service) executeNative(ctx context.Context, r storage.Run) {
 	cleanEnv := env[:0]
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
-		if key != "GROUPBOT_NATIVE_API_URL" && key != "GROUPBOT_NATIVE_CAPABILITY" {
+		if key != "GROUPBOT_NATIVE_API_URL" && key != "GROUPBOT_NATIVE_CAPABILITY" && key != "GROUPBOT_NATIVE_GROUP_ID" {
 			cleanEnv = append(cleanEnv, entry)
 		}
 	}
 	env = cleanEnv
-	if r.GroupID != "" && s.native.APIURL != "" {
+	if s.native.APIURL != "" {
 		credential, revoke, issueErr := s.IssueNativeCapability(r)
 		if issueErr != nil {
 			outcome.Code = "native_capability_unavailable"
@@ -58,6 +58,9 @@ func (s *Service) executeNative(ctx context.Context, r storage.Run) {
 		}
 		defer revoke()
 		env = append(env, "GROUPBOT_NATIVE_API_URL="+s.native.APIURL, "GROUPBOT_NATIVE_CAPABILITY="+credential)
+		if r.GroupID != "" {
+			env = append(env, "GROUPBOT_NATIVE_GROUP_ID="+r.GroupID)
+		}
 	}
 	result := s.native.Run(ctx, native.ChatSpec{Binary: profile.BinaryPath, CWD: profile.CWD, AgentDir: profile.AgentDir, SessionFile: filepath.Join(s.nativeDir, input.Session.Reference), NativeID: input.Session.NativeID, Create: input.Session.NativeID == "", MaxSeconds: profile.MaxRunSeconds, Env: env}, input.Text, func(e native.ChatEvent) error {
 		var err error
