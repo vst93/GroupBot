@@ -77,7 +77,7 @@
 
 ## Git 交付
 
-本次原生 Web 工程闭环的提交与远端核对将在本节补记；只有实际 push/远端一致后才完成任务，不把本地测试当已推送。
+本次原生 Web 工程闭环：**`55c0889fc0fb868e034d4e49955b728835c4c516`**（`feat: complete native private chat Web engineering loop`）已推送 `origin/main`，`git ls-remote` 返回同一完整 SHA，推送后工作树干净。`v3-p0-chat` 工程契约完成，下一任务为 `v3-p0-delivery`；Phase 0/P0/真实模型整体验收未完成。本状态补记自身同步以 Git 日志为准。
 
 本次原生执行/API 子切片：**`ce1f2f44282274fe4d78ad0a83a020da789ce6c1`**（`feat: connect supervised native Pi private chat execution`）已推送 `origin/main`，`git ls-remote` 返回同一完整 SHA；推送后源码工作树干净。任务仍在进行，Web/真实验收未完成。本状态补记自身同步以 Git 日志为准。
 
