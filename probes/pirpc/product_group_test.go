@@ -149,6 +149,12 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 	if got := wait(second); got.Status != "completed" {
 		t.Fatalf("reviewer run: %+v", got)
 	}
+	provider.mu.Lock()
+	secondRequest, _ := json.Marshal(provider.requests[1])
+	provider.mu.Unlock()
+	if !bytes.Contains(secondRequest, []byte("leader only")) || !bytes.Contains(secondRequest, []byte("review this")) {
+		t.Fatalf("later explicitly woken member did not receive prior pending group event: %s", secondRequest)
+	}
 	sessions, err := store.NativeSessions(context.Background(), "owner", group.MainConversationID)
 	if err != nil || len(sessions) != 2 {
 		t.Fatalf("member sessions: %+v %v", sessions, err)

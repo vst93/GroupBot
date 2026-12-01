@@ -529,13 +529,9 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 			runID = r.ID
 		}
 		if native {
-			state := any("pending")
-			exclusion := ""
-			if !targets[a.ID] {
-				state = nil
-				exclusion = "not_selected"
-			}
-			if _, err = tx.ExecContext(ctx, "INSERT INTO native_message_deliveries(session_id,message_id,state,exclusion,run_id,updated_at) VALUES(?,?,?,?,?,?)", session, m.ID, state, exclusion, runID, now()); err != nil {
+			// Non-target members are not awakened, but the public group event stays
+			// pending in their own inbox for a later relevant, explicitly triggered run.
+			if _, err = tx.ExecContext(ctx, "INSERT INTO native_message_deliveries(session_id,message_id,state,run_id,updated_at) VALUES(?,?,'pending',?,?)", session, m.ID, runID, now()); err != nil {
 				return m, nil, false, err
 			}
 		}

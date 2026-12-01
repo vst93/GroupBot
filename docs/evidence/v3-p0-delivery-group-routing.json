@@ -12,8 +12,8 @@
   "implementation": [
     "Explicit native group marker and owner-scoped member validation",
     "Group main/subtopic references use member-specific native sessions",
-    "Structured mention routing and leader/first-member default; unselected deliveries are auditable exclusions",
-    "Migration 016 per-message/per-session delivery metadata with native self-origin exclusion",
+    "Structured mention routing and leader/first-member default; non-target members retain pending group events without being awakened, then receive them on a later explicit run",
+    "Migrations 016-017 per-message/per-session delivery metadata with native self-origin exclusion and safe backfill of unsubmitted non-target events to pending",
     "Read-only native-deliveries endpoint paginated by whole conversation message event; cursor does not acknowledge delivery",
     "Product Extension handshake checks exact RPC session ID and configured native Session file before submit; wrong-session Extension denied before model call",
     "Membership revoke retires contexts and requires explicit rebind before rejoin",
@@ -27,16 +27,17 @@
     "command2": "go test -race ./internal/storage -run '^TestNativeGroup' -count=3",
     "result2": "passed",
     "command3": "go test -race ./internal/storage ./internal/api ./internal/service; env GROUPBOT_PI_RPC_BINARY=$(command -v pi) GROUPBOT_NATIVE_CHAT_TEST=1 go test -count=3 -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$'",
-    "result3": "passed; storage 144.946s, api/service cached; product E2E 3 iterations passed in 14.198s; after=sequence and limit=1 preserved two-member event without split/skip, then retested ×3 race in 22.677s",
+    "result3": "passed; prior group E2E ×3, after=sequence and limit=1 preserved two-member event without split/skip ×3 race (22.677s); pending older user event delivered to later explicitly targeted member with product E2E ×3 race (18.286s)",
     "command4": "env GROUPBOT_PI_RPC_BINARY=$(command -v pi) GROUPBOT_NATIVE_CHAT_TEST=1 go test -count=3 -race ./probes/pirpc -run '^TestNativeProductFailureBoundaries/extension-wrong-session$'",
     "result4": "passed in 91.183s; wrong Session ID blocked before submit and Provider invocation",
     "web": "npm run typecheck:web; npm run test:web (18/18); npm run build:web; Chromium 148 1440x1000 and 390x844 mock-server UI flow screenshot reviewed by assistant (no human review)",
-    "finalRace": "go test -race ./internal/storage ./internal/api ./internal/service ./internal/execution/pi passed; storage 121.653s, api 21.107s, service/execution Pi cached from passing run",
+    "finalRace": "go test -race ./internal/storage ./internal/api ./internal/service ./internal/execution/pi passed; storage 147.827s, api 27.189s, service 39.392s, execution Pi cached from passing run",
     "earlierAttempt": "service/storage/API race command initially timed out at 120s without log; subsequent run passed; first E2E assertion incorrectly expected one thread session and failed before corrected three-run verification",
-    "migration": "016 dry-run rollback and v15 upgrade covered by existing native fencing migration test; ordinary DB remains migrations 001-013",
+    "migration": "016 dry-run rollback and v15 development upgrade with 016/017 through existing native migration test; ordinary DB remains migrations 001-013; 017 backfill tested against simulated old exclusion row",
     "coverage": [
       "default leader and explicit structured mention",
-      "unselected member does not wake",
+      "unselected member does not wake but its user event remains pending; later reviewer run included prior pending user event plus current mention",
+      "two-member whole-event pagination with limit=1 neither split nor skipped sequence; no implicit ACK",
       "assistant reply excluded from own Session",
       "membership revoke requires new binding generation"
     ]

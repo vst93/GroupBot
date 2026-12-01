@@ -14,7 +14,7 @@
 
 ## 后续产品实现更新（2026-12-01）
 
-[ADR 0017](adr/0017-native-chat-profile-storage.md) 新增显式新开发库的 migration 014、Profile 引用与绑定代次、Session/ref/delivery 数据/API。普通模式仍 001–013，原生模式拒绝已有部署库；旧 schema/上下文不自动转换。临时数据 dry run/外键/数量/rollback/备份通过，不能替代部署迁移资格。随后 [ADR 0018](adr/0018-native-manual-chat-execution.md) 接通显式开发模式的 CLI/HTTP/SSE；`pi-native` 绕过旧 Assembler/SDK，后续 [ADR 0019](adr/0019-native-chat-web-and-display-recovery.md) 已完成 Web 原生配置/状态与实际 CLI 浏览器工程闭环、实际 native JSONL 备份恢复。没有切换旧部署库。未配置 `native_extension` 仍拒绝原生发送。执行层后续 [ADR 0020](adr/0020-native-execution-callback-fencing.md) 添加 015 与原生 callback fencing；[ADR 0021](adr/0021-native-group-routing-and-incremental-delivery.md) 增加 016 原生群组/逐事件投递记录。只升级已有开发库或新建开发库，不伪造旧运行的 claim，未知引用保持隔离。下面 13 migrations/38 tables 与执行路径保留为审计起点，非新开发模式 schema。用户时序变更见 ADR 0016：真实基准后补，开发不再以其为前置。
+[ADR 0017](adr/0017-native-chat-profile-storage.md) 新增显式新开发库的 migration 014、Profile 引用与绑定代次、Session/ref/delivery 数据/API。普通模式仍 001–013，原生模式拒绝已有部署库；旧 schema/上下文不自动转换。临时数据 dry run/外键/数量/rollback/备份通过，不能替代部署迁移资格。随后 [ADR 0018](adr/0018-native-manual-chat-execution.md) 接通显式开发模式的 CLI/HTTP/SSE；`pi-native` 绕过旧 Assembler/SDK，后续 [ADR 0019](adr/0019-native-chat-web-and-display-recovery.md) 已完成 Web 原生配置/状态与实际 CLI 浏览器工程闭环、实际 native JSONL 备份恢复。没有切换旧部署库。未配置 `native_extension` 仍拒绝原生发送。执行层后续 [ADR 0020](adr/0020-native-execution-callback-fencing.md) 添加 015 与原生 callback fencing；[ADR 0021](adr/0021-native-group-routing-and-incremental-delivery.md) 增加 016 原生群组/逐事件投递记录与 017 未提交历史成员事件安全回填。只升级已有开发库或新建开发库，不伪造旧运行的 claim，未知引用保持隔离。下面 13 migrations/38 tables 与执行路径保留为审计起点，非新开发模式 schema。用户时序变更见 ADR 0016：真实基准后补，开发不再以其为前置。
 
 ## 2. 审计时生产执行路径
 

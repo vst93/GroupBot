@@ -2,7 +2,9 @@ package storage
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -20,12 +22,25 @@ func TestNativeGroupRoutingAndIncrementalSettlement(t *testing.T) {
 	if _, _, _, err = s.Send(ctx, "owner", g.MainConversationID, "ordinary", "Please inspect this"); err != nil {
 		t.Fatal(err)
 	}
-	var target, excluded string
+	var target, state, exclusion string
 	if err = s.db.QueryRow("SELECT agent_id FROM runs WHERE group_id=?", g.ID).Scan(&target); err != nil || target != leader.ID {
 		t.Fatalf("ordinary message target %q: %v", target, err)
 	}
-	if err = s.db.QueryRow("SELECT exclusion FROM native_message_deliveries d JOIN sessions s ON s.id=d.session_id WHERE d.message_id=(SELECT id FROM messages WHERE conversation_id=? AND content='Please inspect this') AND s.agent_id=?", g.MainConversationID, other.ID).Scan(&excluded); err != nil || excluded != "not_selected" {
-		t.Fatalf("unselected route %q %v", excluded, err)
+	var dormantRun sql.NullString
+	if err = s.db.QueryRow("SELECT state,exclusion,run_id FROM native_message_deliveries d JOIN sessions s ON s.id=d.session_id WHERE d.message_id=(SELECT id FROM messages WHERE conversation_id=? AND content='Please inspect this') AND s.agent_id=?", g.MainConversationID, other.ID).Scan(&state, &exclusion, &dormantRun); err != nil || state != "pending" || exclusion != "" || dormantRun.Valid {
+		t.Fatalf("unselected event must remain pending without waking: state=%q exclusion=%q run=%+v err=%v", state, exclusion, dormantRun, err)
+	}
+	// Simulate an existing 016 row, then run 017's safe backfill: no old
+	// submission was possible while it was excluded and run_id/attempt are empty.
+	if _, err = s.db.Exec("UPDATE native_message_deliveries SET state=NULL,exclusion='not_selected' WHERE session_id=(SELECT s.id FROM sessions s WHERE s.conversation_id=? AND s.agent_id=?) AND message_id=(SELECT id FROM messages WHERE conversation_id=? AND content='Please inspect this')", g.MainConversationID, other.ID, g.MainConversationID); err != nil {
+		t.Fatal(err)
+	}
+	migration, err := migrations.ReadFile("migrations/017_native_group_pending_backfill.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.Exec(string(migration)); err != nil {
+		t.Fatal(err)
 	}
 	if _, _, _, err = s.SendMessage(ctx, "owner", g.MainConversationID, "mention", "Do review", []string{other.ID}); err != nil {
 		t.Fatal(err)
@@ -45,8 +60,8 @@ func TestNativeGroupRoutingAndIncrementalSettlement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if in.Text == "" || len(in.Text) < 20 {
-		t.Fatalf("missing incremental user event %q", in.Text)
+	if in.Text == "" || !strings.Contains(in.Text, "Please inspect this") || !strings.Contains(in.Text, "Do review") {
+		t.Fatalf("important group messages not incrementally delivered to later target: %q", in.Text)
 	}
 	if err = s.NativeDeliverySubmitted(ctx, r, "other-native-id"); err != nil {
 		t.Fatal(err)
