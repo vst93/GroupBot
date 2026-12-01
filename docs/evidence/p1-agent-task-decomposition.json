@@ -23,10 +23,11 @@
     "Replaying identical tool call_id returns the same Task; changing arguments under that call_id is rejected as conflict.",
     "Creation is denied when the linked Mission is paused or the Goal is paused, with no task side effect.",
     "A different call_id cannot duplicate an identical work fingerprint, and unknown identity fields such as owner_id are rejected.",
-    "Pi worker and Codex dynamic schemas expose typed, bounded fields and reject additional properties."
+    "Pi worker and Codex dynamic schemas expose typed, bounded fields and reject additional properties.",
+    "End-to-end Go Service→Codex Runtime fake App Server invokes create_task; the Task persists under the active Goal with the correct creating Run ID."
   ],
   "limits": [
     "This adds controlled task decomposition, not autonomous periodic Goal creation, budget forecasting, or proof that Agent-authored task definitions are useful.",
-    "No model request or independent task quality review was performed."
+    "Codex Service-level callback uses a local fake App Server and does not establish real-model behavior or independent task quality review."
   ]
 }

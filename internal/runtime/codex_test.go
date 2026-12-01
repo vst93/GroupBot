@@ -270,3 +270,43 @@ rl.on("line", line => {
 		t.Fatalf("foreign thread content escaped into output: published=%q result=%+v", published, result)
 	}
 }
+
+func TestCodexCreateTaskCapabilityCallsGoHandlerWithBoundArguments(t *testing.T) {
+	server := `
+import { createInterface } from "node:readline";
+const rl=createInterface({input:process.stdin});
+const send=v=>process.stdout.write(JSON.stringify(v)+"\n");
+let thread="task-thread"; let responseID="task-tool-request";
+rl.on("line",line=>{
+ const m=JSON.parse(line);
+ if(m.method==="initialize")send({id:m.id,result:{userAgent:"fixture"}});
+ if(m.method==="thread/start"){
+  const advertised=m.params.dynamicTools??[];
+  if(!advertised.some(tool=>tool.name==="create_task")) throw new Error("create_task was not registered");
+  send({id:m.id,result:{thread:{id:thread},activePermissionProfile:{id:":read-only"},sandbox:{type:"readOnly",networkAccess:false},runtimeWorkspaceRoots:[m.params.cwd]}});
+ }
+ if(m.method==="turn/start"){
+  send({id:m.id,result:{turn:{id:"task-turn",status:"inProgress"}}});
+  send({id:responseID,method:"item/tool/call",params:{threadId:thread,turnId:"task-turn",callId:"create-task-call",tool:"create_task",arguments:{goal_id:"goal-bound-by-go",title:"Add test",work_type:"test",target:"scheduler",target_version:"current",lane:"execute"}}});
+ }
+ if(m.id===responseID){send({method:"item/agentMessage/delta",params:{threadId:thread,turnId:"task-turn",itemId:"reply",delta:"task proposed"}});send({method:"turn/completed",params:{threadId:thread,turn:{id:"task-turn",status:"completed",items:[]}}});}
+});
+`
+	codex := &Codex{BinaryPath: fakeCodexBinary(t, server), DataDir: t.TempDir()}
+	called := false
+	request := Request{Runtime: "codex", RunID: "bound-run", SessionID: uuid.NewString(), Tools: []string{"create_task"}, Context: Context{Messages: []Message{{Role: "user", Content: "decompose this goal"}}}, HandleTool: func(_ context.Context, call ToolCall) ToolResult {
+		called = true
+		var args map[string]any
+		if err := json.Unmarshal(call.Arguments, &args); err != nil {
+			t.Error(err)
+		}
+		if call.Name != "create_task" || call.CallID != "create-task-call" || args["goal_id"] != "goal-bound-by-go" || args["owner_id"] != nil {
+			t.Errorf("unexpected or identity-injected call: %+v args=%+v", call, args)
+		}
+		return ToolResult{Output: json.RawMessage(`{"id":"task-1","status":"pending"}`)}
+	}}
+	result, err := codex.Run(context.Background(), request, Model{Runtime: "codex", Provider: "codex-cli", Model: "fixture", TimeoutMS: 3000}, func(string) error { return nil })
+	if err != nil || !called || result.Text != "task proposed" {
+		t.Fatalf("create_task callback was not delivered: result=%+v called=%v err=%v", result, called, err)
+	}
+}
