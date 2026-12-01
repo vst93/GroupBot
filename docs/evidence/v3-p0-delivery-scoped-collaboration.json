@@ -6,7 +6,7 @@
     "os": "Linux",
     "pi": "1.7.0",
     "provider": "loopback synthetic OpenAI-compatible fixture; no real model or credential",
-    "web": "Vitest 4.1.12, Vite 7.3.8; delivery and collaboration-audit ledger DOM/API tests added, no fresh Chromium screenshot or human visual acceptance"
+    "web": "Vitest 4.1.12, Vite 7.3.8, Chromium 148; delivery and collaboration-audit ledger DOM/API tests plus deterministic UI-only Playwright fixture at 1440x1000 and 390x844, no human user visual acceptance"
   },
   "implemented": [
     "Ephemeral random capability per native group Run, with only SHA-256 digest stored in service memory; exact Run/Session/Agent/Group/execution-fence binding; expiry <= 2h and revoke at end of execution.",
@@ -41,6 +41,16 @@
       "command": "npm run test:web",
       "result": "PASS",
       "summary": "18/18 tests across 3 files. Includes delivery-ledger unknown-state rendering and owner audit-ledger request/operation/outcome rendering, in addition to Web copy describing audited read-only group queries."
+    },
+    {
+      "command": "node scripts/smoke-native-ledger-web.mjs (Vite dev server at 127.0.0.1:5173)",
+      "result": "PASS",
+      "summary": "Chromium 148 deterministic UI-only fixture rendered unknown/pending/self-origin delivery states plus succeeded/refused collaboration audit metadata; 1440x1000 desktop and 390x844 mobile viewports, no horizontal overflow or page errors. Screenshots docs/evidence/v3-p0-delivery-ledger/{desktop,mobile}.png. This is not backend E2E or human acceptance; the fixture's event stream remains reconnecting."
+    },
+    {
+      "command": "npm run typecheck:web && npm run build:web",
+      "result": "PASS",
+      "summary": "Web TypeScript and production build after adding owner audit ledger API/UI."
     },
     {
       "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$' -count=1",
@@ -94,9 +104,9 @@
       "detail": "Prettier warned it could not infer a parser for internal/storage/native_group_test.go. Go source was formatted and checked with gofmt; Web formatter check passes. This was a tooling-command mismatch, not a source formatting failure."
     },
     {
-      "attempt": "Explicit GROUPBOT_NATIVE_WEB_TEST browser-test selection for a fresh native group ledger screenshot",
-      "result": "NOT RUN; test harness reported no tests found",
-      "detail": "GROUPBOT_NATIVE_WEB_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -v ./probes/pirpc -run '^TestNativeProductWebBrowser$' -count=1 returned the harness message 'No tests found'. Therefore no fresh Chromium screenshot or rendered audit-ledger inspection is claimed; Vitest DOM/API assertions remain the UI evidence."
+      "attempt": "Explicit GROUPBOT_NATIVE_WEB_TEST selection for the native product browser test",
+      "result": "NOT RUN; harness reported no tests found",
+      "detail": "GROUPBOT_NATIVE_WEB_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -v ./probes/pirpc -run '^TestNativeProductWebBrowser$' -count=1 returned 'No tests found'. This did not produce browser evidence; a separate tracked Vite/Playwright UI-only fixture later captured the two ledger screenshots, without backend E2E claims."
     },
     {
       "attempt": "Direct npx vitest run without the repository test:web config",
@@ -118,7 +128,7 @@
     "No real model, credentials, cost, model quality, or long-running autonomy test.",
     "No hostile same-account Extension, OS sandbox, process/environment secrecy, or malicious-host verification. A trusted user Extension shares the Pi account's OS permissions and can inspect child environment variables.",
     "No collaboration write tools, approvals, message sending, wakeup/assignment, or memory/task mutation tool authorization.",
-    "No fresh browser screenshot/human visual assessment specifically for the delivery ledger. The existing desktop/mobile native-group screenshots predate the ledger.",
-    "No full reliable-delivery fault/recovery/ACK contract acceptance, exactly-once claim, whole-group cancellation boundary, or all unknown-delivery reconciliation evidence. v3-p0-delivery remains open."
+    "The new Chromium images are from a deterministic UI-only API fixture, not the real backend; its stream shows reconnecting. No human user acceptance, Safari/physical-device validation or WCAG audit is claimed.",
+    "No end-to-end GroupBot service + Pi child crash/restart matrix, OS-resource-release proof, owner-operated safe unknown reconciliation, whole-group cancellation feature, or full reliable-delivery contract acceptance. No exactly-once claim. v3-p0-delivery remains open."
   ]
 }
