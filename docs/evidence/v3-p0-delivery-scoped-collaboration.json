@@ -45,7 +45,7 @@
     {
       "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$' -count=1",
       "result": "PASS",
-      "summary": "Real Pi CLI 1.7.0 + synthetic Provider group/subtopic product integration passed with current Web build available. This test does not assert the browser delivery-ledger UI."
+      "summary": "Real Pi CLI 1.7.0 + synthetic Provider group/subtopic product integration passed with current Web build available. It holds one member's Provider request, verifies a distinct-session Run remains queued with no overlapping native process, then verifies both member Runs settle; pending earlier events are still delivered, so the reviewer turn performs its expected extra tool call. This test does not assert rendered browser ledgers."
     },
     {
       "command": "go test -race ./internal/storage -run '^TestNativeGroup(RestartPreservesUnknownAndPendingEvents|CancellationQuarantinesOnlySubmittedRun|RoutingAndIncrementalSettlement)$' -count=3",
@@ -102,6 +102,11 @@
       "attempt": "First per-event ACK assertion in the new group storage test",
       "result": "FAIL; corrected test assumption",
       "detail": "The test initially expected a non-target member's event row to be marked not_selected. Existing and intended incremental semantics keep that user event pending for a later explicit wakeup. The assertion was corrected to verify pending/no run for the non-target member and settled only for the selected reviewer; it then passed 3 race repetitions. No product behavior was changed to satisfy the assertion."
+    },
+    {
+      "attempt": "First serialized native group integration assertion for exact Provider call count",
+      "result": "FAIL; corrected expected count",
+      "detail": "The new follow-up reviewer Session correctly received earlier pending group events, including the earlier explicit tool-query instruction, so the synthetic Provider made an additional expected tool call. The serial boundary assertion (only one Provider request while the first was held) had passed; the final count was corrected to account for that expected backlog call, then the full product test passed 3 race repetitions."
     }
   ],
   "not_verified_or_not_claimed": [

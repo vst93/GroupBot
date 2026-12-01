@@ -201,6 +201,28 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 	if !toolResultSeen {
 		t.Fatal("read-only collaboration tool result did not reach the synthetic Provider")
 	}
+	// A second member has a distinct native Session, but the current native
+	// execution policy serializes Pi processes globally. Do not overlap writes;
+	// retain the targeted event as queued work until the first Run settles.
+	beforeConcurrent := provider.count()
+	entered := provider.block()
+	activeRun := send(group.MainConversationID, "concurrent-leader", "hold leader process", nil)
+	provider.await(t, entered)
+	queuedRun := send(group.MainConversationID, "concurrent-reviewer", "queue reviewer while leader runs", []string{reviewer.ID})
+	if activeRun.AgentID != leader.ID || queuedRun.AgentID != reviewer.ID || activeRun.SessionID == queuedRun.SessionID {
+		t.Fatalf("concurrent member routing/session identity: active=%+v queued=%+v", activeRun, queuedRun)
+	}
+	queuedState, err := store.Run(context.Background(), "owner", queuedRun.ID)
+	if err != nil || queuedState.Status != "queued" || provider.count() != beforeConcurrent+1 {
+		t.Fatalf("native processes overlapped instead of queueing independent session: run=%+v requests=%d prior=%d err=%v", queuedState, provider.count(), beforeConcurrent, err)
+	}
+	provider.unblock()
+	if got := wait(activeRun); got.Status != "completed" {
+		t.Fatalf("held leader run: %+v", got)
+	}
+	if got := wait(queuedRun); got.Status != "completed" {
+		t.Fatalf("queued reviewer run: %+v", got)
+	}
 	deliveries, err := store.NativeMessageDeliveries(context.Background(), "owner", group.MainConversationID, 0, 200)
 	if err != nil || len(deliveries) < 4 {
 		t.Fatalf("event ledger: %d %v", len(deliveries), err)
@@ -222,7 +244,7 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 	if len(secondPage.Items) != 2 || secondPage.Items[0].Seq <= page.Next || secondPage.Items[0].Seq != secondPage.Items[1].Seq {
 		t.Fatalf("pagination cursor skipped or split next event: %+v", secondPage)
 	}
-	if calls := provider.count(); calls != 5 {
-		t.Fatalf("unexpected provider calls (3 ordinary turns plus one two-step tool turn): %d", calls)
+	if calls := provider.count(); calls != beforeConcurrent+3 {
+		t.Fatalf("unexpected provider call count after serialized member runs: prior=%d final=%d", beforeConcurrent, calls)
 	}
 }
