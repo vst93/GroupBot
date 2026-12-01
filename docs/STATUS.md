@@ -17,6 +17,7 @@
 - Scheduler Job 的创建和 claim 均检查前置 Task 完成。Task 由其当前 claim Agent/Run 提交 Artifact 并完成时，在同一 SQLite 事务中为新解锁的 successor 插入唯一 event key 的 Job 和事件；因此无需成员自行通知下一步。组/Goal/Mission 的已有暂停门控继续生效。
 - **T**：`go test -race ./internal/storage ./internal/api` 141 tests/2 packages、`go vet ./internal/storage ./internal/api`、`git diff --check` 通过。新增测试覆盖 blocked enqueue、状态门控、唯一 successor 创建及 fence claim。无远程模型请求。
 - 架构与限制见 [ADR 0025](adr/0025-task-dependency-gating-and-successor-wakeup.md) 及 [工程证据](evidence/v3-p0-autonomy-dependencies.json)。这不是自主执行授权；artifact 仍是声明，未验证实际测试命令执行；failure backoff、no-progress watchdog/pause、预算及未知费用处理、Drive loop 尚未完成。P0 整体验收未通过。
+- Git：工程切片 commit `6cdd610d34a794b63419628844a38474582164df` 已推送 `origin/main`，`git ls-remote` SHA 一致；推送后工作树干净。
 
 ## 本次交付：P0 作用域记忆（`v3-p0-memory` 工程切片通过）
 
