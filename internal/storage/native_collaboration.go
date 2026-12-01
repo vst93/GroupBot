@@ -12,6 +12,55 @@ import (
 
 var nativeOperationID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,80}$`)
 
+type NativeCollaborationAudit struct {
+	Cursor      int64  `json:"cursor"`
+	RunID       string `json:"run_id"`
+	OperationID string `json:"operation_id"`
+	AgentID     string `json:"agent_id"`
+	Operation   string `json:"operation"`
+	Outcome     string `json:"outcome"`
+	OccurredAt  string `json:"occurred_at"`
+}
+
+// NativeCollaborationAudits returns only owner-visible audit metadata. The
+// tool response and request hash are intentionally not exposed in this ledger.
+func (s *Store) NativeCollaborationAudits(ctx context.Context, owner, groupID string, after int64, limit int) ([]NativeCollaborationAudit, bool, error) {
+	if !s.nativeDevelopment || after < 0 || limit < 1 || limit > 199 {
+		return nil, false, ErrConflict
+	}
+	if _, err := s.Group(ctx, owner, groupID); err != nil {
+		return nil, false, err
+	}
+	var native bool
+	if err := s.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM native_groups WHERE group_id=?)", groupID).Scan(&native); err != nil {
+		return nil, false, err
+	}
+	if !native {
+		return nil, false, ErrConflict
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT rowid,run_id,operation_id,agent_id,operation,outcome,occurred_at FROM native_collaboration_audit WHERE group_id=? AND rowid>? ORDER BY rowid LIMIT ?`, groupID, after, limit+1)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	items := []NativeCollaborationAudit{}
+	for rows.Next() {
+		var item NativeCollaborationAudit
+		if err = rows.Scan(&item.Cursor, &item.RunID, &item.OperationID, &item.AgentID, &item.Operation, &item.Outcome, &item.OccurredAt); err != nil {
+			return nil, false, err
+		}
+		items = append(items, item)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, false, err
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	return items, hasMore, nil
+}
+
 // NativeCollaborationQuery is a read-only, group-scoped capability endpoint.
 // The audit row and its deterministic result are committed atomically so a
 // retry with the same operation ID cannot repeat or widen the operation.

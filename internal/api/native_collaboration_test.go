@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -78,6 +79,29 @@ func TestNativeScopedCredentialCannotBecomeOwnerAPI(t *testing.T) {
 	status, refused := call(capability, "query-2", "send_message")
 	if status != 200 || !strings.Contains(string(refused), "operation_not_authorized") {
 		t.Fatalf("write operation not refused: %d %s", status, refused)
+	}
+	status, body = f.request(t, "GET", "/api/v1/groups/"+g.ID+"/native-collaboration-audit?after=0&limit=1", nil, "")
+	page := decodeInto[struct {
+		Items []storage.NativeCollaborationAudit `json:"items"`
+		Next  int64                              `json:"next_cursor"`
+		More  bool                               `json:"has_more"`
+	}](t, body)
+	if status != 200 || len(page.Items) != 1 || page.Items[0].Operation != "list_members" || page.Items[0].Outcome != "succeeded" || !page.More || page.Next != page.Items[0].Cursor {
+		t.Fatalf("owner audit ledger first page: %d %+v", status, page)
+	}
+	if strings.Contains(string(body), "response_json") || strings.Contains(string(body), "request_hash") {
+		t.Fatalf("audit API exposed internal response/hash fields: %s", body)
+	}
+	status, body = f.request(t, "GET", "/api/v1/groups/"+g.ID+"/native-collaboration-audit?after="+strconv.FormatInt(page.Next, 10)+"&limit=1", nil, "")
+	secondPage := decodeInto[struct {
+		Items []storage.NativeCollaborationAudit `json:"items"`
+		More  bool                               `json:"has_more"`
+	}](t, body)
+	if status != 200 || len(secondPage.Items) != 1 || secondPage.Items[0].Operation != "send_message" || secondPage.Items[0].Outcome != "refused" || secondPage.More {
+		t.Fatalf("owner audit ledger second page: %d %+v", status, secondPage)
+	}
+	if status, _ = f.request(t, "GET", "/api/v1/groups/"+g.ID+"/native-collaboration-audit?after=-1", nil, ""); status != 400 {
+		t.Fatalf("invalid audit cursor accepted: %d", status)
 	}
 	if status, _ = f.request(t, "GET", "/api/v1/agents", nil, ""); status != 200 {
 		t.Fatalf("fixture owner query: %d", status)

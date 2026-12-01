@@ -6,7 +6,7 @@
     "os": "Linux",
     "pi": "1.7.0",
     "provider": "loopback synthetic OpenAI-compatible fixture; no real model or credential",
-    "web": "Vitest 4.1.12, Vite 7.3.8; delivery-ledger DOM/API test added, no fresh Chromium screenshot or human visual acceptance"
+    "web": "Vitest 4.1.12, Vite 7.3.8; delivery and collaboration-audit ledger DOM/API tests added, no fresh Chromium screenshot or human visual acceptance"
   },
   "implemented": [
     "Ephemeral random capability per native group Run, with only SHA-256 digest stored in service memory; exact Run/Session/Agent/Group/execution-fence binding; expiry <= 2h and revoke at end of execution.",
@@ -14,13 +14,13 @@
     "Dedicated API route supports only audited read-only list_members/get_group_state queries. Other paths require owner auth; unsupported operations are refused and audited.",
     "SQLite operation ledger stores scope, operation ID, request hash, outcome and deterministic response atomically; identical retries replay, changed operation under same ID conflicts; no raw prompt/tool content stored.",
     "Extension registers groupbot_collaborate only when a group capability exists; other model tools remain blocked. UI copy explains the restricted read-only group query boundary.",
-    "Native group status panel now presents a read-only per-event/per-member delivery ledger, with explicit states and exclusions, freshness-fenced refresh, bounded visible rows and cursor continuation. Unknown is labeled for reconciliation only; no resend control exists. Collaboration-operation audit records remain server-only."
+    "Native group status panel presents a read-only per-event/per-member delivery ledger and an owner-authenticated, cursor-paged collaboration-operation audit ledger. The latter exposes metadata only (Agent, normalized operation label, outcome, time and short Run ID), never request hashes or stored response/tool payload. Unknown delivery is labeled for reconciliation only; no resend control exists."
   ],
   "verification": [
     {
       "command": "go test -p 1 -count=1 -race ./...",
       "result": "PASS",
-      "summary": "235 passed across 14 packages after adding group per-event ACK, cancellation isolation and SQLite restart/recovery assertions. Native opt-in tests are not counted here; individual Go skip totals were not emitted by the compact runner summary."
+      "summary": "235 passed across 14 packages after adding group per-event ACK, cancellation isolation, SQLite restart/recovery and owner-only audit pagination assertions. Native opt-in tests are not counted here; individual Go skip totals were not emitted by the compact runner summary."
     },
     {
       "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$' -count=3 -json",
@@ -33,9 +33,14 @@
       "summary": "165 tests passed across 4 packages, including scoped API credential, fencing, refusal, operation-ID conflict/replay and audit checks."
     },
     {
+      "command": "go test -race ./internal/storage ./internal/api",
+      "result": "PASS",
+      "summary": "139 tests passed across 2 packages after adding owner-only native collaboration audit pagination; tests check event order, cursor continuation, succeeded/refused outcomes and exclusion of stored response/request hash fields."
+    },
+    {
       "command": "npm run test:web",
       "result": "PASS",
-      "summary": "18/18 tests across 3 files. Includes delivery-ledger endpoint request and explicit unknown-state rendering, in addition to Web copy describing audited read-only group queries."
+      "summary": "18/18 tests across 3 files. Includes delivery-ledger unknown-state rendering and owner audit-ledger request/operation/outcome rendering, in addition to Web copy describing audited read-only group queries."
     },
     {
       "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$' -count=1",
@@ -102,7 +107,7 @@
   "not_verified_or_not_claimed": [
     "No real model, credentials, cost, model quality, or long-running autonomy test.",
     "No hostile same-account Extension, OS sandbox, process/environment secrecy, or malicious-host verification. A trusted user Extension shares the Pi account's OS permissions and can inspect child environment variables.",
-    "The delivery UI renders message/event state only; scoped collaboration-operation audit records are not surfaced in Web. No collaboration write tools, approvals, message sending, wakeup/assignment, or memory/task mutation tool authorization.",
+    "No collaboration write tools, approvals, message sending, wakeup/assignment, or memory/task mutation tool authorization.",
     "No fresh browser screenshot/human visual assessment specifically for the delivery ledger. The existing desktop/mobile native-group screenshots predate the ledger.",
     "No full reliable-delivery fault/recovery/ACK contract acceptance, exactly-once claim, whole-group cancellation boundary, or all unknown-delivery reconciliation evidence. v3-p0-delivery remains open."
   ]

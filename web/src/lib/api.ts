@@ -5,6 +5,7 @@ import type {
   NativeBinding,
   NativeSession,
   NativeDeliveryPage,
+  NativeCollaborationAuditPage,
   ApprovalRequest,
   Artifact,
   Conversation,
@@ -142,6 +143,10 @@ export const api = {
   nativeDeliveries: (id: string, after: number, limit = 199) =>
     request<NativeDeliveryPage>(
       `/api/v1/conversations/${encodeURIComponent(id)}/native-deliveries?after=${after}&limit=${limit}`,
+    ),
+  nativeCollaborationAudit: (id: string, after: number, limit = 50) =>
+    request<NativeCollaborationAuditPage>(
+      `/api/v1/groups/${encodeURIComponent(id)}/native-collaboration-audit?after=${after}&limit=${limit}`,
     ),
   models: () => list<Model>("/api/v1/models"),
   agents: () => list<Agent>("/api/v1/agents"),

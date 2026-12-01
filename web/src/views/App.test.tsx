@@ -132,6 +132,7 @@ describe("GroupBot web shell", () => {
     let createBody: unknown;
     let sendBody: unknown;
     let deliveryRequested = false;
+    let auditRequested = false;
     let groupCreated = false;
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -162,6 +163,24 @@ describe("GroupBot web shell", () => {
               },
             ],
           });
+        if (path.includes("/native-collaboration-audit")) {
+          auditRequested = true;
+          return json({
+            items: [
+              {
+                cursor: 1,
+                run_id: "run-1",
+                operation_id: "tool-call-1",
+                agent_id: nativeAgent.id,
+                operation: "list_members",
+                outcome: "refused",
+                occurred_at: "2026-12-02T00:00:00Z",
+              },
+            ],
+            next_cursor: 1,
+            has_more: false,
+          });
+        }
         if (path.includes("/native-deliveries")) {
           deliveryRequested = true;
           return json({
@@ -260,6 +279,12 @@ describe("GroupBot web shell", () => {
     ).toBeInTheDocument();
     expect(groupStatus).toHaveTextContent("消息 #2");
     expect(deliveryRequested).toBe(true);
+    const collaborationAudit = await within(groupStatus).findByRole("region", {
+      name: "原生协作操作审计",
+    });
+    expect(collaborationAudit).toHaveTextContent("读取成员列表");
+    expect(collaborationAudit).toHaveTextContent("已拒绝");
+    expect(auditRequested).toBe(true);
     await user.click(
       await screen.findByRole("checkbox", { name: nativeAgent.name }),
     );

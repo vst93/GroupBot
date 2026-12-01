@@ -54,6 +54,7 @@ import type {
   NativeProfile,
   NativeSession,
   NativeMessageDelivery,
+  NativeCollaborationAudit,
   ServiceStatus,
   Conversation,
   Event as StreamEvent,
@@ -73,6 +74,12 @@ type Connection = "connecting" | "live" | "reconnecting" | "offline";
 type Section =
   "chats" | "agents" | "groups" | "tasks" | "goals" | "memories" | "settings";
 type Modal = "agent" | "group" | "conversation" | null;
+
+function nativeCollaborationOperationLabel(operation: string) {
+  if (operation === "list_members") return "读取成员列表";
+  if (operation === "get_group_state") return "读取小组状态";
+  return "未授权操作";
+}
 
 function nativeDeliveryLabel(delivery: NativeMessageDelivery) {
   if (delivery.exclusion === "native_self_origin") return "自身回复 · 不唤醒";
@@ -138,12 +145,20 @@ export function App() {
   const [nativeDeliveryCursor, setNativeDeliveryCursor] = useState(0);
   const [nativeDeliveryVisibleCount, setNativeDeliveryVisibleCount] =
     useState(12);
+  const [nativeAuditItems, setNativeAuditItems] = useState<
+    NativeCollaborationAudit[]
+  >([]);
+  const [nativeAuditLoading, setNativeAuditLoading] = useState(false);
+  const [nativeAuditError, setNativeAuditError] = useState("");
+  const [nativeAuditHasMore, setNativeAuditHasMore] = useState(false);
+  const [nativeAuditCursor, setNativeAuditCursor] = useState(0);
   const [groupMembers, setGroupMembers] = useState<Member[]>([]);
   const [groupMembersLoading, setGroupMembersLoading] = useState(false);
   const [groupMembersError, setGroupMembersError] = useState("");
   const [groupMentions, setGroupMentions] = useState<string[]>([]);
   const nativeRequest = useRef(0);
   const nativeDeliveryRequest = useRef(0);
+  const nativeAuditRequest = useRef(0);
   const [models, setModels] = useState<Model[]>([]);
   const [activeId, setActiveId] = useState(
     () => new URLSearchParams(location.search).get("conversation") ?? "",
@@ -474,6 +489,76 @@ export function App() {
     },
     [nativeDeliveryCursor],
   );
+  const refreshNativeAudit = useCallback(
+    async (groupId: string) => {
+      const request = ++nativeAuditRequest.current;
+      setNativeAuditLoading(true);
+      try {
+        const page = await api.nativeCollaborationAudit(groupId, 0, 50);
+        if (
+          activeRef.current !== activeId ||
+          nativeAuditRequest.current !== request
+        )
+          return;
+        setNativeAuditItems(page.items);
+        setNativeAuditCursor(page.next_cursor);
+        setNativeAuditHasMore(page.has_more);
+        setNativeAuditError("");
+      } catch (error) {
+        if (
+          activeRef.current === activeId &&
+          nativeAuditRequest.current === request
+        )
+          setNativeAuditError(
+            error instanceof Error ? error.message : "无法读取协作审计",
+          );
+      } finally {
+        if (
+          activeRef.current === activeId &&
+          nativeAuditRequest.current === request
+        )
+          setNativeAuditLoading(false);
+      }
+    },
+    [activeId],
+  );
+  const loadMoreNativeAudit = useCallback(
+    async (groupId: string) => {
+      const request = ++nativeAuditRequest.current;
+      setNativeAuditLoading(true);
+      try {
+        const page = await api.nativeCollaborationAudit(
+          groupId,
+          nativeAuditCursor,
+          50,
+        );
+        if (
+          activeRef.current !== activeId ||
+          nativeAuditRequest.current !== request
+        )
+          return;
+        setNativeAuditItems((current) => [...current, ...page.items]);
+        setNativeAuditCursor(page.next_cursor);
+        setNativeAuditHasMore(page.has_more);
+        setNativeAuditError("");
+      } catch (error) {
+        if (
+          activeRef.current === activeId &&
+          nativeAuditRequest.current === request
+        )
+          setNativeAuditError(
+            error instanceof Error ? error.message : "无法读取更多协作审计",
+          );
+      } finally {
+        if (
+          activeRef.current === activeId &&
+          nativeAuditRequest.current === request
+        )
+          setNativeAuditLoading(false);
+      }
+    },
+    [activeId, nativeAuditCursor],
+  );
   const refreshNative = useCallback(
     async (conversationId: string) => {
       const request = ++nativeRequest.current;
@@ -490,8 +575,10 @@ export function App() {
           setNativeSessions(sessions);
           setServiceStatus(status);
           setNativeLoadError("");
-          if (nativeGroupConversation)
+          if (nativeGroupConversation) {
             void refreshNativeDeliveries(conversationId);
+            if (activeGroup?.id) void refreshNativeAudit(activeGroup.id);
+          }
         }
       } catch (e) {
         if (
@@ -507,17 +594,28 @@ export function App() {
           setNativeLoading(false);
       }
     },
-    [nativeGroupConversation, refreshNativeDeliveries],
+    [
+      activeGroup?.id,
+      nativeGroupConversation,
+      refreshNativeAudit,
+      refreshNativeDeliveries,
+    ],
   );
   useEffect(() => {
     nativeRequest.current++;
     nativeDeliveryRequest.current++;
+    nativeAuditRequest.current++;
     setNativeSessions([]);
     setNativeDeliveries([]);
     setNativeDeliveryError("");
     setNativeDeliveryHasMore(false);
     setNativeDeliveryCursor(0);
     setNativeDeliveryVisibleCount(12);
+    setNativeAuditItems([]);
+    setNativeAuditError("");
+    setNativeAuditHasMore(false);
+    setNativeAuditCursor(0);
+    setNativeAuditLoading(false);
     setNativeLoadError("");
     setNativeLoading(false);
     setNativeDeliveryLoading(false);
@@ -1560,6 +1658,73 @@ export function App() {
                   disabled={nativeDeliveryLoading}
                 >
                   {nativeDeliveryLoading ? "正在读取…" : "读取后续投递"}
+                </button>
+              )}
+            </div>
+            <div
+              className="native-collaboration-audit"
+              role="region"
+              aria-label="原生协作操作审计"
+            >
+              <div className="native-delivery-heading">
+                <h3>协作工具审计</h3>
+                {nativeAuditLoading && nativeAuditItems.length > 0 && (
+                  <span aria-live="polite">同步中</span>
+                )}
+              </div>
+              {nativeAuditError ? (
+                <div className="native-delivery-error" role="alert">
+                  <span>协作审计读取失败：{nativeAuditError}</span>
+                  <button
+                    className="text-button"
+                    onClick={() =>
+                      activeGroup && void refreshNativeAudit(activeGroup.id)
+                    }
+                  >
+                    重试读取
+                  </button>
+                </div>
+              ) : nativeAuditLoading && nativeAuditItems.length === 0 ? (
+                <p role="status">正在读取协作审计…</p>
+              ) : nativeAuditItems.length === 0 ? (
+                <p>暂无协作工具调用记录。</p>
+              ) : (
+                <ol className="native-collaboration-audit-list">
+                  {nativeAuditItems.map((item) => {
+                    const member = agents.find(
+                      (agent) => agent.id === item.agent_id,
+                    );
+                    return (
+                      <li key={item.cursor}>
+                        <span>{member?.name ?? "已退出成员"}</span>
+                        <span>
+                          {nativeCollaborationOperationLabel(item.operation)}
+                        </span>
+                        <span
+                          className={
+                            item.outcome === "refused"
+                              ? "audit-refused"
+                              : "audit-succeeded"
+                          }
+                        >
+                          {item.outcome === "refused" ? "已拒绝" : "已完成"}
+                        </span>
+                        <span title={`Run ${item.run_id}`}>
+                          {prettyTime(item.occurred_at)} ·{" "}
+                          {shortId(item.run_id)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              {nativeAuditHasMore && activeGroup && (
+                <button
+                  className="text-button native-delivery-more"
+                  onClick={() => void loadMoreNativeAudit(activeGroup.id)}
+                  disabled={nativeAuditLoading}
+                >
+                  {nativeAuditLoading ? "正在读取…" : "读取更多审计"}
                 </button>
               )}
             </div>

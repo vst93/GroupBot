@@ -2,8 +2,38 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 )
+
+func (a *API) nativeCollaborationAudit(w http.ResponseWriter, r *http.Request) {
+	if !a.nativeMode(w) {
+		return
+	}
+	after := int64(0)
+	var err error
+	if raw := r.URL.Query().Get("after"); raw != "" {
+		after, err = strconv.ParseInt(raw, 10, 64)
+	}
+	limit := 100
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		limit, err = strconv.Atoi(raw)
+	}
+	if err != nil || after < 0 || limit < 1 || limit > 199 {
+		problem(w, 400, "invalid_audit_cursor", "after must be nonnegative and limit must be 1..199")
+		return
+	}
+	items, hasMore, err := a.service.Store.NativeCollaborationAudits(r.Context(), owner, r.PathValue("id"), after, limit)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	next := after
+	if len(items) > 0 {
+		next = items[len(items)-1].Cursor
+	}
+	write(w, http.StatusOK, map[string]any{"items": items, "next_cursor": next, "has_more": hasMore})
+}
 
 func (a *API) nativeCollaboration(w http.ResponseWriter, r *http.Request) {
 	if !a.options.NativeDevelopment {

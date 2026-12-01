@@ -51,6 +51,20 @@ export type NativeDeliveryPage = {
   next_cursor: number;
   has_more: boolean;
 };
+export type NativeCollaborationAudit = {
+  cursor: number;
+  run_id: string;
+  operation_id: string;
+  agent_id: string;
+  operation: string;
+  outcome: "succeeded" | "refused";
+  occurred_at: string;
+};
+export type NativeCollaborationAuditPage = {
+  items: NativeCollaborationAudit[];
+  next_cursor: number;
+  has_more: boolean;
+};
 export type Agent = {
   id: string;
   name: string;
