@@ -66,7 +66,7 @@
 
 ## Git 交付
 
-本次原生执行/API 子切片已完成上述工程检查；提交和远端同步结果在交付后补记。任务仍在进行，Web/真实验收未完成。
+本次原生执行/API 子切片：**`ce1f2f44282274fe4d78ad0a83a020da789ce6c1`**（`feat: connect supervised native Pi private chat execution`）已推送 `origin/main`，`git ls-remote` 返回同一完整 SHA；推送后源码工作树干净。任务仍在进行，Web/真实验收未完成。本状态补记自身同步以 Git 日志为准。
 
 前次 Profile/Session 数据/API 子切片：**`d50ca2e5e3ef6445e52cf93ebb39d5119493a5fa`**（`feat: add native Profile and Session product data APIs`）已推送 `origin/main`，`git ls-remote` 核对同一完整 SHA；源码工作树在当时推送后干净。该子切片交付时 CLI/Web/真实验收尚未完成，后续进展以上文为准。本状态记录自身同步以 Git 日志为准。
 
