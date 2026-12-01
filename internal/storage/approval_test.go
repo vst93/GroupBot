@@ -33,4 +33,18 @@ func TestApprovalRequestsBindActionAndRejectSecretLikeArguments(t *testing.T) {
 	if _, err = s.RequestApproval(ctx, "owner", g.ID, run.ID, "publish", "Do not persist credentials", json.RawMessage(`{"api_key":"secret-value"}`)); !errors.Is(err, ErrConflict) {
 		t.Fatalf("secret-like approval argument accepted: %v", err)
 	}
+	if _, err = s.ReviewApproval(ctx, "other-owner", first.ID, "approve", "cross-owner", first.Revision); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("foreign owner reviewed approval: %v", err)
+	}
+	approved, err := s.ReviewApproval(ctx, "owner", first.ID, "approve", "bounded decision only", first.Revision)
+	if err != nil || approved.Status != "approved" || approved.Revision != first.Revision+1 {
+		t.Fatalf("owner decision was not revision-bound: %+v %v", approved, err)
+	}
+	if _, err = s.ReviewApproval(ctx, "owner", first.ID, "reject", "replay stale decision", first.Revision); !errors.Is(err, ErrConflict) {
+		t.Fatalf("stale/duplicate decision accepted: %v", err)
+	}
+	stored, err := s.Approvals(ctx, "owner", g.ID)
+	if err != nil || len(stored) != 2 || stored[0].Status != "approved" || stored[0].ReviewedBy != "owner" {
+		t.Fatalf("approval decision history changed unexpectedly: %+v %v", stored, err)
+	}
 }

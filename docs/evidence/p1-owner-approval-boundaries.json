@@ -1,0 +1,25 @@
+{
+  "generatedAt": "2026-12-01",
+  "scope": "Owner approval request review authorization, revision replay protection, and retained decision attribution.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    {
+      "command": "go test -race ./internal/storage -run TestApprovalRequestsBindActionAndRejectSecretLikeArguments -count=1",
+      "result": "passed"
+    }
+  ],
+  "scenario": [
+    "Create pending approval requests tied to an owner Group Run.",
+    "Reject a different owner attempting to review the request.",
+    "Accept the legitimate Owner decision at the current revision and record reviewer identity/revision.",
+    "Reject a stale or duplicate decision and verify both request history records remain intact.",
+    "Continue rejecting sensitive credential-like argument keys before request creation."
+  ],
+  "limits": [
+    "Approval records a decision only; it is not an action executor, authorization token, capability grant, or evidence that an external action occurred."
+  ]
+}
