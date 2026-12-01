@@ -27,7 +27,6 @@ const owner = "owner"
 
 type Options struct {
 	NativeDevelopment bool
-	NativeChatEnabled bool
 	Models            []runtime.ModelView
 	PiEnabled         bool
 	CodexEnabled      bool
@@ -49,13 +48,16 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/status", func(w http.ResponseWriter, r *http.Request) {
 		runtimes := []string{"mock"}
+		if a.service.NativeChatEnabled() {
+			runtimes = append(runtimes, "pi-native")
+		}
 		if a.options.PiEnabled {
 			runtimes = append(runtimes, "pi")
 		}
 		if a.options.CodexEnabled {
 			runtimes = append(runtimes, "codex")
 		}
-		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single", "native_development": a.options.NativeDevelopment, "native_chat_ready": a.options.NativeChatEnabled})
+		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single", "native_development": a.options.NativeDevelopment, "native_chat_ready": a.service.NativeChatEnabled()})
 	})
 	mux.HandleFunc("GET /api/v1/profiles", a.nativeProfiles)
 	mux.HandleFunc("POST /api/v1/profiles", a.createNativeProfile)
@@ -429,7 +431,7 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_message", "content must be nonempty and at most 8000 bytes")
 		return
 	}
-	if a.options.NativeDevelopment && !a.options.NativeChatEnabled {
+	if a.options.NativeDevelopment && !a.service.NativeChatEnabled() {
 		c, err := a.service.Store.Conversation(r.Context(), owner, r.PathValue("id"))
 		if err != nil {
 			failure(w, err)

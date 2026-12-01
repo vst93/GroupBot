@@ -54,7 +54,7 @@ func (s *Store) ClaimAvailable(ctx context.Context, limits ClaimLimits) (Run, er
 	if !limits.Native {
 		query += " AND r.runtime<>'pi-native'"
 	} else {
-		query += " AND (r.runtime<>'pi-native' OR EXISTS(SELECT 1 FROM native_sessions n WHERE n.session_id=r.session_id AND n.state IN ('new','ready')))"
+		query += " AND (r.runtime<>'pi-native' OR EXISTS(SELECT 1 FROM native_sessions n WHERE n.session_id=r.session_id AND n.state IN ('new','ready')) AND NOT EXISTS(SELECT 1 FROM native_sessions WHERE state='quarantined'))"
 	}
 	args := []any{}
 	for _, block := range []struct {

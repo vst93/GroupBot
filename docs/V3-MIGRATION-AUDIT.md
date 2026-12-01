@@ -14,7 +14,7 @@
 
 ## 后续产品实现更新（2026-12-01）
 
-[ADR 0017](adr/0017-native-chat-profile-storage.md) 新增显式新开发库的 migration 014、Profile 引用与绑定代次、Session/ref/delivery 数据/API。普通模式仍 001–013，原生模式拒绝已有部署库；旧 schema/上下文不自动转换。临时数据 dry run/外键/数量/rollback/备份通过，不能替代部署迁移资格。`pi-native` 尚未接执行端/Web，消息 API 明确拒绝，不落回 SDK。下面 13 migrations/38 tables 与执行路径保留为审计起点，非新开发模式 schema。用户时序变更见 ADR 0016：真实基准后补，开发不再以其为前置。
+[ADR 0017](adr/0017-native-chat-profile-storage.md) 新增显式新开发库的 migration 014、Profile 引用与绑定代次、Session/ref/delivery 数据/API。普通模式仍 001–013，原生模式拒绝已有部署库；旧 schema/上下文不自动转换。临时数据 dry run/外键/数量/rollback/备份通过，不能替代部署迁移资格。随后 [ADR 0018](adr/0018-native-manual-chat-execution.md) 接通显式开发模式的 CLI/HTTP/SSE；`pi-native` 绕过旧 Assembler/SDK，Web 原生配置/状态仍未接通。未配置 `native_extension` 仍拒绝原生发送。下面 13 migrations/38 tables 与执行路径保留为审计起点，非新开发模式 schema。用户时序变更见 ADR 0016：真实基准后补，开发不再以其为前置。
 
 ## 2. 审计时生产执行路径
 
@@ -39,7 +39,7 @@ cmd/groupbot → internal/config → internal/api → internal/service
 - `internal/runtime/codex.go` 每 Run 创建 ephemeral thread，注释和实现都把 Go 历史当权威；不能按 v3 宣称原生 Session 恢复，更不能直接改名为 ACP。
 - 未在当前生产链发现强制中央模型、Group Brain 或 Brain + Hands 动态分流。`TestPiHandsOffToCodexMemberAcrossGroupBoundary` 的 HandsOff 是成员交接测试名，不是 Brain/Hands 架构证据。继续禁止新增这些架构。
 
-新实验独立位于 `probes/pirpc/` 与 `extensions/pi/phase0-probe.ts`；生产服务**尚未调用它们**。实验直接启动安装的 `pi --mode rpc -e ... --session ...`，只提交当前输入/控制命令，无历史装配器、无 SDK 内嵌、无额外模型层。
+审计时新实验独立位于 `probes/pirpc/` 与 `extensions/pi/phase0-probe.ts`。后续 ADR 0018 将 transport 提升到 `internal/execution/pi/`，显式开发模式调用该端口及独立的产品 Extension；旧部署默认链未切换。实验直接启动安装的 `pi --mode rpc -e ... --session ...`，只提交当前输入/控制命令，无历史装配器、无 SDK 内嵌、无额外模型层。
 
 ## 3. keep / refactor / remove / unknown
 
@@ -89,6 +89,6 @@ cmd/groupbot → internal/config → internal/api → internal/service
 6. 单写者/进程监督上线后才路由到新执行器，任何 Session 不双写；真实恢复/取消/断线不重跑验收通过后移除旧执行器、Assembler 和生产 SDK 依赖。
 7. 复核部署文档与引用；新版切换全部完成后清理旧 `plan/`，保留必要历史记录，不让旧规范重新成为开发依据。
 
-## 6. 本次切片范围
+## 6. 审计切片范围（历史快照）
 
 交付的是**审计、基线切换和并行验证起点**。现有业务服务继续保持原样，避免未经验证的生产替换；不能把该服务称作 v3 原生执行实现。新增实验、具体失败/缓解和待验收项见 [V3-PHASE0.md](V3-PHASE0.md)、[ADR 0014](adr/0014-v3-native-ownership-and-parallel-probe.md)。

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+	"strings"
 )
 
 type Group struct {
@@ -359,6 +360,11 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 		}
 		a, err := scanAgent(tx.QueryRowContext(ctx, "SELECT id,name,instructions,runtime,created_at,model_id FROM agents WHERE id=? AND archived=0", c.AgentID))
 		if err != nil {
+			return Message{}, nil, false, ErrConflict
+		}
+		if a.Runtime == "pi-native" && strings.HasPrefix(strings.TrimSpace(content), "/") {
+			// Native commands can switch context or run extension code. This API
+			// accepts conversational input only, including the first bootstrap turn.
 			return Message{}, nil, false, ErrConflict
 		}
 		agents = append(agents, a)

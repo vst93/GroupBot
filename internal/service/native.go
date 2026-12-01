@@ -1,0 +1,59 @@
+//go:build linux
+
+package service
+
+import (
+	"context"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
+
+	native "groupbot/internal/execution/pi"
+	"groupbot/internal/storage"
+)
+
+func (s *Service) NativeChatEnabled() bool { return s.native != nil }
+func (s *Service) executeNative(ctx context.Context, r storage.Run) {
+	outcome := storage.NativeOutcome{Code: "native_input_unavailable", Stopped: true}
+	defer func() {
+		persist, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := s.Store.CompleteNative(persist, r, outcome); err != nil {
+			slog.Error("native run settlement persistence failed", "run_id", r.ID)
+		}
+	}()
+	input, err := s.Store.NativeInput(ctx, r)
+	if err != nil || s.native == nil {
+		return
+	}
+	if filepath.Base(input.Session.Reference) != input.Session.Reference || input.Session.Reference == "." {
+		return
+	}
+	if err = os.MkdirAll(s.nativeDir, 0700); err != nil {
+		outcome.Code = "native_directory_unavailable"
+		return
+	}
+	profile := input.Profile
+	result := s.native.Run(ctx, native.ChatSpec{Binary: profile.BinaryPath, CWD: profile.CWD, AgentDir: profile.AgentDir, SessionFile: filepath.Join(s.nativeDir, input.Session.Reference), NativeID: input.Session.NativeID, Create: input.Session.NativeID == "", MaxSeconds: profile.MaxRunSeconds}, input.Text, func(e native.ChatEvent) error {
+		var err error
+		switch e.Kind {
+		case "submitted":
+			err = s.Store.NativeDeliverySubmitted(ctx, r, e.Text)
+		case "accepted":
+			err = s.Store.NativeDeliveryAccepted(ctx, r)
+		case "delta":
+			if len(e.Text) > 64*1024 {
+				return storage.ErrConflict
+			}
+			err = s.Store.Delta(ctx, r, e.Text)
+		default:
+			err = s.Store.NativeProgress(ctx, r, e.Kind, e.Name)
+		}
+		if err == nil {
+			s.signalEvents()
+		}
+		return err
+	})
+	outcome = storage.NativeOutcome{Text: result.Text, Code: result.Code, Settled: result.Settled && result.Accepted, Stopped: result.Stopped, Persisted: result.Persisted}
+}

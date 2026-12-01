@@ -2,11 +2,11 @@
 
 Autonomous agents, working together.
 
-以群聊为核心的自托管通用 Agent 组织。**唯一开发基线是 [plan-v3/](plan-v3/README.md)，原生技术准备已收口，下一项实质工作是 P0：Profile／Session → 私聊 → 流式 Web。真实模型验收后补，不再阻塞无凭证产品开发。**
+以群聊为核心的自托管通用 Agent 组织。**唯一开发基线是 [plan-v3/](plan-v3/README.md)，原生技术准备已收口，P0 原生 Profile／Session 与私聊执行/API 已接入，正在补流式 Web 闭环。真实模型验收后补，不再阻塞无凭证产品开发。**
 
 目标是高效、稳定、低 Token 消耗和长期自主迭代，而非接入更多工具。原生 Agent 独占模型上下文、Session、Compaction 和缓存；GroupBot 管理组织状态。无内嵌 Pi SDK、无平台历史装配、无强制中央 Agent 或 Brain + Hands。
 
-> **迁移状态**：现有 Go/SQLite/API/Web/PWA 可运行，但生产执行链仍是待替换的 v2 SDK Worker/Assembler/Codex adapter。新增 RPC harness 目前仅用于独立实验，尚未接入业务服务，不能把当前可运行服务称为 v3 已交付。不会直接推倒现有模块或丢弃用户数据。
+> **迁移状态**：现有 Go/SQLite/API/Web/PWA 可运行，但生产执行链仍是待替换的 v2 SDK Worker/Assembler/Codex adapter。显式新开发库已接完整 Pi CLI 的手动私聊 HTTP/SSE，Web 原生配置/状态闭环仍待完成；不能称为 v3/P0 整体验收。不会直接推倒现有模块或丢弃用户数据。
 
 ## 进度与证据
 
@@ -15,7 +15,7 @@ Autonomous agents, working together.
 - [Phase 0 实测、失败与待验证](docs/V3-PHASE0.md)
 - [v3 A01–A38 验收映射](docs/ACCEPTANCE-MAP.md)
 - [原生所有权与并行迁移 ADR](docs/adr/0014-v3-native-ownership-and-parallel-probe.md)
-- [原生聊天开发入口（数据/API 可用，CLI/Web 进行中）](docs/NATIVE-CHAT-DEVELOPMENT.md)
+- [原生聊天开发入口（CLI/HTTP/SSE 可用，Web 进行中）](docs/NATIVE-CHAT-DEVELOPMENT.md)
 - [产品先行与后置验收 ADR](docs/adr/0016-v3-bounded-phase0-and-product-first.md)
 - [后置真实模型测试及授权要求](docs/REAL-MODEL-TESTING.md)
 
@@ -75,7 +75,7 @@ go vet ./...
 
 旧 `npm run verify:phase0`、`npm run verify:p0` 仅为历史回归入口，会生成旧命名报告；不能用来宣称 v3 阶段通过。旧阶段结果见 [STATUS-v2.md](docs/STATUS-v2.md)，ADR 0001–0013 的冲突架构由 ADR 0014 取代。
 
-按 **技术准备 → P0 聊天及协作闭环 → P1 ACP/长期运行强化 → P2 成长与生态** 实现。依据用户最新授权，真实模型、A/B 与长时运行验收后补，不阻塞不依赖它们的工程开发，但不提前宣称验收完成。停止新增 Phase 0 探针，下一步接通原生私聊与流式 Web。Web/PWA 优先，不开发原生桌面/手机客户端；生产迁移、自治安全资格不后补。通过验收的切片提交并推送到已确认的 `origin/main`，不强推。新版迁移与引用核对全部完成后清理旧 `plan/`，当前暂留历史对照。
+按 **技术准备 → P0 聊天及协作闭环 → P1 ACP/长期运行强化 → P2 成长与生态** 实现。依据用户最新授权，真实模型、A/B 与长时运行验收后补，不阻塞不依赖它们的工程开发，但不提前宣称验收完成。停止新增 Phase 0 探针，下一步补齐原生私聊的 Web 配置/状态闭环与浏览器验收。Web/PWA 优先，不开发原生桌面/手机客户端；生产迁移、自治安全资格不后补。通过验收的切片提交并推送到已确认的 `origin/main`，不强推。新版迁移与引用核对全部完成后清理旧 `plan/`，当前暂留历史对照。
 
 ## 许可证
 

@@ -254,7 +254,7 @@ func TestNativeSystemdSupervisorLossAndDeadline(t *testing.T) {
 	}
 	// Transport exit must be bounded separately from native process cleanup.
 	select {
-	case <-c.done:
+	case <-c.Done():
 	case <-time.After(2 * time.Second):
 		t.Fatal("inherited stdout/stderr hid transport exit")
 	}
@@ -297,7 +297,7 @@ func TestNativeSystemdExplicitStop(t *testing.T) {
 		t.Fatal("supervised stop failed; resource remains unknown")
 	}
 	select {
-	case <-c.done:
+	case <-c.Done():
 	case <-ctx.Done():
 		t.Fatal("RPC did not exit after service stop")
 	}

@@ -18,6 +18,7 @@ import (
 	"groupbot/internal/api"
 	"groupbot/internal/backup"
 	"groupbot/internal/config"
+	native "groupbot/internal/execution/pi"
 	"groupbot/internal/runtime"
 	"groupbot/internal/service"
 	"groupbot/internal/storage"
@@ -117,7 +118,13 @@ func serve(root string) error {
 	if cfg.CodexPath != "" {
 		router.Codex = &runtime.Codex{BinaryPath: cfg.CodexPath, DataDir: filepath.Join(root, "runtimes", "codex")}
 	}
-	worker, err := service.Start(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes, service.Limits{PerAgent: cfg.MaxAgentRuns, PerGroup: cfg.MaxGroupRuns})
+	var worker *service.Service
+	limits := service.Limits{PerAgent: cfg.MaxAgentRuns, PerGroup: cfg.MaxGroupRuns}
+	if cfg.NativeDevelopment && cfg.NativeExtension != "" {
+		worker, err = service.StartNative(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes, &native.ChatPort{Extension: cfg.NativeExtension}, filepath.Join(root, "runtimes", "pi-native"), limits)
+	} else {
+		worker, err = service.Start(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes, limits)
+	}
 	if err != nil {
 		return err
 	}

@@ -1,5 +1,7 @@
 # v3 Phase 0：原生 Pi 并行验证报告
 
+产品后续更新：[ADR 0018](adr/0018-native-manual-chat-execution.md) 将共享 RPC transport 接入显式开发模式的私聊 HTTP/SSE；Web 仍待接。本文保留技术准备阶段的证据与失败，不因此升级真实验收状态。
+
 日期：2026-12-01。依据：`plan-v3/PLAN.md`、`NATIVE_INTEGRATION.md`、`ACCEPTANCE.md`、`BENCHMARKS.md`。**技术准备已收口，可进入 P0 产品开发；真实整体验收后补，生产执行链尚未切换。** 用户已确认该时序调整，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。不再将真实额度或所有未知边界作为无凭证产品开发前置门槛；生产数据迁移和自治安全资格不因此放宽。
 
 迁移审计见 [V3-MIGRATION-AUDIT.md](V3-MIGRATION-AUDIT.md)，验收追踪见 [ACCEPTANCE-MAP.md](ACCEPTANCE-MAP.md)。本切片没有改 UI、业务数据库或用户 Pi 全局配置。

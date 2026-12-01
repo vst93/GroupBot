@@ -15,6 +15,7 @@ import (
 )
 
 type Config struct {
+	NativeExtension string `json:"native_extension,omitempty"`
 	// Explicit, new-data-directory-only v3 development path. Not deployment cutover.
 	NativeDevelopment bool            `json:"native_development,omitempty"`
 	MaxAgentRuns      int             `json:"max_agent_runs"`
@@ -130,6 +131,17 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 		}
 		if value := os.Getenv("GROUPBOT_CODEX_PATH"); value != "" {
 			c.CodexPath = value
+		}
+	}
+	if c.NativeExtension != "" {
+		if !c.NativeDevelopment || !filepath.IsAbs(c.NativeExtension) {
+			return c, errors.New("native_extension requires native development mode and an absolute path")
+		}
+		if requireWorker {
+			info, err := os.Stat(c.NativeExtension)
+			if err != nil || !info.Mode().IsRegular() {
+				return c, errors.New("native_extension must reference the product Extension file")
+			}
 		}
 	}
 	if c.NativeDevelopment && (c.PiWorker != "" || c.CodexPath != "" || len(c.Models) != 0) {

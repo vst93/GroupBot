@@ -575,7 +575,7 @@ func TestNativeSystemdCgroupCrashCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	select {
-	case <-c.done:
+	case <-c.Done():
 	case <-time.After(5 * time.Second):
 		t.Fatal("supervised service did not exit")
 	}

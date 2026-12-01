@@ -2,6 +2,8 @@
 
 日期：2026-12-01。状态：**数据/API 子切片已实现；CLI 执行与 Web 闭环仍在开发，非 P0 整体验收。**
 
+后续更新：[ADR 0018](0018-native-manual-chat-execution.md) 已接通显式开发模式的 CLI/HTTP/SSE；本文保留数据/API 子切片交付时的状态，不作为当前执行 readiness 结论。
+
 ## 决定
 
 沿用身份、Conversation、Message、Run、鉴权及 SSE；新增 migration 014 和 Profile 引用，不把原生 Agent 塞进 SDK/Assembler。原生运行类型明确为 `pi-native`，不将旧 `pi` 的历史、model_id 或 receipt 改名充当新能力。未来迁移验收后删除旧实现，此处不扩展旧执行器。

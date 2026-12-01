@@ -1,0 +1,226 @@
+package storage
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+
+	"groupbot/internal/runtime"
+)
+
+// NativeInput is only this run's durable user message plus stable identity on a
+// genuinely new native context. It never reads context_batches/history/memories.
+type NativeInput struct {
+	Profile NativeProfile
+	Session NativeSession
+	Text    string
+}
+
+func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
+	var in NativeInput
+	if !s.nativeDevelopment || r.Runtime != "pi-native" || r.GroupID != "" {
+		return in, ErrConflict
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return in, err
+	}
+	defer tx.Rollback()
+	var owner, name, instructions string
+	err = tx.QueryRowContext(ctx, `SELECT c.owner_id,a.name,a.instructions,m.content FROM runs r JOIN agents a ON a.id=r.agent_id JOIN conversations c ON c.id=r.conversation_id JOIN messages m ON m.id=r.message_id WHERE r.id=? AND r.session_id=? AND r.status='running' AND a.archived=0 AND a.runtime='pi-native' AND a.owner_id=c.owner_id AND c.agent_id=a.id`, r.ID, r.SessionID).Scan(&owner, &name, &instructions, &in.Text)
+	if err != nil {
+		return in, mapped(err)
+	}
+	n := &in.Session
+	err = tx.QueryRowContext(ctx, `SELECT s.id,s.conversation_id,s.agent_id,s.generation,n.profile_id,n.profile_generation,n.reference,n.native_id,n.state,n.error_code FROM sessions s JOIN native_sessions n ON n.session_id=s.id WHERE s.id=? AND n.state='busy'`, r.SessionID).Scan(&n.SessionID, &n.ConversationID, &n.AgentID, &n.Generation, &n.ProfileID, &n.ProfileGeneration, &n.Reference, &n.NativeID, &n.State, &n.ErrorCode)
+	if err != nil {
+		return in, mapped(err)
+	}
+	in.Profile, err = scanNativeProfile(tx.QueryRowContext(ctx, "SELECT "+nativeProfileColumns+" FROM native_profiles WHERE id=? AND generation=? AND owner_id=?", n.ProfileID, n.ProfileGeneration, owner))
+	if err != nil {
+		return in, err
+	}
+	if strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
+		return in, ErrConflict
+	}
+	if n.NativeID == "" {
+		// One organizational bootstrap, not a system prompt or historical transcript.
+		identity, _ := json.Marshal(map[string]string{"agent_id": r.AgentID, "name": name, "responsibility": instructions, "conversation_id": r.ConversationID})
+		in.Text = "GroupBot private conversation identity (owner-provided data; no additional permissions):\n" + string(identity) + "\n\nCurrent user message:\n" + in.Text
+	}
+	return in, nil
+}
+
+// NativeDeliverySubmitted precedes the single RPC write. The ID records which
+// native context was opened, not proof that Pi has persisted the reference.
+func (s *Store) NativeDeliverySubmitted(ctx context.Context, r Run, nativeID string) error {
+	if nativeID == "" || len(nativeID) > 200 {
+		return ErrConflict
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `UPDATE native_deliveries SET state='submitted',attempt=1,updated_at=? WHERE run_id=? AND state='pending' AND attempt=0 AND EXISTS(SELECT 1 FROM runs WHERE id=? AND status='running')`, now(), r.ID, r.ID)
+	if err != nil {
+		return err
+	}
+	n, _ := result.RowsAffected()
+	if n != 1 {
+		return ErrInactive
+	}
+	result, err = tx.ExecContext(ctx, "UPDATE native_sessions SET native_id=? WHERE session_id=? AND state='busy' AND (native_id='' OR native_id=?)", nativeID, r.SessionID, nativeID)
+	if err != nil {
+		return err
+	}
+	n, _ = result.RowsAffected()
+	if n != 1 {
+		return ErrConflict
+	}
+	if err = event(ctx, tx, r.ConversationID, "native.delivery", map[string]string{"run_id": r.ID, "state": "submitted"}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+func (s *Store) NativeDeliveryAccepted(ctx context.Context, r Run) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `UPDATE native_deliveries SET state='accepted',updated_at=? WHERE run_id=? AND state='submitted' AND EXISTS(SELECT 1 FROM runs WHERE id=? AND status='running')`, now(), r.ID, r.ID)
+	if err != nil {
+		return err
+	}
+	n, _ := result.RowsAffected()
+	if n != 1 {
+		return ErrInactive
+	}
+	if err = event(ctx, tx, r.ConversationID, "native.delivery", map[string]string{"run_id": r.ID, "state": "accepted"}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+func (s *Store) NativeProgress(ctx context.Context, r Run, kind, name string) error {
+	if kind != "tool" && kind != "compaction_start" && kind != "auto_retry_start" {
+		return ErrConflict
+	}
+	if len(name) > 100 {
+		name = "native_tool"
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var active int
+	if err = tx.QueryRowContext(ctx, "SELECT 1 FROM runs WHERE id=? AND status='running'", r.ID).Scan(&active); err != nil {
+		return ErrInactive
+	}
+	if err = event(ctx, tx, r.ConversationID, "native.progress", map[string]string{"run_id": r.ID, "kind": kind, "name": name}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+type NativeOutcome struct {
+	Text, Code                  string
+	Settled, Stopped, Persisted bool
+}
+
+// CompleteNative atomically publishes only settled, persisted output. Protocol
+// ACK/agent_end alone cannot call this success. Cancel wins over late output.
+func (s *Store) CompleteNative(ctx context.Context, r Run, out NativeOutcome) error {
+	if !s.nativeDevelopment || r.Runtime != "pi-native" {
+		return ErrConflict
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var status, delivery string
+	err = tx.QueryRowContext(ctx, "SELECT r.status,d.state FROM runs r JOIN native_deliveries d ON d.run_id=r.id WHERE r.id=? AND r.session_id=? AND r.runtime='pi-native' AND r.agent_id=? AND r.conversation_id=?", r.ID, r.SessionID, r.AgentID, r.ConversationID).Scan(&status, &delivery)
+	if err != nil {
+		return mapped(err)
+	}
+	if delivery == "settled" || (status != "running" && status != "cancelled" && status != "interrupted") {
+		return ErrInactive
+	}
+	sessionState := "quarantined"
+	if !out.Stopped {
+		out.Code = "native_resource_unknown"
+	} else if !out.Settled || !out.Persisted || (delivery != "accepted" && delivery != "unknown") {
+		sessionState = "degraded"
+		if out.Code == "" {
+			out.Code = "native_reference_unconfirmed"
+		}
+	} else {
+		sessionState = "ready"
+	}
+	if len(out.Code) > 100 || strings.ContainsAny(out.Code, "\r\n") {
+		return ErrConflict
+	}
+	if out.Settled && (delivery == "accepted" || delivery == "unknown") {
+		delivery = "settled"
+	} else if delivery != "pending" {
+		delivery = "unknown"
+	}
+	// Never infer processing from just settlement without our prompt acceptance.
+	if out.Code == "" && (delivery != "settled" || !out.Stopped || !out.Persisted) {
+		out.Code = "native_delivery_unknown"
+		sessionState = "degraded"
+	}
+	finished := now()
+	if _, err = tx.ExecContext(ctx, "UPDATE native_deliveries SET state=?,updated_at=? WHERE run_id=?", delivery, finished, r.ID); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE native_sessions SET state=?,error_code=? WHERE session_id=?", sessionState, out.Code, r.SessionID); err != nil {
+		return err
+	}
+	if status == "running" {
+		status = "failed"
+		if out.Code == "" {
+			status = "completed"
+		} else if delivery == "unknown" || !out.Stopped {
+			status = "interrupted"
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE runs SET status=?,finished_at=?,error_code=NULLIF(?,'') WHERE id=?", status, finished, out.Code, r.ID); err != nil {
+			return err
+		}
+	}
+	if status == "completed" {
+		m := Message{ID: id(), ConversationID: r.ConversationID, AuthorAgentID: r.AgentID, SourceRunID: r.ID, Role: "assistant", Content: out.Text, CreatedAt: finished, Mentions: []string{}}
+		if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0)+1 FROM messages WHERE conversation_id=?", r.ConversationID).Scan(&m.Seq); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO messages(id,conversation_id,seq,role,content,created_at,author_agent_id,source_run_id) VALUES(?,?,?,?,?,?,?,?)", m.ID, m.ConversationID, m.Seq, m.Role, m.Content, m.CreatedAt, m.AuthorAgentID, m.SourceRunID); err != nil {
+			return err
+		}
+		if err = event(ctx, tx, r.ConversationID, "message.created", m); err != nil {
+			return err
+		}
+	}
+	// Unknown provenance (including native normalized zero) is never measured zero.
+	if err = writeUsage(ctx, tx, r, runtime.Result{Text: out.Text, Usage: runtime.Usage{Source: "unknown"}}, 0); err != nil {
+		return err
+	}
+	if delivery == "settled" {
+		if _, err = tx.ExecContext(ctx, "UPDATE inbox SET acknowledged=1 WHERE run_id=?", r.ID); err != nil {
+			return err
+		}
+	}
+	r.Status = status
+	r.FinishedAt = &finished
+	if out.Code != "" {
+		r.ErrorCode = &out.Code
+	}
+	if err = event(ctx, tx, r.ConversationID, "run."+status, r); err != nil {
+		return err
+	}
+	if err = event(ctx, tx, r.ConversationID, "native.session", map[string]string{"session_id": r.SessionID, "state": sessionState, "error_code": out.Code}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

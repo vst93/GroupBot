@@ -194,3 +194,59 @@ func TestNativeDevelopmentRejectsLegacyExecutorAndModelOverrides(t *testing.T) {
 		t.Fatalf("offline config applied environment: %+v %v", cfg, err)
 	}
 }
+
+func TestNativeExtensionIsExplicitAndOfflineRestoreIsPortable(t *testing.T) {
+	t.Setenv("GROUPBOT_PI_WORKER", "")
+	t.Setenv("GROUPBOT_CODEX_PATH", "")
+	root := t.TempDir()
+	if err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "config.json")
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var value map[string]any
+	if err = json.Unmarshal(body, &value); err != nil {
+		t.Fatal(err)
+	}
+	save := func() {
+		t.Helper()
+		data, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	value["native_extension"] = "/unavailable/groupbot.ts"
+	save()
+	if _, err = Load(root); err == nil {
+		t.Fatal("implicit native mode")
+	}
+	value["native_development"] = true
+	value["native_extension"] = "relative.ts"
+	save()
+	if _, err = Load(root); err == nil {
+		t.Fatal("relative Extension accepted")
+	}
+	value["native_extension"] = "/unavailable/groupbot.ts"
+	save()
+	if _, err = Load(root); err == nil {
+		t.Fatal("missing Extension accepted for execution")
+	}
+	if _, err = LoadPersisted(root); err != nil {
+		t.Fatalf("offline restore requires host executable: %v", err)
+	}
+	extension := filepath.Join(root, "groupbot.ts")
+	if err = os.WriteFile(extension, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	value["native_extension"] = extension
+	save()
+	if cfg, err := Load(root); err != nil || cfg.NativeExtension != extension {
+		t.Fatalf("explicit Extension: %+v %v", cfg, err)
+	}
+}

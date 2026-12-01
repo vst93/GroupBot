@@ -1,0 +1,632 @@
+{
+  "scope": "Native trusted-local manual private chat execution and owner HTTP/SSE; Web integration incomplete",
+  "evidenceLevels": [
+    "D",
+    "T",
+    "N"
+  ],
+  "baseCommit": "fb24aeaa3f782a751566c3e0f4dff3424d5d5ae0",
+  "environment": {
+    "os": "Linux amd64",
+    "kernel": "7.0.10-2-cachyos",
+    "go": "go1.26.3-X:nodwarf5",
+    "node": "v26.2.0",
+    "pi": "1.7.0",
+    "systemd": "260.2-2-arch",
+    "bubblewrap": "0.11.2",
+    "provider": "local synthetic fixture; generated Profile; no personal credentials"
+  },
+  "taskComplete": false,
+  "webNativeProfileUI": false,
+  "browserValidation": "not run in this backend-only sub-slice",
+  "realModelValidation": "not run; no authorization; still required",
+  "actualCostUSD": null,
+  "phase0Accepted": false,
+  "p0Accepted": false,
+  "checks": {
+    "goRace": {
+      "command": "env GROUPBOT_PI_RPC_BINARY='' GROUPBOT_PI_PERSONAL_PROBE=0 GROUPBOT_PI_SYSTEMD_PROBE=0 GROUPBOT_PI_SANDBOX_PROBE=0 GROUPBOT_NATIVE_CHAT_TEST=0 go test -p 1 -count=1 -race -json ./...",
+      "logSHA256": "aa764c582c363707b191e35c944efb7ea79ac09e03c9a6b9a00277fe75021369",
+      "started": "2026-12-01T19:28:35.23090868+08:00",
+      "finished": "2026-12-01T19:30:26.81964024+08:00",
+      "passedIncludingParentsAndSubtests": 172,
+      "passedLeafExecutions": 161,
+      "passedPackages": [
+        "groupbot/internal/api",
+        "groupbot/internal/backup",
+        "groupbot/internal/config",
+        "groupbot/internal/contextengine",
+        "groupbot/internal/execution/pi",
+        "groupbot/internal/runtime",
+        "groupbot/internal/service",
+        "groupbot/internal/storage",
+        "groupbot/internal/webui",
+        "groupbot/probes/migration",
+        "groupbot/probes/pirpc",
+        "groupbot/probes/protocol",
+        "groupbot/probes/sqlite"
+      ],
+      "skipped": [
+        {
+          "package": "groupbot/cmd/groupbot",
+          "test": null,
+          "reason": "?   \tgroupbot/cmd/groupbot\t[no test files]"
+        },
+        {
+          "package": "groupbot/internal/execution/pi",
+          "test": "TestSupervisorPinnedExitEvidence",
+          "reason": "supervisor_test.go:15: explicit systemd product test opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeUsageObservation/reported",
+          "reason": "compaction_test.go:112: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeUsageObservation/omitted",
+          "reason": "compaction_test.go:112: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeUsageObservation/zero",
+          "reason": "compaction_test.go:112: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeUsageObservation/partial",
+          "reason": "compaction_test.go:112: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeManualCompactionAndRestart",
+          "reason": "compaction_test.go:154: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeThresholdCompaction",
+          "reason": "compaction_test.go:214: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeOverflowRecovery/summary-success",
+          "reason": "compaction_test.go:248: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeOverflowRecovery/summary-failure",
+          "reason": "compaction_test.go:248: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeCancelManualCompaction",
+          "reason": "compaction_test.go:337: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeSummaryMissingUsage",
+          "reason": "compaction_test.go:369: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeCrashDuringCompaction",
+          "reason": "compaction_test.go:395: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeOfflineSandboxBoundaries",
+          "reason": "isolation_test.go:116: requires explicit opt-in to offline bubblewrap namespace experiments"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeOfflineSandboxLauncherDeath",
+          "reason": "isolation_test.go:195: requires explicit opt-in to offline bubblewrap namespace experiments"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeSandboxMissingMountRefused",
+          "reason": "isolation_test.go:237: requires explicit opt-in to offline bubblewrap namespace experiments"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeOfflineSandboxResume",
+          "reason": "isolation_test.go:257: requires explicit opt-in to offline bubblewrap namespace experiments"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeContinuityInheritanceAndTools",
+          "reason": "native_test.go:261: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeQueueRetryCancelAndCrash",
+          "reason": "native_test.go:327: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeApprovalAndParallelConfiguration",
+          "reason": "native_test.go:401: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeMissingUsageIsNotMeasuredZero",
+          "reason": "native_test.go:476: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestPersonalProfileMetadataOnly",
+          "reason": "native_test.go:492: personal profile probe requires explicit opt-in; no model prompts"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeDetachedShellCrashBoundary",
+          "reason": "native_test.go:525: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeSystemdCgroupCrashCleanup",
+          "reason": "native_test.go:566: requires explicit opt-in and a working user systemd manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeProductAPIStreamingAndRestart",
+          "reason": "product_api_test.go:28: explicit native product test opt-in requires systemd user manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeProductFailureBoundaries/durable-submit-failed",
+          "reason": "product_failures_test.go:46: explicit native product test opt-in requires systemd user manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeProductFailureBoundaries/durable-ack-failed",
+          "reason": "product_failures_test.go:46: explicit native product test opt-in requires systemd user manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeProductFailureBoundaries/extension-missing",
+          "reason": "product_failures_test.go:46: explicit native product test opt-in requires systemd user manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeProductFailureBoundaries/supervisor-unavailable",
+          "reason": "product_failures_test.go:46: explicit native product test opt-in requires systemd user manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeProductFailureBoundaries/native-crash",
+          "reason": "product_failures_test.go:46: explicit native product test opt-in requires systemd user manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeProductFailureBoundaries/native-deadline",
+          "reason": "product_failures_test.go:46: explicit native product test opt-in requires systemd user manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeProductFailureBoundaries/model-failure",
+          "reason": "product_failures_test.go:46: explicit native product test opt-in requires systemd user manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeProductRefusesChangedOrCorruptReference",
+          "reason": "product_failures_test.go:122: explicit native product test opt-in requires systemd user manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeProductPortContinuity",
+          "reason": "product_test.go:17: explicit native product test opt-in requires systemd user manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeProductPortCancelAndToolDenial",
+          "reason": "product_test.go:99: explicit native product test opt-in requires systemd user manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeSystemdSupervisorLossAndDeadline",
+          "reason": "supervision_test.go:230: requires explicit opt-in and a working user systemd manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeSystemdExplicitStop",
+          "reason": "supervision_test.go:290: requires explicit opt-in and a working user systemd manager"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeAbortDoesNotCancelDirectRPCBash",
+          "reason": "supervision_test.go:315: set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in"
+        },
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestNativeUnavailableSupervisorFailsClosed",
+          "reason": "supervision_test.go:362: requires explicit opt-in and a working user systemd manager"
+        }
+      ],
+      "failed": [],
+      "passedTests": [
+        "TestAgentAndGroupCapsSkipBlockedQueues",
+        "TestAgentDriveOwnerRevisionAndBounds",
+        "TestAgentMemoryProposalSearchRevisionOriginAndRevocation",
+        "TestAgentUpdateArchiveAndUnknownResource",
+        "TestApprovalRequestsBindActionAndRejectSecretLikeArguments",
+        "TestAuthenticationOriginAndIdentityBoundaries",
+        "TestBackfillLegacyTaskCompletionRunUsesLastClaim",
+        "TestBackfillTaskScopedSchedulerJobGoal",
+        "TestBackupRequiresExclusiveStoreAndRejectsRuntimeSymlink",
+        "TestBackupRestorePreservesAuthorityAndExcludesWorkspaces",
+        "TestBidirectionalAndVersion",
+        "TestBudgetRetainsRequiredContextAndMostRecentHistory",
+        "TestCancellationWaitsForExecutionExitBeforeReusingSession",
+        "TestCgroupPopulationUnknownIsNotEmpty",
+        "TestChatRejectsInvalidReferencesBeforeLaunch",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/missing-binary",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/missing-cwd",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/missing-extension",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/missing-profile",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/not-executable",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/oversized-input",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/relative-profile",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/slash-command",
+        "TestChildExitDoesNotWaitForInheritedStdout",
+        "TestCodexAppServerBridgesGoToolsAndStreamsReply",
+        "TestCodexCancellationIsUncertainAfterTurnStart",
+        "TestCodexCancellationKillsDescendantProcessGroup",
+        "TestCodexCreateTaskCapabilityCallsGoHandlerWithBoundArguments",
+        "TestCodexDynamicToolSchemasAreScopedAndTyped",
+        "TestCodexExecutablePathIsOptionalAndRestorePortable",
+        "TestCodexGroupRunCreatesTaskUnderActiveGoalViaGoTool",
+        "TestCodexModelCatalogAndRuntimeSelection",
+        "TestCodexModelConfigurationUsesCliAuthWithoutProviderSecrets",
+        "TestCodexRejectsForeignThreadTurnEvents",
+        "TestCodexRejectsUnappliedReadOnlyPolicyBeforeTurn",
+        "TestCodexRuntimeMigrationPreservesLegacyGroupGraph",
+        "TestCodexRuntimeRoutesAsIndependentGroupMemberWithLocalAppServer",
+        "TestConcurrentAgentsCannotCreateDuplicateGoalTask",
+        "TestConcurrentIdempotencyAndOwnership",
+        "TestConcurrentMemoryRevisionHasOneWinnerAndAuditedHistory",
+        "TestConcurrentUpdatesAndClaim",
+        "TestContextBudgetFailureDoesNotCallRuntime",
+        "TestCreateJobRollsBackWhenQueuedEventInsertFails",
+        "TestCreateTaskToolRequiresActiveGoalAndIsIdempotent",
+        "TestCurrentSchemaInventory",
+        "TestDurableJobIdempotencyLeaseFencingAndWatchdog",
+        "TestExactTaskFingerprintConcurrentClaimAndIndependentReview",
+        "TestFastSettledAndConcurrentResponses",
+        "TestFiveMemberMessagesInvokeOnlyTheirRoutedRuntime",
+        "TestFiveMemberRoutingAndConcurrentFanoutIdempotency",
+        "TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage",
+        "TestGoalArtifactAndApprovalEvidenceClosure",
+        "TestGoalCompletionRequiresArtifactApprovedForLatestTaskAttempt",
+        "TestGoalPauseSuspendsQueuedJobsAndResumeReleasesThem",
+        "TestGracefulShutdownPersistsInterruptedRun",
+        "TestGroupAPIThreadInboxAndSilentCompletion",
+        "TestGroupContextUsesBoundedUnreadWindowAndAcknowledgedProjection",
+        "TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit",
+        "TestGroupMigrationPreservesNativeCommitChain",
+        "TestGroupOwnershipMembershipAndSessionBoundaries",
+        "TestGroupPauseIsRevisionedAndCancelsUnstartedJobs",
+        "TestHandlerRejectsTraversal",
+        "TestHandlerServesAppAssetsAndDoesNotSPARewriteUnknownFiles",
+        "TestHandlerServesAppAssetsAndDoesNotSPARewriteUnknownFiles//",
+        "TestHandlerServesAppAssetsAndDoesNotSPARewriteUnknownFiles//chat/c-123",
+        "TestHandlerServesAppAssetsAndDoesNotSPARewriteUnknownFiles//manifest.webmanifest",
+        "TestHandlerServesAppAssetsAndDoesNotSPARewriteUnknownFiles//missing.js",
+        "TestHandlerServesAppAssetsAndDoesNotSPARewriteUnknownFiles//sw.js",
+        "TestHandoffConcurrentReplayCancellationAndRecovery",
+        "TestHandoffRootFanoutBudgetAndAtomicRollback",
+        "TestHandoffSemanticDeduplicationLoopAndDepthBudgets",
+        "TestInitIsPrivateRepeatableAndDoesNotSerializeToken",
+        "TestInvalidConfigAndCredentialSymlinkAreRejected",
+        "TestLiveMemoryDeduplicationIsScopeAndOriginAware",
+        "TestMemoryCRUDRevisionAuditAndMarkdownAPI",
+        "TestMemoryContextBatchPinsRevision",
+        "TestMemoryInjectionIsBoundedStructuredAndUntrusted",
+        "TestMemorySourcesDeleteAndMarkdownExportStayScoped",
+        "TestMigrationChecksumDetectsUnexpectedSchemaEdit",
+        "TestMissionGoalDriveHTTPOwnerRevisionAndLifecycle",
+        "TestMissionGoalTaskLinkAndExplicitGoalTransitions",
+        "TestMissionPauseBlocksGoalDispatchUntilExplicitResume",
+        "TestMixedPiCodexGroupUsesIndependentRuntimeAndMemberIdentity",
+        "TestModelConfigurationRejectsUnsafeEndpointAndAmbientCredential",
+        "TestNativeCancelWinsAgainstLateSettledOutput",
+        "TestNativeCompletionRequiresAllIndependentEvidence",
+        "TestNativeCompletionRequiresAllIndependentEvidence/ack-not-settled",
+        "TestNativeCompletionRequiresAllIndependentEvidence/model-failed",
+        "TestNativeCompletionRequiresAllIndependentEvidence/no-submit",
+        "TestNativeCompletionRequiresAllIndependentEvidence/resource-unknown",
+        "TestNativeCompletionRequiresAllIndependentEvidence/settled-not-persisted",
+        "TestNativeCompletionRequiresAllIndependentEvidence/settlement-without-ack",
+        "TestNativeCompletionRequiresAllIndependentEvidence/write-unknown",
+        "TestNativeCompletionRequiresMatchingReceipt",
+        "TestNativeConversationGenerationAndAtomicCurrentTurnQueue",
+        "TestNativeCurrentInputAndDurableDeliveryBarrier",
+        "TestNativeDegradedAndQuarantinedReferencesDoNotRebuild",
+        "TestNativeDegradedAndQuarantinedReferencesDoNotRebuild/degraded",
+        "TestNativeDegradedAndQuarantinedReferencesDoNotRebuild/quarantined",
+        "TestNativeDegradedAndQuarantinedReferencesDoNotRebuild/retired",
+        "TestNativeDevelopmentRejectsLegacyExecutorAndModelOverrides",
+        "TestNativeExtensionIsExplicitAndOfflineRestoreIsPortable",
+        "TestNativeMigrationDryRunBackupAndRollback",
+        "TestNativeModeIsExplicitAndNeverMigratesLegacyDeployment",
+        "TestNativeModelCatalogAndSelection",
+        "TestNativeOverflowRecovery",
+        "TestNativeProductFailureBoundaries",
+        "TestNativeProfileAPIRequiresExplicitModeAndTrust",
+        "TestNativeProfileConcurrentCASHasOneWinner",
+        "TestNativeProfileConversationAndVersionAPIWithoutModelExecution",
+        "TestNativeProfilesAreImmutableReferencesAndOwnerScoped",
+        "TestNativeReferenceBackupRestoreAndUnknownExecutionRefusal",
+        "TestNativeRestartKeepsUnknownWorkAndDoesNotAssembleHistory",
+        "TestNativeSingleWriterAndCancellationCannotReleaseUnreconciledReference",
+        "TestNativeUsageObservation",
+        "TestNewMemberReceivesBoundedExistingConversationWithoutWaking",
+        "TestOversizedFrameRejected",
+        "TestOwnerReviewsArtifactsAndApprovalBeforeGoalCompletion",
+        "TestPeriodicWatchdogReapsExpiredSchedulerLeaseWithoutNewEvents",
+        "TestPiBridgeAuthenticatesAndRecordsProviderUsage",
+        "TestPiBridgeBindsGoToolCallbackAndRejectsProtocolForgery",
+        "TestPiBridgeCancellationAbortsHTTP",
+        "TestPiBridgeKillsUnresponsiveWorkerAndReportsUncertainOutcome",
+        "TestPiBridgeRefusesRedirectWithoutRetryOrSecretPropagation",
+        "TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames",
+        "TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/crash",
+        "TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/oversized",
+        "TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/version",
+        "TestPiBridgeRejectsIncompatibleAndMalformedWorkerFrames/wrong_run",
+        "TestPiHandsOffToCodexMemberAcrossGroupBoundary",
+        "TestPreparedResourceWriteRecoveryRequiresOwnerResolution",
+        "TestPrivateChatSurvivesStreamDisconnectAndIdempotentRetry",
+        "TestProtocolFailureAndNoRetry",
+        "TestProtocolFailureAndNoRetry/broken",
+        "TestProtocolFailureAndNoRetry/exit",
+        "TestProtocolFailureAndNoRetry/hang",
+        "TestProtocolFailureAndNoRetry/oversized",
+        "TestQueuedContextIncludesPriorReplyButNotFutureUser",
+        "TestRPCChild",
+        "TestReferenceValidation",
+        "TestReferenceValidation/corrupt",
+        "TestReferenceValidation/exists",
+        "TestReferenceValidation/missing",
+        "TestReferenceValidation/symlink",
+        "TestReferenceValidation/torn",
+        "TestReferenceValidation/wrong-cwd",
+        "TestRejectedGoalArtifactAllowsOwnerToResetCompletedTask",
+        "TestResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock",
+        "TestRestartReconcilesUnknownRunAndRetainsQueuedMessages",
+        "TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase",
+        "TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/checksum",
+        "TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/corrupt-database",
+        "TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/symlink",
+        "TestRestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase/traversal",
+        "TestRestoreValidationIgnoresEnvironmentAndMachineLocalWorker",
+        "TestRevocationWaitsForCancelledWorkerExit",
+        "TestSameAgentRunsInTwoGroupsAndPrivateWithIsolatedContext",
+        "TestSchedulerWaitingJobReconcilesCancelledRun",
+        "TestSchedulerWaitingJobReconcilesFailedRun",
+        "TestSchedulerWaitingJobReconcilesInterruptedRun",
+        "TestSchedulerWaitingJobReconcilesRunTerminalState",
+        "TestServiceCancelPersistsActiveCodexRunAsCancelled",
+        "TestSessionQueueUsesMessageOrderEvenWhenWallClockMovesBack",
+        "TestTaskOnlySchedulerJobInheritsGoalPauseScope",
+        "TestTaskResolutionWaitsForCancelledWorkerExit",
+        "TestTimeoutCancellationAndRestart",
+        "TestToolsBindIdentityScopeSnapshotAndBoundedOriginals",
+        "TestTransactionalMigrationAndReopen",
+        "TestUpgradeFromOriginalSchemaPreservesReferencesAndUsage",
+        "TestWALChineseSearch",
+        "TestWorkspaceAndExactTaskOwnerAPI",
+        "TestWorkspaceTraversalSymlinkAndCrossOwnerBoundaries"
+      ]
+    },
+    "productRepeated": {
+      "command": "GROUPBOT_PI_RPC_BINARY=\"$(command -v pi)\" GROUPBOT_NATIVE_CHAT_TEST=1 go test -count=3 -race -json ./probes/pirpc -run ^TestNativeProduct",
+      "logSHA256": "f4ab6051300c3e86347ff4eb96953cd8727496647259cfc79f6a1aff8ce83f2d",
+      "started": "2026-12-01T19:24:20.847933479+08:00",
+      "finished": "2026-12-01T19:25:27.116497685+08:00",
+      "passedIncludingParentsAndSubtests": 42,
+      "passedLeafExecutions": 36,
+      "passedPackages": [
+        "groupbot/probes/pirpc"
+      ],
+      "skipped": [],
+      "failed": [],
+      "passedTests": [
+        "TestNativeProductAPIStreamingAndRestart",
+        "TestNativeProductFailureBoundaries",
+        "TestNativeProductFailureBoundaries/durable-ack-failed",
+        "TestNativeProductFailureBoundaries/durable-submit-failed",
+        "TestNativeProductFailureBoundaries/extension-missing",
+        "TestNativeProductFailureBoundaries/model-failure",
+        "TestNativeProductFailureBoundaries/native-crash",
+        "TestNativeProductFailureBoundaries/native-deadline",
+        "TestNativeProductFailureBoundaries/supervisor-unavailable",
+        "TestNativeProductPortCancelAndToolDenial",
+        "TestNativeProductPortCancelAndToolDenial/cancel",
+        "TestNativeProductPortCancelAndToolDenial/tool-denied",
+        "TestNativeProductPortContinuity",
+        "TestNativeProductRefusesChangedOrCorruptReference"
+      ]
+    },
+    "nativeRegression": {
+      "command": "GROUPBOT_PI_RPC_BINARY=\"$(command -v pi)\" GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_PERSONAL_PROBE=0 GROUPBOT_PI_SYSTEMD_PROBE=1 GROUPBOT_PI_SANDBOX_PROBE=1 go test -count=1 -race -json ./probes/pirpc",
+      "logSHA256": "ab60dfc0197d5b23513b9c41361f5292b5e9843cbbadcaa5a414c9435d9ee0d5",
+      "started": "2026-12-01T19:30:58.179512887+08:00",
+      "finished": "2026-12-01T19:32:02.289571033+08:00",
+      "passedIncludingParentsAndSubtests": 57,
+      "passedLeafExecutions": 51,
+      "passedPackages": [
+        "groupbot/probes/pirpc"
+      ],
+      "skipped": [
+        {
+          "package": "groupbot/probes/pirpc",
+          "test": "TestPersonalProfileMetadataOnly",
+          "reason": "native_test.go:492: personal profile probe requires explicit opt-in; no model prompts"
+        }
+      ],
+      "failed": [],
+      "passedTests": [
+        "TestCgroupPopulationUnknownIsNotEmpty",
+        "TestChildExitDoesNotWaitForInheritedStdout",
+        "TestFastSettledAndConcurrentResponses",
+        "TestNativeAbortDoesNotCancelDirectRPCBash",
+        "TestNativeApprovalAndParallelConfiguration",
+        "TestNativeCancelManualCompaction",
+        "TestNativeContinuityInheritanceAndTools",
+        "TestNativeCrashDuringCompaction",
+        "TestNativeDetachedShellCrashBoundary",
+        "TestNativeManualCompactionAndRestart",
+        "TestNativeMissingUsageIsNotMeasuredZero",
+        "TestNativeOfflineSandboxBoundaries",
+        "TestNativeOfflineSandboxLauncherDeath",
+        "TestNativeOfflineSandboxResume",
+        "TestNativeOverflowRecovery",
+        "TestNativeOverflowRecovery/summary-failure",
+        "TestNativeOverflowRecovery/summary-success",
+        "TestNativeProductAPIStreamingAndRestart",
+        "TestNativeProductFailureBoundaries",
+        "TestNativeProductFailureBoundaries/durable-ack-failed",
+        "TestNativeProductFailureBoundaries/durable-submit-failed",
+        "TestNativeProductFailureBoundaries/extension-missing",
+        "TestNativeProductFailureBoundaries/model-failure",
+        "TestNativeProductFailureBoundaries/native-crash",
+        "TestNativeProductFailureBoundaries/native-deadline",
+        "TestNativeProductFailureBoundaries/supervisor-unavailable",
+        "TestNativeProductPortCancelAndToolDenial",
+        "TestNativeProductPortCancelAndToolDenial/cancel",
+        "TestNativeProductPortCancelAndToolDenial/tool-denied",
+        "TestNativeProductPortContinuity",
+        "TestNativeProductRefusesChangedOrCorruptReference",
+        "TestNativeQueueRetryCancelAndCrash",
+        "TestNativeSandboxMissingMountRefused",
+        "TestNativeSummaryMissingUsage",
+        "TestNativeSystemdCgroupCrashCleanup",
+        "TestNativeSystemdExplicitStop",
+        "TestNativeSystemdSupervisorLossAndDeadline",
+        "TestNativeThresholdCompaction",
+        "TestNativeUnavailableSupervisorFailsClosed",
+        "TestNativeUsageObservation",
+        "TestNativeUsageObservation/omitted",
+        "TestNativeUsageObservation/partial",
+        "TestNativeUsageObservation/reported",
+        "TestNativeUsageObservation/zero",
+        "TestProtocolFailureAndNoRetry",
+        "TestProtocolFailureAndNoRetry/broken",
+        "TestProtocolFailureAndNoRetry/exit",
+        "TestProtocolFailureAndNoRetry/hang",
+        "TestProtocolFailureAndNoRetry/oversized",
+        "TestRPCChild",
+        "TestReferenceValidation",
+        "TestReferenceValidation/corrupt",
+        "TestReferenceValidation/exists",
+        "TestReferenceValidation/missing",
+        "TestReferenceValidation/symlink",
+        "TestReferenceValidation/torn",
+        "TestReferenceValidation/wrong-cwd"
+      ]
+    },
+    "supervisorRepeated": {
+      "command": "GROUPBOT_NATIVE_CHAT_TEST=1 go test -count=3 -race -json ./internal/execution/pi",
+      "logSHA256": "aa6daf7be499a5d071a3b0f551130ddca6096fdd3cb6fded304f995ecebbd143",
+      "started": "2026-12-01T19:32:02.592643084+08:00",
+      "finished": "2026-12-01T19:32:03.859956853+08:00",
+      "passedIncludingParentsAndSubtests": 30,
+      "passedLeafExecutions": 27,
+      "passedPackages": [
+        "groupbot/internal/execution/pi"
+      ],
+      "skipped": [],
+      "failed": [],
+      "passedTests": [
+        "TestChatRejectsInvalidReferencesBeforeLaunch",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/missing-binary",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/missing-cwd",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/missing-extension",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/missing-profile",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/not-executable",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/oversized-input",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/relative-profile",
+        "TestChatRejectsInvalidReferencesBeforeLaunch/slash-command",
+        "TestSupervisorPinnedExitEvidence"
+      ]
+    },
+    "legacyFailureRecheck": {
+      "command": "env GROUPBOT_PI_RPC_BINARY='' GROUPBOT_NATIVE_CHAT_TEST=0 go test -count=3 -race -json ./internal/runtime -run '^TestPiBridge(AuthenticatesAndRecordsProviderUsage|CancellationAbortsHTTP)$'",
+      "logSHA256": "3fd997a88f53c44c640114a4e13c3832185f269738a04f113c1da7e2a5cd93e5",
+      "started": "2026-12-01T19:28:05.906569546+08:00",
+      "finished": "2026-12-01T19:28:18.572663886+08:00",
+      "passedIncludingParentsAndSubtests": 6,
+      "passedLeafExecutions": 6,
+      "passedPackages": [
+        "groupbot/internal/runtime"
+      ],
+      "skipped": [],
+      "failed": [],
+      "passedTests": [
+        "TestPiBridgeAuthenticatesAndRecordsProviderUsage",
+        "TestPiBridgeCancellationAbortsHTTP"
+      ]
+    },
+    "static": {
+      "goVet": true,
+      "goBuild": true,
+      "gofmt": true,
+      "gitDiffCheck": true,
+      "extensionTypecheck": true,
+      "webTypecheck": true,
+      "webVitest": {
+        "passed": 8,
+        "failed": 0,
+        "classification": "unchanged legacy Web regression, not native UI acceptance"
+      },
+      "leftoverActiveProductUnits": 0,
+      "extensionPrettier": true
+    },
+    "finalAPIRecheck": {
+      "command": "GROUPBOT_PI_RPC_BINARY=\"$(command -v pi)\" GROUPBOT_NATIVE_CHAT_TEST=1 go test -count=1 -race -json ./probes/pirpc -run ^TestNativeProductAPIStreamingAndRestart$",
+      "passed": true,
+      "reason": "Final explicit status readiness assertion plus Extension formatting; Extension TypeScript check rerun passed.",
+      "logSHA256": "ba6f34ac608c7cfababc71a81fb5c147a52bdaa2c61c615d9f2cb7630bde8200"
+    }
+  },
+  "failureHistory": [
+    {
+      "command": "env GROUPBOT_PI_RPC_BINARY='' GROUPBOT_PI_PERSONAL_PROBE=0 GROUPBOT_PI_SYSTEMD_PROBE=0 GROUPBOT_PI_SANDBOX_PROBE=0 GROUPBOT_NATIVE_CHAT_TEST=0 go test -count=1 -race -json ./...",
+      "concurrentWork": "go vet/build, Extension and Web typecheck, Web Vitest in independent command",
+      "observedOutput": [
+        "=== RUN   TestPiBridgeAuthenticatesAndRecordsProviderUsage",
+        "pi_test.go:64: cancelled",
+        "--- FAIL: TestPiBridgeAuthenticatesAndRecordsProviderUsage (10.42s)",
+        "=== RUN   TestPiBridgeCancellationAbortsHTTP",
+        "pi_test.go:100: provider never called",
+        "--- FAIL: TestPiBridgeCancellationAbortsHTTP (5.01s)"
+      ],
+      "logSHA256": "478d7d53a0fb09713fd743c4528fed486ab17a1e93e97a9fe7e8f946ee57c5b4",
+      "interpretation": "Legacy SDK startup deadlines failed; resource contention suspected, not proven. No assertions or deadlines changed. Isolated 3x race and subsequent full -p 1 run passed."
+    },
+    {
+      "issue": "Pinned live cgroup removal returns ENODEV on Seek as well as Read",
+      "resolution": "Handle both operations on previously pinned descriptor; repeated real supervisor tests passed; missing pathname is never equivalent evidence."
+    },
+    {
+      "issue": "Global busy SQL claim restriction broke existing independent Session claim test",
+      "resolution": "Reverted busy SQL restriction; product service serializes native processes, persistent global gate applies to quarantined resources."
+    },
+    {
+      "issue": "Review found first-turn bootstrap hid slash prefix and absent agent_dir could become a new Profile",
+      "resolution": "Reject conversational slash commands before enqueue; validate existing selected paths before launch; added negative tests."
+    }
+  ],
+  "limitations": [
+    "Manual trusted-local private chat only; all model tool invocations denied pending bound approvals.",
+    "User Extensions retain account OS privileges; cgroup containment is not a sandbox.",
+    "No native parallel execution in Service yet; no startup auto-reconciliation of quarantined resources.",
+    "Cold process per turn; no cross-process cache or cost/quality claim.",
+    "ACK is not durable processing; native internal retries preserved; exactly-once external effects not promised.",
+    "Unknown usage/cost remains null; summary/background provenance incomplete.",
+    "Default/legacy deployment database and executor unchanged; no user data migrated.",
+    "Real native-file backup/restore product qualification, Web E2E/responsive/keyboard/state evidence, real model/A/B/72h/24h remain pending.",
+    "Trusted systemd user manager can contribute additional environment variables; not an isolated environment allowlist."
+  ]
+}

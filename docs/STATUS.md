@@ -1,17 +1,27 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-01。**P0 原生聊天已进入产品代码：Profile／Session 数据和 HTTP API 子切片通过；CLI 执行与流式 Web 仍进行中。Phase 0 真实整体验收后补，不阻塞开发。**
+更新时间：2026-12-01。**P0 原生私聊执行/API 子切片通过：完整 Pi CLI、同原生引用续聊、队列、SSE、取消与失败处理已接入；Web Profile/状态闭环仍待接。Phase 0/P0 真实整体验收后补，不阻塞开发。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。旧进度保留在 [STATUS-v2.md](STATUS-v2.md)，不继承旧 P0/P1 或 A/E 完成状态。
 
 ## 当前用户可以做什么
 
-- 现有旧服务与 Web/PWA 仍可运行，作为待迁移基础；**v3 原生产品聊天尚未接通**。
-- 开发者可运行完整 Pi CLI 的独立 RPC/恢复/压缩/故障回归；可显式选择个人只读元数据、临时 systemd、生成 Profile 的离线 bubblewrap 实验。
-- 新建显式原生开发目录后，可通过鉴权 API 登记已有 Profile 引用、创建原生 Agent/私聊、查询版本与 Session 引用；[使用步骤](NATIVE-CHAT-DEVELOPMENT.md)。**尚不能发送原生聊天**，接口返回明确 409，不调用旧 SDK。
-- 不能宣称真实登录/模型质量/成本对照已验收，也不能把测试 launcher 用作生产自治执行器。
+- 在**独立原生开发库**中，通过 owner HTTP API 引用已有 Profile、创建原生 Agent/私聊、发送当前输入，订阅 SSE、取消并查询 Session 状态。[使用步骤](NATIVE-CHAT-DEVELOPMENT.md)。需要显式 `native_extension` 和可用 user systemd/cgroup v2；未配置执行端时仍返回 `409 native_chat_unavailable`。
+- 当前为可信本地、手动私聊，原生进程串行，模型工具全部拒绝；用户原生扩展仍拥有账号权限，**不是沙箱或自治资格**。Profile 保存/执行端接线不等于登录、模型和常用扩展已验证。
+- 旧 Web/PWA 仍可运行，消息/SSE 基础可复用；**原生 Profile 创建/选择、能力说明、Session 错误/停止/恢复显示尚未接通和完成浏览器验收**。
+- 旧部署库、默认执行器没有切换；不宣称真实质量/成本/A/B/长时自治已验收。
 
-## 当前产品子切片：Profile／Session 数据与 API
+## 当前产品子切片：原生手动私聊执行与 HTTP/SSE
+
+- 已验证 RPC transport 提升至 `internal/execution/pi/`，原 `probes/pirpc` 复用别名；新增 `ChatPort`、systemd user supervisor、`extensions/pi/groupbot.ts` 及 native service/storage 路径。绕过旧 Assembler/SDK，只发当前输入，新上下文附加一次组织身份。
+- 每 turn 冷启动完整 CLI，复用 Profile、native ID/file。submitted 事务成功才写 prompt；关联 ACK 后记 accepted，等待 agent_settled，再核对 cgroup 停止和原生文件。未知/损坏不重放、不重建；取消赢过迟到输出。usage/费用保持 unknown/null。
+- 必需监督不可用无裸启动回退；固定活 cgroup 描述符核对停止，不把 PID/unit/path 消失当释放。全局原生串行，有 quarantined 就不启动新原生进程。工具、交互审批、Session switch/fork/tree 默认拒绝；无自治/沙箱承诺。
+- **T**：完整 Go race 按包串行 **172 个含父/子通过事件、161 个叶测试、13 个包通过**；38 个测试 skip 与 1 个无测试包单列。vet/build/gofmt/diff、Extension 类型、Web 类型及旧 Web 8/8 通过；没有新增 UI 验收声明。
+- **N**：实际安装 Pi 1.7.0 + 生成 Profile + 本机合成 Provider，**12 个产品叶用例连续 3 次 race 通过**。覆盖 owner HTTP/SSE 断连不停止、FIFO/幂等、同 ID/ref 重启续聊、取消/工具拒绝、落库失败、监督/扩展缺失、deadline、模型原生重试、崩溃/后代清理、损坏/变更引用拒绝。共享 transport 全 native 包回归 51 个叶通过（含已有 systemd/sandbox）；个人元数据未开启，1 项 skip；产品 supervisor 另 3 次通过。
+- **保留失败**：首次整套 Go 回归并发前端检查时，旧 SDK 两项超时失败；孤立各 3 次 race 与后续完整 `-p 1` 回归通过，未改断言/期限，并发争用仅为怀疑。开发中修复 pinned cgroup Seek ENODEV；撤回破坏独立 Session claim 的 busy SQL 门禁；复核后补首轮斜杠命令和缺失 agent-dir 启动负例。
+- [ADR 0018](adr/0018-native-manual-chat-execution.md)、[完整命令/版本/失败/跳过证据](evidence/v3-p0-native-execution.json)。**`v3-p0-chat` 仍未完成**；下一项为现有 Web 的 Profile 选择与原生 Session/停止/错误/恢复展示及浏览器验证，不扩展 Phase 0 探针。
+
+## 前一子切片：Profile／Session 数据与 API（历史交付快照）
 
 - 新增 `internal/storage/migrations/014_native_chat.sql`、`native.go` 和 `internal/api/native.go`；复用身份/私聊/消息/Run/SSE。不可变 Profile 引用版本、Agent 绑定代次、独立 Session、显式新上下文确认、owner/Origin/严格 JSON 均有测试。模型/凭证/历史不进入 Profile 表，不触发 CLI。
 - `native_development=true` **仅允许新开发库**；旧库拒绝自动升级，旧模式拒绝打开新库。原生模式拒绝旧 worker/model 配置；旧 service 不领取原生 Run，Assembler/SDK 的输入/完成接口拒绝原生类型，原生成员不加入旧群聊。
@@ -45,18 +55,20 @@
 
 | 缺口 | 归属与处理 |
 |---|---|
-| Profile generation、独立 Session、单写者、私聊流式 Web、错误/停止/恢复 | **进行中 `v3-p0-chat`**：引用/代次/队列门禁/API 已实现，下一步实际 CLI＋合成 Provider 与现有 Web |
+| Profile generation、独立 Session、单写者、私聊流式 Web、错误/停止/恢复 | **进行中 `v3-p0-chat`**：引用/队列/实际 CLI＋合成 Provider/HTTP/SSE 子切片已过；下一步现有 Web 原生配置与状态闭环 |
 | 持久五态投递/attempt/fencing、scoped credential、群聊/子话题、幂等 | `v3-p0-delivery`；当前切片也不得盲重放 unknown 或暴露无授权组织工具 |
 | 生产监督/OS 边界/审批/资源锁，manager 故障、在线网络策略/资源限额 | `v3-p0-safety`；未满足要求的模式拒绝，可信本地手动能力与自治资格分开 |
 | 默认执行器与用户数据切换、原生引用转换 | 相应迁移切片：先暂停/进程与副作用核对、备份/dry run/数量外键权限/回滚；不双写、不静默重建、不删除旧历史 |
 | 真实登录、常用扩展、真实连续性/摘要质量/故障、完整 usage/后台来源与 A/B | 后置真实验收；需 Profile/模型与有限额度，未授权不调用；费用 unknown 不补零，5% 仅目标、当前 inconclusive |
 | 72h 三成员自治、24h 空闲及后续混合组/竞品 | 功能、安全、授权满足后真实运行；不以模拟或加速替代，仍为最终验收待办 |
 
-已知硬边界继续有效：父 PID/连接退出不证明后代停止；Agent abort 不覆盖独立 RPC bash；新建返回 ref 不代表已持久；原生缺失 usage 归零不是零费用。生产执行链仍是 `internal/service → Context Assembler → SDK Worker / Codex ephemeral`，尚未切换；诊断工具不是生产权限/协作 Extension。
+已知硬边界继续有效：父 PID/连接退出不证明后代停止；Agent abort 不覆盖独立 RPC bash；新建返回 ref 不代表已持久；原生缺失 usage 归零不是零费用。旧部署默认执行链仍是 `internal/service → Context Assembler → SDK Worker / Codex ephemeral`，尚未切换。新开发模式私聊已经绕过该链；薄产品 Extension 当前只做受限生命周期/工具拒绝，不是组织权限/协作工具。
 
 ## Git 交付
 
-当前 Profile/Session 数据/API 子切片：**`d50ca2e5e3ef6445e52cf93ebb39d5119493a5fa`**（`feat: add native Profile and Session product data APIs`）已推送 `origin/main`，`git ls-remote` 核对同一完整 SHA；源码工作树在推送后干净。当前任务仍在进行，CLI/Web/真实验收未完成。本状态记录自身同步以 Git 日志为准。
+本次原生执行/API 子切片已完成上述工程检查；提交和远端同步结果在交付后补记。任务仍在进行，Web/真实验收未完成。
+
+前次 Profile/Session 数据/API 子切片：**`d50ca2e5e3ef6445e52cf93ebb39d5119493a5fa`**（`feat: add native Profile and Session product data APIs`）已推送 `origin/main`，`git ls-remote` 核对同一完整 SHA；源码工作树在当时推送后干净。该子切片交付时 CLI/Web/真实验收尚未完成，后续进展以上文为准。本状态记录自身同步以 Git 日志为准。
 
 已确认 `origin=git@github.com:vst93/GroupBot.git`，目标 `main`；不强推，不提交凭证/Session/运行数据。
 

@@ -212,7 +212,7 @@ func TestNativeOfflineSandboxLauncherDeath(t *testing.T) {
 	}
 	c.Kill()
 	select {
-	case <-c.done:
+	case <-c.Done():
 	case <-ctx.Done():
 		t.Fatal("sandbox launcher did not exit")
 	}

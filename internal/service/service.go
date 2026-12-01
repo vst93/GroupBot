@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"groupbot/internal/contextengine"
+	native "groupbot/internal/execution/pi"
 	"groupbot/internal/runtime"
 	"groupbot/internal/storage"
 )
@@ -16,6 +17,7 @@ type execution struct {
 	cancel           context.CancelFunc
 	sessionID        string
 	agentID, groupID string
+	runtime          string
 }
 
 // Service owns execution lifetime independently of HTTP clients.
@@ -24,6 +26,8 @@ type Service struct {
 	limits                         Limits
 	Store                          *storage.Store
 	runtime                        runtime.Runtime
+	native                         *native.ChatPort
+	nativeDir                      string
 	maxConcurrent, maxContextBytes int
 	ctx                            context.Context
 	cancel                         context.CancelFunc
@@ -38,6 +42,12 @@ type Service struct {
 }
 
 func Start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxContextBytes int, limits ...Limits) (*Service, error) {
+	return start(store, worker, maxConcurrent, maxContextBytes, nil, "", limits...)
+}
+func StartNative(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxContextBytes int, port *native.ChatPort, sessionDir string, limits ...Limits) (*Service, error) {
+	return start(store, worker, maxConcurrent, maxContextBytes, port, sessionDir, limits...)
+}
+func start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxContextBytes int, port *native.ChatPort, sessionDir string, limits ...Limits) (*Service, error) {
 	if maxConcurrent < 1 {
 		return nil, errors.New("max concurrency must be positive")
 	}
@@ -46,6 +56,7 @@ func Start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxConte
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{Store: store, runtime: worker, maxConcurrent: maxConcurrent, maxContextBytes: maxContextBytes, ctx: ctx, cancel: cancel, wake: make(chan struct{}, 1), done: make(chan struct{}), active: map[string]execution{}, eventChanged: make(chan struct{})}
+	s.native, s.nativeDir = port, sessionDir
 	s.limits = Limits{PerAgent: 3, PerGroup: 4}
 	if len(limits) > 0 {
 		s.limits = limits[0]
@@ -112,7 +123,13 @@ func (s *Service) loop() {
 					groups[run.groupID]++
 				}
 			}
-			limits := storage.ClaimLimits{Sessions: blocked}
+			nativeAvailable := s.native != nil
+			for _, active := range s.active {
+				if active.runtime == "pi-native" {
+					nativeAvailable = false
+				}
+			}
+			limits := storage.ClaimLimits{Sessions: blocked, Native: nativeAvailable}
 			for agent, count := range agents {
 				if count >= s.limits.PerAgent {
 					limits.Agents = append(limits.Agents, agent)
@@ -132,7 +149,7 @@ func (s *Service) loop() {
 				break
 			}
 			ctx, cancel := context.WithCancel(s.ctx)
-			s.active[r.ID] = execution{cancel: cancel, sessionID: r.SessionID, agentID: r.AgentID, groupID: r.GroupID}
+			s.active[r.ID] = execution{cancel: cancel, sessionID: r.SessionID, agentID: r.AgentID, groupID: r.GroupID, runtime: r.Runtime}
 			s.wg.Add(1)
 			s.mu.Unlock()
 			s.signalEvents()
@@ -232,6 +249,10 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 		s.wg.Done()
 		s.Changed()
 	}()
+	if r.Runtime == "pi-native" {
+		s.executeNative(ctx, r)
+		return
+	}
 	code := "runtime_error"
 	if err := ctx.Err(); err != nil {
 		return

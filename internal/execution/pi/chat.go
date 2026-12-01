@@ -1,0 +1,338 @@
+//go:build linux
+
+package pi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// ChatPort owns no model history. Every invocation sends one new user message
+// and restores the same native reference; cold processes bound idle/background
+// lifetime until a supervised warm pool is qualified.
+type ChatPort struct {
+	Extension string
+	Env       []string
+}
+type ChatSpec struct {
+	Binary, CWD, AgentDir, SessionFile, NativeID string
+	Create                                       bool
+	MaxSeconds                                   int
+	// Nil inherits the server account environment; explicit env is for tests.
+	Env []string
+}
+type ChatEvent struct {
+	Kind string
+	Text string
+	Name string
+}
+type ChatResult struct {
+	NativeID, Text, Code                             string
+	Submitted, Accepted, Settled, Stopped, Persisted bool
+}
+
+func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit func(ChatEvent) error) (result ChatResult) {
+	result.Code = "native_unknown"
+	if spec.MaxSeconds < 5 || spec.MaxSeconds > 3600 || !filepath.IsAbs(spec.Binary) || !filepath.IsAbs(p.Extension) || spec.Create != (spec.NativeID == "") {
+		result.Code = "native_configuration_invalid"
+		result.Stopped = true
+		return
+	}
+	if len(message) == 0 || len(message) > 64*1024 || strings.HasPrefix(strings.TrimSpace(message), "/") {
+		result.Code = "native_input_invalid"
+		result.Stopped = true
+		return
+	}
+	// Saved references are not capabilities. In particular, an absent agent-dir
+	// must not silently create a new empty Profile and inherit another model.
+	if !existingPath(spec.Binary, false, true) || !existingPath(spec.CWD, true, false) ||
+		!existingPath(p.Extension, false, false) || (spec.AgentDir != "" && !existingPath(spec.AgentDir, true, false)) {
+		result.Code = "native_configuration_unavailable"
+		result.Stopped = true // Nothing was launched.
+		return
+	}
+	env := spec.Env
+	if env == nil {
+		env = p.Env
+	}
+	if env == nil {
+		env = os.Environ()
+	}
+	supervisor := newSupervisor(env)
+	launched := false
+	launch := supervisor.launch(spec.CWD, spec.MaxSeconds)
+	rpcSpec := Spec{Binary: spec.Binary, CWD: spec.CWD, AgentDir: spec.AgentDir, SessionFile: spec.SessionFile, Extension: p.Extension, Create: spec.Create, ExpectedID: spec.NativeID, Env: env, Launch: func(b string, a []string) (string, []string) { launched = true; return launch(b, a) }}
+	runCtx, cancel := context.WithTimeout(ctx, time.Duration(spec.MaxSeconds)*time.Second)
+	defer cancel()
+	startCtx, startCancel := context.WithTimeout(runCtx, 20*time.Second)
+	c, err := Open(startCtx, rpcSpec)
+	startCancel()
+	defer func() {
+		if launched {
+			result.Stopped = supervisor.stop()
+		} else {
+			result.Stopped = true
+		}
+		if c != nil {
+			c.Close()
+		}
+		supervisor.close()
+		if result.Stopped && result.NativeID != "" {
+			result.Persisted = validPersisted(spec.SessionFile, spec.CWD, result.NativeID)
+		}
+		if !result.Stopped {
+			result.Code = "native_resource_unknown"
+		}
+	}()
+	if err != nil {
+		result.Code = "native_open_failed"
+		return
+	}
+	if err = supervisor.pin(runCtx); err != nil {
+		result.Code = "native_supervision_unavailable"
+		return
+	}
+	// Cancel unsupported UI interactions while consuming startup records; never
+	// auto-approve an extension question or leak its potentially sensitive text.
+	observeCtx, observeCancel := context.WithCancel(context.Background())
+	defer observeCancel()
+	uiDone := make(chan struct{})
+	go func() {
+		defer close(uiDone)
+		cursor := 0
+		for {
+			r, err := c.Next(observeCtx, &cursor)
+			if err != nil {
+				return
+			}
+			if r.String("type") == "extension_ui_request" {
+				switch r.String("method") {
+				case "confirm", "select", "input", "editor":
+					replyCtx, stop := context.WithTimeout(observeCtx, time.Second)
+					_ = c.Send(replyCtx, map[string]any{"type": "extension_ui_response", "id": r.String("id"), "cancelled": true})
+					stop()
+				}
+			}
+		}
+	}()
+	defer func() { observeCancel(); <-uiDone }()
+	if err = verifyExtension(runCtx, c, p.Extension); err != nil {
+		result.Code = "native_extension_unavailable"
+		return
+	}
+	state, err := c.Call(runCtx, "get_state", nil)
+	if err != nil {
+		return
+	}
+	var current struct {
+		SessionID    string `json:"sessionId"`
+		IsStreaming  bool   `json:"isStreaming"`
+		IsCompacting bool   `json:"isCompacting"`
+		Pending      int    `json:"pendingMessageCount"`
+	}
+	if json.Unmarshal(state["data"], &current) != nil || current.SessionID == "" || current.IsStreaming || current.IsCompacting || current.Pending != 0 {
+		result.Code = "native_not_idle"
+		return
+	}
+	result.NativeID = current.SessionID
+	// The durable outbox transition MUST happen before the only write attempt.
+	if err = emit(ChatEvent{Kind: "submitted", Text: result.NativeID}); err != nil {
+		result.Code = "native_persistence_failed"
+		return
+	}
+	result.Submitted = true
+	cursor := c.Mark()
+	if err = c.Send(runCtx, map[string]any{"id": "groupbot-current-turn", "type": "prompt", "message": message}); err != nil {
+		return
+	}
+	lastStop := ""
+	toolBlocked := false
+	var finalText string
+	for {
+		r, err := c.Next(runCtx, &cursor)
+		if err != nil {
+			if runCtx.Err() != nil {
+				// Clear native queues first. Agent abort and direct RPC bash are distinct.
+				stopCtx, stop := context.WithTimeout(context.Background(), 2*time.Second)
+				_ = c.Cancel(stopCtx)
+				_, _ = c.Call(stopCtx, "abort_bash", nil)
+				for _, record := range c.Records()[cursor:] {
+					if record.String("type") == "agent_settled" {
+						result.Settled = true
+					}
+				}
+				stop()
+				if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
+					result.Code = "native_deadline"
+				} else {
+					result.Code = "native_cancelled"
+				}
+			}
+			return
+		}
+		switch r.String("type") {
+		case "response":
+			if r.String("id") != "groupbot-current-turn" {
+				continue
+			}
+			if !r.Bool("success") {
+				result.Code = "native_prompt_rejected"
+				return
+			}
+			var disposition struct {
+				Disposition string `json:"disposition"`
+			}
+			if json.Unmarshal(r["data"], &disposition) != nil {
+				return
+			}
+			result.Accepted = true
+			if err = emit(ChatEvent{Kind: "accepted"}); err != nil {
+				result.Code = "native_persistence_failed"
+				return
+			}
+			if disposition.Disposition == "handled" {
+				result.Code = "native_input_handled"
+				return
+			}
+			if disposition.Disposition != "started" {
+				result.Code = "native_unexpected_queue"
+				return
+			}
+		case "message_update":
+			var update struct{ Type, Delta string }
+			if json.Unmarshal(r["assistantMessageEvent"], &update) == nil && update.Type == "text_delta" && update.Delta != "" {
+				if err = emit(ChatEvent{Kind: "delta", Text: update.Delta}); err != nil {
+					result.Code = "native_persistence_failed"
+					return
+				}
+			}
+		case "message_end":
+			var msg struct {
+				Role       string
+				StopReason string
+				Content    []struct{ Type, Text string }
+			}
+			if json.Unmarshal(r["message"], &msg) == nil && msg.Role == "assistant" {
+				lastStop = msg.StopReason
+				var text strings.Builder
+				for _, block := range msg.Content {
+					if block.Type == "text" {
+						text.WriteString(block.Text)
+					}
+				}
+				finalText = text.String()
+			}
+		case "tool_execution_start", "tool_execution_end":
+			if r.String("type") == "tool_execution_end" && r.Bool("isError") {
+				toolBlocked = true
+			}
+			// No tool arguments, results, hidden reasoning or raw notifications in UI.
+			if err = emit(ChatEvent{Kind: "tool", Name: r.String("toolName")}); err != nil {
+				result.Code = "native_persistence_failed"
+				return
+			}
+		case "compaction_start", "auto_retry_start":
+			if err = emit(ChatEvent{Kind: r.String("type")}); err != nil {
+				result.Code = "native_persistence_failed"
+				return
+			}
+		case "agent_settled":
+			result.Settled = true
+			if r.Bool("aborted") {
+				result.Code = "native_cancelled"
+			} else if lastStop == "error" || lastStop == "aborted" || lastStop == "" {
+				result.Code = "native_model_failed"
+			} else if toolBlocked {
+				result.Code = "native_tool_approval_required"
+			} else {
+				result.Text = finalText
+				result.Code = ""
+			}
+			// Fast settlement may precede ACK. Consume until both before committing.
+		}
+		if result.Settled && result.Accepted {
+			return
+		}
+	}
+}
+
+func verifyExtension(ctx context.Context, c *Client, path string) error {
+	response, err := c.Call(ctx, "get_commands", nil)
+	if err != nil {
+		return err
+	}
+	var list struct {
+		Commands []struct {
+			Name       string
+			SourceInfo struct{ Path string }
+		}
+	}
+	if json.Unmarshal(response["data"], &list) != nil {
+		return errors.New("invalid command list")
+	}
+	found := false
+	for _, command := range list.Commands {
+		if command.Name == "groupbot-native-status" && filepath.Clean(command.SourceInfo.Path) == filepath.Clean(path) {
+			found = true
+		}
+	}
+	if !found {
+		return errors.New("product extension not loaded")
+	}
+	mark := c.Mark()
+	ack, err := c.Call(ctx, "prompt", map[string]any{"message": "/groupbot-native-status"})
+	if err != nil {
+		return err
+	}
+	var data struct{ Disposition string }
+	if json.Unmarshal(ack["data"], &data) != nil || data.Disposition != "handled" {
+		return errors.New("status command not handled")
+	}
+	_, err = c.Wait(ctx, mark, func(r Record) bool {
+		if r.String("method") != "notify" {
+			return false
+		}
+		var note struct{ Groupbot, Mode, Tools string }
+		return json.Unmarshal([]byte(r.String("message")), &note) == nil && note.Groupbot == "native-status-v1" && note.Mode == "rpc" && note.Tools == "approval-unavailable-denied"
+	})
+	return err
+}
+
+func validPersisted(path, cwd, id string) bool {
+	// Only validate the header here; Open performs strict complete-file validation
+	// before reuse. Never rewrite or repair a native JSONL file.
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	var header struct {
+		Type, ID, CWD string
+		Version       int
+	}
+	decoder := json.NewDecoder(f)
+	return decoder.Decode(&header) == nil && header.Type == "session" && header.Version == 3 && header.ID == id && filepath.Clean(header.CWD) == filepath.Clean(cwd)
+}
+
+func existingPath(path string, directory, executable bool) bool {
+	if !filepath.IsAbs(path) {
+		return false
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	if directory {
+		return info.IsDir()
+	}
+	return info.Mode().IsRegular() && (!executable || info.Mode().Perm()&0111 != 0)
+}
