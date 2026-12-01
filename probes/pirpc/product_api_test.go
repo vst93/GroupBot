@@ -136,6 +136,19 @@ func TestNativeProductAPIStreamingAndRestart(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("native model not called")
 	}
+	var active storage.Run
+	decode(request("GET", "/runs/"+first.ID, nil, "", 200), &active)
+	if active.NativeFence != 1 {
+		t.Fatal("HTTP did not expose the actual native execution fence")
+	}
+	stale := active
+	stale.NativeFence++
+	if err := store.NativeDeliveryAccepted(context.Background(), stale); err == nil {
+		t.Fatal("future-generation callback accepted")
+	}
+	if err := store.Delta(context.Background(), stale, "STALE_FENCE_MARKER"); err == nil {
+		t.Fatal("wrong generation streamed into active conversation")
+	}
 	queued := submit("queued", "queued API marker")
 	if got, err := store.Run(context.Background(), "owner", queued.ID); err != nil || got.Status != "queued" || f.count() != 1 {
 		t.Fatalf("concurrent submission bypassed native queue: %+v %v", got, err)
@@ -157,10 +170,10 @@ func TestNativeProductAPIStreamingAndRestart(t *testing.T) {
 	}
 	resp.Body.Close()
 	f.unblock()
-	if got := settled(first); got.Status != "completed" {
+	if got := settled(first); got.Status != "completed" || got.NativeFence != 1 {
 		t.Fatalf("first native run: %+v", got)
 	}
-	if got := settled(queued); got.Status != "completed" {
+	if got := settled(queued); got.Status != "completed" || got.NativeFence != 2 {
 		t.Fatalf("queued native run: %+v", got)
 	}
 	var replay struct {
@@ -183,6 +196,9 @@ func TestNativeProductAPIStreamingAndRestart(t *testing.T) {
 	decode(request("GET", path+"/events?after=0", nil, "", 200), &page)
 	sawDelta, sawCompleted := false, false
 	for _, e := range page.Items {
+		if strings.Contains(string(e.Data), "STALE_FENCE_MARKER") {
+			t.Fatal("stale callback leaked into SSE replay")
+		}
 		sawDelta = sawDelta || e.Type == "run.delta"
 		sawCompleted = sawCompleted || e.Type == "run.completed"
 	}
@@ -192,7 +208,7 @@ func TestNativeProductAPIStreamingAndRestart(t *testing.T) {
 	stopServer()
 	startServer()
 	second := submit("two", "second API marker")
-	if got := settled(second); got.Status != "completed" {
+	if got := settled(second); got.Status != "completed" || got.NativeFence != 3 {
 		t.Fatalf("resumed native run: %+v", got)
 	}
 	sessions, err = store.NativeSessions(context.Background(), "owner", conversation.ID)

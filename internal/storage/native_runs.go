@@ -26,6 +26,9 @@ func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 		return in, err
 	}
 	defer tx.Rollback()
+	if _, _, err = verifyNativeExecution(ctx, tx, r, false); err != nil {
+		return in, err
+	}
 	var owner, name, instructions string
 	err = tx.QueryRowContext(ctx, `SELECT c.owner_id,a.name,a.instructions,m.content FROM runs r JOIN agents a ON a.id=r.agent_id JOIN conversations c ON c.id=r.conversation_id JOIN messages m ON m.id=r.message_id WHERE r.id=? AND r.session_id=? AND r.status='running' AND a.archived=0 AND a.runtime='pi-native' AND a.owner_id=c.owner_id AND c.agent_id=a.id`, r.ID, r.SessionID).Scan(&owner, &name, &instructions, &in.Text)
 	if err != nil {
@@ -62,6 +65,9 @@ func (s *Store) NativeDeliverySubmitted(ctx context.Context, r Run, nativeID str
 		return err
 	}
 	defer tx.Rollback()
+	if _, _, err = verifyNativeExecution(ctx, tx, r, false); err != nil {
+		return err
+	}
 	result, err := tx.ExecContext(ctx, `UPDATE native_deliveries SET state='submitted',attempt=1,updated_at=? WHERE run_id=? AND state='pending' AND attempt=0 AND EXISTS(SELECT 1 FROM runs WHERE id=? AND status='running')`, now(), r.ID, r.ID)
 	if err != nil {
 		return err
@@ -89,6 +95,9 @@ func (s *Store) NativeDeliveryAccepted(ctx context.Context, r Run) error {
 		return err
 	}
 	defer tx.Rollback()
+	if _, _, err = verifyNativeExecution(ctx, tx, r, false); err != nil {
+		return err
+	}
 	result, err := tx.ExecContext(ctx, `UPDATE native_deliveries SET state='accepted',updated_at=? WHERE run_id=? AND state='submitted' AND EXISTS(SELECT 1 FROM runs WHERE id=? AND status='running')`, now(), r.ID, r.ID)
 	if err != nil {
 		return err
@@ -114,6 +123,9 @@ func (s *Store) NativeProgress(ctx context.Context, r Run, kind, name string) er
 		return err
 	}
 	defer tx.Rollback()
+	if _, _, err = verifyNativeExecution(ctx, tx, r, false); err != nil {
+		return err
+	}
 	var active int
 	if err = tx.QueryRowContext(ctx, "SELECT 1 FROM runs WHERE id=? AND status='running'", r.ID).Scan(&active); err != nil {
 		return ErrInactive
@@ -140,10 +152,9 @@ func (s *Store) CompleteNative(ctx context.Context, r Run, out NativeOutcome) er
 		return err
 	}
 	defer tx.Rollback()
-	var status, delivery string
-	err = tx.QueryRowContext(ctx, "SELECT r.status,d.state FROM runs r JOIN native_deliveries d ON d.run_id=r.id WHERE r.id=? AND r.session_id=? AND r.runtime='pi-native' AND r.agent_id=? AND r.conversation_id=?", r.ID, r.SessionID, r.AgentID, r.ConversationID).Scan(&status, &delivery)
+	status, delivery, err := verifyNativeExecution(ctx, tx, r, true)
 	if err != nil {
-		return mapped(err)
+		return err
 	}
 	if delivery == "settled" || (status != "running" && status != "cancelled" && status != "interrupted") {
 		return ErrInactive
@@ -220,6 +231,11 @@ func (s *Store) CompleteNative(ctx context.Context, r Run, out NativeOutcome) er
 		return err
 	}
 	if err = event(ctx, tx, r.ConversationID, "native.session", map[string]string{"session_id": r.SessionID, "state": sessionState, "error_code": out.Code}); err != nil {
+		return err
+	}
+	// Close the callback authority atomically even when the outcome remains unknown.
+	// This does not release quarantined resources or reconcile external side effects.
+	if _, err = tx.ExecContext(ctx, "UPDATE native_execution_claims SET state='closed',finished_at=? WHERE run_id=? AND state='open'", finished, r.ID); err != nil {
 		return err
 	}
 	return tx.Commit()

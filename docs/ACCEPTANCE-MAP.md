@@ -4,7 +4,7 @@
 
 当前版本与逐实验步骤/预期/实际/限制统一见 [V3-PHASE0.md](V3-PHASE0.md)，源码差距见 [V3-MIGRATION-AUDIT.md](V3-MIGRATION-AUDIT.md)。`docs/evidence/v3-phase0-local.json` 保存实际 CLI 1.7.0、Go/Node/SQLite 版本及原始测试输出。以下“部分”均表示整项仍未验收；没有无证据的“不适用”。
 
-新增产品数据/API 子切片见 [ADR 0017](adr/0017-native-chat-profile-storage.md)、[使用说明](NATIVE-CHAT-DEVELOPMENT.md) 和 [T 证据](evidence/v3-p0-profile-data.json)。后续 [ADR 0018](adr/0018-native-manual-chat-execution.md) 已接完整 CLI/HTTP/SSE，见 [T/N 执行证据](evidence/v3-p0-native-execution.json)；[ADR 0019](adr/0019-native-chat-web-and-display-recovery.md) 与 [T/N/Web 证据](evidence/v3-p0-native-web.json) 新增原生 Web、展示快照、状态安全拒绝及真实 native 文件备份恢复。R 仍待验，以下“部分”不升为整项通过。
+新增产品数据/API 子切片见 [ADR 0017](adr/0017-native-chat-profile-storage.md)、[使用说明](NATIVE-CHAT-DEVELOPMENT.md) 和 [T 证据](evidence/v3-p0-profile-data.json)。后续 [ADR 0018](adr/0018-native-manual-chat-execution.md) 已接完整 CLI/HTTP/SSE，见 [T/N 执行证据](evidence/v3-p0-native-execution.json)；[ADR 0019](adr/0019-native-chat-web-and-display-recovery.md) 与 [T/N/Web 证据](evidence/v3-p0-native-web.json) 新增原生 Web、展示快照、状态安全拒绝及真实 native 文件备份恢复。[ADR 0020](adr/0020-native-execution-callback-fencing.md) 与 [fencing 证据](evidence/v3-p0-delivery-fencing.json) 新增持久执行代次、完整身份匹配、一次性结算及 014→015 开发库迁移；不代表 OS 资源 fencing 或完整群聊投递。R 仍待验，以下“部分”不升为整项通过。
 
 证据分级：**D**=文档/源码观察；**T**=确定性 fixture/业务测试；**N**=真实 Pi CLI、合成 Provider；**P**=个人 Profile 元数据、无模型任务；**R**=真实远程模型/账单/基准。本次有 D/T/N/P，**无 R**。
 
@@ -25,9 +25,9 @@
 | A13 | @ 精确唤醒、普通消息不全员调用 | T：旧五成员路由 fixture | 待新执行链与真实组织验证 |
 | A14 | 自身回复不重复注入 | N：实验仅发送新输入，恢复不复制历史 | 部分；产品私聊只发新用户输入、native 历史中用户各一次 N 通过；群聊因果来源/增量协议待验 |
 | A15 | 重复事件幂等且不漏相关事件 | T/N：新私聊 pending/submitted/accepted/settled/unknown 已接真实 RPC；落库屏障、HTTP 幂等/FIFO、unknown 指令保留通过，ACK 不当作持久处理证明 | 待逐事件状态、去重和遗漏负例 |
-| A16 | 崩溃未知投递不盲重放 | N：SIGKILL 后 unknown，重开不自动请求；T：新 Run 恢复/取消后持久 quarantine，不盲领取 | 部分；产品崩溃/落库失败不重试 N 与 attempt=1/unknown T 通过；自动核对/fencing 待交付 |
+| A16 | 崩溃未知投递不盲重放 | N：SIGKILL 后 unknown，重开不自动请求；T：新 Run 恢复/取消后持久 quarantine，不盲领取 | 部分；产品崩溃/落库失败不重试 N 与 attempt=1/unknown T 通过；旧回调在 Recover 废止、关闭 unknown 不被迟到结果重解释 T 通过；自动资源核对/完整投递待交付 |
 | A17 | 服务重启恢复组织状态 | T：旧恢复回归与新 Profile/ref/待处理消息重开、run.interrupted SSE 通过 | 部分；产品 HTTP/SSE/Web 正常重启同原生引用、刷新恢复流式展示/停止入口 N 通过，意外运行中重启保守 quarantine；自动核对/真实场景待验 |
-| A18 | 唯一认领及执行代次 | T：旧 Task 唯一认领与 Job fence/lease | 部分；原生 Run 代次与资源生存期待验 |
+| A18 | 唯一认领及执行代次 | T：旧 Task 唯一认领与 Job fence/lease | 部分；原生 Session 单调 execution fence、claim 身份与过期回调拒绝 T/N 已测；资源生存期/任务整合待验 |
 | A19 | 旧进程未停不重分配冲突资源 | N：detached shell/连接退出后 cgroup 存活已复现；独立 timeout/显式 stop 清理，bus 不可用拒绝 | **裸进程组方案失败**；产品可信本地模式固定活 cgroup descriptor、停止核对/崩溃后代清理 N 通过，quarantine 全局阻止新原生进程；生产资源/fencing/逃逸边界待验 |
 | A20 | Workspace 锁与真实隔离区别明确 | D/T：旧锁仅约束 Go write_resource；N：父 PID 退出不含子组；离线 namespace 限定挂载/网络 | 离线 bwrap 文件/宿主网络负例局部通过；在线出口/凭证/生产隔离待验 |
 | A21 | 审批绑定身份/资源/参数、不可扩大 | N：只有 approve/deny/timeout 传输；T：旧提案 hash/revision | 未完成；产品当前全部 tool_call 拒绝并终止，不开放无绑定审批；过期、执行绑定与越权负例待验 |
@@ -41,7 +41,7 @@
 | A29 | 无中央推理/每任务总结 | D：未发现强制 Brain；N：harness 只透传新输入 | 部分；产品私聊 bypass Assembler/SDK、只发当前输入 T/N 通过；默认切换/全组织/真实调用追踪待验 |
 | A30 | 单成员原生对照成本/质量 | 尚无 R；合成 tokens 不计入成本对照 | 待原生终端 A vs 单 Pi B ≥3 次，当前 inconclusive |
 | A31 | 72h 自治及故障注入报告 | 仅短时 N 故障实验 | 待 P0 72h 三成员真实运行，不能以模拟替代 |
-| A32 | 备份恢复及迁移回滚 | T：旧停机备份/负例/旧 schema 升级通过；源码备份分支已建 | 部分；新开发库引用/opaque 文件备份、临时 014 dry run/外键/数量/rollback T 通过；实际 CLI 生成文件停机备份/新目录私有恢复/同 ID/ref 续聊 N 通过；真实用户数据/部署迁移待验 |
+| A32 | 备份恢复及迁移回滚 | T：旧停机备份/负例/旧 schema 升级通过；源码备份分支已建 | 部分；新开发库引用/opaque 文件备份、临时 014、014→015 dry run/外键/数量/权限/rollback T 通过；实际 CLI 生成文件停机备份/新目录私有恢复/同 ID/ref 续聊 N 通过；真实用户数据/部署迁移待验 |
 | A33 | ACP 历史仅 UI、不回灌（P1） | 旧 Codex adapter 是 ephemeral+重组历史，不可复用为通过证据 | 待 ACP 实现与验证 |
 | A34 | Codex ACP 原生配置/恢复（P1） | 未运行 ACP；旧 App Server schema 不作证据 | 待实际原生配置与恢复验证 |
 | A35 | 新增 ACP 不改组织核心（P1） | 尚未实现 | 待端口边界与新增兼容测试 |

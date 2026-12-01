@@ -27,7 +27,7 @@
 4. 所有 API 使用该目录 `owner.token` 的 Bearer 鉴权，不把 token 放到 URL、聊天、文档或提交。默认只监听 loopback，远程访问另需 TLS/可信网络配置。
 5. `GET /api/v1/status` 的 `native_chat_ready=true` 表示服务已连接执行端，**不是 Profile/登录/systemd/真实模型/UI 验证成功**。具体 Profile 的路径、扩展、监督与原生引用在运行时验证，不能满足则失败且不裸启动。
 
-普通模式仍只打开 001–013；原生模式只接受新库或已有 014 开发库。开关不是生产迁移授权。回滚使用一致备份，不用旧二进制直接打开新 schema。
+普通模式仍只打开 001–013；原生模式新库应用至 **015**；已有 014 开发库追加执行 fencing 迁移。升级前应停机并保留一致备份；015 不补造历史运行认领，未知资源继续隔离。开关不是生产迁移授权。回滚使用一致备份，不用旧二进制直接打开新 schema。
 
 ## Web 主路径
 
@@ -83,7 +83,7 @@
 | quarantined | 资源状态未知；整个原生执行入口保守停止新进程，禁止通过取消、归档、换 Profile 或备份绕过。需要后续明确的资源/副作用核对；当前没有自动解除接口 |
 | retired | 显式换绑定后的旧上下文，只保留引用，不继续使用/重放 |
 
-正常空闲重启后，下一条用户消息重开同 ID/file，由 Pi 读取其历史。意外重启前正在运行的 Run 则标 interrupted/unknown/quarantined，即使独立期限后来结束也不凭推测自动释放。已持久排队指令保留，不重新提交未知投递。
+正常空闲重启后，下一条用户消息重开同 ID/file，由 Pi 读取其历史。每次执行的 `native_fence` 单调递增，但不改变 Profile/Session generation；它不是权限凭证。错误/过期回调拒绝，收尾只提交一次。详见 [ADR 0020](adr/0020-native-execution-callback-fencing.md)。意外重启前正在运行的 Run 则标 interrupted/unknown/quarantined，即使独立期限后来结束也不凭推测自动释放。已持久排队指令保留，不重新提交未知投递。
 
 常见代码：`native_configuration_unavailable`（已有路径不可用）、`native_extension_unavailable`（产品 Extension 未验证）、`native_open_failed`（引用/启动失败）、`native_tool_approval_required`（当前模式无工具授权）、`native_model_failed`、`native_deadline`、`native_cancelled`、`native_persistence_failed`、`native_resource_unknown`。原因未观察完整时保持 `native_unknown`；原始 Provider/扩展错误不直接展示，以免泄漏凭证。
 

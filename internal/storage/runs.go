@@ -29,7 +29,11 @@ func (s *Store) Send(ctx context.Context, owner, conversation, key, content stri
 	return m, r, replayed, err
 }
 func (s *Store) Run(ctx context.Context, owner, runID string) (Run, error) {
-	return scanRun(s.db.QueryRowContext(ctx, "SELECT "+runColumns+" FROM runs r JOIN conversations c ON c.id=r.conversation_id WHERE r.id=? AND c.owner_id=?", runID, owner))
+	r, err := scanRun(s.db.QueryRowContext(ctx, "SELECT "+runColumns+" FROM runs r JOIN conversations c ON c.id=r.conversation_id WHERE r.id=? AND c.owner_id=?", runID, owner))
+	if err == nil && r.Runtime == "pi-native" {
+		err = s.db.QueryRowContext(ctx, "SELECT COALESCE((SELECT fence FROM native_execution_claims WHERE run_id=?),0)", r.ID).Scan(&r.NativeFence)
+	}
+	return r, err
 }
 
 // Claim is a durable queue claim. A partial unique index independently prevents two active runs.
@@ -82,6 +86,9 @@ func (s *Store) ClaimAvailable(ctx context.Context, limits ClaimLimits) (Run, er
 	}
 	r.Status = "running"
 	if r.Runtime == "pi-native" {
+		if err = claimNativeExecution(ctx, tx, &r); err != nil {
+			return r, err
+		}
 		// Ownership survives manager crashes and even user cancellation. Only
 		// explicit execution settlement may make this reference reusable.
 		if _, err = tx.ExecContext(ctx, "UPDATE native_sessions SET state='busy',error_code='execution_unreconciled' WHERE session_id=?", r.SessionID); err != nil {
@@ -107,7 +114,9 @@ type Input struct {
 
 func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 	var in Input
-	if r.Runtime == "pi-native" {
+	if native, err := nativeRun(ctx, s.db, r); err != nil {
+		return in, err
+	} else if native {
 		return in, ErrConflict
 	}
 	a, err := scanAgent(s.db.QueryRowContext(ctx, "SELECT a.id,a.name,a.instructions,a.runtime,a.created_at,a.model_id FROM agents a JOIN sessions s ON s.agent_id=a.id WHERE s.id=?", r.SessionID))
@@ -165,6 +174,11 @@ func (s *Store) PrepareContextWithMemories(ctx context.Context, r Run, bytes, om
 		return err
 	}
 	defer tx.Rollback()
+	if native, err := nativeRun(ctx, tx, r); err != nil {
+		return err
+	} else if native {
+		return ErrConflict
+	}
 	result, err := tx.ExecContext(ctx, "INSERT INTO context_batches(run_id,session_id,generation,through_seq,input_bytes,omitted_messages,omitted_memories,status) SELECT r.id,s.id,s.generation,r.context_upper_seq,?,?,?,'prepared' FROM runs r JOIN sessions s ON s.id=r.session_id WHERE r.id=? AND r.status='running'", bytes, omitted, omittedMemories, r.ID)
 	if err != nil {
 		return err
@@ -207,9 +221,14 @@ func (s *Store) Delta(ctx context.Context, r Run, text string) error {
 		return err
 	}
 	defer tx.Rollback()
-	var status string
-	if err = tx.QueryRowContext(ctx, "SELECT status FROM runs WHERE id=?", r.ID).Scan(&status); err != nil {
+	var status, runtime string
+	if err = tx.QueryRowContext(ctx, "SELECT status,runtime FROM runs WHERE id=?", r.ID).Scan(&status, &runtime); err != nil {
 		return err
+	}
+	if runtime == "pi-native" || r.Runtime == "pi-native" {
+		if _, _, err = verifyNativeExecution(ctx, tx, r, false); err != nil {
+			return err
+		}
 	}
 	if status != "running" {
 		return ErrInactive
@@ -222,7 +241,9 @@ func (s *Store) Delta(ctx context.Context, r Run, text string) error {
 
 // Finish commits the final message, usage, context acknowledgement and final event together.
 func (s *Store) Finish(ctx context.Context, r Run, output runtime.Result, inputBytes int) error {
-	if r.Runtime == "pi-native" {
+	if native, err := nativeRun(ctx, s.db, r); err != nil {
+		return err
+	} else if native {
 		return ErrConflict
 	}
 	text := output.Text
@@ -301,6 +322,11 @@ func (s *Store) fail(ctx context.Context, r Run, code, status string) error {
 		return err
 	}
 	defer tx.Rollback()
+	if native, err := nativeRun(ctx, tx, r); err != nil {
+		return err
+	} else if native {
+		return ErrConflict
+	}
 	finished := now()
 	result, err := tx.ExecContext(ctx, "UPDATE runs SET status=?,error_code=?,finished_at=? WHERE id=? AND status='running'", status, code, finished, r.ID)
 	if err != nil {
@@ -384,6 +410,12 @@ func (s *Store) Recover(ctx context.Context) error {
 		return err
 	}
 	defer tx.Rollback()
+	if s.nativeDevelopment {
+		if _, err = tx.ExecContext(ctx, "UPDATE native_execution_claims SET state='abandoned',finished_at=? WHERE state='open'", now()); err != nil {
+			return err
+		}
+	}
+
 	rows, err := tx.QueryContext(ctx, "SELECT "+runColumns+" FROM runs r WHERE status='running'")
 	if err != nil {
 		return err
@@ -492,6 +524,11 @@ func (s *Store) RecordUsage(ctx context.Context, r Run, result runtime.Result, i
 		return err
 	}
 	defer tx.Rollback()
+	if native, err := nativeRun(ctx, tx, r); err != nil {
+		return err
+	} else if native {
+		return ErrConflict
+	}
 	if err = writeUsage(ctx, tx, r, result, inputBytes); err != nil {
 		return err
 	}

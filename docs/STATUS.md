@@ -1,6 +1,6 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-01。**P0 首个原生私聊工程闭环通过：Profile／Session → 实际 Pi CLI → 流式 Web、停止/错误/恢复、实际原生文件备份恢复已验证。下一切片为群聊/子话题与可靠增量协作。Phase 0/P0 真实整体验收仍未完成。**
+更新时间：2026-12-01。**原生私聊 Web 工程闭环已交付；正在推进群聊/可靠投递。执行回调身份与单调代次、一次性收尾子切片已通过，群聊/完整可靠投递尚未接通。Phase 0/P0 真实整体验收仍未完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。旧进度保留在 [STATUS-v2.md](STATUS-v2.md)，不继承旧 P0/P1 或 A/E 完成状态。
 
@@ -11,7 +11,17 @@
 - 桌面/移动 Web 主区域展示原生能力与 Session，刷新恢复运行预览/停止入口，断线重连只补展示；显式换 Profile 创建新上下文，不重放旧记录。状态加载失败/全局 quarantine 禁用发送。真实模型/自治资格不由连接点或 ready 字段证明。
 - 旧部署库、默认执行器没有切换；不宣称真实质量/成本/A/B/长时自治已验收。
 
-## 当前工程交付：原生私聊 Web 闭环
+## 当前子切片：原生执行回调 fencing（`v3-p0-delivery` 进行中）
+
+- 群聊接入前发现并复现：部分回调只凭 Run ID，混合身份可影响另一引用/展示；已收尾的 unknown 运行可被第二次 CompleteNative 改成 settled。首轮 **25 个叶负例失败**，没有隐藏该失败或称旧实现已满足此边界。
+- 新增开发库专用 **015 migration**、单调 Session execution fence 和 open/closed/abandoned claim。每次领取事务分配 fence；输入、submitted/accepted、delta/progress/收尾按数据库身份+当前 claim 核验。收尾原子关闭回调权限，Recover 废止遗留 claim，资源未知仍 quarantine。取消不是释放证据。
+- legacy Assembler/Finish/Fail/Usage/ExecuteTool 按持久 runtime 拒绝 native，不接受伪造 discriminator；没有开放组织工具或 scoped credential。HTTP Run 可读实际 fence，未领取或升级前运行不伪造。
+- **T**：完整 Go race **227 个含父/子通过事件、215 个叶测试、13 个包**，40 测试及 1 无测试包 skip 单列；随后新增并发收尾负例，fencing/迁移专项 **53 叶 × 3 次 race** 通过。vet/build/Extension/Web 类型及 Web **17/17** 回归通过。
+- **N**：实际 CLI＋合成 Provider 的完整产品专项 **14 叶 × 3 次 race**（含浏览器/原生文件备份），HTTP fence 1→2→3、伪造回调不入 SSE、重启原引用续聊通过。无个人凭证或真实模型请求。
+- **迁移**：生成 014 开发库 → 015 dry run/rollback/外键/计数/0600/备份回滚及未知运行 Recover 通过；新旧 Session ID/file 未替换。默认部署仍 001–013，未改历史 checksum，未迁移用户数据。
+- [ADR 0020](adr/0020-native-execution-callback-fencing.md)、[证据](evidence/v3-p0-delivery-fencing.json)。**`v3-p0-delivery` 不完成**：下一子切片为主群聊/子话题与逐事件增量投递，之后 scoped Extension 鉴权、并发/取消/故障核对和 Web；本修复不代替这些交付或真实验收。
+
+## 前一工程交付：原生私聊 Web 闭环
 
 - 复用现有聊天工作台，新增 `NativeChat.tsx` 的 Profile 登记、引用查看、显式换绑和 Session 状态；Agent 原生配置不使用平台模型，原生成员不加入旧群聊。`DESIGN.md` 记录既有设计系统与功能边界。
 - `GET /conversations/{id}/run-state` 在同一 SQLite 读事务中返回展示 cursor/Run/受限流式预览；刷新可恢复运行和停止入口，再接 SSE。只读业务展示，不重组 Pi 历史。全局隔离状态经 `/status.native_execution_blocked` 呈现，没有新解除接口。
@@ -76,6 +86,8 @@
 已知硬边界继续有效：父 PID/连接退出不证明后代停止；Agent abort 不覆盖独立 RPC bash；新建返回 ref 不代表已持久；原生缺失 usage 归零不是零费用。旧部署默认执行链仍是 `internal/service → Context Assembler → SDK Worker / Codex ephemeral`，尚未切换。新开发模式私聊已经绕过该链；薄产品 Extension 当前只做受限生命周期/工具拒绝，不是组织权限/协作工具。
 
 ## Git 交付
+
+原生执行 fencing 子切片的提交/远端核对完成后补记；任务继续进行，不提前声称群聊已交付。
 
 本次原生 Web 工程闭环：**`55c0889fc0fb868e034d4e49955b728835c4c516`**（`feat: complete native private chat Web engineering loop`）已推送 `origin/main`，`git ls-remote` 返回同一完整 SHA，推送后工作树干净。`v3-p0-chat` 工程契约完成，下一任务为 `v3-p0-delivery`；Phase 0/P0/真实模型整体验收未完成。本状态补记自身同步以 Git 日志为准。
 

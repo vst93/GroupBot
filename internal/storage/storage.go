@@ -69,6 +69,7 @@ type Message struct {
 	CreatedAt      string   `json:"created_at"`
 }
 type Run struct {
+	NativeFence     int64   `json:"native_fence,omitempty"`
 	RootMessageID   string  `json:"root_message_id"`
 	ParentRunID     string  `json:"parent_run_id,omitempty"`
 	HandoffDepth    int     `json:"handoff_depth"`
@@ -209,7 +210,9 @@ func (s *Store) migrate() error {
 		return errors.New("legacy database refused: use a new development data directory; migration requires backup, dry run and rollback qualification")
 	}
 	for _, file := range files {
-		if file.Name() == nativeVersion && !s.nativeDevelopment {
+		// The parallel development migration line starts at 014; default
+		// deployments remain pinned to 001–013 until cutover is qualified.
+		if file.Name() >= nativeVersion && !s.nativeDevelopment {
 			continue
 		}
 		body, err := migrations.ReadFile("migrations/" + file.Name())

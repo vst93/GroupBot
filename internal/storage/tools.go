@@ -42,6 +42,11 @@ func toolName(name string) string {
 // Effects, deduplication, result and audit share a transaction. Denials survive
 // an expired execution context, while cancelled requests cannot commit effects.
 func (s *Store) ExecuteTool(ctx context.Context, runID string, call runtime.ToolCall) runtime.ToolResult {
+	// Legacy tool authority is not a scoped native credential. Native tools remain
+	// closed until a separate bound authorization path is implemented.
+	if native, err := nativeRun(ctx, s.db, Run{ID: runID}); err != nil || native {
+		return toolError("tool_denied")
+	}
 	if call.Name == "claim_task" || call.Name == "update_task" || call.Name == "write_resource" {
 		s.resourceMu.Lock()
 		defer s.resourceMu.Unlock()
