@@ -1,3 +1,5 @@
+> **v2 历史 ADR**：保留实现来源与当时限制，不作为 v3 开发依据。SDK/Context Assembler/Codex ephemeral 等冲突设计由 [ADR 0014](0014-v3-native-ownership-and-parallel-probe.md) 取代；可复用业务部分须按 `plan-v3/` 重新验收。
+
 # ADR 0004：小组路由、独立 Session 与有界 Inbox
 
 状态：已实现并通过本切片检查。P0 协作里程碑仍在进行，未宣称全部 A/E 出口完成。

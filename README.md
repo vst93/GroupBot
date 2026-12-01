@@ -2,68 +2,79 @@
 
 Autonomous agents, working together.
 
-基于 Go、SQLite 和 Pi SDK 的自托管多 Agent 群聊协作平台。当前处于 **P0 Web 与交付验收**：Go 服务、mock/原生 Pi 私聊、小组与子会话 API、聊天与管理 Web/PWA 均可运行；P0 整体验收和部署复核仍在进行。完整设计见 [plan/README.md](plan/README.md)，进度见 [docs/STATUS.md](docs/STATUS.md)。
+以群聊为核心的自托管通用 Agent 组织。**唯一开发基线是 [plan-v3/](plan-v3/README.md)，当前处于 v3 Phase 0：现有代码审计与完整 Pi CLI RPC + Extension 验证。**
 
-用户已确认真实模型验证后补；后续开发继续推进，真实模型验收不会被 mock 结果替代。
+目标是高效、稳定、低 Token 消耗和长期自主迭代，而非接入更多工具。原生 Agent 独占模型上下文、Session、Compaction 和缓存；GroupBot 管理组织状态。无内嵌 Pi SDK、无平台历史装配、无强制中央 Agent 或 Brain + Hands。
 
-## 启动当前服务
+> **迁移状态**：现有 Go/SQLite/API/Web/PWA 可运行，但生产执行链仍是待替换的 v2 SDK Worker/Assembler/Codex adapter。新增 RPC harness 目前仅用于独立实验，尚未接入业务服务，不能把当前可运行服务称为 v3 已交付。不会直接推倒现有模块或丢弃用户数据。
+
+## 进度与证据
+
+- [开发状态](docs/STATUS.md)
+- [保留 / 重构 / 移除 / 未知：迁移审计](docs/V3-MIGRATION-AUDIT.md)
+- [Phase 0 实测、失败与待验证](docs/V3-PHASE0.md)
+- [v3 A01–A38 验收映射](docs/ACCEPTANCE-MAP.md)
+- [原生所有权与并行迁移 ADR](docs/adr/0014-v3-native-ownership-and-parallel-probe.md)
+- [真实模型测试前置要求](docs/REAL-MODEL-TESTING.md)
+
+## v3 Phase 0 验证
+
+要求 Linux、Go（当前 1.26.3）、Node（当前 26.2.0）及用户已安装的 Pi CLI（本次验证 1.7.0）。其他版本/平台需重新验证。Pi 自身依赖由其安装方式提供，新路径不嵌入 SDK。
+
+```sh
+npm ci --ignore-scripts
+go mod download
+node scripts/verify-v3-phase0.mjs
+```
+
+默认用临时生成的 Profile 与本机合成 Provider，验证完整 Pi 进程，而不使用个人凭证或调用远程模型。可显式选择：
+
+```sh
+# 个人配置只读元数据（不发模型 prompt）+ 临时 user systemd service 故障实验
+node scripts/verify-v3-phase0.mjs --personal --systemd
+```
+
+`--personal` 会加载用户的原生扩展/Packages：与日常 Pi 一样具有当前账号权限，不能把 `--offline` 或无模型 prompt 当安全沙箱/零网络保证。`--systemd` 需要可用的 user manager/cgroup v2，不写全局服务配置。
+
+输出在 `docs/evidence/v3-phase0-local.json`。本地检查成功**不代表 Phase 0 整体验收通过**。当前已复现：缺失 Provider usage 会被 Pi 归一化为零；裸进程组终止不能覆盖原生 detached shell。临时 systemd cgroup 能缓解本机该故障，但不是文件/网络沙箱或生产监督。真实模型登录、压缩、A/B 成本质量仍待验证，费用保持 unknown。
+
+## 运行现有服务（迁移前参考）
 
 ```sh
 mkdir -p .tmp
 go build -o .tmp/groupbot ./cmd/groupbot
 .tmp/groupbot init
 .tmp/groupbot serve
-# Stop the service before backup:
+```
+
+默认 loopback `127.0.0.1:8080`，数据根 `~/.groupbot`；默认 Mock 不调用模型。已有聊天、组/成员、任务、记忆、成果/审批基础和 Web/PWA 可保留复用。具体当前 API/旧配置见 [docs/API.md](docs/API.md)，它描述的是迁移前实现，不指导新增 SDK 功能。
+
+Web 源构建：`npm run build:web && go build -o .tmp/groupbot ./cmd/groupbot`。停机一致性备份：
+
+```sh
+# 先安全停止服务及执行器；备份含敏感数据，使用受控目录
 .tmp/groupbot backup --output /secure/path/groupbot-backup.tar.gz
 .tmp/groupbot restore --input /secure/path/groupbot-backup.tar.gz --data-dir /new/private/path
 ```
 
-默认监听 `127.0.0.1:8080`，配置和私有 owner token 位于 `~/.groupbot`。当前支持鉴权 Agent/小组/私聊管理、选择性 @、独立子会话、Inbox、作用域团队工具、持久交接、五作用域记忆、精确 Task 认领、工作空间写锁、幂等发送、流式回复、停止、事件游标补发及停机一致性备份恢复；重启保留历史及队列。Pi 使用独立原生快照及数据库确认链恢复，结果不明时禁止自动重放。使用方法和限制见 [docs/API.md](docs/API.md)。默认 mock 和本地集成验证不需要远程凭证；使用 Pi 需按 API 文档显式配置 Worker、模型及专用凭证环境变量。构建 Web/PWA 并将其嵌入 Go 二进制：`npm ci --ignore-scripts && npm run build:web && go build -o groupbot ./cmd/groupbot`。登录后可在同源 Web 界面聊天、创建 Agent/小组、管理 Task 与五作用域记忆；服务 API 和部署限制见 [docs/API.md](docs/API.md)。容器与 systemd 参考文件已提供，但不代表生产环境代配置或安全审计。
+现有备份只证明旧数据布局，不自动覆盖新的原生 Session 外部引用；生产迁移需另做副本 dry run、数据/权限核对和回滚演练。
 
-## 技术验证内容
-
-- 真正嵌入 Pi SDK 的离线测试：流式输出、自定义工具、保存恢复、取消、并发会话、显式扩展加载、工具输出控制、增量注入和压缩后的上下文重建。
-- 真正杀死 Worker 子进程的恢复实验，以及 100/1000 条历史的可重复上下文微基准。
-- Go ↔ Node 双向 stdio JSON-RPC 原型：版本协商、工具回调、超时取消、stderr 分离、崩溃重启、帧大小限制。
-- SQLite WAL、FTS5 中文检索、迁移回滚、重开数据库及并发更新/唯一认领验证。
-- 本机 Codex App Server 握手与协议能力探测，不发起模型调用。
-- 受请求额度和超时限制的真实 Pi 验证入口；已通过本地 HTTP 模拟测试，远程模型运行尚待配置。
-
-以上技术实验与产品服务的验收分开。Mock usage 不代表真实费用，进程隔离不等于安全沙箱，当前服务切片不代表完整 P0 已验收。
-
-## 运行验证
-
-当前验证环境为 Linux amd64、Go 1.26.3、Node 26.2.0、npm 11.14.1、Codex CLI 0.172.0。Pi SDK 要求 Node ≥22.19.0，其他版本尚未验证。
+## 回归与交付顺序
 
 ```sh
-npm ci --ignore-scripts
-go mod download
-npm test
-go test -race ./probes/...
-go vet ./...
-npm run probe:codex
-npm run benchmark:context
-npm run verify:phase0
-npm run verify:p0
+npm test                       # 历史 SDK fixture 回归，不是 v3 原生验收
 npm run typecheck:web
 npm run test:web
-npm run smoke:web
+go test -count=1 -race ./...
+go vet ./...
 ```
 
-`verify:phase0` 运行技术实验和微基准，写入 `docs/evidence/phase-0-offline.json`；`verify:p0` 运行 Go 格式/静态/race 检查、产品测试及备份/恢复二进制冒烟，写入 `docs/evidence/p0-backup-recovery.json`。Web 单元测试由 `test:web` 执行；`smoke:web` 使用真实 Go 二进制、临时数据目录、Mock Runtime 和本机 Chromium 检查浏览器聊天、事件重连补发、任务/记忆管理、PWA 静态资源、桌面与移动视口及键盘操作，结果仅证明本地实现，不代表远程模型体验。基准范围与质量负对照见 [benchmarks/README.md](benchmarks/README.md)。Codex 探测要求 `codex` 在 PATH 中；缺少时会如实失败，不以跳过冒充通过。Go 默认代理无法连接时可由调用方选择可用镜像，例如 `GOPROXY=https://goproxy.cn go mod download`；项目不修改全局 Go 配置。
+旧 `npm run verify:phase0`、`npm run verify:p0` 仅为历史回归入口，会生成旧命名报告；不能用来宣称 v3 阶段通过。旧阶段结果见 [STATUS-v2.md](docs/STATUS-v2.md)，ADR 0001–0013 的冲突架构由 ADR 0014 取代。
 
-真实模型配置与运行方式见 [docs/REAL-MODEL-TESTING.md](docs/REAL-MODEL-TESTING.md)。`npm run probe:pi -- --check` 只校验配置；正式探测须明确模型、凭证和最大请求次数，不包含在离线检查命令中。
-
-## 交付方向
-
-阶段 0 → P0 群聊 MVP → P1 自主协作 → P2 成长治理 → P3 生态 → P4 高级增强。客户端当前仅 Web/PWA，要求成熟现代化视觉与完整响应式体验；原生桌面和手机客户端不在本轮范围。每个验收切片完成后提交并推送代码。
-
-依赖与 Runtime 实验见 [ADR 0001](docs/adr/0001-phase-0-runtime-and-storage.md)，基础服务架构见 [ADR 0002](docs/adr/0002-runnable-service-slice.md)，原生 Pi 接入见 [ADR 0003](docs/adr/0003-native-pi-private-chat.md)，小组路由与增量上下文见 [ADR 0004](docs/adr/0004-group-routing-and-inbox.md)，Go 团队工具与持久交接见 [ADR 0005](docs/adr/0005-scoped-team-tools-and-handoff.md)，精确 Task 与工作空间锁见 [ADR 0006](docs/adr/0006-exact-task-claims-and-workspace-locks.md)，五作用域记忆与撤权恢复见 [ADR 0007](docs/adr/0007-scoped-memory-and-context-revocation.md)，停机一致性备份见 [ADR 0008](docs/adr/0008-offline-backup-and-atomic-restore.md)。真实模型基线、完整验收与产品开发尚未完成。
+按 **Phase 0 → P0 可自治 Pi 组织 → P1 ACP/长期运行强化 → P2 成长与生态** 推进。Web/PWA 优先，不开发原生桌面/手机客户端；Phase 0 不扩展 UI。通过验收的切片提交并推送到已确认的 `origin/main`，不强推。新版迁移与引用核对全部完成后清理旧 `plan/`，当前暂留历史对照。
 
 ## 许可证
 
-Copyright (c) 2026 vst93。
-
-本项目采用 [Apache License 2.0](LICENSE)。第三方依赖保留各自许可证；已收录的许可证副本见 [docs/licenses](docs/licenses)。
+Copyright (c) 2026 vst93。采用 [Apache License 2.0](LICENSE)。第三方依赖保留各自许可证，副本见 [docs/licenses](docs/licenses)。
 
 公开仓库：https://github.com/vst93/GroupBot 。

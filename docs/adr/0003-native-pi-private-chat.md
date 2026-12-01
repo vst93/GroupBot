@@ -1,3 +1,5 @@
+> **v2 历史 ADR**：保留实现来源与当时限制，不作为 v3 开发依据。SDK/Context Assembler/Codex ephemeral 等冲突设计由 [ADR 0014](0014-v3-native-ownership-and-parallel-probe.md) 取代；可复用业务部分须按 `plan-v3/` 重新验收。
+
 # ADR 0003：原生 Pi 私聊、独立快照与凭证边界
 
 状态：已实现；通过真实 Pi SDK + 本地 HTTP Provider 集成。远程模型质量、账单和缓存收益尚未验收。

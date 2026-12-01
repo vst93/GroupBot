@@ -1,3 +1,5 @@
+> **v2 历史 ADR**：保留实现来源与当时限制，不作为 v3 开发依据。SDK/Context Assembler/Codex ephemeral 等冲突设计由 [ADR 0014](0014-v3-native-ownership-and-parallel-probe.md) 取代；可复用业务部分须按 `plan-v3/` 重新验收。
+
 # ADR 0007：五作用域记忆、来源治理与上下文撤权
 
 状态：已实现并通过本切片检查。该实现完成 P0 的结构化记忆边界，不包含 P2 Reflection/晋升治理、P4 Embedding/关联图，也不以本地 Provider 证明真实模型记忆质量。

@@ -1,3 +1,5 @@
+> **历史 v2 fixture 说明**：本文 SDK/上下文装配实验仅作迁移回归，不是新版基准。v3 唯一标准是 [plan-v3/BENCHMARKS.md](../plan-v3/BENCHMARKS.md)，当前实测与缺口见 [docs/V3-PHASE0.md](../docs/V3-PHASE0.md)。
+
 # 阶段 0 基准与后续产品场景
 
 `fixtures.json` 固定十类场景的输入规模、事件和预期约束，对应 plan/BENCHMARKS.md。它是后续真实产品运行器的测试数据，不表示十类场景均已实现。产品缺少对应能力时不得把 fixture 本身视为验收证据。

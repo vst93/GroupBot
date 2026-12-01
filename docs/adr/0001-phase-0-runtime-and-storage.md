@@ -1,3 +1,5 @@
+> **v2 历史 ADR**：保留实现来源与当时限制，不作为 v3 开发依据。SDK/Context Assembler/Codex ephemeral 等冲突设计由 [ADR 0014](0014-v3-native-ownership-and-parallel-probe.md) 取代；可复用业务部分须按 `plan-v3/` 重新验收。
+
 # ADR 0001：阶段 0 Runtime、协议与存储验证
 
 状态：采纳当前原型选择；阶段 0 总体验收仍待完成。

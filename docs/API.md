@@ -1,3 +1,5 @@
+> **迁移期现有实现参考（v2 执行链）**：本文件描述当前仍可运行的旧 API/配置，不是 v3 设计依据，也不代表 Pi RPC 已接入生产。不要按此新增 SDK/Assembler 功能；v3 迁移范围见 [V3-MIGRATION-AUDIT.md](V3-MIGRATION-AUDIT.md)，状态见 [STATUS.md](STATUS.md)。现有数据与 API 暂不破坏性改动。
+
 # GroupBot 服务 API：P0 私聊、小组、工作与记忆；P1 控制与调度基础
 
 当前服务支持 mock，以及显式配置的原生 Pi Runtime；同一 Go 二进制也提供 React/Vite 构建的 Web/PWA 静态资源。所有业务路由使用 `/api/v1` 前缀，除 GET /healthz 外均要求 `Authorization: Bearer <owner token>`。静态页面不含密钥，浏览器通过 bearer header 访问业务 API。token 在数据目录的 owner.token 文件中；身份由服务端绑定，JSON 中不接受 owner_id 等身份覆盖字段。

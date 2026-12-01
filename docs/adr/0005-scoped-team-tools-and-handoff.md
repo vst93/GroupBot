@@ -1,3 +1,5 @@
+> **v2 历史 ADR**：保留实现来源与当时限制，不作为 v3 开发依据。SDK/Context Assembler/Codex ephemeral 等冲突设计由 [ADR 0014](0014-v3-native-ownership-and-parallel-probe.md) 取代；可复用业务部分须按 `plan-v3/` 重新验收。
+
 # ADR 0005：Go 授权团队工具与持久交接
 
 状态：已实现并通过本切片检查。P0 协作仍在进行；任务认领、五作用域记忆和资源写锁尚未完成。

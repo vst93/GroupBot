@@ -1,3 +1,5 @@
+> **v2 历史 ADR**：保留实现来源与当时限制，不作为 v3 开发依据。SDK/Context Assembler/Codex ephemeral 等冲突设计由 [ADR 0014](0014-v3-native-ownership-and-parallel-probe.md) 取代；可复用业务部分须按 `plan-v3/` 重新验收。
+
 # ADR 0006：精确 Task 认领与工作空间写锁
 
 状态：已实现并通过本切片检查。该模型满足 P0 的精确认领和基本写冲突边界，不替代 P1 的 Goal/Task 依赖、租约、Watchdog 或 Artifact 验证。
