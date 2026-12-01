@@ -94,6 +94,11 @@
       "detail": "Prettier warned it could not infer a parser for internal/storage/native_group_test.go. Go source was formatted and checked with gofmt; Web formatter check passes. This was a tooling-command mismatch, not a source formatting failure."
     },
     {
+      "attempt": "Explicit GROUPBOT_NATIVE_WEB_TEST browser-test selection for a fresh native group ledger screenshot",
+      "result": "NOT RUN; test harness reported no tests found",
+      "detail": "GROUPBOT_NATIVE_WEB_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -v ./probes/pirpc -run '^TestNativeProductWebBrowser$' -count=1 returned the harness message 'No tests found'. Therefore no fresh Chromium screenshot or rendered audit-ledger inspection is claimed; Vitest DOM/API assertions remain the UI evidence."
+    },
+    {
       "attempt": "Direct npx vitest run without the repository test:web config",
       "result": "FAIL; not the supported project command",
       "detail": "Vitest did not load web/vite.config.ts and jsdom globals were unavailable. The documented npm run test:web command loads the configured jsdom environment and passes."
