@@ -15,6 +15,8 @@ import (
 )
 
 type Config struct {
+	// Explicit, new-data-directory-only v3 development path. Not deployment cutover.
+	NativeDevelopment bool            `json:"native_development,omitempty"`
 	MaxAgentRuns      int             `json:"max_agent_runs"`
 	MaxGroupRuns      int             `json:"max_group_runs"`
 	PiWorker          string          `json:"pi_worker,omitempty"`
@@ -78,9 +80,13 @@ func Load(root string) (Config, error) { return load(root, true, true) }
 // ValidateRestore checks persisted configuration and credentials without applying
 // environment overrides or requiring machine-local executables to exist.
 func ValidateRestore(root string) error {
-	_, err := load(root, false, false)
+	_, err := LoadPersisted(root)
 	return err
 }
+
+// LoadPersisted is for offline backup/restore, without environment overrides or
+// machine-local executable checks. It never authorizes live execution.
+func LoadPersisted(root string) (Config, error) { return load(root, false, false) }
 
 func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 	c := Config{DataDir: root, MaxAgentRuns: 3, MaxGroupRuns: 4}
@@ -125,6 +131,9 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 		if value := os.Getenv("GROUPBOT_CODEX_PATH"); value != "" {
 			c.CodexPath = value
 		}
+	}
+	if c.NativeDevelopment && (c.PiWorker != "" || c.CodexPath != "" || len(c.Models) != 0) {
+		return c, errors.New("native_development cannot enable legacy workers or platform model configuration")
 	}
 	if c.PiWorker != "" {
 		c.PiWorker, err = filepath.Abs(c.PiWorker)

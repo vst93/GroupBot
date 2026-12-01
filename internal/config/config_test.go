@@ -142,3 +142,55 @@ func TestInvalidConfigAndCredentialSymlinkAreRejected(t *testing.T) {
 		t.Fatal("credential symlink accepted")
 	}
 }
+
+func TestNativeDevelopmentRejectsLegacyExecutorAndModelOverrides(t *testing.T) {
+	t.Setenv("GROUPBOT_PI_WORKER", "")
+	t.Setenv("GROUPBOT_CODEX_PATH", "")
+	root := t.TempDir()
+	if err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "config.json")
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var value map[string]any
+	if err = json.Unmarshal(body, &value); err != nil {
+		t.Fatal(err)
+	}
+	value["native_development"] = true
+	save := func() {
+		body, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(path, body, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	if cfg, err := Load(root); err != nil || !cfg.NativeDevelopment {
+		t.Fatalf("native mode: %+v %v", cfg, err)
+	}
+	for _, field := range []string{"pi_worker", "codex_path", "models"} {
+		if field == "models" {
+			value[field] = []any{map[string]any{"id": "platform-model"}}
+		} else {
+			value[field] = "/not/a/native/profile"
+		}
+		save()
+		if _, err := Load(root); err == nil || !strings.Contains(err.Error(), "cannot enable legacy") {
+			t.Fatalf("legacy setting %s accepted: %v", field, err)
+		}
+		delete(value, field)
+	}
+	save()
+	t.Setenv("GROUPBOT_PI_WORKER", "/unwanted/environment/override")
+	if _, err := Load(root); err == nil {
+		t.Fatal("legacy environment override accepted")
+	}
+	if cfg, err := LoadPersisted(root); err != nil || !cfg.NativeDevelopment {
+		t.Fatalf("offline config applied environment: %+v %v", cfg, err)
+	}
+}

@@ -75,7 +75,7 @@ func (s *Store) CreateGroup(ctx context.Context, owner, name string, agents []st
 }
 func addMember(ctx context.Context, tx *sql.Tx, owner, group, agent string) error {
 	var exists int
-	if err := tx.QueryRowContext(ctx, "SELECT 1 FROM agents WHERE id=? AND owner_id=? AND archived=0", agent, owner).Scan(&exists); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT 1 FROM agents WHERE id=? AND owner_id=? AND archived=0 AND runtime<>'pi-native'", agent, owner).Scan(&exists); err != nil {
 		return mapped(err)
 	}
 	if err := tx.QueryRowContext(ctx, "SELECT 1 FROM memberships WHERE group_id=? AND agent_id=?", group, agent).Scan(&exists); err == nil {
@@ -208,12 +208,19 @@ func (s *Store) CreateThread(ctx context.Context, owner, group, title string) (C
 	return c, tx.Commit()
 }
 func ensureSession(ctx context.Context, tx *sql.Tx, conversation, agent string) (string, error) {
-	result, err := tx.ExecContext(ctx, "INSERT INTO sessions(id,conversation_id,agent_id) VALUES(?,?,?) ON CONFLICT(conversation_id,agent_id) DO NOTHING", id(), conversation, agent)
+	var runtime string
+	if err := tx.QueryRowContext(ctx, "SELECT runtime FROM agents WHERE id=?", agent).Scan(&runtime); err != nil {
+		return "", mapped(err)
+	}
+	if runtime == "pi-native" {
+		return ensureNativeSession(ctx, tx, conversation, agent)
+	}
+	result, err := tx.ExecContext(ctx, "INSERT INTO sessions(id,conversation_id,agent_id) VALUES(?,?,?) ON CONFLICT DO NOTHING", id(), conversation, agent)
 	if err != nil {
 		return "", err
 	}
 	var session string
-	if err = tx.QueryRowContext(ctx, "SELECT id FROM sessions WHERE conversation_id=? AND agent_id=?", conversation, agent).Scan(&session); err != nil {
+	if err = tx.QueryRowContext(ctx, "SELECT id FROM sessions WHERE conversation_id=? AND agent_id=? AND generation=1", conversation, agent).Scan(&session); err != nil {
 		return "", err
 	}
 	created, _ := result.RowsAffected()
@@ -436,6 +443,11 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 			r := Run{RootMessageID: m.ID, ID: id(), SessionID: session, ConversationID: conversation, MessageID: m.ID, Runtime: a.Runtime, ModelID: a.ModelID, AgentID: a.ID, GroupID: c.GroupID, Status: "queued", InputSeq: m.Seq, CreatedAt: now()}
 			if _, err = tx.ExecContext(ctx, "INSERT INTO runs(id,session_id,conversation_id,message_id,idempotency_key,runtime,status,input_seq,created_at,model_id,agent_id,group_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''))", r.ID, session, conversation, m.ID, key, r.Runtime, r.Status, r.InputSeq, r.CreatedAt, r.ModelID, r.AgentID, r.GroupID); err != nil {
 				return m, nil, false, err
+			}
+			if a.Runtime == "pi-native" {
+				if _, err = tx.ExecContext(ctx, "INSERT INTO native_deliveries(run_id,state,updated_at) VALUES(?,'pending',?)", r.ID, now()); err != nil {
+					return m, nil, false, err
+				}
 			}
 			if err = event(ctx, tx, conversation, "run.queued", r); err != nil {
 				return m, nil, false, err

@@ -9,6 +9,15 @@ import (
 // PrepareBackup flushes the WAL while the Store's process lock remains held.
 // Callers may copy the database file before closing the Store.
 func (s *Store) PrepareBackup(ctx context.Context) error {
+	if s.nativeDevelopment {
+		var unresolved int
+		if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM native_sessions WHERE state IN ('busy','quarantined')").Scan(&unresolved); err != nil {
+			return err
+		}
+		if unresolved != 0 {
+			return errors.New("native execution requires reconciliation before consistent backup")
+		}
+	}
 	var busy, logFrames, checkpointed int
 	if err := s.db.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &logFrames, &checkpointed); err != nil {
 		return err

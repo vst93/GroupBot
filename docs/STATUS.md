@@ -1,6 +1,6 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-01。**技术准备已收口；下一项实质工作进入 P0：原生 Profile／Session → 私聊 → 流式 Web。Phase 0 真实整体验收仍未完成，但不再阻塞无凭证产品开发。**
+更新时间：2026-12-01。**P0 原生聊天已进入产品代码：Profile／Session 数据和 HTTP API 子切片通过；CLI 执行与流式 Web 仍进行中。Phase 0 真实整体验收后补，不阻塞开发。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。旧进度保留在 [STATUS-v2.md](STATUS-v2.md)，不继承旧 P0/P1 或 A/E 完成状态。
 
@@ -8,7 +8,18 @@
 
 - 现有旧服务与 Web/PWA 仍可运行，作为待迁移基础；**v3 原生产品聊天尚未接通**。
 - 开发者可运行完整 Pi CLI 的独立 RPC/恢复/压缩/故障回归；可显式选择个人只读元数据、临时 systemd、生成 Profile 的离线 bubblewrap 实验。
+- 新建显式原生开发目录后，可通过鉴权 API 登记已有 Profile 引用、创建原生 Agent/私聊、查询版本与 Session 引用；[使用步骤](NATIVE-CHAT-DEVELOPMENT.md)。**尚不能发送原生聊天**，接口返回明确 409，不调用旧 SDK。
 - 不能宣称真实登录/模型质量/成本对照已验收，也不能把测试 launcher 用作生产自治执行器。
+
+## 当前产品子切片：Profile／Session 数据与 API
+
+- 新增 `internal/storage/migrations/014_native_chat.sql`、`native.go` 和 `internal/api/native.go`；复用身份/私聊/消息/Run/SSE。不可变 Profile 引用版本、Agent 绑定代次、独立 Session、显式新上下文确认、owner/Origin/严格 JSON 均有测试。模型/凭证/历史不进入 Profile 表，不触发 CLI。
+- `native_development=true` **仅允许新开发库**；旧库拒绝自动升级，旧模式拒绝打开新库。原生模式拒绝旧 worker/model 配置；旧 service 不领取原生 Run，Assembler/SDK 的输入/完成接口拒绝原生类型，原生成员不加入旧群聊。
+- 当前 turn 与 pending delivery 事务创建；运行 busy，取消/重启 unknown/quarantined，排队指令保留且不能通过取消、换 Profile、归档或备份绕过未知资源。尚未实现实际 RPC submitted/accepted/settled，不能把 schema 字段当能力。
+- 生成旧库的副本 migration dry run、旧表数量/消息/外键核对、rollback、私有备份/恢复通过；opaque 原生文件 fixture 仅验证字节保留，未迁移用户数据或证明原生恢复。
+- 全量 Go race **151 个含子用例 / 12 个有通过测试的包通过**，27 项 skip 单列（包括未启用的原生实验）；vet/build/gofmt/diff 通过。最后补未知状态归档门禁后 storage/API/backup race 及 vet 再过。未改 Web，不新增 UI/真实 CLI 通过声明。
+- 保留失败：readiness 前检曾令旧归档 Agent 发送错误码变 404，原回归失败；限定为显式原生开发模式后恢复 409，未改旧断言。
+- [ADR 0017](adr/0017-native-chat-profile-storage.md)、[测试证据](evidence/v3-p0-profile-data.json)。**`v3-p0-chat` 未完成**；下一项直接接执行端与现有 Web，不新增 Phase 0 探针。
 
 ## 已完成的技术准备
 
@@ -19,7 +30,7 @@
 - 本次收尾 `probes/pirpc/isolation_test.go` 的 **4 个既有离线用例**：生成 Profile 下限定挂载/环境/网络、detached heartbeat 停止、必需挂载缺失拒绝、真实原生文件恢复。未挂载个人配置、未新增在线代理或沙箱生产功能。其范围与失败详见 [V3-PHASE0](V3-PHASE0.md)。
 - 根指引、README、验收映射、真实测试说明和 ADR 已统一新的时序；**停止连续新增 Phase 0 探针**。仅修下一切片直接阻碍，其他有限缺口已分配到产品/安全/后置验收任务。
 
-## 本次完整检查及历史失败
+## 前次技术准备完整检查及历史失败
 
 命令：`node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox`。
 
@@ -34,7 +45,7 @@
 
 | 缺口 | 归属与处理 |
 |---|---|
-| Profile generation、独立 Session、单写者、私聊流式 Web、错误/停止/恢复 | **下一工作 `v3-p0-chat`**；以实际 CLI＋合成 Provider 验工程链路，复用现有界面 |
+| Profile generation、独立 Session、单写者、私聊流式 Web、错误/停止/恢复 | **进行中 `v3-p0-chat`**：引用/代次/队列门禁/API 已实现，下一步实际 CLI＋合成 Provider 与现有 Web |
 | 持久五态投递/attempt/fencing、scoped credential、群聊/子话题、幂等 | `v3-p0-delivery`；当前切片也不得盲重放 unknown 或暴露无授权组织工具 |
 | 生产监督/OS 边界/审批/资源锁，manager 故障、在线网络策略/资源限额 | `v3-p0-safety`；未满足要求的模式拒绝，可信本地手动能力与自治资格分开 |
 | 默认执行器与用户数据切换、原生引用转换 | 相应迁移切片：先暂停/进程与副作用核对、备份/dry run/数量外键权限/回滚；不双写、不静默重建、不删除旧历史 |
@@ -44,6 +55,8 @@
 已知硬边界继续有效：父 PID/连接退出不证明后代停止；Agent abort 不覆盖独立 RPC bash；新建返回 ref 不代表已持久；原生缺失 usage 归零不是零费用。生产执行链仍是 `internal/service → Context Assembler → SDK Worker / Codex ephemeral`，尚未切换；诊断工具不是生产权限/协作 Extension。
 
 ## Git 交付
+
+当前 Profile/Session 数据/API 子切片：检查已过，等待本次 commit/push；不提前记录远端同步。
 
 已确认 `origin=git@github.com:vst93/GroupBot.git`，目标 `main`；不强推，不提交凭证/Session/运行数据。
 

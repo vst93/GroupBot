@@ -97,7 +97,11 @@ func serve(root string) error {
 	if err != nil {
 		return err
 	}
-	store, err := storage.Open(filepath.Join(root, "data", "groupbot.db"))
+	openStore := storage.Open
+	if cfg.NativeDevelopment {
+		openStore = storage.OpenNativeDevelopment
+	}
+	store, err := openStore(filepath.Join(root, "data", "groupbot.db"))
 	if err != nil {
 		return err
 	}
@@ -129,7 +133,7 @@ func serve(root string) error {
 			models[i].Configured = router.Codex != nil
 		}
 	}
-	server := &http.Server{Handler: api.New(worker, cfg.Token, api.Options{Models: models, PiEnabled: router.Pi != nil, CodexEnabled: router.Codex != nil}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
+	server := &http.Server{Handler: api.New(worker, cfg.Token, api.Options{Models: models, PiEnabled: router.Pi != nil, CodexEnabled: router.Codex != nil, NativeDevelopment: cfg.NativeDevelopment}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	result := make(chan error, 1)

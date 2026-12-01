@@ -33,10 +33,11 @@ var (
 )
 
 type Store struct {
-	db          *sql.DB
-	lock        *os.File
-	privateRoot string
-	resourceMu  sync.Mutex
+	db                *sql.DB
+	lock              *os.File
+	privateRoot       string
+	nativeDevelopment bool
+	resourceMu        sync.Mutex
 }
 
 type Agent struct {
@@ -103,7 +104,13 @@ type Usage struct {
 func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
 func id() string  { return uuid.NewString() }
 
-func Open(path string) (_ *Store, err error) {
+func Open(path string) (*Store, error) { return open(path, false) }
+
+// OpenNativeDevelopment opts a NEW development database into native chat.
+// Existing legacy databases are refused, not migrated or silently converted.
+func OpenNativeDevelopment(path string) (*Store, error) { return open(path, true) }
+
+func open(path string, nativeDevelopment bool) (_ *Store, err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
@@ -132,7 +139,7 @@ func Open(path string) (_ *Store, err error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db, lock: lock, privateRoot: filepath.Clean(privateRoot)}
+	s := &Store{db: db, lock: lock, privateRoot: filepath.Clean(privateRoot), nativeDevelopment: nativeDevelopment}
 	defer func() {
 		if err != nil {
 			db.Close()
@@ -167,6 +174,7 @@ func (s *Store) migrate() error {
 	if err != nil {
 		return err
 	}
+	const nativeVersion = "014_native_chat.sql"
 	known := map[string]bool{}
 	for _, file := range files {
 		known[file.Name()] = true
@@ -175,12 +183,15 @@ func (s *Store) migrate() error {
 	if err != nil {
 		return err
 	}
+	applied, nativeApplied := 0, false
 	for rows.Next() {
 		var version string
 		if err = rows.Scan(&version); err != nil {
 			rows.Close()
 			return err
 		}
+		applied++
+		nativeApplied = nativeApplied || version == nativeVersion
 		if !known[version] {
 			rows.Close()
 			return errors.New("database schema is newer than this executable")
@@ -191,7 +202,16 @@ func (s *Store) migrate() error {
 	if err != nil {
 		return err
 	}
+	if nativeApplied && !s.nativeDevelopment {
+		return errors.New("native development database requires explicit native mode")
+	}
+	if s.nativeDevelopment && applied > 0 && !nativeApplied {
+		return errors.New("legacy database refused: use a new development data directory; migration requires backup, dry run and rollback qualification")
+	}
 	for _, file := range files {
+		if file.Name() == nativeVersion && !s.nativeDevelopment {
+			continue
+		}
 		body, err := migrations.ReadFile("migrations/" + file.Name())
 		if err != nil {
 			return err
@@ -235,6 +255,9 @@ func event(ctx context.Context, tx *sql.Tx, conversation, kind string, data any)
 }
 
 func (s *Store) CreateAgent(ctx context.Context, owner, name, instructions, runtime string, modelIDs ...string) (Agent, error) {
+	if runtime == "pi-native" {
+		return Agent{}, ErrConflict
+	}
 	modelID := ""
 	if len(modelIDs) > 0 {
 		modelID = modelIDs[0]
@@ -301,6 +324,14 @@ func (s *Store) ArchiveAgent(ctx context.Context, owner, agentID string) error {
 	if busy > 0 {
 		return ErrConflict
 	}
+	if s.nativeDevelopment {
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM native_sessions n JOIN sessions s ON s.id=n.session_id WHERE s.agent_id=? AND n.state IN ('busy','quarantined')", agentID).Scan(&busy); err != nil {
+			return err
+		}
+		if busy > 0 {
+			return ErrConflict
+		}
+	}
 	if _, err = tx.ExecContext(ctx, "UPDATE agents SET archived=1 WHERE id=?", agentID); err != nil {
 		return err
 	}
@@ -320,7 +351,7 @@ func (s *Store) CreateConversation(ctx context.Context, owner, agentID, title st
 	if _, err = tx.ExecContext(ctx, "INSERT INTO conversations(id,owner_id,agent_id,title,created_at) VALUES(?,?,?,?,?)", c.ID, owner, c.AgentID, c.Title, c.CreatedAt); err != nil {
 		return c, err
 	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO sessions(id,conversation_id,agent_id) VALUES(?,?,?)", id(), c.ID, c.AgentID); err != nil {
+	if _, err = ensureSession(ctx, tx, c.ID, c.AgentID); err != nil {
 		return c, err
 	}
 	return c, tx.Commit()

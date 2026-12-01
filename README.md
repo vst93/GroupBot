@@ -15,6 +15,7 @@ Autonomous agents, working together.
 - [Phase 0 实测、失败与待验证](docs/V3-PHASE0.md)
 - [v3 A01–A38 验收映射](docs/ACCEPTANCE-MAP.md)
 - [原生所有权与并行迁移 ADR](docs/adr/0014-v3-native-ownership-and-parallel-probe.md)
+- [原生聊天开发入口（数据/API 可用，CLI/Web 进行中）](docs/NATIVE-CHAT-DEVELOPMENT.md)
 - [产品先行与后置验收 ADR](docs/adr/0016-v3-bounded-phase0-and-product-first.md)
 - [后置真实模型测试及授权要求](docs/REAL-MODEL-TESTING.md)
 

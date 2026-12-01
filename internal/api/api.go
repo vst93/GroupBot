@@ -26,9 +26,11 @@ import (
 const owner = "owner"
 
 type Options struct {
-	Models       []runtime.ModelView
-	PiEnabled    bool
-	CodexEnabled bool
+	NativeDevelopment bool
+	NativeChatEnabled bool
+	Models            []runtime.ModelView
+	PiEnabled         bool
+	CodexEnabled      bool
 }
 type API struct {
 	options Options
@@ -53,8 +55,14 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 		if a.options.CodexEnabled {
 			runtimes = append(runtimes, "codex")
 		}
-		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single"})
+		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single", "native_development": a.options.NativeDevelopment, "native_chat_ready": a.options.NativeChatEnabled})
 	})
+	mux.HandleFunc("GET /api/v1/profiles", a.nativeProfiles)
+	mux.HandleFunc("POST /api/v1/profiles", a.createNativeProfile)
+	mux.HandleFunc("PUT /api/v1/profiles/{id}", a.reviseNativeProfile)
+	mux.HandleFunc("GET /api/v1/agents/{id}/native-profile", a.nativeBinding)
+	mux.HandleFunc("PUT /api/v1/agents/{id}/native-profile", a.rebindNativeAgent)
+	mux.HandleFunc("GET /api/v1/conversations/{id}/native-sessions", a.nativeSessions)
 	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
 	mux.HandleFunc("GET /api/v1/groups", a.groups)
 	mux.HandleFunc("POST /api/v1/groups", a.createGroup)
@@ -236,10 +244,12 @@ func (a *API) agent(w http.ResponseWriter, r *http.Request) {
 }
 func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Name         string `json:"name"`
-		Instructions string `json:"instructions"`
-		Runtime      string `json:"runtime"`
-		ModelID      string `json:"model_id"`
+		Name              string `json:"name"`
+		Instructions      string `json:"instructions"`
+		Runtime           string `json:"runtime"`
+		ModelID           string `json:"model_id"`
+		ProfileID         string `json:"profile_id"`
+		ProfileGeneration int    `json:"profile_generation"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -250,6 +260,26 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	if !validName(body.Name, 80) || !validText(body.Instructions, 8000) {
 		problem(w, 400, "invalid_agent", "name must be 1..80 characters; instructions at most 8000 bytes")
+		return
+	}
+	if body.Runtime == "pi-native" {
+		if !a.nativeMode(w) {
+			return
+		}
+		if body.ModelID != "" || body.ProfileID == "" || body.ProfileGeneration < 1 {
+			problem(w, 400, "invalid_profile", "Select an existing native Profile version, not a platform model")
+			return
+		}
+		item, err := a.service.Store.CreateNativeAgent(r.Context(), owner, body.Name, body.Instructions, body.ProfileID, body.ProfileGeneration)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		write(w, 201, item)
+		return
+	}
+	if body.ProfileID != "" || body.ProfileGeneration != 0 {
+		problem(w, 400, "invalid_profile", "Native Profiles cannot be attached to legacy runtimes")
 		return
 	}
 	if body.Runtime != "mock" && body.Runtime != "pi" && body.Runtime != "codex" || body.Runtime == "pi" && !a.options.PiEnabled || body.Runtime == "codex" && !a.options.CodexEnabled {
@@ -398,6 +428,24 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(body.Content) == "" || !validText(body.Content, 8000) || len(body.Mentions) > 32 {
 		problem(w, 400, "invalid_message", "content must be nonempty and at most 8000 bytes")
 		return
+	}
+	if a.options.NativeDevelopment && !a.options.NativeChatEnabled {
+		c, err := a.service.Store.Conversation(r.Context(), owner, r.PathValue("id"))
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		if c.AgentID != "" {
+			agent, err := a.service.Store.Agent(r.Context(), owner, c.AgentID)
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			if agent.Runtime == "pi-native" {
+				problem(w, 409, "native_chat_unavailable", "Native Profile storage is enabled, but the native chat execution port is not connected")
+				return
+			}
+		}
 	}
 	m, runs, replayed, err := a.service.Store.SendMessage(r.Context(), owner, r.PathValue("id"), key, body.Content, body.Mentions)
 	if err != nil {

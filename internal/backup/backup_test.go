@@ -299,3 +299,111 @@ func readManifest(t *testing.T, name string) Manifest {
 	}
 	return manifest
 }
+
+func TestNativeReferenceBackupRestoreAndUnknownExecutionRefusal(t *testing.T) {
+	ctx := context.Background()
+	base := t.TempDir()
+	root := filepath.Join(base, "native")
+	if err := config.Init(root); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "config.json")
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings map[string]any
+	if err = json.Unmarshal(body, &settings); err != nil {
+		t.Fatal(err)
+	}
+	settings["native_development"] = true
+	body, err = json.Marshal(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := storage.OpenNativeDevelopment(filepath.Join(root, "data", "groupbot.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.SaveNativeProfile(ctx, "owner", "", 0, storage.NativeProfile{Name: "External profile reference", BinaryPath: "/external/pi", CWD: "/external/work", AgentDir: "/external/profile", TrustMode: "personal_trusted_local", MaxRunSeconds: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.CreateNativeAgent(ctx, "owner", "Native", "", p.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := s.CreateConversation(ctx, "owner", a.ID, "Backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions, err := s.NativeSessions(ctx, "owner", c.ID)
+	if err != nil || len(sessions) != 1 {
+		t.Fatalf("sessions: %+v %v", sessions, err)
+	}
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// This opaque fixture tests byte preservation only, NOT native Pi recovery.
+	ref := filepath.Join("runtimes", "pi-native", sessions[0].Reference)
+	if err = os.MkdirAll(filepath.Join(root, filepath.Dir(ref)), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(root, ref), []byte("opaque-native-file-backup-fixture\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(base, "native.tar.gz")
+	if _, err = Create(ctx, root, archive); err != nil {
+		t.Fatal(err)
+	}
+	restored := filepath.Join(base, "restored")
+	if _, err = Restore(ctx, archive, restored); err != nil {
+		t.Fatal(err)
+	}
+	actual, err := os.ReadFile(filepath.Join(restored, ref))
+	if err != nil || string(actual) != "opaque-native-file-backup-fixture\n" {
+		t.Fatalf("reference bytes: %q %v", actual, err)
+	}
+	s, err = storage.OpenNativeDevelopment(filepath.Join(restored, "data", "groupbot.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.NativeProfile(ctx, "owner", p.ID, 1)
+	if err != nil || got != p {
+		t.Fatalf("profile reference changed: %+v %v", got, err)
+	}
+	ns, err := s.NativeSessions(ctx, "owner", c.ID)
+	if err != nil || len(ns) != 1 || ns[0] != sessions[0] {
+		t.Fatalf("session reference changed: %+v %v", ns, err)
+	}
+	_, run, _, err := s.Send(ctx, "owner", c.ID, "one", "unknown run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ClaimAvailable(ctx, storage.ClaimLimits{Native: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Create(ctx, restored, filepath.Join(base, "unsafe.tar.gz")); err == nil || !strings.Contains(err.Error(), "reconciliation") {
+		t.Fatalf("unknown process backup accepted: %v", err)
+	}
+	s, err = storage.OpenNativeDevelopment(filepath.Join(restored, "data", "groupbot.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err = s.Recover(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Cancel(ctx, "owner", run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.PrepareBackup(ctx); err == nil {
+		t.Fatal("user cancellation claimed resource quiescence")
+	}
+}

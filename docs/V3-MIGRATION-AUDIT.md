@@ -12,7 +12,11 @@
 - 通过现有 `storage.Open` 在**临时目录**应用迁移 001–013，核对 schema、外键、完整性；未打开部署数据库。可重复入口 `go test -v ./probes/migration`。默认 `~/.groupbot` 在本次检查时不存在；未扫描其他部署位置，生产数据数量/实际使用配置/遗留进程仍 unknown，不能据此称“无用户数据”。
 - 个人 Pi 仅做显式元数据探测：读取其自身加载的资源，不复制账号配置，不发送模型任务。`settings.json`、`models.json`、`auth.json` 前后内容摘要在内存比较一致，不输出凭证/摘要。没有证明其他扩展的外部行为、OAuth 刷新或所有配置文件并发写入都安全。
 
-## 2. 当前真实执行路径
+## 后续产品实现更新（2026-12-01）
+
+[ADR 0017](adr/0017-native-chat-profile-storage.md) 新增显式新开发库的 migration 014、Profile 引用与绑定代次、Session/ref/delivery 数据/API。普通模式仍 001–013，原生模式拒绝已有部署库；旧 schema/上下文不自动转换。临时数据 dry run/外键/数量/rollback/备份通过，不能替代部署迁移资格。`pi-native` 尚未接执行端/Web，消息 API 明确拒绝，不落回 SDK。下面 13 migrations/38 tables 与执行路径保留为审计起点，非新开发模式 schema。用户时序变更见 ADR 0016：真实基准后补，开发不再以其为前置。
+
+## 2. 审计时生产执行路径
 
 ```text
 cmd/groupbot → internal/config → internal/api → internal/service
@@ -77,7 +81,7 @@ cmd/groupbot → internal/config → internal/api → internal/service
 
 ## 5. 后续安全切换顺序（尚未执行）
 
-1. 完成 Phase 0 原生能力/成本门槛；明确 Personal/Isolated Profile、资源隔离、监督方式和不支持能力。不可用就拒绝自治，不默认退回 SDK。
+1. 技术准备已收口，真实成本/模型验收后补（ADR 0016）。明确 Personal/Isolated Profile、资源隔离、监督方式和不支持能力；使用相应模式前满足工程/安全条件，不可用就拒绝自治，不默认退回 SDK。
 2. 指定部署数据根及外部 workspace，暂停组与所有调度，确认旧 Worker/新 Pi/子进程全部停止；保留 claimed/interrupted/uncertain 清单，人工核对外部副作用。
 3. 停机备份 DB、配置、权限、原生文件及引用映射；记录数量、哈希和 schema 版本。源码分支不替代此步骤。
 4. 在备份副本 dry run 新迁移；Profile 指向用户原配置，不复制凭证。旧 Agent/Group/Message/Task/Memory/Artifact ID 保持；逐 Session 验证格式、cwd、model/tool 语义与权限，不兼容者只读归档/标 degraded。

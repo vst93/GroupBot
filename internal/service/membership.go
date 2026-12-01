@@ -58,3 +58,20 @@ func (s *Service) ArchiveAgent(ctx context.Context, owner, agent string) error {
 	s.Changed()
 	return nil
 }
+
+// Serialize an explicit Profile change with queue claims. A cancelled but still
+// draining execution and durable unknown ownership both block context changes.
+func (s *Service) RebindNativeAgent(ctx context.Context, owner, agent, profile string, profileGeneration, expectedGeneration int) (storage.NativeBinding, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, active := range s.active {
+		if active.agentID == agent {
+			return storage.NativeBinding{}, storage.ErrConflict
+		}
+	}
+	binding, err := s.Store.RebindNativeAgent(ctx, owner, agent, profile, profileGeneration, expectedGeneration)
+	if err == nil {
+		s.Changed()
+	}
+	return binding, err
+}

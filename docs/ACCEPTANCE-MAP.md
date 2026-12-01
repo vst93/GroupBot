@@ -4,17 +4,19 @@
 
 当前版本与逐实验步骤/预期/实际/限制统一见 [V3-PHASE0.md](V3-PHASE0.md)，源码差距见 [V3-MIGRATION-AUDIT.md](V3-MIGRATION-AUDIT.md)。`docs/evidence/v3-phase0-local.json` 保存实际 CLI 1.7.0、Go/Node/SQLite 版本及原始测试输出。以下“部分”均表示整项仍未验收；没有无证据的“不适用”。
 
+新增产品数据/API 子切片见 [ADR 0017](adr/0017-native-chat-profile-storage.md)、[使用说明](NATIVE-CHAT-DEVELOPMENT.md) 和 [T 证据](evidence/v3-p0-profile-data.json)。其 CLI/流式 Web 尚未接通；以下“部分”不升为整项通过。
+
 证据分级：**D**=文档/源码观察；**T**=确定性 fixture/业务测试；**N**=真实 Pi CLI、合成 Provider；**P**=个人 Profile 元数据、无模型任务；**R**=真实远程模型/账单/基准。本次有 D/T/N/P，**无 R**。
 
 | ID | 验收预期 | 当前实际 / 证据 | 状态与下一验证 |
 |---|---|---|---|
 | A01 | 用户原生模型、登录、Skills、常用扩展加载且不改全局配置 | P：个人默认模型及资源计数；settings/models/auth 前后一致。N：生成 Profile 的实际认证和资源 canary | 部分；个人登录和常用扩展功能需 R |
 | A02 | RPC 生命周期与真实完成事件 | N：ACK 不等于 settled；503/overflow 多个 agent_end；原生阈值压缩在 end 后、settled 前完成；摘要失败不重试 | 部分；合成压缩/恢复通过，真实模型待验 |
-| A03 | 同成员同会话连续多任务不新建 Session | N：多轮与工具链同 ID/file | 部分；产品 Agent×Conversation×Profile mapping 尚未迁移 |
+| A03 | 同成员同会话连续多任务不新建 Session | N：多轮与工具链同 ID/file | 部分；新开发库 Profile/绑定代次/Session mapping 的 T 通过；CLI/部署迁移待接 |
 | A04 | 进程退出后恢复原生历史、不平台重放 | N：关闭/重开原 ref，历史/工具/压缩投影及离线已有文件恢复；新 bash-only 引用无文件，拒绝假恢复 | 部分；真实模型、生产恢复/损坏处理待验 |
 | A05 | 运行中消息按能力 steer/排队 | N：阻塞中 steer+follow_up，最终 3 次请求完成 | 部分；产品队列与真实模型待验 |
 | A06 | 同 Session 单写者、跨组并行 | T/N：harness 路径锁；两个 cwd/ref 独立进展 | 部分；终端/旧 Worker 不守该锁，产品 fencing 未接入 |
-| A07 | 私聊/项目会话隔离 | N：两个临时 Session 不串 marker；T：旧 service 隔离回归 | 部分；新产品映射与真实场景待验 |
+| A07 | 私聊/项目会话隔离 | N：两个临时 Session 不串 marker；T：旧 service 隔离回归 | 部分；新私聊 mapping 隔离 T 通过；项目/CLI/真实场景待验 |
 | A08 | 个人助手记忆跨会话有效 | T：旧 Agent scope CRUD/授权有基础 | 待 v3 增量投递与真实模型验证 |
 | A09 | 新成员读取项目共享记忆 | T：旧 Group memory/成员权限可复用 | 待 v3 产品与真实读取验证 |
 | A10 | Membership 记忆权限正确 | T：现有 memory_test.go | 部分；新 Extension 绑定/撤权回归待验 |
@@ -22,9 +24,9 @@
 | A12 | 记忆版本/来源/冲突/删除可审计 | T：现有 revision、sources、audit、删除与导出回归 | 部分；新投递及原生引用失效待验 |
 | A13 | @ 精确唤醒、普通消息不全员调用 | T：旧五成员路由 fixture | 待新执行链与真实组织验证 |
 | A14 | 自身回复不重复注入 | N：实验仅发送新输入，恢复不复制历史 | 部分；产品 author/source/增量投递待验 |
-| A15 | 重复事件幂等且不漏相关事件 | T：旧消息/handoff 幂等事务；无 v3 delivery | 待逐事件状态、去重和遗漏负例 |
-| A16 | 崩溃未知投递不盲重放 | N：SIGKILL 后 unknown，重开不自动请求 | 部分；生产持久 attempt/receipt 核对待验 |
-| A17 | 服务重启恢复组织状态 | T：旧 storage/service 恢复回归通过 | 部分；原生执行引用/投递一体恢复待验 |
+| A15 | 重复事件幂等且不漏相关事件 | T：旧消息/handoff 幂等事务；新私聊 pending delivery 与 Message/Run 原子写入 T 通过，尚无实际协议回执 | 待逐事件状态、去重和遗漏负例 |
+| A16 | 崩溃未知投递不盲重放 | N：SIGKILL 后 unknown，重开不自动请求；T：新 Run 恢复/取消后持久 quarantine，不盲领取 | 部分；生产持久 attempt/receipt 核对待验 |
+| A17 | 服务重启恢复组织状态 | T：旧恢复回归与新 Profile/ref/待处理消息重开、run.interrupted SSE 通过 | 部分；原生执行引用/投递一体恢复待验 |
 | A18 | 唯一认领及执行代次 | T：旧 Task 唯一认领与 Job fence/lease | 部分；原生 Run 代次与资源生存期待验 |
 | A19 | 旧进程未停不重分配冲突资源 | N：detached shell/连接退出后 cgroup 存活已复现；独立 timeout/显式 stop 清理，bus 不可用拒绝 | **裸进程组方案失败**；无生产资源准入/fencing，unknown 不可当空 |
 | A20 | Workspace 锁与真实隔离区别明确 | D/T：旧锁仅约束 Go write_resource；N：父 PID 退出不含子组；离线 namespace 限定挂载/网络 | 离线 bwrap 文件/宿主网络负例局部通过；在线出口/凭证/生产隔离待验 |
@@ -39,7 +41,7 @@
 | A29 | 无中央推理/每任务总结 | D：未发现强制 Brain；N：harness 只透传新输入 | 部分；全产品路径切换及实际调用追踪待验 |
 | A30 | 单成员原生对照成本/质量 | 尚无 R；合成 tokens 不计入成本对照 | 待原生终端 A vs 单 Pi B ≥3 次，当前 inconclusive |
 | A31 | 72h 自治及故障注入报告 | 仅短时 N 故障实验 | 待 P0 72h 三成员真实运行，不能以模拟替代 |
-| A32 | 备份恢复及迁移回滚 | T：旧停机备份/负例/旧 schema 升级通过；源码备份分支已建 | 部分；v3 refs/文件覆盖、真实数据 dry run/回滚待验 |
+| A32 | 备份恢复及迁移回滚 | T：旧停机备份/负例/旧 schema 升级通过；源码备份分支已建 | 部分；新开发库引用/opaque 文件备份、临时 014 dry run/外键/数量/rollback T 通过；真实数据/原生文件恢复待验 |
 | A33 | ACP 历史仅 UI、不回灌（P1） | 旧 Codex adapter 是 ephemeral+重组历史，不可复用为通过证据 | 待 ACP 实现与验证 |
 | A34 | Codex ACP 原生配置/恢复（P1） | 未运行 ACP；旧 App Server schema 不作证据 | 待实际原生配置与恢复验证 |
 | A35 | 新增 ACP 不改组织核心（P1） | 尚未实现 | 待端口边界与新增兼容测试 |

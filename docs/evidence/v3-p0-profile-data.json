@@ -1,0 +1,90 @@
+{
+  "scope": "P0 native Profile/Session reference data and HTTP API, NOT CLI chat or Web completion",
+  "environment": {
+    "go": "go1.26.3-X:nodwarf5 linux/amd64",
+    "database": "temporary generated fixtures only"
+  },
+  "nativeOptInsEnabled": false,
+  "realModelValidation": "not run; deferred authorization required",
+  "nativeChatReady": false,
+  "taskComplete": false,
+  "checks": {
+    "goRaceTestCount": 151,
+    "goRacePackages": [
+      "groupbot/internal/contextengine",
+      "groupbot/internal/webui",
+      "groupbot/internal/config",
+      "groupbot/probes/protocol",
+      "groupbot/probes/pirpc",
+      "groupbot/probes/migration",
+      "groupbot/probes/sqlite",
+      "groupbot/internal/backup",
+      "groupbot/internal/runtime",
+      "groupbot/internal/api",
+      "groupbot/internal/service",
+      "groupbot/internal/storage"
+    ],
+    "skipped": [
+      "groupbot/cmd/groupbot",
+      "TestNativeUsageObservation/reported",
+      "TestNativeUsageObservation/omitted",
+      "TestNativeUsageObservation/zero",
+      "TestNativeUsageObservation/partial",
+      "TestNativeManualCompactionAndRestart",
+      "TestNativeThresholdCompaction",
+      "TestNativeOverflowRecovery/summary-success",
+      "TestNativeOverflowRecovery/summary-failure",
+      "TestNativeCancelManualCompaction",
+      "TestNativeSummaryMissingUsage",
+      "TestNativeCrashDuringCompaction",
+      "TestNativeOfflineSandboxBoundaries",
+      "TestNativeOfflineSandboxLauncherDeath",
+      "TestNativeSandboxMissingMountRefused",
+      "TestNativeOfflineSandboxResume",
+      "TestNativeContinuityInheritanceAndTools",
+      "TestNativeQueueRetryCancelAndCrash",
+      "TestNativeApprovalAndParallelConfiguration",
+      "TestNativeMissingUsageIsNotMeasuredZero",
+      "TestPersonalProfileMetadataOnly",
+      "TestNativeDetachedShellCrashBoundary",
+      "TestNativeSystemdCgroupCrashCleanup",
+      "TestNativeSystemdSupervisorLossAndDeadline",
+      "TestNativeSystemdExplicitStop",
+      "TestNativeAbortDoesNotCancelDirectRPCBash",
+      "TestNativeUnavailableSupervisorFailsClosed"
+    ],
+    "goVet": true,
+    "goBuild": true,
+    "gofmt": true,
+    "gitDiffCheck": true,
+    "finalTargetedRace": [
+      "internal/storage",
+      "internal/api",
+      "internal/backup"
+    ],
+    "finalTargetedReason": "Added and verified archive refusal while native ownership is unknown after the full race run; full vet rerun passed"
+  },
+  "failureHistory": [
+    {
+      "issue": "Initial API regression changed archived legacy Agent send status from 409 to 404 due to unconditional native-readiness preflight",
+      "resolution": "Restrict readiness preflight to explicitly enabled native development mode; unchanged archived-Agent regression passes"
+    }
+  ],
+  "coverage": [
+    "immutable owner-scoped Profile references and concurrent revision CAS",
+    "Agent binding generation and private native Session uniqueness; no transcript assembly",
+    "atomic current-message/delivery creation and idempotency",
+    "legacy schema/executor isolation; new development database opt-in only",
+    "single writer, queued user messages preserved, cancellation/restart unknown quarantine",
+    "explicit rebind and rejected unsupported trust/isolated modes",
+    "authenticated HTTP, Origin, strict decoding and no implicit chat fallback",
+    "temporary migration dry run/row counts/foreign keys/rollback and private backup/restore"
+  ],
+  "limitations": [
+    "No native execution port or Web changes in this sub-slice",
+    "Profile paths are references only; no executable/login/resource capability claim",
+    "Opaque backup fixture proves byte preservation, not native Session recovery",
+    "No deployment data migration or executor cutover",
+    "No model quality, cost, usage completeness or autonomy acceptance"
+  ]
+}

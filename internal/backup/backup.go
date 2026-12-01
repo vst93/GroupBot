@@ -85,10 +85,7 @@ func Create(ctx context.Context, root, output string) (report Report, err error)
 	} else if !errors.Is(statErr, os.ErrNotExist) {
 		return report, statErr
 	}
-	if err = config.ValidateRestore(root); err != nil {
-		return report, err
-	}
-	store, err := storage.Open(filepath.Join(root, "data", "groupbot.db"))
+	store, err := openStore(root)
 	if err != nil {
 		return report, err
 	}
@@ -277,7 +274,7 @@ func Restore(ctx context.Context, input, target string) (report Report, err erro
 	if err = config.ValidateRestore(stage); err != nil {
 		return report, fmt.Errorf("restored configuration is invalid: %w", err)
 	}
-	store, openErr := storage.Open(filepath.Join(stage, "data", "groupbot.db"))
+	store, openErr := openStore(stage)
 	if openErr != nil {
 		return report, fmt.Errorf("restored database is invalid: %w", openErr)
 	}
@@ -492,4 +489,17 @@ func syncDir(name string) error {
 	}
 	defer directory.Close()
 	return directory.Sync()
+}
+
+// Preserve the explicit schema mode from the archive, without applying host
+// environment overrides or converting a legacy database during backup/restore.
+func openStore(root string) (*storage.Store, error) {
+	cfg, err := config.LoadPersisted(root)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.NativeDevelopment {
+		return storage.OpenNativeDevelopment(filepath.Join(root, "data", "groupbot.db"))
+	}
+	return storage.Open(filepath.Join(root, "data", "groupbot.db"))
 }

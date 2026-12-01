@@ -1,0 +1,115 @@
+package api
+
+import (
+	"net/http"
+
+	"groupbot/internal/storage"
+)
+
+func (a *API) nativeMode(w http.ResponseWriter) bool {
+	if !a.options.NativeDevelopment {
+		problem(w, 409, "native_development_required", "Use an explicitly enabled new development data directory; existing data is not converted")
+		return false
+	}
+	return true
+}
+
+func (a *API) nativeProfiles(w http.ResponseWriter, r *http.Request) {
+	if !a.nativeMode(w) {
+		return
+	}
+	items, err := a.service.Store.NativeProfiles(r.Context(), owner)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"items": items, "capability": "references_only", "login_verified": false, "autonomous": false})
+}
+
+type nativeProfileBody struct {
+	Name               string `json:"name"`
+	BinaryPath         string `json:"binary_path"`
+	CWD                string `json:"cwd"`
+	AgentDir           string `json:"agent_dir"`
+	TrustMode          string `json:"trust_mode"`
+	MaxRunSeconds      int    `json:"max_run_seconds"`
+	ExpectedGeneration int    `json:"expected_generation"`
+	TrustAcknowledged  bool   `json:"trust_acknowledged"`
+}
+
+func (a *API) createNativeProfile(w http.ResponseWriter, r *http.Request) {
+	a.saveNativeProfile(w, r, "")
+}
+func (a *API) reviseNativeProfile(w http.ResponseWriter, r *http.Request) {
+	a.saveNativeProfile(w, r, r.PathValue("id"))
+}
+func (a *API) saveNativeProfile(w http.ResponseWriter, r *http.Request, profile string) {
+	if !a.nativeMode(w) {
+		return
+	}
+	var body nativeProfileBody
+	if !decode(w, r, &body) {
+		return
+	}
+	if !body.TrustAcknowledged || body.TrustMode != "personal_trusted_local" {
+		problem(w, 422, "native_trust_required", "Personal Profile inherits local account, environment and extensions; it is not a sandbox or autonomous authorization")
+		return
+	}
+	if (profile == "" && body.ExpectedGeneration != 0) || (profile != "" && body.ExpectedGeneration < 1) {
+		problem(w, 400, "invalid_generation", "A Profile revision requires its current generation")
+		return
+	}
+	p, err := a.service.Store.SaveNativeProfile(r.Context(), owner, profile, body.ExpectedGeneration, storage.NativeProfile{Name: body.Name, BinaryPath: body.BinaryPath, CWD: body.CWD, AgentDir: body.AgentDir, TrustMode: body.TrustMode, MaxRunSeconds: body.MaxRunSeconds})
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 201, p)
+}
+
+func (a *API) nativeBinding(w http.ResponseWriter, r *http.Request) {
+	if !a.nativeMode(w) {
+		return
+	}
+	b, err := a.service.Store.NativeBinding(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, b)
+}
+func (a *API) rebindNativeAgent(w http.ResponseWriter, r *http.Request) {
+	if !a.nativeMode(w) {
+		return
+	}
+	var body struct {
+		ProfileID              string `json:"profile_id"`
+		ProfileGeneration      int    `json:"profile_generation"`
+		ExpectedGeneration     int    `json:"expected_generation"`
+		NewContextAcknowledged bool   `json:"new_context_acknowledged"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if !body.NewContextAcknowledged || body.ProfileID == "" || body.ProfileGeneration < 1 || body.ExpectedGeneration < 1 {
+		problem(w, 400, "native_context_confirmation_required", "Explicitly confirm a new native context; old references and chat records are retained, not replayed")
+		return
+	}
+	b, err := a.service.RebindNativeAgent(r.Context(), owner, r.PathValue("id"), body.ProfileID, body.ProfileGeneration, body.ExpectedGeneration)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, b)
+}
+func (a *API) nativeSessions(w http.ResponseWriter, r *http.Request) {
+	if !a.nativeMode(w) {
+		return
+	}
+	items, err := a.service.Store.NativeSessions(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"items": items})
+}

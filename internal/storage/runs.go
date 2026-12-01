@@ -33,18 +33,29 @@ func (s *Store) Run(ctx context.Context, owner, runID string) (Run, error) {
 }
 
 // Claim is a durable queue claim. A partial unique index independently prevents two active runs.
-type ClaimLimits struct{ Sessions, Agents, Groups []string }
+type ClaimLimits struct {
+	Sessions, Agents, Groups []string
+	Native                   bool
+}
 
 func (s *Store) Claim(ctx context.Context, blockedSessions ...string) (Run, error) {
 	return s.ClaimAvailable(ctx, ClaimLimits{Sessions: blockedSessions})
 }
 func (s *Store) ClaimAvailable(ctx context.Context, limits ClaimLimits) (Run, error) {
+	if limits.Native && !s.nativeDevelopment {
+		return Run{}, ErrConflict
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Run{}, err
 	}
 	defer tx.Rollback()
 	query := "SELECT " + runColumns + " FROM runs r WHERE status='queued' AND NOT EXISTS (SELECT 1 FROM runs active WHERE active.session_id=r.session_id AND active.status IN ('running','interrupted')) AND NOT EXISTS (SELECT 1 FROM runs earlier WHERE earlier.session_id=r.session_id AND earlier.status='queued' AND earlier.input_seq<r.input_seq)"
+	if !limits.Native {
+		query += " AND r.runtime<>'pi-native'"
+	} else {
+		query += " AND (r.runtime<>'pi-native' OR EXISTS(SELECT 1 FROM native_sessions n WHERE n.session_id=r.session_id AND n.state IN ('new','ready')))"
+	}
 	args := []any{}
 	for _, block := range []struct {
 		column string
@@ -70,6 +81,13 @@ func (s *Store) ClaimAvailable(ctx context.Context, limits ClaimLimits) (Run, er
 		return r, err
 	}
 	r.Status = "running"
+	if r.Runtime == "pi-native" {
+		// Ownership survives manager crashes and even user cancellation. Only
+		// explicit execution settlement may make this reference reusable.
+		if _, err = tx.ExecContext(ctx, "UPDATE native_sessions SET state='busy',error_code='execution_unreconciled' WHERE session_id=?", r.SessionID); err != nil {
+			return r, err
+		}
+	}
 	if err = event(ctx, tx, r.ConversationID, "run.started", r); err != nil {
 		return r, err
 	}
@@ -89,6 +107,9 @@ type Input struct {
 
 func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 	var in Input
+	if r.Runtime == "pi-native" {
+		return in, ErrConflict
+	}
 	a, err := scanAgent(s.db.QueryRowContext(ctx, "SELECT a.id,a.name,a.instructions,a.runtime,a.created_at,a.model_id FROM agents a JOIN sessions s ON s.agent_id=a.id WHERE s.id=?", r.SessionID))
 	if err != nil {
 		return in, err
@@ -201,6 +222,9 @@ func (s *Store) Delta(ctx context.Context, r Run, text string) error {
 
 // Finish commits the final message, usage, context acknowledgement and final event together.
 func (s *Store) Finish(ctx context.Context, r Run, output runtime.Result, inputBytes int) error {
+	if r.Runtime == "pi-native" {
+		return ErrConflict
+	}
 	text := output.Text
 	if r.Runtime == "pi" && (output.Receipt == nil || output.Receipt.RunID != r.ID || output.Receipt.SessionID != r.SessionID) {
 		return ErrConflict
@@ -329,6 +353,14 @@ func (s *Store) Cancel(ctx context.Context, owner, runID string) (Run, error) {
 	if r.Status != "queued" && r.Status != "running" && r.Status != "interrupted" {
 		return r, ErrConflict
 	}
+	if r.Runtime == "pi-native" && r.Status != "queued" {
+		if _, err = tx.ExecContext(ctx, "UPDATE native_sessions SET state='quarantined',error_code='cancel_requires_reconciliation' WHERE session_id=?", r.SessionID); err != nil {
+			return r, err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE native_deliveries SET state='unknown',updated_at=? WHERE run_id=? AND state<>'settled'", now(), r.ID); err != nil {
+			return r, err
+		}
+	}
 	finished := now()
 	r.Status = "cancelled"
 	r.FinishedAt = &finished
@@ -371,6 +403,14 @@ func (s *Store) Recover(ctx context.Context) error {
 		return err
 	}
 	for _, r := range runs {
+		if r.Runtime == "pi-native" {
+			if _, err = tx.ExecContext(ctx, "UPDATE native_sessions SET state='quarantined',error_code='recovery_required' WHERE session_id=?", r.SessionID); err != nil {
+				return err
+			}
+			if _, err = tx.ExecContext(ctx, "UPDATE native_deliveries SET state='unknown',updated_at=? WHERE run_id=? AND state<>'settled'", now(), r.ID); err != nil {
+				return err
+			}
+		}
 		code := "recovery_required"
 		r.Status = "interrupted"
 		r.ErrorCode = &code
