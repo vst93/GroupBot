@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 
 	"groupbot/internal/storage"
 )
@@ -118,11 +119,40 @@ func (a *API) nativeMessageDeliveries(w http.ResponseWriter, r *http.Request) {
 	if !a.nativeMode(w) {
 		return
 	}
-	// Read-only first 200 delivery records; no implicit acknowledgement.
-	items, err := a.service.Store.NativeMessageDeliveries(r.Context(), owner, r.PathValue("id"), 0, 200)
+	after, err := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
+	if r.URL.Query().Get("after") == "" {
+		after, err = 0, nil
+	}
+	limit := 100
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		limit, err = strconv.Atoi(raw)
+	}
+	if err != nil || after < 0 || limit < 1 || limit > 199 {
+		problem(w, 400, "invalid_delivery_cursor", "after must be a nonnegative sequence and limit must be 1..199")
+		return
+	}
+	items, err := a.service.Store.NativeMessageDeliveries(r.Context(), owner, r.PathValue("id"), after, limit+1)
 	if err != nil {
 		failure(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"items": items})
+	sequences := []int64{}
+	for _, item := range items {
+		if len(sequences) == 0 || sequences[len(sequences)-1] != item.Seq {
+			sequences = append(sequences, item.Seq)
+		}
+	}
+	hasMore := len(sequences) > limit
+	next := after
+	if hasMore {
+		next = sequences[limit-1]
+		end := 0
+		for end < len(items) && items[end].Seq <= next {
+			end++
+		}
+		items = items[:end]
+	} else if len(sequences) > 0 {
+		next = sequences[len(sequences)-1]
+	}
+	write(w, 200, map[string]any{"items": items, "next_cursor": next, "has_more": hasMore})
 }

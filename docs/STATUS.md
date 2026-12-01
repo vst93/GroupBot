@@ -21,7 +21,8 @@
 - **Web T**：TypeScript、Vitest **18/18**、Vite production build 通过；Chromium 148 在桌面 1440×1000/移动 390×844 实际载入原生组 mock-server 工作流，检查创建后成员状态和精确 @ 控件可见，并审阅截图。截图是本地 UI fixture，不是完整 API E2E或人工验收。未做跨浏览器/真机/无障碍认证。
 - 离组时拒绝 busy/quarantined 成员撤权；可撤权时旧原生 Session retired。相同 binding generation 不得复用旧上下文，须显式 rebind 新 generation 才可重新加入。此过程不证明已发送模型信息可撤回。
 - **T**：`go test ./...`、`go vet ./...`、`go build ./cmd/groupbot`、`git diff --check` 通过。`go test -race ./internal/storage ./internal/api ./internal/service` 三个包通过（storage 144.946s）；群聊核心 race 用例另 ×3。一次早期 120s 整体命令超时且无日志，保留为失败/未计通过。016 dry-run rollback/upgrade 与默认 001–013 路径测试通过。随后真实 Pi 1.7.0 + 本机 synthetic Provider 群聊/API 产品测试 **3 次 race** 通过：owner HTTP 创建两个成员/原生主群、无 @ 仅 leader、structured mention 仅 reviewer、assistant author self-exclusion、子话题每 Agent 独立 Session，恰好三次 Provider 请求。首次 E2E 断言误假设子话题只创建目标成员 Session，失败后按真实成员 Session 映射改测并复跑；失败未算通过。仍未完成全量 race、群聊 Web 操作、scoped Extension 身份认证/幂等审计及所有崩溃边界。
-- 该代码是 delivery 中间切片，不是 `v3-p0-delivery` 完成：无 Extension→服务端协作工具/scoped authorization、审计与受限 idempotency；pending batch/cursor 和崩溃 unknown 逐事件核对也需继续验证。
+- 投递台账新增 `after=<conversation_seq>&limit=1..199` 只读分页；服务端按完整业务事件分页，再返回全部成员回执，`next_cursor` 只跨越已返回的完整事件，`has_more` 明确是否仍有事件，不等同于 delivery ACK。Pi + synthetic Provider 群聊 E2E 以双成员每页实测边界，没有拆开一个事件或跳过序号，3 次 race 通过（22.677s）。本次全仓 `go test ./...` 通过；存储/API/服务/execution Pi race 包通过（storage 121.653s，API 21.107s，service/execution Pi 使用已通过缓存）。vet/build/diff check 通过。
+- 该代码仍是 delivery 中间切片，不是 `v3-p0-delivery` 完成：无 Extension→服务端协作工具/scoped authorization、审计与受限 idempotency；pending batch 投递协议和崩溃 unknown 逐事件核对仍需继续验证。
 
 - 群聊接入前发现并复现：部分回调只凭 Run ID，混合身份可影响另一引用/展示；已收尾的 unknown 运行可被第二次 CompleteNative 改成 settled。首轮 **25 个叶负例失败**，没有隐藏该失败或称旧实现已满足此边界。
 - 新增开发库专用 **015 migration**、单调 Session execution fence 和 open/closed/abandoned claim。每次领取事务分配 fence；输入、submitted/accepted、delta/progress/收尾按数据库身份+当前 claim 核验。收尾原子关闭回调权限，Recover 废止遗留 claim，资源未知仍 quarantine。取消不是释放证据。

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -177,6 +178,23 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 	deliveries, err := store.NativeMessageDeliveries(context.Background(), "owner", group.MainConversationID, 0, 200)
 	if err != nil || len(deliveries) < 4 {
 		t.Fatalf("event ledger: %d %v", len(deliveries), err)
+	}
+	var page struct {
+		Items []storage.NativeMessageDelivery `json:"items"`
+		Next  int64                           `json:"next_cursor"`
+		More  bool                            `json:"has_more"`
+	}
+	decode(request("GET", "/conversations/"+group.MainConversationID+"/native-deliveries?after=0&limit=1", nil, "", 200), &page)
+	if len(page.Items) != 2 || !page.More || page.Next != page.Items[0].Seq || page.Items[0].Seq != page.Items[1].Seq {
+		t.Fatalf("pagination split a message event: %+v", page)
+	}
+	var secondPage struct {
+		Items []storage.NativeMessageDelivery `json:"items"`
+		Next  int64                           `json:"next_cursor"`
+	}
+	decode(request("GET", "/conversations/"+group.MainConversationID+"/native-deliveries?after="+strconv.FormatInt(page.Next, 10)+"&limit=1", nil, "", 200), &secondPage)
+	if len(secondPage.Items) != 2 || secondPage.Items[0].Seq <= page.Next || secondPage.Items[0].Seq != secondPage.Items[1].Seq {
+		t.Fatalf("pagination cursor skipped or split next event: %+v", secondPage)
 	}
 	if calls := provider.count(); calls != 3 {
 		t.Fatalf("unselected/self-reply message caused model work: provider calls=%d want=3", calls)

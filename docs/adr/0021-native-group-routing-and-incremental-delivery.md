@@ -15,11 +15,12 @@
 3. 016 是 additive native-development-only migration：保留业务 event 与 per-session delivery 的来源、因果根、revision、priority、状态、attempt 和 execution fence。event/delivery 与 user/assistant 业务消息在同一事务。模型 reply 的来源作者通过 `native_self_origin` exclusion，不能唤醒其作者。
 4. 仅被路由的成员触发运行；NativeInput 读取当前用户指令及有限的 pending event bundle，不重放旧 Pi 历史。提交前的 pending event 与当前 run/fence 绑定，提交、接受、结算/unknown 分别写状态；已终态事件不因其他消息而隐式确认。未知不自动重试。SQLite fencing 不证明 OS 进程停止或外部副作用唯一。
 5. Membership revoke 拒绝 busy/quarantined Session。可撤权时退休其原生 Session；同 binding generation 不可再加入，须显式重绑以生成全新上下文。已发送内容无法撤回。
+6. Owner 的只读 native-deliveries 查询按完整 message sequence 分页，保证单一事件所有成员收据处于同一页。`next_cursor` 是展示/核对游标，不确认、不跳过 pending/unknown，不触发重放。
 6. 当前 native group 只允许 owner 手动消息触发；scheduler jobs 对其拒绝。模型工具依旧全部关闭。此 ADR 不授予组织工具权限或自治权限。
 
 ## 已知缺口
 
-Web 已新增 native 组创建/成员筛选、成员状态、逐成员结构化 @，创建/mention 组合有 Vitest 与 Chromium fixture 检查；专属子话题管理 UX、生产化错误/重试状态仍有缺口。Extension→服务端 scoped authorization、完整 idempotency/audit、按目标 Session 查询与 cursor、群聊故障矩阵与全量 race 仍未交付。真实 Pi CLI + synthetic Provider 的产品 E2E 已验证基本默认路由/结构化 mention/self-exclusion/子话题 Session，各 3 次 race；不构成真实模型或完整可靠投递验收。不得宣称完整可靠投递或 exactly-once。
+Web 已新增 native 组创建/成员筛选、成员状态、逐成员结构化 @，创建/mention 组合有 Vitest 与 Chromium fixture 检查；专属子话题管理 UX、生产化错误/重试状态仍有缺口。只读 delivery API 当前可按完整消息事件序分页，但不等于 ACK。Extension→服务端 scoped authorization、完整 idempotency/audit、按目标 Session 查询与 cursor、群聊故障矩阵与全量 race 仍未交付。真实 Pi CLI + synthetic Provider 的产品 E2E 已验证基本默认路由/结构化 mention/self-exclusion/子话题 Session，各 3 次 race；不构成真实模型或完整可靠投递验收。不得宣称完整可靠投递或 exactly-once。
 
 ## 取舍
 

@@ -32,7 +32,7 @@ func (s *Store) NativeMessageDeliveries(ctx context.Context, owner, conversation
 	if !s.nativeDevelopment || limit < 1 || limit > 200 {
 		return nil, ErrConflict
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT d.session_id,d.message_id,m.seq,s.agent_id,COALESCE(m.author_agent_id,''),COALESCE(m.source_run_id,''),e.root_message_id,e.revision,e.priority,COALESCE(d.state,''),d.exclusion,COALESCE(d.run_id,''),d.fence,d.attempt FROM native_message_deliveries d JOIN native_message_events e ON e.message_id=d.message_id JOIN messages m ON m.id=d.message_id JOIN sessions s ON s.id=d.session_id WHERE m.conversation_id=? AND m.seq>? ORDER BY m.seq,s.agent_id LIMIT ?`, conversation, after, limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT d.session_id,d.message_id,m.seq,s.agent_id,COALESCE(m.author_agent_id,''),COALESCE(m.source_run_id,''),e.root_message_id,e.revision,e.priority,COALESCE(d.state,''),d.exclusion,COALESCE(d.run_id,''),d.fence,d.attempt FROM native_message_deliveries d JOIN native_message_events e ON e.message_id=d.message_id JOIN messages m ON m.id=d.message_id JOIN sessions s ON s.id=d.session_id WHERE m.conversation_id=? AND m.seq IN(SELECT DISTINCT m2.seq FROM native_message_events e2 JOIN messages m2 ON m2.id=e2.message_id JOIN native_message_deliveries d2 ON d2.message_id=m2.id WHERE m2.conversation_id=? AND m2.seq>? ORDER BY m2.seq LIMIT ?) ORDER BY m.seq,s.agent_id`, conversation, conversation, after, limit)
 	if err != nil {
 		return nil, err
 	}
