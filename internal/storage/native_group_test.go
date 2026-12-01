@@ -72,6 +72,27 @@ func TestNativeGroupRoutingAndIncrementalSettlement(t *testing.T) {
 	if err = s.CompleteNative(ctx, r, NativeOutcome{Text: "Review complete", Settled: true, Stopped: true, Persisted: true}); err != nil {
 		t.Fatal(err)
 	}
+	// The later explicit mention's accepted Run settles both the earlier
+	// unselected user instruction and this event for the reviewer, but must not
+	// acknowledge unrelated member-session rows.
+	var oldState, currentState, ownExclusion, leaderExclusion string
+	var leaderState, leaderRun sql.NullString
+	queryDelivery := `SELECT d.state FROM native_message_deliveries d JOIN messages m ON m.id=d.message_id JOIN sessions s ON s.id=d.session_id WHERE m.conversation_id=? AND m.content=? AND s.agent_id=?`
+	if err = s.db.QueryRow(queryDelivery, g.MainConversationID, "Please inspect this", other.ID).Scan(&oldState); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.db.QueryRow(queryDelivery, g.MainConversationID, "Do review", other.ID).Scan(&currentState); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.db.QueryRow(`SELECT d.state,d.exclusion,d.run_id FROM native_message_deliveries d JOIN messages m ON m.id=d.message_id JOIN sessions s ON s.id=d.session_id WHERE m.conversation_id=? AND m.content=? AND s.agent_id=?`, g.MainConversationID, "Do review", leader.ID).Scan(&leaderState, &leaderExclusion, &leaderRun); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.db.QueryRow(`SELECT d.exclusion FROM native_message_deliveries d JOIN messages m ON m.id=d.message_id JOIN sessions s ON s.id=d.session_id WHERE m.conversation_id=? AND m.author_agent_id=? AND s.agent_id=? ORDER BY m.seq DESC LIMIT 1`, g.MainConversationID, other.ID, other.ID).Scan(&ownExclusion); err != nil {
+		t.Fatal(err)
+	}
+	if oldState != "settled" || currentState != "settled" || !leaderState.Valid || leaderState.String != "pending" || leaderExclusion != "" || leaderRun.Valid || ownExclusion != "native_self_origin" {
+		t.Fatalf("per-event/session ACK boundary: earlier=%q current=%q unselected=%+v/%q/run:%+v self-exclusion=%q", oldState, currentState, leaderState, leaderExclusion, leaderRun, ownExclusion)
+	}
 	deliveries, err := s.NativeMessageDeliveries(ctx, "owner", g.MainConversationID, 0, 200)
 	if err != nil {
 		t.Fatal(err)
@@ -100,6 +121,59 @@ func TestNativeGroupRoutingAndIncrementalSettlement(t *testing.T) {
 		t.Fatal("subtopic reused another native session")
 	}
 	_ = private
+}
+
+func TestNativeGroupCancellationQuarantinesOnlySubmittedRun(t *testing.T) {
+	s, profile, leader, _ := nativeFixture(t)
+	ctx := context.Background()
+	reviewer, err := s.CreateNativeAgent(ctx, "owner", "Reviewer", "", profile.ID, profile.Generation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := s.CreateNativeGroup(ctx, "owner", "Cancel boundary", []string{leader.ID, reviewer.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, run, _, err := s.Send(ctx, "owner", g.MainConversationID, "first", "submitted leader event")
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimed := claimNative(t, s)
+	if claimed.ID != run.ID {
+		t.Fatalf("claimed run=%s want %s", claimed.ID, run.ID)
+	}
+	if _, err = s.NativeInput(ctx, claimed); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.NativeDeliverySubmitted(ctx, claimed, "leader-native-id"); err != nil {
+		t.Fatal(err)
+	}
+	_, otherRuns, _, err := s.SendMessage(ctx, "owner", g.MainConversationID, "reviewer-turn", "separate member event", []string{reviewer.ID})
+	if err != nil || len(otherRuns) != 1 || otherRuns[0].SessionID == claimed.SessionID {
+		t.Fatalf("independent member Run: %+v %v", otherRuns, err)
+	}
+	if _, err = s.Cancel(ctx, "owner", claimed.ID); err != nil {
+		t.Fatal(err)
+	}
+	var leaderState, reviewerState, queuedReviewerState sql.NullString
+	if err = s.db.QueryRow(`SELECT d.state FROM native_message_deliveries d JOIN messages m ON m.id=d.message_id WHERE m.conversation_id=? AND m.content=? AND d.session_id=?`, g.MainConversationID, "submitted leader event", claimed.SessionID).Scan(&leaderState); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.db.QueryRow(`SELECT d.state FROM native_message_deliveries d JOIN messages m ON m.id=d.message_id JOIN sessions n ON n.id=d.session_id WHERE m.conversation_id=? AND m.content=? AND n.agent_id=?`, g.MainConversationID, "submitted leader event", reviewer.ID).Scan(&reviewerState); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.db.QueryRow(`SELECT d.state FROM native_message_deliveries d JOIN messages m ON m.id=d.message_id WHERE m.conversation_id=? AND m.content=? AND d.session_id=?`, g.MainConversationID, "separate member event", otherRuns[0].SessionID).Scan(&queuedReviewerState); err != nil {
+		t.Fatal(err)
+	}
+	if !leaderState.Valid || leaderState.String != "unknown" || !reviewerState.Valid || reviewerState.String != "pending" || !queuedReviewerState.Valid || queuedReviewerState.String != "pending" {
+		t.Fatalf("cancel crossed event/session boundary: submitted=%+v other-member-backlog=%+v separate-turn=%+v", leaderState, reviewerState, queuedReviewerState)
+	}
+	if _, err = s.ClaimAvailable(ctx, ClaimLimits{Native: true}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown cancellation allowed automatic claim: %v", err)
+	}
+	if err = s.NativeDeliveryAccepted(ctx, claimed); !errors.Is(err, ErrInactive) {
+		t.Fatalf("late ACK accepted after cancellation: %v", err)
+	}
 }
 
 func TestNativeGroupMembershipRevocationRequiresNewBinding(t *testing.T) {

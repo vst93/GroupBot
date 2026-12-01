@@ -20,7 +20,7 @@
     {
       "command": "go test -p 1 -count=1 -race ./...",
       "result": "PASS",
-      "summary": "233 passed across 14 packages. Native opt-in tests are not counted here; individual Go skip totals were not emitted by the compact runner summary."
+      "summary": "234 passed across 14 packages after adding group per-event ACK/cancellation boundary assertions. Native opt-in tests are not counted here; individual Go skip totals were not emitted by the compact runner summary."
     },
     {
       "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$' -count=3 -json",
@@ -41,6 +41,16 @@
       "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductGroupAndSubtopicDelivery$' -count=1",
       "result": "PASS",
       "summary": "Real Pi CLI 1.7.0 + synthetic Provider group/subtopic product integration passed with current Web build available. This test does not assert the browser delivery-ledger UI."
+    },
+    {
+      "command": "go test -race ./internal/storage -run '^TestNativeGroup(CancellationQuarantinesOnlySubmittedRun|RoutingAndIncrementalSettlement)$' -count=3",
+      "result": "PASS",
+      "summary": "6/6 group storage test executions. Verifies per-event/session ACK scope, retained non-target pending delivery, self-origin exclusion, cancellation marking only the submitted Run unknown, independent-member backlog preservation, stale ACK rejection and no automatic claim through quarantine."
+    },
+    {
+      "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=/home/tar/.pi/agent/bin/pi go test -race ./probes/pirpc -run '^TestNativeProductFailureBoundaries$' -count=1",
+      "result": "PASS",
+      "summary": "9 product failure scenarios: durable-submit failure, durable-ACK failure, missing/wrong-session Extension, unavailable supervisor, Pi crash, deadline and model failure/retry. These exercise native failure boundaries; not every case is a group delivery scenario."
     },
     {
       "command": "npm run typecheck:web && npm run build:web && npm run format:check && npx tsc --noEmit -p extensions/pi/tsconfig.json",
@@ -69,9 +79,24 @@
       "detail": "One existing NativeChat test exceeded 5s; the focused test passed in 3.56s and a later uncontended npm run test:web passed 18/18. No timeout was increased or assertion weakened."
     },
     {
+      "attempt": "Web suite run concurrently with vet/build after the added group race matrix",
+      "result": "FAIL then PASS in isolation",
+      "detail": "The same pre-existing 5s NativeChat case exceeded its unchanged timeout at 5.059s while other CPU checks were active. A later uncontended full npm run test:web passed 18/18. No timeout or assertion changed."
+    },
+    {
+      "attempt": "Prettier check incorrectly included Go source and Markdown without parser configuration",
+      "result": "FAIL; check command not applicable as invoked",
+      "detail": "Prettier warned it could not infer a parser for internal/storage/native_group_test.go. Go source was formatted and checked with gofmt; Web formatter check passes. This was a tooling-command mismatch, not a source formatting failure."
+    },
+    {
       "attempt": "Direct npx vitest run without the repository test:web config",
       "result": "FAIL; not the supported project command",
       "detail": "Vitest did not load web/vite.config.ts and jsdom globals were unavailable. The documented npm run test:web command loads the configured jsdom environment and passes."
+    },
+    {
+      "attempt": "First per-event ACK assertion in the new group storage test",
+      "result": "FAIL; corrected test assumption",
+      "detail": "The test initially expected a non-target member's event row to be marked not_selected. Existing and intended incremental semantics keep that user event pending for a later explicit wakeup. The assertion was corrected to verify pending/no run for the non-target member and settled only for the selected reviewer; it then passed 3 race repetitions. No product behavior was changed to satisfy the assertion."
     }
   ],
   "not_verified_or_not_claimed": [
