@@ -44,3 +44,5 @@
 仓库 `git@github.com:vst93/GroupBot.git`，工作/目标分支 `main`；起点与远端核对为 `6aadf73e9ed383c89fc5f202341ca788965c3a8d`。
 
 前一审计切片提交 **`415eaa22ec2feed810b6dd3985cd568a6bc00618`**（`feat: establish v3 migration audit and native Pi RPC probes`）已成功 `git push origin main`；随后 `git ls-remote origin refs/heads/main` 返回相同完整 SHA，未强推。该记录仅确认审计/并行实验切片交付，不表示 Phase 0 整体验收完成。本状态记录的提交与同步以 Git 日志为准。
+
+本轮压缩/usage 实验提交 **`9a797f40a4e06b168f8a51df6b1b1c343d0ad74b`**（`test: verify native Pi compaction recovery and usage provenance`）已成功推送 `origin/main`，随后 `git ls-remote` 返回同一完整 SHA；没有生产切换、真实模型调用或阶段完成声明。`v3-phase0-native` 继续进行中，个人登录/真实模型额度、完整成本来源及生产安全边界仍待验证。
