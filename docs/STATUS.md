@@ -11,7 +11,7 @@
 - 桌面/移动 Web 主区域展示原生能力与 Session，刷新恢复运行预览/停止入口，断线重连只补展示；显式换 Profile 创建新上下文，不重放旧记录。状态加载失败/全局 quarantine 禁用发送。真实模型/自治资格不由连接点或 ready 字段证明。
 - 旧部署库、默认执行器没有切换；不宣称真实质量/成本/A/B/长时自治已验收。
 
-## 当前子切片：P0 作用域记忆（`v3-p0-memory` 进行中）
+## 本次交付：P0 作用域记忆（`v3-p0-memory` 工程切片通过）
 
 - 保留 SQLite 权威、Global/Agent/Group/Membership/Session 不构成继承链的边界。旧 owner API 已提供五作用域 CRUD、source_refs、revision 乐观冲突、来源表/FTS 事务触发器、依赖保护删除、删除后 audit 保留及 Markdown 导出；Web owner 管理覆盖作用域选择、创建、归档和敏感级别控制。
 - 原生 Session 仅在 native ID 为空、真正创建新上下文时加载最多 8 条 active/normal 记忆，记录内容总量最多 8 KiB。授权作用域在 SQLite 查询阶段过滤，再排序/限量；当前输入和有限身份 bootstrap 外不组装旧组织消息或原生历史。已有 Pi Session 保持 Pi 独占历史。
@@ -115,7 +115,7 @@
 
 ## Git 交付
 
-本次 Group Run-scoped 只读协作与审计子切片：**`7b62887f04a3e2aaa8c6510cdfd8f51d8040932b`**（`feat: scope and audit native group collaboration queries`）已推送 `origin/main`；该子切片不代表 `v3-p0-delivery` 完成。`git ls-remote` 核对与推送后工作树状态将在本状态记录提交时复核。
+本次作用域记忆及原生按需检索工程切片：**`37350315ba3c2d3e6083d6c3da6b4606eab07a52`**（`feat: scope native memory retrieval and revocation`）已推送 `origin/main`，`git ls-remote` 返回同一 SHA，推送后工作树干净。`v3-p0-memory` 工程切片完成；A08–A12 真实验收及 P0 整体验收仍未通过。下一项为 `v3-p0-autonomy`。
 
 原生执行 fencing 子切片：**`8bcce5f55b708da8594df359ae7bc2ecbf9a9335`**（`fix: fence native execution callbacks and final settlement`）已推送 `origin/main`，`git ls-remote` 返回同一完整 SHA，推送后工作树干净。`v3-p0-delivery` 继续进行，群聊/完整可靠投递尚未交付。本状态补记自身同步以 Git 日志为准。
 
