@@ -56,7 +56,7 @@
 
 ## Git 交付
 
-当前 Profile/Session 数据/API 子切片：检查已过，等待本次 commit/push；不提前记录远端同步。
+当前 Profile/Session 数据/API 子切片：**`d50ca2e5e3ef6445e52cf93ebb39d5119493a5fa`**（`feat: add native Profile and Session product data APIs`）已推送 `origin/main`，`git ls-remote` 核对同一完整 SHA；源码工作树在推送后干净。当前任务仍在进行，CLI/Web/真实验收未完成。本状态记录自身同步以 Git 日志为准。
 
 已确认 `origin=git@github.com:vst93/GroupBot.git`，目标 `main`；不强推，不提交凭证/Session/运行数据。
 
