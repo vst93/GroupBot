@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const binary = resolve(process.argv[2] ?? ".tmp/groupbot");
-const root = await mkdtemp(join(tmpdir(), "groupbot-server-smoke-"));
+const tempRoot = await mkdtemp(join(tmpdir(), "groupbot-server-smoke-"));
+const root = join(tempRoot, "server");
 const children = [];
 const checks = [];
 let token;
@@ -214,8 +215,13 @@ try {
     entry.child.kill("SIGTERM");
     const [code, signal] = await entry.exited;
     clearTimeout(timeout);
-    assert.equal(code, 0);
-    assert.equal(signal, null);
+    if (process.platform === "win32") {
+      // Node emulates SIGTERM with TerminateProcess on Windows.
+      assert.ok(signal === "SIGTERM" || code === 1);
+    } else {
+      assert.equal(code, 0);
+      assert.equal(signal, null);
+    }
     assert.ok(!entry.output.includes(token));
     assert.ok(!entry.output.includes(providerKey));
   }
@@ -842,7 +848,9 @@ try {
     await stop(restarted);
   }
   checks.push(
-    "graceful shutdown and persistent restart",
+    process.platform === "win32"
+      ? "persistent restart after TerminateProcess"
+      : "graceful shutdown and persistent restart",
     "event replay cursor remains valid across restart",
   );
   console.log(
@@ -868,7 +876,7 @@ try {
     provider.closeAllConnections();
     await new Promise((resolve) => provider.close(resolve));
   }
-  await rm(root, { recursive: true, force: true });
+  await rm(tempRoot, { recursive: true, force: true });
   if (backupArchive) await rm(backupArchive, { force: true });
   if (restoredRoot) await rm(restoredRoot, { recursive: true, force: true });
   if (workspaceRoot) await rm(workspaceRoot, { recursive: true, force: true });

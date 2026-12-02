@@ -129,7 +129,11 @@ func open(path string, nativeDevelopment bool) (_ *Store, err error) {
 		return nil, err
 	}
 	file.Close()
-	u := url.URL{Scheme: "file", Path: path}
+	uriPath := filepath.ToSlash(path)
+	if volume := filepath.VolumeName(path); len(volume) == 2 && volume[1] == ':' {
+		uriPath = "/" + uriPath
+	}
+	u := url.URL{Scheme: "file", Path: uriPath}
 	db, err := sql.Open("sqlite", u.String()+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, err

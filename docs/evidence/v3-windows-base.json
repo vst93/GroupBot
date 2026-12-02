@@ -1,0 +1,9 @@
+{
+  "baseline": "25a144c7e0294b37e3748cf2af0fcfd67e83e94c",
+  "before": "Windows x64 compilation failed in internal/runtime/codex.go on Setpgid and syscall.Kill.",
+  "after": "GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o groupbot.exe ./cmd/groupbot produced a PE32+ executable. Windows storage, privatefs and API tests cross-compiled.",
+  "linux": ["22 config, backup and embedded Web tests passed", "TestSecondStoreCannotOpenSameDatabase passed", "go vet ./... passed", "service smoke passed eight checks with zero model requests"],
+  "darwin": "darwin/arm64 service cross build passed",
+  "hostChecks": ".github/workflows/desktop-server.yml runs the directory lock and Windows credential ACL tests and the executable init/serve/restart smoke. On-host outcomes pending at this revision.",
+  "remaining": "Windows native process supervision, safe workspace write identity and backup/restore qualification. Unix-only legacy workers require supported process management."
+}

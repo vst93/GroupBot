@@ -17,7 +17,7 @@
 
 ## 本地运行
 
-基础 Web/PWA 与 Owner API 支持 Linux 和 macOS（含 Apple Silicon）。用 Go 1.26.3+ 构建，二进制已内嵌 Web 资源。重新构建前端时需要 Node.js 22.19+。
+基础 Web/PWA 与 Owner API 使用同一 Go 服务，可构建 Linux、macOS（含 Apple Silicon）和 Windows x64 版本。用 Go 1.26.3+ 构建，二进制已内嵌 Web 资源。重新构建前端时需要 Node.js 22.19+。
 
 ```sh
 mkdir -p .tmp
@@ -27,6 +27,16 @@ go build -o .tmp/groupbot ./cmd/groupbot
 ```
 
 首次初始化会生成 `$HOME/.groupbot/owner.token`。在浏览器打开 `http://127.0.0.1:8080`，使用文件中的 token 登录。默认仅本机监听。妥善保管数据目录与凭证，不要提交 token、数据库、原生 Session 或运行数据。默认配置不等于原生 Agent /自治运行授权。
+
+Windows PowerShell 使用以下命令从一个新的私有数据目录启动本机服务。
+
+```powershell
+go build -o groupbot.exe ./cmd/groupbot
+.\groupbot.exe init --data-dir "$env:USERPROFILE\.groupbot"
+.\groupbot.exe serve --data-dir "$env:USERPROFILE\.groupbot"
+```
+
+Windows 版使用 NTFS 访问控制保护凭证和数据目录，基础聊天使用 `mock`。本机 Pi 原生执行的进度见下文。
 
 ### 在本机与远端之间切换
 

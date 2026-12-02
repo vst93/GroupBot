@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"groupbot/internal/config"
+	"groupbot/internal/privatefs"
 	"groupbot/internal/storage"
 )
 
@@ -111,6 +112,9 @@ func Create(ctx context.Context, root, output string) (report Report, err error)
 		return report, err
 	}
 	body = append(body, '\n')
+	if err = privatefs.CheckRoot(filepath.Dir(output)); err != nil {
+		return report, err
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(output), ".groupbot-backup-*")
 	if err != nil {
 		return report, err
@@ -123,6 +127,9 @@ func Create(ctx context.Context, root, output string) (report Report, err error)
 		}
 	}()
 	if err = tmp.Chmod(0o600); err != nil {
+		return report, err
+	}
+	if err = privatefs.CheckToken(tmp); err != nil {
 		return report, err
 	}
 	zip, err := gzip.NewWriterLevel(tmp, gzip.BestSpeed)
@@ -220,6 +227,9 @@ func Restore(ctx context.Context, input, target string) (report Report, err erro
 		return report, err
 	}
 	if err = os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		return report, err
+	}
+	if err = privatefs.CheckRoot(filepath.Dir(target)); err != nil {
 		return report, err
 	}
 	stage, err := os.MkdirTemp(filepath.Dir(target), ".groupbot-restore-*")

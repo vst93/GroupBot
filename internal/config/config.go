@@ -7,12 +7,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"groupbot/internal/runtime"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
+	host "runtime"
 	"strconv"
 	"strings"
+
+	"groupbot/internal/privatefs"
+	"groupbot/internal/runtime"
 )
 
 type Config struct {
@@ -45,7 +49,7 @@ func DefaultDir() (string, error) {
 
 // Init never overwrites an existing configuration or credential.
 func Init(root string) error {
-	if err := os.MkdirAll(root, 0o700); err != nil {
+	if err := privatefs.InitRoot(root); err != nil {
 		return err
 	}
 	c := Config{MaxAgentRuns: 3, MaxGroupRuns: 4, Listen: "127.0.0.1:8080", MaxConcurrentRuns: 4, ContextMaxBytes: 16384}
@@ -93,6 +97,9 @@ func LoadPersisted(root string) (Config, error) { return load(root, false, false
 
 func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 	c := Config{DataDir: root, MaxAgentRuns: 3, MaxGroupRuns: 4}
+	if err := privatefs.CheckRoot(root); err != nil {
+		return c, err
+	}
 	file, err := os.Open(filepath.Join(root, "config.json"))
 	if err != nil {
 		return c, fmt.Errorf("read config (run groupbot init first): %w", err)
@@ -149,6 +156,9 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 			}
 		}
 	}
+	if requireWorker && host.GOOS == "windows" && (c.PiWorker != "" || c.CodexPath != "") {
+		return c, errors.New("legacy Pi and Codex worker supervision requires Unix")
+	}
 	if c.NativeDevelopment && (c.PiWorker != "" || c.CodexPath != "" || len(c.Models) != 0) {
 		return c, errors.New("native_development cannot enable legacy workers or platform model configuration")
 	}
@@ -191,10 +201,21 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 	if err != nil {
 		return c, fmt.Errorf("read owner token: %w", err)
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
+	if !info.Mode().IsRegular() {
 		return c, errors.New("owner.token must be a private regular file (0600)")
 	}
-	data, err := os.ReadFile(path)
+	tokenFile, err := os.Open(path)
+	if err != nil {
+		return c, err
+	}
+	defer tokenFile.Close()
+	if err = privatefs.CheckToken(tokenFile); err != nil {
+		return c, err
+	}
+	data, err := io.ReadAll(io.LimitReader(tokenFile, 1025))
+	if len(data) > 1024 {
+		return c, errors.New("owner.token exceeds maximum size")
+	}
 	if err != nil {
 		return c, err
 	}
