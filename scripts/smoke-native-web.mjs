@@ -14,20 +14,25 @@ const token = process.env.GROUPBOT_WEB_FIXTURE_TOKEN;
 assert.ok(base && token, "Run via the Go native product browser fixture");
 const checks = [];
 const request = async (path, body, method = body ? "POST" : "GET") => {
-  const response = await fetch(`${base}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(body ? { "Content-Type": "application/json" } : {}),
+  const response = await fetch(
+    `${path.startsWith("/__fixture/") ? process.env.GROUPBOT_WEB_FIXTURE_CONTROL : base}${path}`,
+    {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
     },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  );
   assert.ok(response.ok, `${method} ${path}: ${response.status}`);
   return response.status === 204 ? undefined : response.json();
 };
 const browser = await chromium.launch({
   headless: true,
-  executablePath: process.env.CHROMIUM_PATH ?? "/usr/bin/chromium",
+  executablePath:
+    process.env.CHROMIUM_PATH ??
+    (process.platform === "linux" ? "/usr/bin/chromium" : undefined),
   args: ["--no-sandbox"],
 });
 const errors = [];
@@ -163,8 +168,9 @@ try {
     "real Pi CLI streaming, reload snapshot preview, running stop control, settled reply",
   );
 
+  await page.goto("about:blank");
   await request("/__fixture/restart", {});
-  await page.reload();
+  await page.goto(base);
   await page.getByText("Pi 原生 · 可继续对话", { exact: true }).waitFor();
   await send("browser second marker");
   await page
@@ -277,8 +283,26 @@ try {
     "mobile stop persists cancellation, settles resource status, and publishes no cancelled assistant output",
   );
 
-  // A separate clean private conversation exercises missing-reference refusal
-  // even if cancellation correctly leaves the previous context degraded.
+  const stopped = (await request(`${path}/native-sessions`)).items[0];
+  assert.equal(
+    stopped.state,
+    "ready",
+    `stopped Session: ${stopped.error_code}`,
+  );
+  await send("browser after confirmed stop");
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll(".message-agent .message-content")].filter(
+        (el) => el.textContent.trim() === "fixture reply",
+      ).length === 4,
+  );
+  const afterStop = (await request(`${path}/native-sessions`)).items[0];
+  assert.equal(afterStop.state, "ready");
+  assert.equal(afterStop.native_id, firstRef.native_id);
+  assert.equal(afterStop.reference, firstRef.reference);
+  checks.push("confirmed stop followed by a new reply on the original Session");
+
+  // A separate conversation exercises missing-reference refusal.
   const another = await request("/api/v1/conversations", {
     agent_id: conversation.agent_id,
     title: "引用故障验收",
@@ -294,7 +318,10 @@ try {
   await page
     .getByText("Pi 原生 · 可继续对话", { exact: true })
     .waitFor({ timeout: 15000 });
-  await request("/__fixture/remove-reference", { conversation: another.id });
+  const [seeded] = (
+    await request(`/api/v1/conversations/${another.id}/native-sessions`)
+  ).items;
+  await request("/__fixture/remove-reference", { reference: seeded.reference });
   await send("must not reconstruct native history");
   await page
     .getByText("Pi 原生 · 会话不可继续", { exact: true })

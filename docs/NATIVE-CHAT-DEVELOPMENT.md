@@ -30,6 +30,8 @@
 
 普通模式仍只打开 001–013；原生模式新库应用至 **015**；已有 014 开发库追加执行 fencing 迁移。升级前应停机并保留一致备份；015 不补造历史运行认领，未知资源继续隔离。开关不是生产迁移授权。回滚使用一致备份，不用旧二进制直接打开新 schema。
 
+普通 `groupbot desktop` 已启动过的 mock 工作区已有旧模式数据库。另选一个全新目录，按上述步骤初始化，并用新目录的 `owner.token` 登录。旧服务仍运行时，可为新服务指定单独的监听地址，例如 `GROUPBOT_LISTEN=127.0.0.1:8081 groupbot serve --data-dir /absolute/new-development-directory`。在浏览器打开对应的地址。
+
 ## Web 主路径
 
 1. 打开服务地址，用该数据目录的 owner token 登录。**设置 → 登记 Profile**：填写服务主机上的 CLI/cwd/可选原生配置目录、每次运行时限，确认可信本地权限。路径不是浏览器文件上传，不能填写凭证。
@@ -109,10 +111,12 @@ GROUPBOT_PI_RPC_BINARY="$(command -v pi)" GROUPBOT_NATIVE_CHAT_TEST=1 \
   go test -count=3 -race -v ./probes/pirpc -run '^TestNativeProduct'
 GROUPBOT_NATIVE_CHAT_TEST=1 go test -count=3 -race ./internal/execution/pi
 
-# 构建后测试真实 Go API/CLI 浏览器路径；Chromium 默认 /usr/bin/chromium
+# 构建后测试嵌入 Web 的独立服务进程。Linux 默认 /usr/bin/chromium，macOS 使用 Playwright Chromium
 npm run typecheck:web && npm run test:web && npm run build:web
+mkdir -p .tmp && go build -o .tmp/groupbot ./cmd/groupbot
+# macOS: npx --no-install playwright install chromium
 GROUPBOT_PI_RPC_BINARY="$(command -v pi)" GROUPBOT_NATIVE_CHAT_TEST=1 \
-  GROUPBOT_NATIVE_WEB_TEST=1 go test -count=3 -race ./probes/pirpc \
+  GROUPBOT_WEB_SERVER_BINARY="$PWD/.tmp/groupbot" GROUPBOT_NATIVE_WEB_TEST=1 go test -count=3 -race ./probes/pirpc \
   -run '^TestNativeProductWebBrowser$'
 ```
 

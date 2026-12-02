@@ -8,7 +8,7 @@
 
 ## macOS 本机 Pi 手动聊天
 
-Mac 执行端已接入共用的 Pi RPC 私聊链路，使用固定的单进程策略、独立时限和子进程回收确认。Apple Silicon 交叉构建通过。macOS 主机监督、完整 Pi CLI 和 Owner API 联测结果待 CI 记录。
+Mac 执行端已接入共用的 Pi RPC 私聊链路，使用固定的单进程策略、独立时限和子进程回收确认。macOS 15.8.2 (24H232) arm64 已通过监督、完整 Pi CLI、Owner API 私聊与服务重启续聊专项。Linux 上的嵌入 Web 浏览器测试已验证停止后仍可在原 Session 收到下一条回复。相同的正式二进制浏览器测试已加入 macOS CI，结果待回填。[实测记录](evidence/v3-macos-native-chat.json)
 
 ## 桌面启动
 
@@ -20,7 +20,7 @@ Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 O
 
 ## 桌面本机与远端服务切换
 
-桌面 Web 在登录页和设置中支持往返本机与 HTTPS 服务，移动 Web 使用相同入口。两份独立开发库、真实 Go 服务与 Chromium 已验证工作区切换和凭证隔离。Linux 上的基础服务冒烟与 23 项 Web 测试通过。macOS 基础服务已有 Apple Silicon 构建与用户反馈。macOS 原生 Pi 监督待实现。Windows 的启动问题由上述基础服务切片修复。[验证记录](evidence/v3-service-switch.json)
+桌面 Web 在登录页和设置中支持往返本机与 HTTPS 服务，移动 Web 使用相同入口。两份独立开发库、真实 Go 服务与 Chromium 已验证工作区切换和凭证隔离。Linux 上的基础服务冒烟与 23 项 Web 测试通过。macOS 基础服务已有 Apple Silicon 构建与用户反馈。macOS 原生 Pi 监督与 API 私聊的实测见上文。Windows 的启动问题由上述基础服务切片修复。[验证记录](evidence/v3-service-switch.json)
 
 ## 项目测试回执（A26）
 
@@ -28,7 +28,7 @@ Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 O
 
 ## macOS 基础服务构建修复
 
-Go 1.27.1 在 Linux 上交叉编译生成了 Apple Silicon 服务程序。Linux 实际运行通过首次初始化、Owner 鉴权、Web 资源加载、mock 聊天和重启。非 Linux 的执行端返回 `native_platform_unsupported`，设置和聊天界面说明 Linux 监督要求。Apple Silicon 真机运行待验证。[命令与复跑记录](evidence/v3-macos-base-service.json)
+Go 1.27.1 在 Linux 上交叉编译生成了 Apple Silicon 服务程序。Linux 实际运行通过首次初始化、Owner 鉴权、Web 资源加载、mock 聊天和重启。该基础构建当时仅包含 Linux 原生执行端。Apple Silicon 后续主机实测见上文。[命令与复跑记录](evidence/v3-macos-base-service.json)
 
 ## 成果文件 JSON 语法回执
 

@@ -12,6 +12,8 @@ on:
       - 'internal/execution/pi/**'
       - 'probes/pirpc/**'
       - 'scripts/smoke-server.mjs'
+      - 'scripts/smoke-native-web.mjs'
+      - 'internal/webui/dist/**'
 permissions:
   contents: read
 jobs:
@@ -54,3 +56,6 @@ jobs:
       - run: go test -v -count=1 ./internal/execution/pi
       - run: npm ci --no-audit --no-fund
       - run: GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY="$PWD/node_modules/.bin/pi" go test -v -count=1 -timeout=4m -run '^TestNativeProduct(PortContinuity|PortCancelAndToolDenial|APIStreamingAndRestart)$' ./probes/pirpc
+      - run: npx --no-install playwright install chromium
+      - run: go build -o "$RUNNER_TEMP/groupbot" ./cmd/groupbot
+      - run: GROUPBOT_WEB_SERVER_BINARY="$RUNNER_TEMP/groupbot" GROUPBOT_NATIVE_WEB_TEST=1 GROUPBOT_PI_RPC_BINARY="$PWD/node_modules/.bin/pi" go test -v -count=1 -timeout=4m -run '^TestNativeProductWebBrowser$' ./probes/pirpc
