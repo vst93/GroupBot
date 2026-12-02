@@ -6,13 +6,17 @@
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
+## 桌面启动
+
+运行 `groupbot desktop` 或直接启动二进制文件即可进入本机工作区。`desktop --remote` 可直接打开指定 HTTPS 服务。专项测试在同一个临时目录首次启动和重启内置 Go 服务，读取 Web 及经 Owner 鉴权的状态 API，并检查远端地址校验与残缺目录处理。
+
 ## Windows 基础服务
 
-Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 Owner 凭证时检查实际文件的 DACL，数据库使用 Windows 文件锁。桌面服务工作流在 Linux、Apple Silicon 和 Windows 运行同一基础服务冒烟。Windows 原生 Pi、Workspace 写锁、备份恢复资格仍待交付。[构建与检查记录](evidence/v3-windows-base.json)
+Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 Owner 凭证时检查实际文件的 DACL，数据库使用 Windows 文件锁。Linux、macOS 和 Windows 三台主机均已通过相同的基础服务冒烟。[CI 记录](https://github.com/vst93/GroupBot/actions/runs/46845401778)。Windows 原生 Pi、Workspace 写锁、备份恢复资格仍待交付。[构建与检查记录](evidence/v3-windows-base.json)
 
 ## 桌面本机与远端服务切换
 
-桌面 Web 在登录页和设置中支持往返本机与 HTTPS 服务，移动 Web 使用相同入口。两份独立开发库、真实 Go 服务与 Chromium 已验证工作区切换和凭证隔离。Linux 上的基础服务冒烟与 23 项 Web 测试通过。macOS 基础服务已有 Apple Silicon 构建与用户反馈。macOS 原生 Pi 监督待实现。Windows 的初始交叉构建在旧 Codex 执行器的 Unix 进程组代码处失败，数据目录锁和凭证权限也需要 Windows 实现。[验证记录](evidence/v3-service-switch.json)
+桌面 Web 在登录页和设置中支持往返本机与 HTTPS 服务，移动 Web 使用相同入口。两份独立开发库、真实 Go 服务与 Chromium 已验证工作区切换和凭证隔离。Linux 上的基础服务冒烟与 23 项 Web 测试通过。macOS 基础服务已有 Apple Silicon 构建与用户反馈。macOS 原生 Pi 监督待实现。Windows 的启动问题由上述基础服务切片修复。[验证记录](evidence/v3-service-switch.json)
 
 ## 项目测试回执（A26）
 

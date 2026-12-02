@@ -32,7 +32,7 @@ func main() {
 }
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: groupbot <init|serve|backup|restore> [options]")
+		args = []string{"desktop"}
 	}
 	root, err := config.DefaultDir()
 	if err != nil {
@@ -40,7 +40,10 @@ func run(args []string) error {
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.StringVar(&root, "data-dir", root, "private configuration and data directory")
-	var input, output string
+	var input, output, remote string
+	if args[0] == "desktop" {
+		flags.StringVar(&remote, "remote", "", "open a remote GroupBot HTTPS origin")
+	}
 	if args[0] == "backup" {
 		flags.StringVar(&output, "output", "", "new backup archive path")
 	}
@@ -67,8 +70,10 @@ func run(args []string) error {
 		}
 		fmt.Printf("Initialized GroupBot in %s\nOwner token is stored in owner.token; it is not printed.\n", root)
 		return nil
+	case "desktop":
+		return desktop(root, remote, openBrowser)
 	case "serve":
-		return serve(root)
+		return serve(root, nil)
 	case "backup":
 		if output == "" {
 			return errors.New("backup requires --output")
@@ -90,10 +95,10 @@ func run(args []string) error {
 		fmt.Printf("Backup restored to %s (%d files); %d external workspaces remain external and were not restored.\n", report.Path, report.FileCount, report.ExternalWorkspaceCount)
 		return nil
 	default:
-		return errors.New("unknown command; use init, serve, backup, or restore")
+		return errors.New("unknown command; use desktop, init, serve, backup, or restore")
 	}
 }
-func serve(root string) error {
+func serve(root string, onReady func(*net.TCPAddr)) error {
 	cfg, err := config.Load(root)
 	if err != nil {
 		return err
@@ -151,6 +156,9 @@ func serve(root string) error {
 	result := make(chan error, 1)
 	go func() { result <- server.Serve(listener) }()
 	slog.Info("groupbot listening", "address", listener.Addr().String(), "pi_enabled", router.Pi != nil)
+	if onReady != nil {
+		onReady(listener.Addr().(*net.TCPAddr))
+	}
 	select {
 	case err := <-result:
 		if errors.Is(err, http.ErrServerClosed) {

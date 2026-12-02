@@ -40,13 +40,15 @@ Windows 版使用 NTFS 访问控制保护凭证和数据目录，基础聊天使
 
 ### 在本机与远端之间切换
 
+直接运行构建好的 `groupbot`（Windows 为 `groupbot.exe`），或运行 `groupbot desktop`，即可初始化本机工作区、启动内置服务并打开系统浏览器。已有数据目录会继续使用。关闭终端中的 GroupBot 进程会停止本机服务。也可运行 `groupbot desktop --remote https://groupbot.example.com` 直接进入远端工作区。
+
 在登录页或 **设置 → 所有者访问 → 切换服务** 打开目标工作区。桌面可使用本机服务（默认 `http://127.0.0.1:8080`），也可输入远端服务的 HTTPS 首页地址。自定义本机端口可填在同一地址栏。手机直接打开远端地址，并可在登录页切换服务。凭证和登录状态按服务地址保存。消息、任务和正在执行的 Run 归原服务管理。
 
 Linux、macOS 和 Windows 均为桌面服务端目标，共用 Go 后端和内嵌 Web 界面。三端当前的运行与构建进度见 [状态记录](docs/STATUS.md)。
 
 ### 原生 Pi 私聊开发模式
 
-原生聊天工程入口需要 Linux、已安装的 Pi CLI 以及可用的 `systemd-run --user`、`systemctl --user` 和 cgroup v2。macOS 上 `GET /api/v1/status` 返回 `native_chat_ready=false` 和 `native_chat_unavailable_reason="native_platform_unsupported"`。在开发库发送原生消息会收到 HTTP 409 和同一原因码。仅在**新的、独立开发数据目录**显式启用 `native_development` 和 `native_extension`，再登记现有 Profile。详细步骤、API、停止/恢复语义及限制见 [`docs/NATIVE-CHAT-DEVELOPMENT.md`](docs/NATIVE-CHAT-DEVELOPMENT.md)。
+原生聊天工程入口需要 Linux、已安装的 Pi CLI 以及可用的 `systemd-run --user`、`systemctl --user` 和 cgroup v2。macOS 和 Windows 本机的 `GET /api/v1/status` 返回 `native_chat_ready=false` 和 `native_chat_unavailable_reason="native_platform_unsupported"`。在开发库发送原生消息会收到 HTTP 409 和同一原因码。仅在**新的、独立开发数据目录**显式启用 `native_development` 和 `native_extension`，再登记现有 Profile。详细步骤、API、停止/恢复语义及限制见 [`docs/NATIVE-CHAT-DEVELOPMENT.md`](docs/NATIVE-CHAT-DEVELOPMENT.md)。
 
 该模式是可信本地代码：Pi 的用户扩展以当前 OS 账号权限运行，不是沙箱。不得装载不可信扩展、暴露 Owner bearer token，或将此开发库直接用于现有生产数据。发送真实模型请求需使用者明确授权并自行确认额度；自动化回归使用合成 Provider，不调用远程模型。
 
