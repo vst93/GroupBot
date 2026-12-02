@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useState } from "react";
+import { ArrowRight, CircleAlert, Inbox } from "lucide-react";
+import { api } from "../lib/api";
+import type { HumanInboxItem } from "../lib/types";
+
+const labels: Record<HumanInboxItem["kind"], string> = {
+  approval: "审批",
+  artifact: "成果审核",
+  task: "任务复核",
+  goal: "目标暂停",
+  job: "调度恢复",
+};
+
+export function HumanInbox({
+  onError,
+  onOpenGoals,
+}: {
+  onError: (message: string) => void;
+  onOpenGoals: () => void;
+}) {
+  const [items, setItems] = useState<HumanInboxItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      setItems(await api.humanInbox());
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "无法载入人工收件箱");
+    } finally {
+      setLoading(false);
+    }
+  }, [onError]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  return (
+    <div className="section-overlay">
+      <div className="section-intro">
+        <div>
+          <p className="eyebrow">OWNER REVIEW QUEUE</p>
+          <h2>人工收件箱</h2>
+          <p>
+            集中查看暂停目标、成果、审批和需要核对的后台工作；不展示原始工具参数。
+          </p>
+        </div>
+        <button className="secondary-button" onClick={() => void refresh()}>
+          刷新
+        </button>
+      </div>
+      {loading ? (
+        <div className="empty-state">正在读取待处理事项…</div>
+      ) : items.length === 0 ? (
+        <div className="empty-state">
+          <Inbox size={22} />
+          <h3>暂时没有待处理事项</h3>
+          <p>规则监督不会在空闲时制造模型调用。</p>
+        </div>
+      ) : (
+        <div className="entity-grid human-inbox-grid">
+          {items.map((item) => (
+            <article
+              className="entity-card human-inbox-item"
+              key={`${item.kind}:${item.id}`}
+            >
+              <div className="entity-avatar group-entity-avatar">
+                {item.kind === "goal" ? (
+                  <CircleAlert size={18} />
+                ) : (
+                  <Inbox size={18} />
+                )}
+              </div>
+              <div className="entity-copy">
+                <span className="inbox-kind">{labels[item.kind]}</span>
+                <h3>{item.title}</h3>
+                <p>
+                  {item.group_name} · {item.status}
+                </p>
+              </div>
+              {item.kind === "goal" && (
+                <button
+                  className="secondary-button entity-action"
+                  onClick={onOpenGoals}
+                >
+                  查看目标 <ArrowRight size={14} />
+                </button>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

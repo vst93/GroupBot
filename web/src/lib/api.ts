@@ -14,6 +14,7 @@ import type {
   GoalBudget,
   GoalLoopControl,
   GroupControl,
+  HumanInboxItem,
   SchedulerJob,
   Event,
   Group,
@@ -111,6 +112,7 @@ const list = <T>(path: string) =>
   request<{ items: T[] }>(path).then((value) => value.items ?? []);
 export const api = {
   status: () => request<ServiceStatus>("/api/v1/status"),
+  humanInbox: () => list<HumanInboxItem>("/api/v1/human-inbox"),
   profiles: () => list<NativeProfile>("/api/v1/profiles"),
   createProfile: (
     body: Omit<NativeProfile, "id" | "generation"> & {

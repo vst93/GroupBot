@@ -9,6 +9,15 @@ import (
 	"groupbot/internal/storage"
 )
 
+func (a *API) humanInbox(w http.ResponseWriter, r *http.Request) {
+	items, err := a.service.Store.HumanInbox(r.Context(), owner)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, http.StatusOK, map[string]any{"items": items})
+}
+
 func (a *API) groupControl(w http.ResponseWriter, r *http.Request) {
 	item, err := a.service.Store.GroupControl(r.Context(), owner, r.PathValue("id"))
 	if err != nil {

@@ -75,6 +75,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/native/memory", a.nativeMemory)
 	mux.HandleFunc("GET /api/v1/groups/{id}/native-collaboration-audit", a.nativeCollaborationAudit)
 	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
+	mux.HandleFunc("GET /api/v1/human-inbox", a.humanInbox)
 	mux.HandleFunc("GET /api/v1/groups", a.groups)
 	mux.HandleFunc("POST /api/v1/groups", a.createGroup)
 	mux.HandleFunc("GET /api/v1/groups/{id}", a.group)

@@ -13,6 +13,7 @@ import {
   Command,
   Download,
   Hash,
+  Inbox as InboxIcon,
   LoaderCircle,
   LockKeyhole,
   Menu,
@@ -49,6 +50,7 @@ import {
   nativeError,
 } from "./NativeChat";
 import { GoalsManager } from "./GoalsManager";
+import { HumanInbox } from "./HumanInbox";
 import type {
   Agent,
   NativeProfile,
@@ -72,7 +74,14 @@ import type {
 
 type Connection = "connecting" | "live" | "reconnecting" | "offline";
 type Section =
-  "chats" | "agents" | "groups" | "tasks" | "goals" | "memories" | "settings";
+  | "chats"
+  | "agents"
+  | "groups"
+  | "tasks"
+  | "goals"
+  | "inbox"
+  | "memories"
+  | "settings";
 type Modal = "agent" | "group" | "conversation" | null;
 
 function nativeCollaborationOperationLabel(operation: string) {
@@ -122,6 +131,7 @@ export function App() {
       "groups",
       "tasks",
       "goals",
+      "inbox",
       "memories",
       "settings",
     ].includes(view ?? "")
@@ -1233,6 +1243,13 @@ export function App() {
             <span>目标</span>
           </button>
           <button
+            className={section === "inbox" ? "nav-item active" : "nav-item"}
+            onClick={() => setSection("inbox")}
+          >
+            <InboxIcon size={17} />
+            <span>人工收件箱</span>
+          </button>
+          <button
             className={section === "memories" ? "nav-item active" : "nav-item"}
             onClick={() => setSection("memories")}
           >
@@ -2103,6 +2120,7 @@ export function App() {
           onSignOut={signOut}
           onRefresh={loadWorkspace}
           onError={setPageError}
+          onOpenGoals={() => setSection("goals")}
         />
       )}
       {modal && (
@@ -2914,6 +2932,7 @@ function SectionOverlay({
   onSignOut,
   onRefresh,
   onError,
+  onOpenGoals,
 }: {
   section: Section;
   modalOpen: boolean;
@@ -2934,6 +2953,7 @@ function SectionOverlay({
   onSignOut: () => void;
   onRefresh: () => void;
   onError: (message: string) => void;
+  onOpenGoals: () => void;
 }) {
   const title =
     section === "agents"
@@ -2944,9 +2964,11 @@ function SectionOverlay({
           ? "任务"
           : section === "goals"
             ? "目标"
-            : section === "memories"
-              ? "记忆"
-              : "设置";
+            : section === "inbox"
+              ? "人工收件箱"
+              : section === "memories"
+                ? "记忆"
+                : "设置";
   return (
     <div className="section-overlay" inert={modalOpen}>
       <header>
@@ -3075,6 +3097,9 @@ function SectionOverlay({
       {section === "tasks" && <TaskManager groups={groups} onError={onError} />}
       {section === "goals" && (
         <GoalsManager groups={groups} onError={onError} />
+      )}
+      {section === "inbox" && (
+        <HumanInbox onError={onError} onOpenGoals={onOpenGoals} />
       )}
       {section === "memories" && (
         <MemoryManager

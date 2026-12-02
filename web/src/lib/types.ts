@@ -210,6 +210,16 @@ export type Artifact = {
   review_note: string;
   revision: number;
 };
+export type HumanInboxItem = {
+  kind: "approval" | "artifact" | "task" | "goal" | "job";
+  id: string;
+  group_id: string;
+  group_name: string;
+  conversation_id: string;
+  title: string;
+  status: string;
+  occurred_at: string;
+};
 export type ApprovalRequest = {
   id: string;
   group_id: string;

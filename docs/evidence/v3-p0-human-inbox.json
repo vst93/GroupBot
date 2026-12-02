@@ -1,0 +1,56 @@
+{
+  "slice": "P0 Human Inbox owner-visible summary",
+  "dateUtc": "2026-12-02",
+  "status": "engineering-slice-verified",
+  "scope": [
+    "Owner-authenticated GET /api/v1/human-inbox lists pending approvals, submitted artifacts, needs_review tasks, paused goals, and failed/interrupted scheduler jobs.",
+    "Query is owner-scoped and returns summary metadata only; approval argument payloads are never selected or returned.",
+    "Web workspace navigation renders the queue, empty/loading states, refresh, and navigation from paused goals to Goal management."
+  ],
+  "verification": {
+    "environment": {
+      "go": "go1.26.3-X:nodwarf5 linux/amd64",
+      "node": "v26.2.0",
+      "npm": "11.14.1",
+      "os": "Linux"
+    },
+    "commands": [
+      {
+        "command": "go test -p 1 -count=1 ./...",
+        "result": "passed: 247 tests across 14 packages"
+      },
+      {
+        "command": "go test -p 1 -count=1 -race ./internal/api ./internal/storage",
+        "result": "passed: 148 tests across 2 packages"
+      },
+      {
+        "command": "go vet ./...",
+        "result": "passed"
+      },
+      {
+        "command": "npm run typecheck:web",
+        "result": "passed"
+      },
+      {
+        "command": "npm run test:web -- --run",
+        "result": "passed on isolated rerun: 22 tests across 5 files"
+      },
+      {
+        "command": "npm run build:web",
+        "result": "passed; embedded web distribution updated"
+      },
+      {
+        "command": "git diff --check",
+        "result": "passed"
+      }
+    ],
+    "testFlake": "The first full Web suite invocation timed out one existing NativeChat uncertain-send test (5s); that test passed standalone (9/9), and the subsequent complete suite passed (22/22)."
+  },
+  "limitations": [
+    "This is a read-only summary queue, not a complete action workflow. Only paused goals link directly to Goal management; approval/artifact review and failed-job reconciliation remain in their existing screens or require follow-up UI work.",
+    "No browser visual/manual accessibility review was performed for this slice.",
+    "No real model, unattended operation, production database migration, or production autonomy acceptance was exercised.",
+    "This slice does not complete the broader Durable Group Loop or P0 acceptance."
+  ],
+  "remoteModelRequests": 0
+}

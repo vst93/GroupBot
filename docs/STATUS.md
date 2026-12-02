@@ -146,3 +146,10 @@
 - 本次有界收口、隔离实验和用户授权时序调整：**`467afa12b7fd63a1875b07d99f948a740893c27e`**（`test: close native preparation and prioritize product integration`）已成功推送 `origin/main`，随后 `git ls-remote` 返回同一完整 SHA。19/19 检查及历史失败已入库；技术准备任务可完成，真实整体验收仍待补，下一工作为 `v3-p0-chat`。本状态记录的提交同步以 Git 日志为准。
 
 历史迁移审计、原始失败和阶段快照保留为证据；活动产品说明以本文件及 `plan-v3/` 为准。
+
+## 本次收尾：P0 Human Inbox 工程切片（非 P0 验收）
+
+- 新增 owner-authenticated `GET /api/v1/human-inbox`，合并列出待审批、已提交待审核 Artifact、needs-review Task、paused Goal 与 failed/interrupted Scheduler Job；SQL 按 owner 过滤，只返回最小摘要元数据，不返回审批参数。
+- Web 工作区新增“人工收件箱”入口，呈现加载/空白/列表状态，可刷新；暂停 Goal 可跳转目标管理。首轮仅为摘要队列，审批/Artifact 的一站式审核及 Job 恢复动作尚未接通；Drive 主动选择/触发工作也未因此完成。
+- 证据：[v3-p0-human-inbox.json](evidence/v3-p0-human-inbox.json)。`go test -p 1 -count=1 ./...` 247 tests/14 packages；API/storage race 148 tests/2 packages；`go vet ./...`、`npm run typecheck:web`、Web 22 tests/5 files（一次首次运行的既有 NativeChat 5s 超时在隔离和完整复跑中通过）、生产 Web build、diff check 通过。无远程模型请求。
+- 本次只证明此工程切片；未执行浏览器视觉/人工无障碍审查，未实测生产迁移或自主运行，不代表实际测试执行证据、Drive loop、P0 Durable Group Loop 或真实模型/费用/72h/24h 验收完成。完整状态按对应证据及 `plan-v3/ACCEPTANCE.md` 记录。
