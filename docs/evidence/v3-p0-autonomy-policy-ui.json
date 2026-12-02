@@ -1,0 +1,44 @@
+{
+  "generatedAt": "2026-12-02",
+  "scope": "Goal owner Web controls for opt-in per-Goal daily budget and failure/no-progress supervision; no new execution authority is granted.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "react": "19.2.4",
+    "vite": "7.3.8",
+    "vitest": "4.1.12",
+    "chromium": "/usr/bin/chromium",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    { "command": "npm run typecheck:web", "result": "passed" },
+    { "command": "npm run test:web -- --no-file-parallelism", "result": "passed; 20 tests in 4 files" },
+    { "command": "npm run format:check", "result": "passed" },
+    { "command": "npm run build:web", "result": "passed" },
+    { "command": "GROUPBOT_WEB_ARTIFACT_DIR=.tmp/v3-goal-policy-web npm run smoke:web -- .tmp/groupbot", "result": "passed; P0 browser smoke 11 checks, P1 browser workspace 6 checks, zero page/console errors, Chromium desktop/mobile" },
+    { "command": "/home/tar/.agents/skills/impeccable/scripts/impeccable detect --json --changed", "result": "only existing styles.css decorative grid background advisory at line 2563; not introduced by this slice" },
+    { "command": "git diff --check", "result": "passed" }
+  ],
+  "behaviors_tested": [
+    "GoalRunPolicy loads the selected Goal's budget/loop configuration; saves with optimistic revision fields and renders today's used/reserved run count and unknown-cost state.",
+    "An unconfigured draft Goal visibly states that run count is unlimited and supervision is disabled until the owner saves a policy.",
+    "Budget inputs permit unlimited/blank settings, validate numeric bounds, and expose unknown usage as a stop condition; loop inputs expose failure threshold, exponential delay bounds and optional no-progress timeout.",
+    "The UI explains that backoff does not replay failed/unknown effects and that the watchdog does not assess semantic quality or manufacture idle model calls.",
+    "Chromium panel screenshots reviewed at 1110x716 desktop and 360x881 mobile; fields remain readable, mobile controls stack without clipping, and browser smoke reports no horizontal overflow or page errors."
+  ],
+  "preserved_failure": [
+    "The first full serialized Web run had one existing NativeChat uncertainty test exceed its unchanged 5-second timeout (19/20). The exact case passed isolated without changing assertions/timeouts, and the subsequent full serialized suite passed 20/20."
+  ],
+  "limitations": [
+    "UI unit tests stub the policy API responses; browser smoke uses the default legacy database schema and verifies truthful disabled/unlimited display, not successful writes against migration-enabled storage. Storage/API writes, budget unknown handling, service watchdog and lease enforcement are covered in separate deterministic Go evidence.",
+    "Synthetic Mock browser exercise is engineering evidence, not real-model behavior, human usability/WCAG acceptance, production migration qualification or unattended-autonomy authorization.",
+    "The Goal Loop still lacks proactive Drive work selection, independently verified actual test execution evidence, and Human Inbox aggregation."
+  ],
+  "screenshots": [
+    "v3-p0-autonomy-policy-ui/desktop.png",
+    "v3-p0-autonomy-policy-ui/mobile.png"
+  ],
+  "passed": true,
+  "acceptance": "Web engineering sub-slice only; v3-p0-autonomy and P0 acceptance remain incomplete."
+}

@@ -3449,6 +3449,34 @@ kbd {
   gap: 14px;
   align-items: start;
 }
+.goal-run-policy {
+  grid-column: 1 / -1;
+}
+.goal-run-policy .goal-create-form {
+  margin-top: 14px;
+}
+.goal-run-policy .goal-create-form h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+.goal-policy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.goal-policy-error {
+  margin: 10px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .goal-policy-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .goal-control-card {
   display: flex;
   align-items: center;

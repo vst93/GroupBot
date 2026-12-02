@@ -11,6 +11,7 @@ import {
   Square,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { GoalRunPolicy } from "./GoalRunPolicy";
 import type {
   ApprovalRequest,
   Artifact,
@@ -759,6 +760,14 @@ export function GoalsManager({
               </div>
             </section>
           </div>
+          {currentGoal &&
+            (currentGoal.status === "draft" ||
+              currentGoal.status === "active" ||
+              currentGoal.status === "paused") && (
+              <div className="goal-columns">
+                <GoalRunPolicy goalId={currentGoal.id} onError={onError} />
+              </div>
+            )}
           <div className="goal-columns">
             <section className="settings-card">
               <div className="settings-card-head">

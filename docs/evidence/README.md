@@ -1,4 +1,6 @@
-# 证据版本与保留规则
+# 工程证据索引
+
+本目录报告记录工程实现与验证结果，不替代 `plan-v3/ACCEPTANCE.md` 的逐项验收。历史测试输出只用于追溯失败和迁移决策，不构成当前产品逻辑或通过状态。
 
 - `v3-phase0-local.json`：新版 Phase 0 并行实验与迁移基础回归。`localChecksPassed` 不代表 `phase0Accepted`；具体预期/结果/限制见 [V3-PHASE0.md](../V3-PHASE0.md)。存在成功复现的能力失败，不能把测试 PASS 当产品能力通过。
 - `v3-phase0-isolation-first-failure.json`：隔离切片首次完整回归失败原始记录，旧执行器 3s/5s 启动超时。后来完整成功结果不覆盖此失败；被用户暂停的中间重跑没有完整报告，不算通过。当前入口将全量代码回归和显式 native opt-in 专项分开调度，记录各自环境。
@@ -9,6 +11,7 @@
 - `v3-p0-delivery-group-routing.json`：显式 native group、structured mention 路由、逐成员事件记录、016/017 迁移与旧未提交消息安全回填、撤权换上下文；Pi 1.7.0 + synthetic Provider 群聊 API E2E ×3 race、Extension 错 Session 拒绝 ×3 race 通过。早期 race 超时与首次 E2E 断言失败均保留。
 - `v3-p0-delivery-scoped-collaboration.json`：每个 native Group Run 的短期 scoped credential、只读成员/组状态协作 API、操作 ID 幂等审计、其他操作拒绝、Pi CLI 实际 Extension 工具调用、Web 权限文案及只读逐事件 delivery 台账；记录原生群聊工程测试及失败复跑。两类台账有 DOM/API 测试，附 Chromium 148 的合成 API UI fixture 桌面/移动截图（1440×1000、390×844）及复现脚本；没有把它提升为真实后端 E2E 或人类用户验收。协作审计 UI 仅显示必要元数据，不暴露原始工具响应或请求 hash。不是完整可靠投递、恶意本机 Extension 隔离或真实模型验收。
 - `v3-p0-memory-scoped-native.json`：Global/Agent/Group/Membership/Session 范围过滤、五作用域 CRUD/来源/revision/删除审计、限额新原生 Session 记忆引导、Pi Extension run-scoped memory_search/read、SQLite 查询审计、Web DOM/API 与 Pi 1.7.0 + synthetic Provider 群聊实际调用；记录 Go race、连续三次原生产品测试、Web timeout 并发失败及隔离复跑。没有真实模型记忆有效性、费用、视觉人工验收或 P0 整体验收声明。
+- `v3-p0-autonomy-policy-ui.json` 与 `v3-p0-autonomy-policy-ui/`：Goal Owner Web 的 opt-in 日运行/成本预算、失败退避与无进展暂停策略面板；记录 TypeScript/Vitest/格式/构建及 Chromium Mock-runtime desktop/mobile smoke、浏览器错误和限制。仅为 UI 工程证据，非迁移库策略写入、真实模型成本或自治验收。
 - `phase-0-*`、`p0-*`、`p1-*`（包括截图）：**旧 v2 阶段证据**。其 A/E 编号、SDK/Context Engine、Codex App Server 或旧模拟长期门槛不映射成 v3 完成状态。参考 [STATUS-v2.md](../STATUS-v2.md) 和 [ACCEPTANCE-MAP-v2.md](../ACCEPTANCE-MAP-v2.md)。保留历史，不抹去失败，不复用为新版真实质量/成本结论。
 - 新回归可能重跑旧测试；报告必须明确“旧实现复用基础”，不改写其架构含义。旧脚本仍会写旧报告路径，使用时应审查差异而非覆盖原验收结论。
 - 只提交复核过的脱敏测试输出。运行数据、数据库、原生 Session、原始模型 payload、凭证、隐藏推理及 `.pi` 状态不在公开证据范围。

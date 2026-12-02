@@ -1,8 +1,8 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-02。**原生私聊 Web 工程闭环已交付；`v3-p0-delivery` 的受限原生群聊/子话题增量协作工程切片通过其本地测试契约（含 scoped Extension、逐事件 ACK/unknown 恢复和双台账 UI）。`v3-p0-autonomy` 正推进：受限开发库已完成持久 Task 依赖门控/完成后 successor Job 唤醒、opt-in Goal 日运行数/成本上限，以及 opt-in failure backoff/no-progress pause 子切片。此子切片不等于完整 Durable Group Loop、独立实际测试执行证据、Drive/Human Inbox、无人值守自治或真实模型验收；Phase 0/P0 正式整体验收仍未完成。**
+更新时间：2026-12-02。**原生私聊 Web、受限原生群聊/子话题增量协作与作用域记忆工程切片已交付。`v3-p0-autonomy` 仍在推进：持久 Task 依赖门控/完成后 successor Job 唤醒、opt-in Goal 日运行数/成本上限、opt-in failure backoff/no-progress pause，以及本次 Goal Owner Web 预算/监督策略面板已完成对应工程切片。面板允许为单个 Goal 设置每日运行/成本限制、失败退避和无进展暂停，展示已用/预留运行及 unknown cost；默认不启用监督、预算不设上限，未显式迁移的数据库不能写入。此进展不等于完整 Durable Group Loop、独立实际测试执行证据、Drive/Human Inbox、无人值守自治或真实模型验收；Phase 0/P0 正式整体验收仍未完成。**
 
-用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。旧进度保留在 [STATUS-v2.md](STATUS-v2.md)，不继承旧 P0/P1 或 A/E 完成状态。
+用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
 ## 当前用户可以做什么
 
@@ -11,7 +11,7 @@
 - 桌面/移动 Web 主区域展示原生能力与 Session，刷新恢复运行预览/停止入口，断线重连只补展示；显式换 Profile 创建新上下文，不重放旧记录。状态加载失败/全局 quarantine 禁用发送。真实模型/自治资格不由连接点或 ready 字段证明。
 - 旧部署库、默认执行器没有切换；不宣称真实质量/成本/A/B/长时自治已验收。
 
-## 当前推进：P0 Goal/Task 依赖调度（`v3-p0-autonomy` 子切片）
+## 当前推进：P0 Goal/Task 依赖调度与 Owner 策略 Web 面板（`v3-p0-autonomy` 子切片）
 
 - 新增开发库 migration 021，保存同 Group、同 Goal 的有界 Task 依赖；拒绝跨域、重复、自引用和已取消前置任务。旧/default 数据库不自动升级；未启用显式原生开发迁移时，依赖配置明确拒绝。
 - Scheduler Job 的创建和 claim 均检查前置 Task 完成。Task 由其当前 claim Agent/Run 提交 Artifact 并完成时，在同一 SQLite 事务中为新解锁的 successor 插入唯一 event key 的 Job 和事件；因此无需成员自行通知下一步。组/Goal/Mission 的已有暂停门控继续生效。
@@ -19,6 +19,7 @@
 - 新增 opt-in Goal 预算：owner 可设 UTC 日调度运行数和 USD 成本硬上限；日运行配额计入未关联 Run 的活动租约，成本预算保守限制并发未知费用 dispatch 为一个；缺用量/null cost 时阻止后续预算任务，不当作零；被阻止的 Goal 不饿死其他可运行 Goal。配置与事件审计原子提交。此为事后对账门槛，不是费用预留/provider 实时硬限；统计 scheduler 关联 Run 及 Task 当前 claim/completion Run，历史重做尝试未完整归集，真实 usage/费用仍未验。旧/default 数据库不自动迁移。
 - 新增 opt-in Goal 监督策略与 migration 023：Owner revisioned 配置失败阈值、指数 backoff 上限、可选无进展期限。已结算的确定失败会延迟后续派发，不重放失败/unknown Job；连续失败到阈值则自动暂停 Goal。成功完成 Task 清零失败计数并更新 last_progress。每秒规则 Watchdog 仅对已配置且存在待办工作、没有 active/interrupted Run/leased Job 的 stale Goal 自动暂停；不制造任务、不发模型请求。Owner 显式 resume 才清退失败/冷却。
 - 监督证据见 [loop supervision report](evidence/v3-p0-autonomy-loop-supervision.json) 与 [ADR 0027](adr/0027-opt-in-goal-loop-supervision.md)。这仅是 SQLite 组织状态规则，不是 OS 进程监督或语义进展判断；interrupted/unknown Run 阻止 watchdog 将其误判为空闲。Artifact 仍是 Agent 声明，实际测试执行证据缺失；Drive 触发和 Human Inbox 尚未完成；另以高主动级 Drive+无事件 fixture 等待 1.2 秒证明 idle 不制造模型调用；Service 集成测试验证 stale queued Goal 在 claim 前被 watchdog 暂停且 runtime call=0，也验证失败 Job 触发有界 backoff 后新 Job 保持 queued、无立即再次 provider call（不代表已实现主动探索）。
+- Goal Owner Web 面板现提供 UTC 每日调度运行/成本上限与失败阈值、指数退避和无进展自动暂停配置；显示每日运行使用/租约预留及未知费用状态，按 revision 写入。未配置策略显示“默认不限运行次数且不启动监督”，避免误读为默认自治。单测、TypeScript、格式、生产构建和 Chromium Mock-runtime browser smoke 通过；桌面/移动策略面板截图及命令见 [UI engineering evidence](evidence/v3-p0-autonomy-policy-ui.json)。UI 工程测试不证明已迁移生产数据库中的策略写入、真实模型成本或自治资格。
 - 依赖切片及预算切片证据分别见 [依赖证据](evidence/v3-p0-autonomy-dependencies.json)、[预算证据](evidence/v3-p0-autonomy-budget.json)，设计见 [ADR 0025](adr/0025-task-dependency-gating-and-successor-wakeup.md) / [ADR 0026](adr/0026-opt-in-goal-run-and-cost-budgets.md)。Artifact 仍是声明，未验证实际测试命令执行；Drive loop 与 Human Inbox 尚未完成。P0 整体验收未通过。
 - 预算切片完整 `go test -p 1 -count=1 ./...` 与 `go test -p 1 -count=1 -race ./...` 各 238 tests/14 packages 通过；追加预算 lease-reservation 并发负例后全套 Go 与 race 各 246 tests/14 packages 通过；前一轮 idle Drive/watchdog 集成回归时各 244；`go vet ./...`、Go build、diff check 通过。无远程模型请求。
 - Git：依赖工程子切片 `6cdd610d34a794b63419628844a38474582164df`、预算子切片 `c4e08fd8e3848f9c2bd467cb6d80a746c839ce27` 和统计补正 `f9b2acd0c30ca220724ee7ab66d8e78e635622da` 均已推送 `origin/main`；loop supervision 子切片 `3515cc681f9094da38c06e83865e76d1e8e22ada` 已推送；随后 idle Drive 零调用负例及证据补充 `914ead10650af9c3b4fc3ff01355a01c94da3ef5`、watchdog-before-dispatch Service 集成回归 `d873144dd70fbe2b22789ec154c08846629467a8`、scheduler failure-backoff 集成回归 `7e9f0106b2b9f8121ca830f305df503139e27602`、预算并发租约 reservation 负例 `acf91cc1e2b850c50cbea7fd46b2fcb090b88023` 均已推送 `origin/main`，远端 SHA 一致且工作树干净。
@@ -144,4 +145,4 @@
 - 退出等待/监督：`42d47d5`，状态记录 `8982da9`，已推送并核对远端。
 - 本次有界收口、隔离实验和用户授权时序调整：**`467afa12b7fd63a1875b07d99f948a740893c27e`**（`test: close native preparation and prioritize product integration`）已成功推送 `origin/main`，随后 `git ls-remote` 返回同一完整 SHA。19/19 检查及历史失败已入库；技术准备任务可完成，真实整体验收仍待补，下一工作为 `v3-p0-chat`。本状态记录的提交同步以 Git 日志为准。
 
-旧 `plan/` 仍留作迁移对照；全部迁移与活动引用核对完成后再按既有授权清理。
+历史迁移审计、原始失败和阶段快照保留为证据；活动产品说明以本文件及 `plan-v3/` 为准。

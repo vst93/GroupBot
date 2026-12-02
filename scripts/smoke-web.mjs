@@ -245,6 +245,15 @@ try {
   await page.getByText("已暂停", { exact: true }).waitFor();
   await page.getByRole("button", { name: "恢复", exact: true }).click();
   await page.getByText("进行中", { exact: true }).waitFor();
+  const goalPolicy = page.locator(".goal-run-policy");
+  await goalPolicy.waitFor();
+  await goalPolicy.getByText(/默认不限运行次数且不启动监督/).waitFor();
+  await goalPolicy.screenshot({
+    path: ".tmp/web-smoke/goal-policy-desktop.png",
+  });
+  p1Checks.push(
+    "Selected draft Goal exposes explicit opt-in budget/supervision controls and truthful unlimited/disabled defaults",
+  );
   await page.waitForTimeout(250);
   await page
     .locator(".section-overlay")
@@ -310,6 +319,9 @@ try {
   await page.screenshot({
     path: ".tmp/web-smoke/goals-mobile.png",
     fullPage: true,
+  });
+  await page.locator(".goal-run-policy").screenshot({
+    path: ".tmp/web-smoke/goal-policy-mobile.png",
   });
   assert.equal(
     await page.evaluate(
@@ -438,7 +450,7 @@ try {
     ],
     remoteModelRequests: 0,
     passed:
-      checks.length === 11 && pageErrors.length === 0 && p1Checks.length === 5,
+      checks.length === 11 && pageErrors.length === 0 && p1Checks.length === 6,
   };
   await mkdir(artifacts, { recursive: true });
   await writeFile(
@@ -458,7 +470,7 @@ try {
     ],
     pageErrors,
     remoteModelRequests: 0,
-    passed: p1Checks.length === 5 && pageErrors.length === 0,
+    passed: p1Checks.length === 6 && pageErrors.length === 0,
   };
   await writeFile(
     `${artifacts}/p1-goal-workspace.json`,

@@ -141,6 +141,30 @@ export type Goal = {
   created_at: string;
   updated_at: string;
 };
+export type GoalBudget = {
+  goal_id: string;
+  daily_run_limit: number | null;
+  daily_cost_limit_usd: number | null;
+  runs_used_today: number;
+  runs_reserved: number;
+  cost_used_today_usd: number | null;
+  cost_usage_unknown: boolean;
+  revision: number;
+  updated_at: string;
+};
+export type GoalLoopControl = {
+  goal_id: string;
+  failure_limit: number;
+  base_backoff_seconds: number;
+  max_backoff_seconds: number;
+  no_progress_seconds: number;
+  failure_count: number;
+  next_dispatch_at: string;
+  last_progress_at: string;
+  pause_reason: string;
+  revision: number;
+  updated_at: string;
+};
 export type SchedulerJob = {
   id: string;
   group_id: string;

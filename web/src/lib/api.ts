@@ -11,6 +11,8 @@ import type {
   Conversation,
   Drive,
   Goal,
+  GoalBudget,
+  GoalLoopControl,
   GroupControl,
   SchedulerJob,
   Event,
@@ -232,6 +234,45 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ action, expected_revision: goal.revision }),
     }),
+  goalBudget: (goalId: string) =>
+    request<GoalBudget>(`/api/v1/goals/${encodeURIComponent(goalId)}/budget`),
+  setGoalBudget: (
+    budget: GoalBudget,
+    daily_run_limit: number | null,
+    daily_cost_limit_usd: number | null,
+  ) =>
+    request<GoalBudget>(
+      `/api/v1/goals/${encodeURIComponent(budget.goal_id)}/budget`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          expected_revision: budget.revision,
+          daily_run_limit,
+          daily_cost_limit_usd,
+        }),
+      },
+    ),
+  goalLoop: (goalId: string) =>
+    request<GoalLoopControl>(
+      `/api/v1/goals/${encodeURIComponent(goalId)}/loop`,
+    ),
+  setGoalLoop: (
+    loop: GoalLoopControl,
+    policy: Pick<
+      GoalLoopControl,
+      | "failure_limit"
+      | "base_backoff_seconds"
+      | "max_backoff_seconds"
+      | "no_progress_seconds"
+    >,
+  ) =>
+    request<GoalLoopControl>(
+      `/api/v1/goals/${encodeURIComponent(loop.goal_id)}/loop`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ expected_revision: loop.revision, ...policy }),
+      },
+    ),
   groupControl: (groupId: string) =>
     request<GroupControl>(
       `/api/v1/groups/${encodeURIComponent(groupId)}/control`,
