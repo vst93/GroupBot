@@ -1,0 +1,24 @@
+{
+  "baseline": "d805d920069b0057cc4ed060f59f466b8a5450f4",
+  "scope": "A26 owner-selected UTF-8 JSON syntax criterion, artifact approval, task completion and dependency wake",
+  "environment": "Linux amd64, Go 1.26.3, Node 26.2.0, isolated SQLite development fixture, Vitest DOM",
+  "commands": [
+    {"command":"npm run build:worker && go test -json -p 1 -count=1 ./...", "passed":269,"skipped":43,"failed":0},
+    {"command":"go test -p 1 -race -count=1 -run 'Test(JSONTaskRequiresPassingArtifactFromClaimBeforeSuccessor|OwnerChecksArtifactJSONBytes|TaskDependenciesGateClaimsAndAutoQueueSuccessors|NativeFencingMigrationDryRunRollbackAndRecovery|NativeModeIsExplicitAndNeverMigratesLegacyDeployment)$' ./internal/api ./internal/storage","exit":0},
+    {"command":"go vet ./internal/api ./internal/storage && go build -o .tmp/task-gate-server ./cmd/groupbot","exit":0},
+    {"command":"npm run typecheck:web && npm run build:web","exit":0},
+    {"command":"npm run test:web -- --no-file-parallelism","passed":25,"failed":0,"checkout":"isolated feature worktree"}
+  ],
+  "observed": [
+    "Owner task HTTP creation rejects an unsupported checker and persists the selected criterion. Absent evidence, a self-report, a failed receipt and a prior Run's passing receipt all leave the Task claimed and queue empty.",
+    "Owner approval of the exact artifact is refused with missing or failed evidence. Rejection remains available. A passing receipt permits approval.",
+    "After release and reclaim, a new passing artifact from the second Run permits completion. Replaying the successful call produces one queued dependent Job on a Task without a Goal.",
+    "Web upload test verifies the actual File body, media type, authorization and feedback for pass, failed syntax and digest mismatch."
+  ],
+  "failures_and_reruns": [
+    "A misplaced approval query failed compilation and was removed. The first successful-evidence path then exposed a SQL NULL scan on a successor without a Goal. The fixed query passed the focused test.",
+    "Migration dry-run regression expected 25 migrations after adding migration 026. Updated expectation passed on full rerun.",
+    "Shared checkout native-group creation UI test exceeded five seconds twice. Isolated feature checkout passed the individual case at default timeout, the suite at fifteen seconds and the suite at default timeout."
+  ],
+  "remaining": ["Native agent tool invocation", "Signed project-test acceptance gate", "Model quality, production migration and whole-P0 qualification"]
+}

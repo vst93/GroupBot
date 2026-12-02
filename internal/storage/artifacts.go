@@ -113,12 +113,12 @@ func containsSensitiveApprovalKey(value any) bool {
 	}
 	return false
 }
-func registerArtifactTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.ToolResult {
+func (s *Store) registerArtifactTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.ToolResult {
 	var args artifactArgs
 	if !arguments(raw, &args) || args.TaskID == "" || !validArtifactText(args.Kind, 80) || !validArtifactText(args.Title, 300) || !validArtifactText(args.Summary, 8000) || len(args.URI) > 2000 || len(args.Version) > 200 || len(args.ContentHash) > 128 {
 		return toolError("invalid_tool_arguments")
 	}
-	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+taskColumns+" FROM tasks t WHERE t.id=? AND t.group_id=?", args.TaskID, r.GroupID))
+	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+s.taskColumns()+" FROM tasks t WHERE t.id=? AND t.group_id=?", args.TaskID, r.GroupID))
 	if err != nil {
 		return toolError("task_not_found")
 	}
@@ -228,6 +228,16 @@ func (s *Store) ReviewArtifact(ctx context.Context, owner, id, decision, note st
 	}
 	if item.Revision != revision || item.Status != "submitted" {
 		return item, ErrConflict
+	}
+	if decision == "approve" && s.nativeDevelopment {
+		var missing bool
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tasks WHERE id=? AND required_check!='') AND NOT EXISTS(SELECT 1 FROM passing_task_artifacts WHERE id=?)`, item.TaskID, item.ID).Scan(&missing)
+		if err != nil {
+			return item, err
+		}
+		if missing {
+			return item, ErrConflict
+		}
 	}
 	item.Status = map[string]string{"approve": "approved", "reject": "rejected"}[decision]
 	item.ReviewedBy = owner

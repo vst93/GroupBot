@@ -1,10 +1,14 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-02。**`v3-p0-autonomy` 仍在推进。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板和 Human Inbox 摘要。Owner 可按需查看 Drive 候选 Task，并核验成果文件的 UTF-8 JSON 语法或独立执行者签名的 Go 项目测试记录。Drive 自动触发、按验收条件门控和 Human Inbox 审核/恢复仍待交付，Phase 0/P0 正式整体验收待完成。**
+更新时间：2026-12-02。**`v3-p0-autonomy` 仍在推进。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板和 Human Inbox 摘要。Owner 可按需查看 Drive 候选 Task，并核验成果文件的 UTF-8 JSON 语法或独立执行者签名的 Go 项目测试记录。已接入按任务要求核验 JSON 文件的完成条件。Drive 自动触发、项目测试通过条件和 Human Inbox 审核/恢复仍待交付，Phase 0/P0 正式整体验收待完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
+
+## 按任务要求核验 JSON 成果（A26）
+
+Owner 在 Web 创建任务时可要求文件通过 UTF-8 JSON 语法检查，并在成果证据页上传文件。核验按实际字节匹配 SHA-256。任务完成需要本次认领 Run 的通过回执，Owner 审核通过需要对应成果的通过回执。回归覆盖缺少回执、检查失败、上轮回执、修正后通过和后继任务仅入队一次。测试发现并修复了无 Goal 任务唤醒后继时读取 NULL 的问题。Linux Go 全量 269 项通过、43 项跳过。工作区 Web 群组创建测试两次超时，独立工作树默认时限下 25 项全部通过。原生 Task/Artifact 工具和项目测试完成条件仍待接入。[复验记录](evidence/v3-p0-task-json-gate.json)
 
 ## 系统 Pi 配置发现
 

@@ -3243,7 +3243,13 @@ function SectionOverlay({
           )}
         </>
       ) : null}
-      {section === "tasks" && <TaskManager groups={groups} onError={onError} />}
+      {section === "tasks" && (
+        <TaskManager
+          groups={groups}
+          checksEnabled={Boolean(serviceStatus?.native_development)}
+          onError={onError}
+        />
+      )}
       {section === "goals" && (
         <GoalsManager groups={groups} onError={onError} />
       )}
@@ -3413,9 +3419,11 @@ function SectionOverlay({
 }
 
 function TaskManager({
+  checksEnabled,
   groups,
   onError,
 }: {
+  checksEnabled: boolean;
   groups: Group[];
   onError: (message: string) => void;
 }) {
@@ -3427,6 +3435,7 @@ function TaskManager({
   const [title, setTitle] = useState("");
   const [target, setTarget] = useState("");
   const [version, setVersion] = useState("current");
+  const [requireJSON, setRequireJSON] = useState(false);
   const [workType, setWorkType] = useState("implementation");
   const [lane, setLane] = useState("execute");
   const [variant, setVariant] = useState("");
@@ -3470,6 +3479,9 @@ function TaskManager({
       await api.createTask(groupId, {
         title: title.trim(),
         work_type: workType,
+        ...(checksEnabled && requireJSON
+          ? { required_check: "utf8-json-syntax/v1" as const }
+          : {}),
         target: target.trim(),
         target_version: version.trim(),
         lane,
@@ -3484,6 +3496,7 @@ function TaskManager({
       });
       setTitle("");
       setTarget("");
+      setRequireJSON(false);
       setVariant("");
       setResourcePath("");
       await refresh();
@@ -3589,6 +3602,16 @@ function TaskManager({
                 </select>
               </div>
             </div>
+            {checksEnabled && (
+              <label className="native-confirm">
+                <input
+                  type="checkbox"
+                  checked={requireJSON}
+                  onChange={(e) => setRequireJSON(e.target.checked)}
+                />
+                完成任务前，要求成果文件通过 UTF-8 JSON 语法检查
+              </label>
+            )}
             <label htmlFor="task-target">目标</label>
             <input
               id="task-target"
@@ -3710,6 +3733,9 @@ function TaskManager({
                       <small>
                         {task.target} · {task.target_version}
                       </small>
+                      {task.required_check && (
+                        <small>验收要求 · UTF-8 JSON 语法检查</small>
+                      )}
                       {task.goal_id && (
                         <small>
                           关联 Goal ·{" "}

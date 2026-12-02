@@ -72,7 +72,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  if (init.body !== undefined) headers.set("Content-Type", "application/json");
+  if (init.body !== undefined && !headers.has("Content-Type"))
+    headers.set("Content-Type", "application/json");
   let response: Response;
   try {
     response = await fetch(path, {
@@ -328,6 +329,15 @@ export const api = {
     ),
   artifacts: (groupId: string) =>
     list<Artifact>(`/api/v1/groups/${encodeURIComponent(groupId)}/artifacts`),
+  verifyArtifactJSON: (id: string, file: File) =>
+    request<{ passed: boolean }>(
+      `/api/v1/artifacts/${encodeURIComponent(id)}/checks/json`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: file,
+      },
+    ),
   reviewArtifact: (
     artifact: Artifact,
     decision: "approve" | "reject",
@@ -375,6 +385,7 @@ export const api = {
       target_version: string;
       lane: string;
       conversation_id?: string;
+      required_check?: "utf8-json-syntax/v1";
       variant?: string;
       workspace_root_id?: string;
       resource_path?: string;

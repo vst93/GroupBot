@@ -234,6 +234,7 @@ export type ApprovalRequest = {
   revision: number;
 };
 export type Task = {
+  required_check?: "utf8-json-syntax/v1";
   id: string;
   cursor: number;
   group_id: string;

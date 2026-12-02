@@ -22,6 +22,7 @@ type WorkspaceRoot struct {
 	CreatedAt string `json:"created_at"`
 }
 type Task struct {
+	RequiredCheck   string   `json:"required_check,omitempty"`
 	Cursor          int64    `json:"cursor"`
 	ID              string   `json:"id"`
 	GroupID         string   `json:"group_id"`
@@ -47,15 +48,22 @@ type Task struct {
 	UpdatedAt       string   `json:"updated_at"`
 }
 type TaskSpec struct {
+	RequiredCheck                                                                                string
 	Title, WorkType, Target, TargetVersion, Lane, Variant, WorkspaceRootID, ResourcePath, GoalID string
 	DependsOn                                                                                    []string
 }
 
-const taskColumns = "t.rowid,t.id,t.group_id,COALESCE(t.goal_id,''),t.conversation_id,t.title,t.work_type,t.target,t.target_version,t.lane,t.variant,t.fingerprint,COALESCE(t.workspace_root_id,''),t.resource_path,t.status,COALESCE(t.claimed_by,''),COALESCE(t.claim_run_id,''),COALESCE(t.completion_run_id,''),COALESCE(t.created_by_run_id,''),t.result_note,t.created_at,t.updated_at"
+func (s *Store) taskColumns() string {
+	const base = "t.rowid,t.id,t.group_id,COALESCE(t.goal_id,''),t.conversation_id,t.title,t.work_type,t.target,t.target_version,t.lane,t.variant,t.fingerprint,COALESCE(t.workspace_root_id,''),t.resource_path,t.status,COALESCE(t.claimed_by,''),COALESCE(t.claim_run_id,''),COALESCE(t.completion_run_id,''),COALESCE(t.created_by_run_id,''),t.result_note,t.created_at,t.updated_at"
 
+	if s.nativeDevelopment {
+		return base + ",t.required_check"
+	}
+	return base + ",''"
+}
 func scanTask(row interface{ Scan(...any) error }) (Task, error) {
 	var t Task
-	err := row.Scan(&t.Cursor, &t.ID, &t.GroupID, &t.GoalID, &t.ConversationID, &t.Title, &t.WorkType, &t.Target, &t.TargetVersion, &t.Lane, &t.Variant, &t.Fingerprint, &t.WorkspaceRootID, &t.ResourcePath, &t.Status, &t.ClaimedBy, &t.ClaimRunID, &t.CompletionRunID, &t.CreatedByRunID, &t.ResultNote, &t.CreatedAt, &t.UpdatedAt)
+	err := row.Scan(&t.Cursor, &t.ID, &t.GroupID, &t.GoalID, &t.ConversationID, &t.Title, &t.WorkType, &t.Target, &t.TargetVersion, &t.Lane, &t.Variant, &t.Fingerprint, &t.WorkspaceRootID, &t.ResourcePath, &t.Status, &t.ClaimedBy, &t.ClaimRunID, &t.CompletionRunID, &t.CreatedByRunID, &t.ResultNote, &t.CreatedAt, &t.UpdatedAt, &t.RequiredCheck)
 	return t, mapped(err)
 }
 func mappedConstraint(err error) error {
@@ -187,12 +195,17 @@ func createTaskTx(ctx context.Context, tx *sql.Tx, owner, group, conversation, c
 		resourceIdentity = filepath.Join(rootPath, resource)
 	}
 	stamp := now()
-	task := Task{ID: id(), GroupID: group, GoalID: spec.GoalID, ConversationID: conversation, Title: spec.Title, WorkType: spec.WorkType, Target: spec.Target, TargetVersion: spec.TargetVersion, Lane: spec.Lane, Variant: spec.Variant, WorkspaceRootID: spec.WorkspaceRootID, ResourcePath: spec.ResourcePath, CreatedByRunID: createdBy, Status: "pending", CreatedAt: stamp, UpdatedAt: stamp}
+	task := Task{RequiredCheck: spec.RequiredCheck, ID: id(), GroupID: group, GoalID: spec.GoalID, ConversationID: conversation, Title: spec.Title, WorkType: spec.WorkType, Target: spec.Target, TargetVersion: spec.TargetVersion, Lane: spec.Lane, Variant: spec.Variant, WorkspaceRootID: spec.WorkspaceRootID, ResourcePath: spec.ResourcePath, CreatedByRunID: createdBy, Status: "pending", CreatedAt: stamp, UpdatedAt: stamp}
 	task.Fingerprint = workFingerprint(group, spec, resourceIdentity)
 	task.DependsOn = append([]string(nil), spec.DependsOn...)
 	_, err := tx.ExecContext(ctx, `INSERT INTO tasks(id,group_id,conversation_id,title,work_type,target,target_version,lane,variant,fingerprint,workspace_root_id,resource_path,created_by_run_id,created_at,updated_at,goal_id) VALUES(?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),?,NULLIF(?,''),?,?,NULLIF(?,''))`, task.ID, group, conversation, task.Title, task.WorkType, task.Target, task.TargetVersion, task.Lane, task.Variant, task.Fingerprint, task.WorkspaceRootID, task.ResourcePath, createdBy, stamp, stamp, task.GoalID)
 	if err != nil {
 		return Task{}, mappedConstraint(err)
+	}
+	if spec.RequiredCheck != "" {
+		if _, err = tx.ExecContext(ctx, "UPDATE tasks SET required_check=? WHERE id=?", spec.RequiredCheck, task.ID); err != nil {
+			return Task{}, err
+		}
 	}
 	if len(spec.DependsOn) > 32 {
 		return Task{}, ErrConflict
@@ -220,6 +233,9 @@ func createTaskTx(ctx context.Context, tx *sql.Tx, owner, group, conversation, c
 	return task, nil
 }
 func (s *Store) CreateTask(ctx context.Context, owner, group, conversation string, spec TaskSpec) (Task, error) {
+	if spec.RequiredCheck != "" && (spec.RequiredCheck != jsonChecker || !s.nativeDevelopment) {
+		return Task{}, ErrConflict
+	}
 	if len(spec.DependsOn) > 0 && !s.nativeDevelopment {
 		return Task{}, ErrConflict
 	}
@@ -238,7 +254,7 @@ func (s *Store) Tasks(ctx context.Context, owner, group string, after int64, lim
 	if _, err := s.Group(ctx, owner, group); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT "+taskColumns+" FROM tasks t WHERE group_id=? AND t.rowid>? ORDER BY t.rowid LIMIT ?", group, after, limit)
+	rows, err := s.db.QueryContext(ctx, "SELECT "+s.taskColumns()+" FROM tasks t WHERE group_id=? AND t.rowid>? ORDER BY t.rowid LIMIT ?", group, after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -266,7 +282,7 @@ func (s *Store) Tasks(ctx context.Context, owner, group string, after int64, lim
 	return items, nil
 }
 func (s *Store) Task(ctx context.Context, owner, id string) (Task, error) {
-	item, err := scanTask(s.db.QueryRowContext(ctx, "SELECT "+taskColumns+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=?", id, owner))
+	item, err := scanTask(s.db.QueryRowContext(ctx, "SELECT "+s.taskColumns()+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=?", id, owner))
 	if err != nil {
 		return item, err
 	}
@@ -274,9 +290,8 @@ func (s *Store) Task(ctx context.Context, owner, id string) (Task, error) {
 }
 func (s *Store) loadTaskDependencies(ctx context.Context, task *Task) error {
 	task.DependsOn = []string{}
-	var enabled int
-	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='task_dependencies'").Scan(&enabled); err != nil || enabled == 0 {
-		return err
+	if !s.nativeDevelopment {
+		return nil
 	}
 	rows, err := s.db.QueryContext(ctx, "SELECT depends_on_task_id FROM task_dependencies WHERE task_id=? ORDER BY depends_on_task_id", task.ID)
 	if err != nil {
@@ -300,7 +315,7 @@ func (s *Store) ResolveTask(ctx context.Context, owner, id, action string) (Task
 		return Task{}, err
 	}
 	defer tx.Rollback()
-	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+taskColumns+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=?", id, owner))
+	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+s.taskColumns()+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=?", id, owner))
 	if err != nil {
 		return task, err
 	}
@@ -350,7 +365,7 @@ func (s *Store) ResolveTask(ctx context.Context, owner, id, action string) (Task
 	return task, tx.Commit()
 }
 
-func listTasksTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.ToolResult {
+func (s *Store) listTasksTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.ToolResult {
 	var args struct {
 		After  int64  `json:"after"`
 		Status string `json:"status"`
@@ -358,7 +373,7 @@ func listTasksTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.T
 	if !arguments(raw, &args) || args.After < 0 {
 		return toolError("invalid_tool_arguments")
 	}
-	query := "SELECT " + taskColumns + " FROM tasks t WHERE group_id=? AND t.rowid>?"
+	query := "SELECT " + s.taskColumns() + " FROM tasks t WHERE group_id=? AND t.rowid>?"
 	values := []any{r.GroupID, args.After}
 	if args.Status != "" {
 		switch args.Status {
@@ -390,14 +405,14 @@ func listTasksTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.T
 	}
 	return toolOutput(map[string]any{"items": items, "next_cursor": next})
 }
-func claimTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.ToolResult {
+func (s *Store) claimTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.ToolResult {
 	var args struct {
 		TaskID string `json:"task_id"`
 	}
 	if !arguments(raw, &args) || args.TaskID == "" {
 		return toolError("invalid_tool_arguments")
 	}
-	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+taskColumns+" FROM tasks t WHERE id=? AND group_id=?", args.TaskID, r.GroupID))
+	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+s.taskColumns()+" FROM tasks t WHERE id=? AND group_id=?", args.TaskID, r.GroupID))
 	if errors.Is(err, ErrNotFound) {
 		return toolError("task_not_found")
 	}
@@ -450,7 +465,7 @@ func claimTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.T
 	}
 	return toolOutput(task)
 }
-func updateTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.ToolResult {
+func (s *Store) updateTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.ToolResult {
 	var args struct {
 		TaskID string `json:"task_id"`
 		Action string `json:"action"`
@@ -459,7 +474,7 @@ func updateTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.
 	if !arguments(raw, &args) || args.TaskID == "" || !utf8.ValidString(args.Note) || len(args.Note) > 2000 {
 		return toolError("invalid_tool_arguments")
 	}
-	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+taskColumns+" FROM tasks t WHERE id=? AND group_id=?", args.TaskID, r.GroupID))
+	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+s.taskColumns()+" FROM tasks t WHERE id=? AND group_id=?", args.TaskID, r.GroupID))
 	if errors.Is(err, ErrNotFound) {
 		return toolError("task_not_found")
 	}
@@ -480,7 +495,16 @@ func updateTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.
 	if status == "completed" && strings.TrimSpace(args.Note) == "" {
 		return toolError("task_evidence_required")
 	}
-	if status == "completed" && task.GoalID != "" {
+	if status == "completed" && task.RequiredCheck != "" {
+		var verified bool
+		if err = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM passing_task_artifacts WHERE task_id=? AND source_run_id=?)", task.ID, r.ID).Scan(&verified); err != nil {
+			return toolError("tool_storage_error")
+		}
+		if !verified || task.ClaimRunID != r.ID {
+			return toolError("task_verified_artifact_required")
+		}
+	}
+	if status == "completed" && task.GoalID != "" && task.RequiredCheck == "" {
 		var submitted int
 		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM artifacts WHERE task_id=? AND source_run_id=? AND status='submitted'", task.ID, r.ID).Scan(&submitted); err != nil {
 			return toolError("tool_storage_error")
@@ -555,7 +579,7 @@ func enqueueReadyDependentJobs(ctx context.Context, tx *sql.Tx, r Run, completed
 	if executionState != "running" {
 		return nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT t.id,t.goal_id,t.conversation_id FROM task_dependencies d JOIN tasks t ON t.id=d.task_id WHERE d.depends_on_task_id=? AND t.status='pending' AND NOT EXISTS(SELECT 1 FROM task_dependencies all_deps JOIN tasks predecessor ON predecessor.id=all_deps.depends_on_task_id WHERE all_deps.task_id=t.id AND predecessor.status!='completed') ORDER BY t.created_at,t.id`, completedTaskID)
+	rows, err := tx.QueryContext(ctx, `SELECT t.id,COALESCE(t.goal_id,''),t.conversation_id FROM task_dependencies d JOIN tasks t ON t.id=d.task_id WHERE d.depends_on_task_id=? AND t.status='pending' AND NOT EXISTS(SELECT 1 FROM task_dependencies all_deps JOIN tasks predecessor ON predecessor.id=all_deps.depends_on_task_id WHERE all_deps.task_id=t.id AND predecessor.status!='completed') ORDER BY t.created_at,t.id`, completedTaskID)
 	if err != nil {
 		return err
 	}

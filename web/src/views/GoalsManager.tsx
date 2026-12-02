@@ -11,6 +11,7 @@ import {
   Square,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { ArtifactFileCheck } from "./ArtifactFileCheck";
 import { GoalRunPolicy } from "./GoalRunPolicy";
 import type {
   ApprovalRequest,
@@ -802,6 +803,10 @@ export function GoalsManager({
                         {a.source_run_id.slice(0, 8)}
                         {a.uri ? ` · ${a.uri}` : ""}
                       </small>
+                      {a.status === "submitted" &&
+                        tasks.some(
+                          (t) => t.id === a.task_id && t.required_check,
+                        ) && <ArtifactFileCheck artifactId={a.id} />}
                       {a.status === "rejected" && (
                         <button
                           className="secondary-button"

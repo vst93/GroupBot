@@ -133,7 +133,7 @@ func (s *Store) executeWriteTool(ctx context.Context, runID string, call runtime
 	if attempts >= runtime.MaxToolCalls {
 		return s.auditDeniedWrite(dbctx, tx, plan, toolError("tool_call_limit"))
 	}
-	plan.task, err = scanTask(tx.QueryRowContext(dbctx, "SELECT "+taskColumns+" FROM tasks t WHERE id=? AND group_id=?", args.TaskID, plan.run.GroupID))
+	plan.task, err = scanTask(tx.QueryRowContext(dbctx, "SELECT "+s.taskColumns()+" FROM tasks t WHERE id=? AND group_id=?", args.TaskID, plan.run.GroupID))
 	if errors.Is(err, ErrNotFound) {
 		return s.auditDeniedWrite(dbctx, tx, plan, toolError("task_not_found"))
 	}

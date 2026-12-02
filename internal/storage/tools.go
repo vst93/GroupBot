@@ -132,13 +132,13 @@ func (s *Store) ExecuteTool(ctx context.Context, runID string, call runtime.Tool
 				case "create_task":
 					result = createTaskTool(ctx, tx, r, call.Arguments)
 				case "list_tasks":
-					result = listTasksTool(ctx, tx, r, call.Arguments)
+					result = s.listTasksTool(ctx, tx, r, call.Arguments)
 				case "claim_task":
-					result = claimTaskTool(ctx, tx, r, call.Arguments)
+					result = s.claimTaskTool(ctx, tx, r, call.Arguments)
 				case "update_task":
-					result = updateTaskTool(ctx, tx, r, call.Arguments)
+					result = s.updateTaskTool(ctx, tx, r, call.Arguments)
 				case "register_artifact":
-					result = registerArtifactTool(ctx, tx, r, call.Arguments)
+					result = s.registerArtifactTool(ctx, tx, r, call.Arguments)
 				case "request_approval":
 					result = approvalTool(ctx, tx, r, call.Arguments)
 				case "memory_search":
