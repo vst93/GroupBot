@@ -49,6 +49,7 @@ import {
   ProfileManager,
   nativeError,
 } from "./NativeChat";
+import { ServiceSwitch } from "./ServiceSwitch";
 import { GoalsManager } from "./GoalsManager";
 import { HumanInbox } from "./HumanInbox";
 import type {
@@ -1090,7 +1091,7 @@ export function App() {
           <p className="eyebrow">SELF-HOSTED · SINGLE OWNER</p>
           <h1 id="login-title">让协作保持清晰。</h1>
           <p className="login-copy">
-            连接你的 GroupBot 工作区，继续与 Agent 和小组协作。
+            登录 <bdi>{location.host}</bdi> 的工作区。
           </p>
           <form onSubmit={login} className="login-form">
             <label htmlFor="owner-token">Owner token</label>
@@ -1128,13 +1129,14 @@ export function App() {
               )}
             </button>
           </form>
+          <ServiceSwitch />
           <p className="security-note">
             <ShieldCheck size={15} /> 凭证仅保存在此浏览器的本地存储中。
           </p>
         </section>
         <div className="login-footer">
           <span>GROUPBOT / PRIVATE WORKSPACE</span>
-          <span>你的数据由本地服务托管</span>
+          <span>你的数据由当前服务托管</span>
         </div>
       </main>
     );
@@ -3253,7 +3255,10 @@ function SectionOverlay({
                 <p>单一所有者模式</p>
               </div>
             </div>
-            <p>当前 bearer token 仅保存在此浏览器。退出会清除本地 token。</p>
+            <p>
+              当前工作区 <bdi>{location.origin}</bdi>
+            </p>
+            <ServiceSwitch />
             <button className="danger-quiet-button" onClick={onSignOut}>
               退出并清除凭证
             </button>

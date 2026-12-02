@@ -6,6 +6,10 @@
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
+## 桌面本机与远端服务切换
+
+桌面 Web 在登录页和设置中支持往返本机与 HTTPS 服务，移动 Web 使用相同入口。两份独立开发库、真实 Go 服务与 Chromium 已验证工作区切换和凭证隔离。Linux 上的基础服务冒烟与 23 项 Web 测试通过。macOS 基础服务已有 Apple Silicon 构建与用户反馈。macOS 原生 Pi 监督待实现。Windows 的初始交叉构建在旧 Codex 执行器的 Unix 进程组代码处失败，数据目录锁和凭证权限也需要 Windows 实现。[验证记录](evidence/v3-service-switch.json)
+
 ## 项目测试回执（A26）
 
 开发库迁移 025 按执行 ID 保留独立执行者导入的签名结果。Owner HTTP 接口将测试绑定至项目提交、Artifact、Task 和来源 Run。临时 Git 项目在同一提交上用两个输入实际执行固定测试命令，得到失败和成功两条可分别验证的记录。重复导入复用原记录，Artifact 仍为待审核。默认部署库保留原迁移范围。验收条件门控和原生 Task/Artifact 工具链仍待接入。[测试与复验数据](evidence/v3-p0-project-test-receipts.json)

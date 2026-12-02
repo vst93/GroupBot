@@ -28,6 +28,12 @@ go build -o .tmp/groupbot ./cmd/groupbot
 
 首次初始化会生成 `$HOME/.groupbot/owner.token`。在浏览器打开 `http://127.0.0.1:8080`，使用文件中的 token 登录。默认仅本机监听。妥善保管数据目录与凭证，不要提交 token、数据库、原生 Session 或运行数据。默认配置不等于原生 Agent /自治运行授权。
 
+### 在本机与远端之间切换
+
+在登录页或 **设置 → 所有者访问 → 切换服务** 打开目标工作区。桌面可使用本机服务（默认 `http://127.0.0.1:8080`），也可输入远端服务的 HTTPS 首页地址。自定义本机端口可填在同一地址栏。手机直接打开远端地址，并可在登录页切换服务。凭证和登录状态按服务地址保存。消息、任务和正在执行的 Run 归原服务管理。
+
+Linux、macOS 和 Windows 均为桌面服务端目标，共用 Go 后端和内嵌 Web 界面。三端当前的运行与构建进度见 [状态记录](docs/STATUS.md)。
+
 ### 原生 Pi 私聊开发模式
 
 原生聊天工程入口需要 Linux、已安装的 Pi CLI 以及可用的 `systemd-run --user`、`systemctl --user` 和 cgroup v2。macOS 上 `GET /api/v1/status` 返回 `native_chat_ready=false` 和 `native_chat_unavailable_reason="native_platform_unsupported"`。在开发库发送原生消息会收到 HTTP 409 和同一原因码。仅在**新的、独立开发数据目录**显式启用 `native_development` 和 `native_extension`，再登记现有 Profile。详细步骤、API、停止/恢复语义及限制见 [`docs/NATIVE-CHAT-DEVELOPMENT.md`](docs/NATIVE-CHAT-DEVELOPMENT.md)。

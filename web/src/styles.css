@@ -4172,3 +4172,33 @@ kbd {
     flex: 1;
   }
 }
+
+.service-switch {
+  margin: 16px 0;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.service-switch summary,
+.service-switch a {
+  color: var(--blue-ink);
+  cursor: pointer;
+}
+.service-switch form {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.service-switch input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.service-switch button {
+  justify-self: start;
+}
+.service-switch p {
+  margin: 7px 0;
+}

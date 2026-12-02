@@ -1,0 +1,8 @@
+{
+  "baseline": "df678f772b99c3a15b8e84cdfd1f8f9378f84ce1",
+  "host": "Linux amd64, temporary SQLite data, two loopback servers, Chromium, temporary HTTPS proxy",
+  "commands": ["npm run typecheck:web", "npm run test:web -- --no-file-parallelism", "npm run build:web", "go build -o .tmp/groupbot ./cmd/groupbot", "node scripts/smoke-service-switch.mjs .tmp/groupbot", "node scripts/smoke-server.mjs .tmp/groupbot", "go test ./internal/webui"],
+  "observed": ["Settings opened a distinct HTTPS origin, prompted for its owner token and returned to the authenticated local origin. The remote proxy received its own credential and never received the local bearer. Returning to the remote origin retained its login.", "Rejected a remote HTTP target, URL userinfo, and URL query. Mobile viewport 390x844 accessed the second service from the login page.", "23 Web tests, eight server smoke checks and seven embedded Web tests passed."],
+  "rerun": "First browser smoke incorrectly expected the settings URL to have no query. Changed the assertion to compare the current origin. The rerun passed.",
+  "pending": ["Installed desktop and mobile PWA handling of external origins", "macOS and Windows process supervision and on-host qualification"]
+}
