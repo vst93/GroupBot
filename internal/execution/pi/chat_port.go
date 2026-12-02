@@ -2,8 +2,8 @@ package pi
 
 import "runtime"
 
-const PlatformSupported = runtime.GOOS == "linux" || runtime.GOOS == "darwin"
-const UnsupportedPlatformMessage = "Native Pi execution requires a supported supervisor on Linux or macOS"
+const PlatformSupported = runtime.GOOS == "linux" || runtime.GOOS == "darwin" || runtime.GOOS == "windows"
+const UnsupportedPlatformMessage = "Native Pi execution requires a supported process supervisor on Linux, macOS or Windows"
 
 // ChatPort owns no model history. Every invocation sends one new user message
 // and restores the same native reference; cold processes bound idle/background
