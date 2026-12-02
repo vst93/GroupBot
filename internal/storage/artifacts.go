@@ -194,7 +194,10 @@ func (s *Store) HumanInbox(ctx context.Context, owner string) ([]HumanInboxItem,
 			UNION ALL
 			SELECT 'job',j.id,j.group_id,g.name,g.main_conversation_id,'Scheduled work requires reconciliation',j.status,j.updated_at,0,j.fence,j.error_code
 			FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id WHERE j.owner_id=? AND j.status IN ('failed','interrupted')
-		) ORDER BY occurred_at DESC,kind,id LIMIT 500`, owner, owner, owner, owner, owner)
+			UNION ALL
+			SELECT 'run',r.id,r.group_id,g.name,g.main_conversation_id,'Native session run requires recovery',r.status,r.finished_at,0,0,COALESCE(r.error_code,'')
+			FROM runs r JOIN groups g ON g.id=r.group_id WHERE g.owner_id=? AND r.runtime IN ('pi-native','acp') AND r.status='interrupted'
+		) ORDER BY occurred_at DESC,kind,id LIMIT 500`, owner, owner, owner, owner, owner, owner)
 	if err != nil {
 		return nil, err
 	}

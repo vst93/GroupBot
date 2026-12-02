@@ -44,12 +44,17 @@
     {
       "command": "go test ./...",
       "result": "passed",
-      "observed": "285 tests across 17 packages after the ACP runtime migration"
+      "observed": "289 tests across 17 packages on the subsequent full re-run"
     },
     {
       "command": "go test -count=1 ./internal/service -run TestACPServiceSendsOnlyCurrentTurnToRuntime",
       "result": "passed",
       "observed": "Service settlement path sends only the current turn to the ACP runtime and does not reconstruct prior transcript messages"
+    },
+    {
+      "command": "go test -count=1 ./internal/api -run TestHumanInboxSurfacesInterruptedACPGroupRun",
+      "result": "passed",
+      "observed": "An interrupted ACP Group Run appears as a bounded owner recovery item in Human Inbox"
     },
     {
       "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",

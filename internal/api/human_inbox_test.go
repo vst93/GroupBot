@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
 
@@ -75,5 +76,31 @@ func TestHumanInboxListsOwnerActionItemsWithoutApprovalArguments(t *testing.T) {
 	}
 	if response.Items[0].ID == otherGoal.ID || response.Items[0].Title == "Private paused goal" {
 		t.Fatal("inbox leaked another owner's private goal")
+	}
+}
+
+func TestHumanInboxSurfacesInterruptedACPGroupRun(t *testing.T) {
+	f := setup(t, runtime.Mock{})
+	acpAgent, err := f.store.CreateAgent(t.Context(), "owner", "ACP inbox agent", "", "acp", "acp-fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := f.store.CreateGroup(t.Context(), "owner", "ACP inbox group", []string{acpAgent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err = f.store.SendMessage(t.Context(), "owner", group.MainConversationID, "acp-inbox", "run then recover", []string{acpAgent.ID}); err != nil {
+		t.Fatal(err)
+	}
+	run, err := f.store.ClaimAvailable(t.Context(), storage.ClaimLimits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = f.store.Interrupt(t.Context(), run, "acp_failed"); err != nil {
+		t.Fatal(err)
+	}
+	status, body := f.request(t, "GET", "/api/v1/human-inbox", nil, "")
+	if status != 200 || !bytes.Contains(body, []byte(`"kind":"run"`)) || !bytes.Contains(body, []byte(run.ID)) {
+		t.Fatalf("interrupted ACP run missing from inbox: %d %s", status, body)
 	}
 }

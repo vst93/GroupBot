@@ -26,7 +26,7 @@ Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发
 
 新增 `internal/execution/acp` 协议 Client 和 `internal/runtime/acp.go` 可选 Runtime。Client 先协商 `initialize` 能力，再使用稳定的 GroupBot Session key 管理 `session/new`；进程重启时只从受保护文件加载 opaque ACP Session reference 并调用 `session/load`，不保存 transcript。`session/prompt` 只发送当前用户 turn，`session/update` 转发文本增量；取消会发送 `session/cancel`，在有限 flush 后丢弃不确定 transport；ACP `session/request_permission` 默认 fail-closed。配置入口为可选 `acp_path` 和 `acp` model runtime，Agent/组织核心仍由现有 Go Run/Session/Agent/Group/fence 管理。
 
-**T**：ACP fixture 通过连续同一 Session、persisted `load`、prompt/update、取消和权限拒绝；runtime/API 适配通过；新增 legacy `013_acp_runtime` 与 native `030_acp_runtime` 迁移回归通过；Go 全量 285 项、vet/build/diff check 通过。[脱敏证据](evidence/v3-p1-acp.json)
+**T**：ACP fixture 通过连续同一 Session、persisted `load`、prompt/update、取消和权限拒绝；runtime/API 适配通过；新增 legacy `013_acp_runtime` 与 native `030_acp_runtime` 迁移回归通过；Go 全量 289 项、vet/build/diff check 通过。[脱敏证据](evidence/v3-p1-acp.json)
 
 限制：本机 `/home/tar/.local/bin/codex` 版本 0.172.0 的 `codex app-server --help` 只显示 experimental App Server，没有 ACP 原生入口。因此没有把旧 ephemeral Codex App Server adapter 改名为 ACP；真实 Codex ACP bridge、第三方兼容、UI-only 历史视图、Pi/ACP 混合组、真实模型和 A33–A35 正式验收仍待完成。
 
@@ -34,9 +34,9 @@ Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发
 
 新增 native 迁移 031。Task 完成在同一事务中写入去重的 `reflection_requests` candidate，Owner 通过 Group reflection control 显式开启后才允许后端按 lease 领取；每日 claim 数受 Group 限制，Group 暂停、未启用和预算耗尽都不领取。完成结果可以生成绑定 source Run/message 的 `experience` candidate memory，常见 credential-shaped 内容在 normal sensitivity 下拒绝，之后仍必须走已有 Owner 原子批量 `promote`。反思结果可提出 `strategy_proposals`，审批只记录 candidate → approved/rejected，不自动改变执行策略。
 
-**T**：storage/API 反思专项通过去重、默认关闭、lease/预算、完成权限、敏感数据负例、来源保留、经验晋升和策略审批重放拒绝；Go 全量 288 项、vet/build/diff check 通过；ACP Service 只向 runtime 发送当前 turn 的回归通过。[脱敏证据](evidence/v3-p1-reflection-budget.json)
+**T**：storage/API 反思专项通过去重、默认关闭、lease/预算、完成权限、敏感数据负例、来源保留、经验晋升和策略审批重放拒绝；Go 全量 289 项、vet/build/diff check 通过；ACP Service 只向 runtime 发送当前 turn 的回归通过。[脱敏证据](evidence/v3-p1-reflection-budget.json)
 
-这条切片默认不唤醒进程、不生成模型调用；自动反思执行器、自适应心跳、真实成本/净收益、策略 apply/rollback、撤权后的真实检索失效和 A37–A38 正式验收仍待后续工作。
+这条切片默认不唤醒进程、不生成模型调用；自动反思执行器、自适应心跳、真实成本/净收益、策略 apply/rollback、撤权后的真实检索失效和 A37–A38 正式验收仍待后续工作。Human Inbox 另已纳入 `acp` Group Run 的 interrupted 恢复项，仍要求 Owner 核对后处理，不提供盲目重试。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
