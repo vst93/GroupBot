@@ -1,0 +1,17 @@
+{
+  "baseline": "a0dd9b6f1b2d932435fff4b6a38111d22551520c",
+  "scope": "Owner HTTP receipt for one UTF-8 JSON syntax check on hash-matched artifact bytes",
+  "environment": "Go 1.26.3, Linux amd64, temporary SQLite development database, loopback HTTP",
+  "commands": [
+    {"command":"go test -p 1 -count=1 -run '^(TestOwnerChecksArtifactJSONBytes|TestNativeModeIsExplicitAndNeverMigratesLegacyDeployment|TestNativeFencingMigrationDryRunRollbackAndRecovery)$' ./internal/api ./internal/storage", "passedTestEvents":6},
+    {"command":"go test -p 1 -count=1 ./internal/api ./internal/storage", "passedTestEvents":154},
+    {"command":"go test -race -p 1 -count=1 -run '^TestOwnerChecksArtifactJSONBytes$' ./internal/api", "passedTestEvents":4},
+    {"command":"go vet ./internal/api ./internal/storage", "exit":0}
+  ],
+  "observations": [
+    "The fixture registers three artifacts via the task-bound tool. The owner HTTP route hashes submitted bytes and checks their syntax. Valid UTF-8 JSON passes. Malformed JSON and invalid UTF-8 both produce failed receipts even though each author reports success.",
+    "The HTTP check rejects anonymous, wrong digest, wrong media type and oversized submissions. Foreign owner storage calls cannot read or check the artifact.",
+    "Repeating the upload returns the original receipt and one conversation event. Artifact review stays submitted until an owner decision."
+  ],
+  "remaining": ["Native artifact registration and task tool integration", "Independent project test execution and evidence-backed acceptance criteria", "Whole-P0 and real-run qualification"]
+}

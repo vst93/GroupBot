@@ -46,6 +46,12 @@ go build -o .tmp/groupbot ./cmd/groupbot
 
 响应含 `reason` 与 `candidate`。`ready` 返回 Task ID、标题和会话 ID；`idle` 表示没有候选。`drive_inactive`、`scope_inactive`、`budget`、`backoff` 和 `reconciliation_required` 说明本次查询被哪项条件挡住。查询只读，重复查看同一条建议不会认领、派发或调用模型。
 
+### 核验 JSON 成果
+
+对于验收条件为「文件是合法的 UTF-8 JSON」的 Task，在 Artifact 的 `content_hash` 登记 `sha256:` 加原文件的 64 位小写十六进制摘要。Owner 在显式开发库中向 `PUT /api/v1/artifacts/{id}/checks/json` 提交原始字节，使用 `Content-Type: application/octet-stream`，上限 1 MiB。服务端核对摘要后执行 `utf8.Valid` 和 `json.Valid`，保存 `utf8-json-syntax/v1` 回执。哈希不匹配返回 409。有效回执的 `passed` 字段记录具体文件的语法检查结果。
+
+`GET /api/v1/artifacts/{id}/checks/json` 可读取同一回执。核验者可对原文件运行 `sha256sum` 比对摘要，再用 Go 标准库对同一字节切片复算 `utf8.Valid(b) && json.Valid(b)`。项目测试是否通过仍需对应测试套件的独立执行记录。
+
 ## 开发与验证
 
 ```sh

@@ -1,12 +1,16 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-02。**`v3-p0-autonomy` 仍在推进。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板和 Human Inbox 摘要。本次新增 Owner 按需查看 Drive 候选 Task 的只读 API。自动触发、独立测试执行证据和 Human Inbox 审核/恢复仍待交付，Phase 0/P0 正式整体验收待完成。**
+更新时间：2026-12-02。**`v3-p0-autonomy` 仍在推进。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板和 Human Inbox 摘要。Owner 可按需查看 Drive 候选 Task，并独立核验成果文件的 UTF-8 JSON 语法。Drive 自动触发、项目测试套件的实际执行证据和 Human Inbox 审核/恢复仍待交付，Phase 0/P0 正式整体验收待完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
-## 本次交付：按需查看 Drive 候选任务
+## 本次交付：成果文件 JSON 语法回执
+
+开发库迁移 024 保存检查器、原文件哈希、字节数、通过或失败和时间。Owner API 将回执关联到具体 Artifact、Task 和来源 Run。相同请求复用同一回执与审计事件。验收条件涉及项目行为时仍需项目测试证据。API 与存储回归 154 项通过，另有专项 race 与迁移检查。[工程证据](evidence/v3-p0-artifact-json-check.json)
+
+## 前一切片：按需查看 Drive 候选任务
 
 Owner 在显式开发库中用 `GET /api/v1/goals/{goal_id}/drive-candidate/{agent_id}` 查询成员建议。Go 在同一只读事务中核对成员归属、Drive 主动级别、组/Goal/可选 Mission 状态、预算、退避及待核对副作用。从依赖已就绪且没有调度记录的 pending Task 中，优先选择标题或工作类型匹配 focus 的一项。同一建议可重复读取，原生组 HTTP 测试核对了 Task、Job、Run 和事件游标。
 
