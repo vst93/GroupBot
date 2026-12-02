@@ -10,7 +10,7 @@
 
 | ID | 验收预期 | 当前实际 / 证据 | 状态与下一验证 |
 |---|---|---|---|
-| A01 | 用户原生模型、登录、Skills、常用扩展加载且不改全局配置 | P：个人默认模型及资源计数；settings/models/auth 前后一致。N：生成 Profile 的实际认证和资源 canary | 部分；个人登录和常用扩展功能需 R |
+| A01 | 用户原生模型、登录、Skills、常用扩展加载且不改全局配置 | P：个人默认模型及资源计数；settings/models/auth 前后一致。N：生成 Profile 的实际认证和资源 canary；Linux/macOS 普通 `init` 默认打开原生开发入口。[入口证据](evidence/v3-linux-pi-selection.json) | 部分；个人登录和常用扩展功能需 R |
 | A02 | RPC 生命周期与真实完成事件 | N：ACK 不等于 settled；503/overflow 多个 agent_end；原生阈值压缩在 end 后、settled 前完成；摘要失败不重试 | 部分；产品端等待 accepted + settled + cgroup 停止 + 原生文件后结算 N 通过；真实模型待验 |
 | A03 | 同成员同会话连续多任务不新建 Session | N：多轮与工具链同 ID/file | 部分；新开发库 T + 产品多 turn/cold restart 同 ID/file N 通过；真实模型/部署迁移待验 |
 | A04 | 进程退出后恢复原生历史、不平台重放 | N：关闭/重开原 ref，历史/工具/压缩投影及离线已有文件恢复；新 bash-only 引用无文件，拒绝假恢复 | 部分；产品 HTTP/Web 重启续聊、缺失/变更/损坏引用拒绝 N 通过；真实模型/部署恢复待验 |

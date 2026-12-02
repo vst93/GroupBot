@@ -29,10 +29,14 @@ let holdSignal = new Promise((resolve) => {
 });
 
 try {
-  const initialized = execFileSync(binary, ["init", "--data-dir", root], {
-    encoding: "utf8",
-    timeout: 10000,
-  });
+  const initialized = execFileSync(
+    binary,
+    ["init", "--legacy", "--data-dir", root],
+    {
+      encoding: "utf8",
+      timeout: 10000,
+    },
+  );
   token = (await readFile(join(root, "owner.token"), "utf8")).trim();
   assert.equal(token.length, 64);
   assert.ok(!initialized.includes(token));

@@ -1,0 +1,42 @@
+{
+  "baseline": "b1e903133c71c147d7afa657d51c1602d091376b",
+  "scope": "Linux/macOS ordinary init and Pi native Agent selection",
+  "environment": "Linux amd64, Go 1.26.3, Node 26.2.0, isolated development worktree, synthetic Provider only",
+  "expected": [
+    "A fresh Linux/macOS `groupbot init` enables native_development and builtin_native_extension.",
+    "Running init again does not change an existing legacy configuration.",
+    "A legacy workspace can explain a detected service-host Pi without creating an Agent or changing data.",
+    "The native browser product test uses ordinary init and asserts the native flags rather than rewriting them."
+  ],
+  "validation": [
+    {
+      "command": "npm run test:web -- --no-file-parallelism",
+      "result": "27 tests passed"
+    },
+    {
+      "command": "go test -count=1 ./cmd/groupbot ./internal/config ./internal/api",
+      "result": "passed"
+    },
+    {
+      "command": "go build -o .tmp/groupbot ./cmd/groupbot && node scripts/smoke-server.mjs .tmp/groupbot",
+      "result": "passed; legacy smoke remains explicit and made no model/provider requests"
+    }
+  ],
+  "failures_and_reruns": [
+    "The new legacy-workspace test first queried the page-level and dialog Create Agent buttons with a singular role matcher; it was narrowed to the page button and the dialog submit button, then the complete Web suite passed.",
+    "The unchanged server smoke initially observed native_chat_ready=true after ordinary init; it now explicitly uses init --legacy because that smoke covers the legacy executor, while the native product test covers ordinary init."
+  ],
+  "limits": [
+    "No real model request, personal credentials, cost or quality measurement was used.",
+    "This verifies fresh Linux/macOS initialization and the Web entry point; existing user data is intentionally not migrated or rewritten.",
+    "Windows ordinary init remains a supported base-service path with native Pi unavailable until Windows supervision is implemented."
+  ],
+  "evidence_paths": [
+    "cmd/groupbot/main.go",
+    "cmd/groupbot/init_test.go",
+    "web/src/views/App.tsx",
+    "web/src/views/NativeChat.test.tsx",
+    "probes/pirpc/product_web_test.go",
+    "docs/STATUS.md"
+  ]
+}

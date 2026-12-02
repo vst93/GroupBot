@@ -32,7 +32,7 @@ const check = (name, fn) => {
   checks.push(name);
 };
 try {
-  const init = spawnSync(binary, ["init", "--data-dir", root], {
+  const init = spawnSync(binary, ["init", "--legacy", "--data-dir", root], {
     encoding: "utf8",
   });
   assert.equal(init.status, 0, init.stderr);

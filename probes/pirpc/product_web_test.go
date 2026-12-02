@@ -63,7 +63,9 @@ func TestNativeProductWebBrowser(t *testing.T) {
 	if err := json.Unmarshal(read("config.json"), &config); err != nil {
 		t.Fatal(err)
 	}
-	config["native_development"], config["builtin_native_extension"] = true, true
+	if config["native_development"] != true || config["builtin_native_extension"] != true {
+		t.Fatal("ordinary groupbot init must enable native chat on this supported host")
+	}
 	config["listen"] = "127.0.0.1:0"
 	b, err := json.Marshal(config)
 	if err != nil {

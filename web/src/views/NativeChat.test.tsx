@@ -500,3 +500,45 @@ it("guides installation on the service host and discovers Pi on retry", async ()
     false,
   );
 });
+
+it("offers native Pi in a legacy workspace and explains the detected CLI without mutating data", async () => {
+  const fetch = vi.fn(async (input: RequestInfo | URL) => {
+    const path = String(input);
+    if (path.endsWith("/status"))
+      return json({
+        native_development: false,
+        native_chat_ready: false,
+        runtimes: ["mock"],
+      });
+    if (path.endsWith("/profiles/discover-pi"))
+      return json({ binary_path: "/home/owner/.local/bin/pi", cwd: "/work" });
+    return json({ items: [] });
+  });
+  vi.stubGlobal("fetch", fetch);
+  history.replaceState(null, "", "/?view=agents");
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(
+    (
+      await screen.findAllByRole("button", { name: /^创建 Agent$/ })
+    )[0],
+  );
+  await user.type(screen.getByLabelText("Agent 名称"), "Installed Pi");
+  await user.selectOptions(screen.getByLabelText("运行时"), "pi-native");
+  expect(screen.getByLabelText("运行时")).toHaveValue("pi-native");
+  expect(await screen.findByText(/服务已找到 Pi/)).toBeVisible();
+  expect(screen.getByText("/home/owner/.local/bin/pi")).toBeVisible();
+  expect(screen.getByText(/groupbot desktop --data-dir/)).toBeVisible();
+  expect(screen.getByText(/原工作区的数据会保留/)).toBeVisible();
+  expect(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: /^创建$/,
+    }),
+  ).toBeDisabled();
+  expect(
+    fetch.mock.calls.every(
+      (call) =>
+        (call as unknown as [string, RequestInit])[1]?.method !== "POST",
+    ),
+  ).toBe(true);
+});

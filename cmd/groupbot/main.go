@@ -42,6 +42,10 @@ func run(args []string) error {
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.StringVar(&root, "data-dir", root, "private configuration and data directory")
 	var input, output, remote string
+	var legacy bool
+	if args[0] == "init" {
+		flags.BoolVar(&legacy, "legacy", false, "initialize a legacy workspace for compatibility testing")
+	}
 	if args[0] == "desktop" {
 		flags.StringVar(&remote, "remote", "", "open a remote GroupBot HTTPS origin")
 	}
@@ -63,7 +67,11 @@ func run(args []string) error {
 	}
 	switch args[0] {
 	case "init":
-		if err := config.Init(root); err != nil {
+		initialize := config.InitDesktop
+		if legacy {
+			initialize = config.Init
+		}
+		if err := initialize(root); err != nil {
 			return err
 		}
 		if _, err := config.Load(root); err != nil {

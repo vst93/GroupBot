@@ -6,6 +6,12 @@
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
+## Linux/macOS 普通 init 的 Pi 原生入口
+
+修复 Linux/macOS 用户按 README 执行 `groupbot init` 后无法选择 Pi 原生 Profile 的问题。此前只有 `groupbot desktop` 使用原生初始化，普通 `init` 创建的配置仍把 `native_development` 留空，Web 因而隐藏 Pi 原生选项。现在新工作区的普通 `init` 与 `desktop` 一样启用原生开发模式和内置 Extension；已有目录配置保持不变。旧路径只由显式的 `init --legacy` 测试选项生成。Web 对旧目录仍显示 Pi 原生选项，但禁用提交并说明检测到的 CLI 与新目录启动方法。
+
+测试覆盖普通 init 配置、旧配置不被二次 init 改写、Web 旧模式引导及 27 项 Web 回归。通用 server smoke 显式使用 `init --legacy` 保持旧执行器覆盖；原生产品测试继续使用普通 init 并强制断言 native 开关开启。[证据](evidence/v3-linux-pi-selection.json)
+
 ## 原生群聊任务与成果工具（A18/A26）
 
 开发库迁移 028 增加 Owner 创建任务时可选的原生成员授权，Web 表单可选择该组成员。薄 Extension 经现有 scoped API 查询任务、认领、登记 Artifact、完成/释放；每次核对持久 Run/Session/fence、当前成员、组/Goal 状态与任务授权，结果、效果和审计同事务。未授权/跨组/其他成员/过期执行拒绝；Workspace 任务保持关闭。未完成认领在原生 Run 结束后进入待复核，隔离/运行中/未知执行不能被 Owner reset 解除。

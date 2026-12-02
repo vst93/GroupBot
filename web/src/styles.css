@@ -4222,3 +4222,16 @@ kbd {
 .service-switch p {
   margin: 7px 0;
 }
+
+.native-setup-guidance {
+  color: var(--ink-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.native-setup-guidance pre {
+  padding: 12px;
+  background: var(--surface-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

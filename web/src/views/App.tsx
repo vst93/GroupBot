@@ -2601,6 +2601,10 @@ function CreateModal({
           runtime === "pi-native"
             ? profiles.find((p) => p.id === profileId)
             : undefined;
+        if (runtime === "pi-native" && (!nativeDevelopment || !nativeReady))
+          throw new Error(
+            "当前工作区尚未启用原生 Pi，请按表单说明启动原生工作区。",
+          );
         if (runtime === "pi-native" && usingSystem) {
           if (!offerSystem || !discovery || !trustSystem)
             throw new Error("请确认使用这台服务主机的 Pi 配置。");
@@ -2639,9 +2643,11 @@ function CreateModal({
     modal === "agent"
       ? Boolean(name.trim()) &&
         (runtime === "pi-native"
-          ? usingSystem
-            ? offerSystem && trustSystem
-            : profiles.some((p) => p.id === profileId)
+          ? nativeDevelopment &&
+            nativeReady &&
+            (usingSystem
+              ? offerSystem && trustSystem
+              : profiles.some((p) => p.id === profileId))
           : runtime === "mock" || Boolean(modelId))
       : modal === "group"
         ? Boolean(name.trim()) &&
@@ -2713,9 +2719,7 @@ function CreateModal({
                   );
                 }}
               >
-                {nativeDevelopment && (
-                  <option value="pi-native">Pi 原生 Profile</option>
-                )}
+                <option value="pi-native">Pi 原生 Profile</option>
                 <option value="mock">本地 Mock（无需凭证）</option>
                 <option
                   value="pi"
@@ -2725,7 +2729,7 @@ function CreateModal({
                     )
                   }
                 >
-                  Pi 模型
+                  Pi 模型（旧版执行器）
                 </option>
                 <option
                   value="codex"
@@ -2738,7 +2742,7 @@ function CreateModal({
                   Codex App Server
                 </option>
               </select>
-              {runtime === "pi-native" && (
+              {runtime === "pi-native" && nativeDevelopment && (
                 <>
                   <label htmlFor="new-agent-profile">已有 Profile</label>
                   <select
@@ -2820,11 +2824,34 @@ function CreateModal({
                       </button>
                     )}
                     {!nativeDevelopment && (
-                      <p className="field-hint">
-                        当前工作区使用旧版数据格式。可用{" "}
-                        <code>groupbot desktop --data-dir 新目录</code>{" "}
-                        打开支持原生 Pi 的新工作区。
-                      </p>
+                      <div className="native-setup-guidance">
+                        <p>
+                          {discovery?.binary_path ? (
+                            <>
+                              服务已找到 Pi：
+                              <code>{discovery.binary_path}</code>。
+                            </>
+                          ) : (
+                            "当前工作区尚未启用原生 Pi。"
+                          )}{" "}
+                          当前工作区使用旧版数据模式，安装 Pi
+                          不会自动切换已有数据。
+                        </p>
+                        <p>
+                          在运行 GroupBot
+                          的主机上停止当前服务，然后用新的数据目录启动：
+                        </p>
+                        <pre>
+                          <code>
+                            groupbot desktop --data-dir "$HOME/.groupbot-native"
+                          </code>
+                        </pre>
+                        <p>
+                          请使用该目录的 owner.token
+                          登录新工作区。原工作区的数据会保留；不要直接修改旧库的
+                          native_development 开关。
+                        </p>
+                      </div>
                     )}
                   </>
                 )}
