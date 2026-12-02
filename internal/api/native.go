@@ -2,6 +2,9 @@ package api
 
 import (
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 
 	"groupbot/internal/storage"
@@ -155,4 +158,19 @@ func (a *API) nativeMessageDeliveries(w http.ResponseWriter, r *http.Request) {
 		next = sequences[len(sequences)-1]
 	}
 	write(w, 200, map[string]any{"items": items, "next_cursor": next, "has_more": hasMore})
+}
+
+// Discovery is owner-only and read-only. Pi resolves its own model, login and
+// agent directory from the service environment when the owner sends a message.
+func (a *API) discoverPi(w http.ResponseWriter, r *http.Request) {
+	binary, err := exec.LookPath("pi")
+	if err != nil || !filepath.IsAbs(binary) {
+		binary = ""
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		problem(w, 500, "cwd_unavailable", "Cannot determine the server working directory")
+		return
+	}
+	write(w, 200, map[string]string{"binary_path": binary, "cwd": cwd})
 }

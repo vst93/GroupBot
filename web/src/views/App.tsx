@@ -2137,6 +2137,14 @@ export function App() {
           groups={groups}
           models={models}
           nativeDevelopment={Boolean(serviceStatus?.native_development)}
+          nativeReady={Boolean(serviceStatus?.native_chat_ready)}
+          unsupported={
+            serviceStatus?.native_chat_unavailable_reason ===
+            "native_platform_unsupported"
+          }
+          onProfileSaved={(profile) =>
+            setProfiles((items) => [profile, ...items])
+          }
           profiles={profiles}
           onProfiles={() => {
             setModal(null);
@@ -2441,6 +2449,9 @@ function CreateModal({
   groups,
   models,
   nativeDevelopment,
+  nativeReady,
+  unsupported,
+  onProfileSaved,
   profiles,
   onProfiles,
   initialGroupId,
@@ -2457,6 +2468,9 @@ function CreateModal({
   groups: Group[];
   models: Model[];
   nativeDevelopment: boolean;
+  nativeReady: boolean;
+  unsupported: boolean;
+  onProfileSaved: (profile: NativeProfile) => void;
   profiles: NativeProfile[];
   onProfiles: () => void;
   initialGroupId: string;
@@ -2481,7 +2495,50 @@ function CreateModal({
   const [runtime, setRuntime] = useState(
     nativeDevelopment ? "pi-native" : "mock",
   );
-  const [profileId, setProfileId] = useState(profiles[0]?.id ?? "");
+  const [chosenProfile, setProfileId] = useState<string>();
+  const [discovery, setDiscovery] = useState<{
+    binary_path: string;
+    cwd: string;
+  }>();
+  const [discoveryFailed, setDiscoveryFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [trustSystem, setTrustSystem] = useState(false);
+  useEffect(() => {
+    if (modal !== "agent" || unsupported) return;
+    let current = true;
+    setDiscovery(undefined);
+    setDiscoveryFailed(false);
+    setTrustSystem(false);
+    api
+      .discoverPi()
+      .then((value) => {
+        if (current) setDiscovery(value);
+      })
+      .catch(() => {
+        if (current) setDiscoveryFailed(true);
+      });
+    return () => {
+      current = false;
+    };
+  }, [modal, unsupported, attempt]);
+  const systemProfile =
+    discovery?.binary_path &&
+    profiles.find(
+      (p) =>
+        p.binary_path === discovery.binary_path &&
+        p.cwd === discovery.cwd &&
+        p.agent_dir === "" &&
+        p.trust_mode === "personal_trusted_local" &&
+        p.max_run_seconds === 120,
+    );
+  const offerSystem = Boolean(nativeReady && discovery?.binary_path);
+  const profileId =
+    chosenProfile ??
+    (offerSystem
+      ? (systemProfile && systemProfile.id) || "system"
+      : (profiles[0]?.id ?? ""));
+  const usingSystem = profileId === "system";
+
   const dialogRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -2535,16 +2592,33 @@ function CreateModal({
     setPending(true);
     setError("");
     try {
-      if (modal === "agent")
+      if (modal === "agent") {
+        let profile =
+          runtime === "pi-native"
+            ? profiles.find((p) => p.id === profileId)
+            : undefined;
+        if (runtime === "pi-native" && usingSystem) {
+          if (!offerSystem || !discovery || !trustSystem)
+            throw new Error("请确认使用这台服务主机的 Pi 配置。");
+          profile = await api.createProfile({
+            name: "系统 Pi",
+            binary_path: discovery.binary_path,
+            cwd: discovery.cwd,
+            agent_dir: "",
+            trust_mode: "personal_trusted_local",
+            trust_acknowledged: true,
+            max_run_seconds: 120,
+          });
+          onProfileSaved(profile);
+          setProfileId(profile.id);
+        }
         await onCreateAgent(
           name.trim(),
           runtime,
           runtime === "mock" || runtime === "pi-native" ? "" : modelId,
-          runtime === "pi-native"
-            ? profiles.find((p) => p.id === profileId)
-            : undefined,
+          profile,
         );
-      else if (modal === "group")
+      } else if (modal === "group")
         await onCreateGroup(name.trim(), selected, nativeGroup);
       else if (
         groups.length &&
@@ -2561,7 +2635,9 @@ function CreateModal({
     modal === "agent"
       ? Boolean(name.trim()) &&
         (runtime === "pi-native"
-          ? profiles.some((p) => p.id === profileId)
+          ? usingSystem
+            ? offerSystem && trustSystem
+            : profiles.some((p) => p.id === profileId)
           : runtime === "mock" || Boolean(modelId))
       : modal === "group"
         ? Boolean(name.trim()) &&
@@ -2667,24 +2743,91 @@ function CreateModal({
                     onChange={(e) => setProfileId(e.target.value)}
                     required
                   >
-                    {!profiles.length && <option value="">尚无 Profile</option>}
+                    {offerSystem && !systemProfile && (
+                      <option value="system">系统 Pi（当前配置）</option>
+                    )}
+                    {!offerSystem && !profiles.length && (
+                      <option value="">尚无 Profile</option>
+                    )}
                     {profiles.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} · v{p.generation}
                       </option>
                     ))}
                   </select>
-                  <p className="field-hint">
-                    继承原生模型和登录配置。仅可信本地手动私聊，工具执行暂不允许。
-                  </p>
+                  {usingSystem && discovery && (
+                    <>
+                      <p className="field-hint">
+                        使用服务账号当前的 Pi 模型和登录。CLI{" "}
+                        <code>{discovery.binary_path}</code>，工作目录{" "}
+                        <code>{discovery.cwd}</code>。
+                      </p>
+                      <label className="native-confirm">
+                        <input
+                          type="checkbox"
+                          checked={trustSystem}
+                          onChange={(e) => setTrustSystem(e.target.checked)}
+                        />
+                        我信任此配置和工作目录中的扩展使用服务账号权限。
+                      </label>
+                    </>
+                  )}
+                  {modal === "agent" && !nativeReady && (
+                    <p className="field-hint">
+                      {unsupported
+                        ? "这台服务主机暂不支持原生 Pi 聊天。"
+                        : "运行服务时需启用原生聊天扩展。"}
+                    </p>
+                  )}
                   <button
                     type="button"
                     className="text-button"
                     onClick={onProfiles}
                   >
-                    {profiles.length ? "管理 Profile" : "先登记 Profile"}
+                    自定义 Profile
                   </button>
                 </>
+              )}
+              {!unsupported &&
+                (runtime === "pi-native" || !nativeDevelopment) && (
+                  <>
+                    {discoveryFailed ? (
+                      <p role="alert">未能检测服务主机上的 Pi。</p>
+                    ) : discovery && !discovery.binary_path ? (
+                      <p className="field-hint">
+                        服务账号的 PATH 中未找到 Pi。请在运行 GroupBot
+                        的电脑上安装 Node.js 22.19+，执行{" "}
+                        <code>
+                          npm install -g --ignore-scripts
+                          @earendil-works/pi-coding-agent
+                        </code>
+                        ，然后运行 <code>pi</code>{" "}
+                        完成登录或模型配置。若已安装，可登记 CLI 的绝对路径。
+                      </p>
+                    ) : null}
+                    {(discoveryFailed ||
+                      (discovery && !discovery.binary_path)) && (
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => setAttempt((n) => n + 1)}
+                      >
+                        重新检测 Pi
+                      </button>
+                    )}
+                    {!nativeDevelopment && (
+                      <p className="field-hint">
+                        当前工作区使用旧版数据格式。可用{" "}
+                        <code>groupbot desktop --data-dir 新目录</code>{" "}
+                        打开支持原生 Pi 的新工作区。
+                      </p>
+                    )}
+                  </>
+                )}
+              {unsupported && !nativeDevelopment && (
+                <p className="field-hint">
+                  此服务主机暂不支持原生 Pi 聊天，可连接 Linux 或 macOS 服务。
+                </p>
               )}
               {runtime !== "mock" && runtime !== "pi-native" && (
                 <>

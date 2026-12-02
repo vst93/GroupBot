@@ -1,0 +1,10 @@
+{
+  "baseline": "5c6dbf5fd9e26076f8f63c742accc5cc3aec4636",
+  "discovery": "Service PATH with missing, non-executable and executable Pi candidates. Discovery retained zero stored Profiles.",
+  "web": "24 Web tests passed, including the missing-installation instructions, retry after installation, trust confirmation and zero POST requests during discovery. Type checking passed.",
+  "go": "API, config, CLI, native execution, service and storage regressions passed on Linux. Focused API/config/CLI/Web race checks and go vet ./... passed.",
+  "browser_linux": "Built server, embedded product extension, Chromium and Pi 1.7.0 with generated Profile on the service PATH. The UI defaulted to the system Pi, permitted a custom selection, saved the inherited config reference and produced a reply. Seven loopback provider requests covered service restart, cancellation and same-Session continuation.",
+  "reruns": "One local browser invocation raced its parallel build and failed before starting the service. Sequential build then browser test passed. The prior Mac workflow 46857147403 reached the browser download and timed out. The replacement uses the hosted Chrome executable.",
+  "browser_macos": "Hosted result pending",
+  "provider": "Local synthetic provider. Personal accounts and remote model cost/quality await authorization."
+}

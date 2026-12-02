@@ -37,6 +37,8 @@ func TestNativeProductWebBrowser(t *testing.T) {
 	f.streamDelay = 3 * time.Second
 	root := t.TempDir()
 	env := append([]string{}, spec.Env...)
+	// Mirror launching GroupBot from a terminal with Pi installed and its Profile selected.
+	env = append(env, "PATH="+filepath.Dir(spec.Binary)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	for _, key := range []string{"XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"} {
 		if value := os.Getenv(key); value != "" {
 			env = append(env, key+"="+value)
@@ -61,11 +63,7 @@ func TestNativeProductWebBrowser(t *testing.T) {
 	if err := json.Unmarshal(read("config.json"), &config); err != nil {
 		t.Fatal(err)
 	}
-	extension, err := filepath.Abs("../../extensions/pi/groupbot.ts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	config["native_development"], config["native_extension"] = true, extension
+	config["native_development"], config["builtin_native_extension"] = true, true
 	config["listen"] = "127.0.0.1:0"
 	b, err := json.Marshal(config)
 	if err != nil {
@@ -80,6 +78,7 @@ func TestNativeProductWebBrowser(t *testing.T) {
 	listenerLog := regexp.MustCompile(`\baddress=(127\.0\.0\.1:\d+)\b`)
 	start := func() error {
 		cmd := exec.CommandContext(ctx, binary, "serve", "--data-dir", root)
+		cmd.Dir = spec.CWD
 		cmd.Env = append([]string{}, env...)
 		if address != "" {
 			cmd.Env = append(cmd.Env, "GROUPBOT_LISTEN="+address)

@@ -109,7 +109,7 @@ export function ProfileManager({
       </div>
       {profiles.length === 0 ? (
         <p className="settings-empty">
-          尚无 Profile。先登记服务主机上已安装的 Pi，再创建原生 Agent。
+          尚无 Profile。创建 Agent 时可使用系统 Pi，也可在此登记自定义路径。
         </p>
       ) : (
         <ul className="native-profile-list">

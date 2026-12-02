@@ -48,7 +48,7 @@ Linux、macOS 和 Windows 均为桌面服务端目标，共用 Go 后端和内�
 
 ### 原生 Pi 私聊开发模式
 
-原生聊天使用服务主机上安装的完整 Pi CLI。Linux 使用 user systemd 与 cgroup v2。macOS 使用 `/usr/bin/sandbox-exec` 和独立的限时监督进程，手动聊天时原生进程只能在单个进程内工作。需要派生子进程的扩展受此限制。Windows 本机的 `GET /api/v1/status` 返回 `native_chat_ready=false` 和 `native_chat_unavailable_reason="native_platform_unsupported"`。在开发库发送原生消息会收到 HTTP 409 和同一原因码。仅在**新的、独立开发数据目录**显式启用 `native_development` 和 `native_extension`，再登记现有 Profile。详细步骤、API、停止/恢复语义及限制见 [`docs/NATIVE-CHAT-DEVELOPMENT.md`](docs/NATIVE-CHAT-DEVELOPMENT.md)。
+原生聊天使用服务主机上安装的完整 Pi CLI。Linux 使用 user systemd 与 cgroup v2。macOS 使用 `/usr/bin/sandbox-exec` 和独立的限时监督进程，手动聊天时原生进程只能在单个进程内工作。需要派生子进程的扩展受此限制。Windows 本机的 `GET /api/v1/status` 返回 `native_chat_ready=false` 和 `native_chat_unavailable_reason="native_platform_unsupported"`。在开发库发送原生消息会收到 HTTP 409 和同一原因码。新建 Linux 或 macOS 桌面工作区时，`groupbot desktop` 会接通内置扩展。登录后直接选 **Agent → 创建 Agent → 系统 Pi（当前配置）**，确认信任即可。服务会从启动账号的 `PATH` 查找 `pi`，沿用 Pi 的模型与登录。找不到时表单提供安装与重新检测入口；选择「自定义 Profile」可指定其他 CLI、工作目录或配置目录。详细步骤、API、停止/恢复语义及限制见 [`docs/NATIVE-CHAT-DEVELOPMENT.md`](docs/NATIVE-CHAT-DEVELOPMENT.md)。
 
 该模式是可信本地代码：Pi 的用户扩展以当前 OS 账号权限运行，不是沙箱。不得装载不可信扩展、暴露 Owner bearer token，或将此开发库直接用于现有生产数据。发送真实模型请求需使用者明确授权并自行确认额度；自动化回归使用合成 Provider，不调用远程模型。
 

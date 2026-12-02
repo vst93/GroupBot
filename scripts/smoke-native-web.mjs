@@ -99,10 +99,17 @@ try {
   let dialog = page.getByRole("dialog");
   await page.getByLabel("Agent 名称").fill("原生浏览器伙伴");
   assert.equal(await page.getByLabel("运行时").inputValue(), "pi-native");
+  await dialog.getByLabel(/我信任此配置/).waitFor();
+  assert.equal(await dialog.getByLabel("已有 Profile").inputValue(), "system");
   assert.equal(
-    await dialog.getByLabel("已有 Profile").inputValue(),
-    (await request("/api/v1/profiles")).items[0].id,
+    await dialog
+      .getByRole("button", { name: "创建", exact: true })
+      .isDisabled(),
+    true,
   );
+  const custom = (await request("/api/v1/profiles")).items[0];
+  await dialog.getByLabel("已有 Profile").selectOption(custom.id);
+  assert.equal(await dialog.getByLabel("已有 Profile").inputValue(), custom.id);
   const submit = dialog.getByRole("button", { name: "创建", exact: true });
   await submit.focus();
   await page.keyboard.press("Tab");
@@ -127,6 +134,8 @@ try {
   );
   await create.click();
   await page.getByLabel("Agent 名称").fill("原生浏览器伙伴");
+  await page.getByLabel(/我信任此配置/).check();
+  await shot("desktop-system-pi");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "创建", exact: true })
@@ -140,6 +149,18 @@ try {
   const conversations = (await request("/api/v1/conversations")).items;
   const conversation = conversations.find((c) => c.title === "原生浏览器私聊");
   assert.ok(conversation);
+  const binding = await request(
+    `/api/v1/agents/${conversation.agent_id}/native-profile`,
+  );
+  const saved = (await request("/api/v1/profiles")).items.find(
+    (p) => p.id === binding.profile_id,
+  );
+  assert.equal(saved.binary_path, process.env.GROUPBOT_WEB_FIXTURE_BINARY);
+  assert.equal(saved.agent_dir, "");
+  assert.notEqual(saved.id, custom.id);
+  checks.push(
+    "discovered CLI and inherited Pi settings selected by default, with custom Profile choice and explicit trust",
+  );
   const path = `/api/v1/conversations/${conversation.id}`;
   const composer = page.getByLabel("撰写消息");
   const send = async (text) => {

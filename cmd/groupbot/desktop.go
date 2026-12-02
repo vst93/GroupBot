@@ -23,7 +23,7 @@ func desktop(root, remote string, open func(string) error) error {
 	}
 	entries, err := os.ReadDir(root)
 	if errors.Is(err, os.ErrNotExist) || err == nil && len(entries) == 0 {
-		if err = config.Init(root); err != nil {
+		if err = config.InitDesktop(root); err != nil {
 			return err
 		}
 	} else if err != nil {

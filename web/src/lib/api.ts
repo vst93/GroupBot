@@ -113,6 +113,10 @@ const list = <T>(path: string) =>
 export const api = {
   status: () => request<ServiceStatus>("/api/v1/status"),
   humanInbox: () => list<HumanInboxItem>("/api/v1/human-inbox"),
+  discoverPi: () =>
+    request<{ binary_path: string; cwd: string }>(
+      "/api/v1/profiles/discover-pi",
+    ),
   profiles: () => list<NativeProfile>("/api/v1/profiles"),
   createProfile: (
     body: Omit<NativeProfile, "id" | "generation"> & {

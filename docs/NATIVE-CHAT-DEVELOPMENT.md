@@ -11,7 +11,13 @@
 - Profile 每次运行时长为 5–3600 秒，执行过程由 Go 期限与独立 systemd `RuntimeMaxSec` 约束。原生执行全局串行，冷进程每 turn 重开原文件，不代表成本硬限或缓存保证。Pi 内部重试/压缩仍由 Pi 管理。
 - 登记 Profile 不调用模型。**发送私聊会使用所选原生 Profile 的模型与额度**；运行者应先确认模型及允许的本次调用/时长/费用。项目自动验证目前只使用生成 Profile 和本机合成 Provider，未获真实模型授权。
 
-## 使用独立开发目录
+## 使用系统 Pi
+
+在 Linux 或 macOS 上首次启动 `groupbot desktop --data-dir /absolute/new-directory`，桌面服务会使用随程序发布的扩展。用该目录的 `owner.token` 登录后打开 **Agent → 创建 Agent**。默认的「系统 Pi」展示服务账号找到的 CLI 和启动工作目录。首次创建时确认信任，Pi 会自行读取 `PI_CODING_AGENT_DIR` 或原生默认目录中的配置。连接远端服务时，这些路径属于远端主机。
+
+未检测到 Pi 时，按表单提示在服务主机安装，配置 Pi 后点击「重新检测 Pi」。修改过 `PATH` 时请从更新后的终端重启服务。也可选择已登记的 Profile，或通过「自定义 Profile」指定其他路径。
+
+## 手动配置独立开发目录
 
 1. `go run ./cmd/groupbot init --data-dir /absolute/new-development-directory`。
 2. 在首次 `serve` 之前为该目录的 `config.json` 加入：
@@ -30,7 +36,7 @@
 
 普通模式仍只打开 001–013；原生模式新库应用至 **015**；已有 014 开发库追加执行 fencing 迁移。升级前应停机并保留一致备份；015 不补造历史运行认领，未知资源继续隔离。开关不是生产迁移授权。回滚使用一致备份，不用旧二进制直接打开新 schema。
 
-普通 `groupbot desktop` 已启动过的 mock 工作区已有旧模式数据库。另选一个全新目录，按上述步骤初始化，并用新目录的 `owner.token` 登录。旧服务仍运行时，可为新服务指定单独的监听地址，例如 `GROUPBOT_LISTEN=127.0.0.1:8081 groupbot serve --data-dir /absolute/new-development-directory`。在浏览器打开对应的地址。
+早期版本创建的 mock 工作区使用旧模式数据库。另选一个全新目录，按上述步骤初始化，并用新目录的 `owner.token` 登录。旧服务仍运行时，可为新服务指定单独的监听地址，例如 `GROUPBOT_LISTEN=127.0.0.1:8081 groupbot serve --data-dir /absolute/new-development-directory`。在浏览器打开对应的地址。
 
 ## Web 主路径
 

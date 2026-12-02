@@ -20,8 +20,9 @@ import (
 )
 
 type Config struct {
-	TestReceiptPublicKey ed25519.PublicKey `json:"test_receipt_public_key,omitempty"`
-	NativeExtension      string            `json:"native_extension,omitempty"`
+	BuiltinNativeExtension bool              `json:"builtin_native_extension,omitempty"`
+	TestReceiptPublicKey   ed25519.PublicKey `json:"test_receipt_public_key,omitempty"`
+	NativeExtension        string            `json:"native_extension,omitempty"`
 	// Explicit, new-data-directory-only v3 development path. Not deployment cutover.
 	NativeDevelopment bool            `json:"native_development,omitempty"`
 	MaxAgentRuns      int             `json:"max_agent_runs"`
@@ -48,11 +49,18 @@ func DefaultDir() (string, error) {
 }
 
 // Init never overwrites an existing configuration or credential.
-func Init(root string) error {
+func Init(root string) error { return initConfig(root, false) }
+
+// InitDesktop selects native chat only when creating a fresh supported desktop workspace.
+func InitDesktop(root string) error {
+	return initConfig(root, host.GOOS == "darwin" || host.GOOS == "linux")
+}
+
+func initConfig(root string, desktopNative bool) error {
 	if err := privatefs.InitRoot(root); err != nil {
 		return err
 	}
-	c := Config{MaxAgentRuns: 3, MaxGroupRuns: 4, Listen: "127.0.0.1:8080", MaxConcurrentRuns: 4, ContextMaxBytes: 16384}
+	c := Config{NativeDevelopment: desktopNative, BuiltinNativeExtension: desktopNative, MaxAgentRuns: 3, MaxGroupRuns: 4, Listen: "127.0.0.1:8080", MaxConcurrentRuns: 4, ContextMaxBytes: 16384}
 	body, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
@@ -144,6 +152,9 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 	}
 	if c.TestReceiptPublicKey != nil && (!c.NativeDevelopment || len(c.TestReceiptPublicKey) != ed25519.PublicKeySize) {
 		return c, errors.New("test_receipt_public_key requires native development mode and a 32-byte Ed25519 public key")
+	}
+	if c.BuiltinNativeExtension && (!c.NativeDevelopment || c.NativeExtension != "") {
+		return c, errors.New("builtin_native_extension requires native development and no external extension")
 	}
 	if c.NativeExtension != "" {
 		if !c.NativeDevelopment || !filepath.IsAbs(c.NativeExtension) {

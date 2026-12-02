@@ -6,6 +6,10 @@
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
+## 系统 Pi 配置发现
+
+Linux 与 macOS 新桌面工作区使用内置扩展，创建 Agent 默认引用服务账号的 Pi。创建表单支持自定义 Profile、未安装引导和重新检测。Linux 已通过完整 CLI、Chromium、停止后同 Session 续聊及安装引导测试。macOS 上轮浏览器任务在下载 Chromium 时超时，本轮改用 runner 自带 Chrome。[验证记录](evidence/v3-system-pi-profile.json)
+
 ## macOS 本机 Pi 手动聊天
 
 Mac 执行端已接入共用的 Pi RPC 私聊链路，使用固定的单进程策略、独立时限和子进程回收确认。macOS 15.8.2 (24H232) arm64 已通过监督、完整 Pi CLI、Owner API 私聊与服务重启续聊专项。Linux 上的嵌入 Web 浏览器测试已验证停止后仍可在原 Session 收到下一条回复。相同的正式二进制浏览器测试已加入 macOS CI，结果待回填。[实测记录](evidence/v3-macos-native-chat.json)

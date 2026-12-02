@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	piextension "groupbot/extensions/pi"
 	"groupbot/internal/api"
 	"groupbot/internal/backup"
 	"groupbot/internal/config"
@@ -130,6 +131,14 @@ func serve(root string, onReady func(*net.TCPAddr)) error {
 	defer listener.Close()
 	var worker *service.Service
 	limits := service.Limits{PerAgent: cfg.MaxAgentRuns, PerGroup: cfg.MaxGroupRuns}
+	if cfg.BuiltinNativeExtension && native.PlatformSupported {
+		var cleanup func()
+		cfg.NativeExtension, cleanup, err = piextension.Materialize()
+		if err != nil {
+			return err
+		}
+		defer cleanup()
+	}
 	if cfg.NativeDevelopment && cfg.NativeExtension != "" && native.PlatformSupported {
 		_, port, splitErr := net.SplitHostPort(listener.Addr().String())
 		if splitErr != nil {

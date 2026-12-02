@@ -463,3 +463,40 @@ it("refreshes display on network recovery even if the existing SSE connection ne
     fetch.mock.calls.filter(([, init]) => init?.method === "POST"),
   ).toHaveLength(0);
 });
+
+it("guides installation on the service host and discovers Pi on retry", async () => {
+  let installed = false;
+  const fallback = installNativeApi();
+  const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input);
+    if (path.endsWith("/discover-pi"))
+      return Promise.resolve(
+        json({ binary_path: installed ? "/tools/pi" : "", cwd: "/work" }),
+      );
+    if (path.endsWith("/profiles")) return Promise.resolve(json({ items: [] }));
+    return fallback(input, init);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByText("开始测试");
+  fireEvent.keyDown(window, { key: "2", ctrlKey: true });
+  await user.click(await screen.findByRole("button", { name: "创建 Agent" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(
+    await dialog.findByText(/npm install -g --ignore-scripts/),
+  ).toBeVisible();
+  await user.type(dialog.getByLabelText("Agent 名称"), "新助手");
+  const create = dialog.getByRole("button", { name: "创建" });
+  expect(create).toBeDisabled();
+  installed = true;
+  await user.click(dialog.getByRole("button", { name: "重新检测 Pi" }));
+  await dialog.findByText("/tools/pi");
+  expect(dialog.getByLabelText("已有 Profile")).toHaveValue("system");
+  expect(create).toBeDisabled();
+  await user.click(dialog.getByRole("checkbox", { name: /我信任此配置/ }));
+  expect(create).toBeEnabled();
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(
+    false,
+  );
+});

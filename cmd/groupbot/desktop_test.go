@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	native "groupbot/internal/execution/pi"
 	"net/http"
 	"os"
 	"os/exec"
@@ -48,6 +50,12 @@ func TestDesktopLaunchesEmbeddedService(t *testing.T) {
 			res, err = http.DefaultClient.Do(req)
 			if err != nil || res.StatusCode != 200 {
 				os.Exit(5)
+			}
+			var status struct {
+				Ready bool `json:"native_chat_ready"`
+			}
+			if json.NewDecoder(res.Body).Decode(&status) != nil || status.Ready != native.PlatformSupported {
+				os.Exit(6)
 			}
 			res.Body.Close()
 			os.Exit(0)
