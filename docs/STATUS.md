@@ -21,7 +21,7 @@
 - 监督证据见 [loop supervision report](evidence/v3-p0-autonomy-loop-supervision.json) 与 [ADR 0027](adr/0027-opt-in-goal-loop-supervision.md)。这仅是 SQLite 组织状态规则，不是 OS 进程监督或语义进展判断；interrupted/unknown Run 阻止 watchdog 将其误判为空闲。Artifact 仍是 Agent 声明，实际测试执行证据缺失；Drive 触发和 Human Inbox 尚未完成。
 - 依赖切片及预算切片证据分别见 [依赖证据](evidence/v3-p0-autonomy-dependencies.json)、[预算证据](evidence/v3-p0-autonomy-budget.json)，设计见 [ADR 0025](adr/0025-task-dependency-gating-and-successor-wakeup.md) / [ADR 0026](adr/0026-opt-in-goal-run-and-cost-budgets.md)。Artifact 仍是声明，未验证实际测试命令执行；Drive loop 与 Human Inbox 尚未完成。P0 整体验收未通过。
 - 预算切片完整 `go test -p 1 -count=1 ./...` 与 `go test -p 1 -count=1 -race ./...` 各 238 tests/14 packages 通过；追加 loop supervision 后各 241 tests/14 packages 通过；`go vet ./...`、Go build、diff check 通过。无远程模型请求。
-- Git：依赖工程子切片 `6cdd610d34a794b63419628844a38474582164df`、预算子切片 `c4e08fd8e3848f9c2bd467cb6d80a746c839ce27` 和统计补正 `f9b2acd0c30ca220724ee7ab66d8e78e635622da` 均已推送 `origin/main`；loop supervision 子切片仍待提交推送。
+- Git：依赖工程子切片 `6cdd610d34a794b63419628844a38474582164df`、预算子切片 `c4e08fd8e3848f9c2bd467cb6d80a746c839ce27` 和统计补正 `f9b2acd0c30ca220724ee7ab66d8e78e635622da` 均已推送 `origin/main`；loop supervision 子切片 `3515cc681f9094da38c06e83865e76d1e8e22ada` 已推送 `origin/main`，推送后远端 SHA 一致且工作树干净。
 
 ## 本次交付：P0 作用域记忆（`v3-p0-memory` 工程切片通过）
 
