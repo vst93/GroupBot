@@ -19,7 +19,7 @@
 - 新增 opt-in Goal 预算：owner 可设 UTC 日调度运行数和 USD 成本硬上限；缺用量/null cost 时保守阻止后续预算任务，不当作零；被阻止的 Goal 不饿死其他可运行 Goal。配置与事件审计原子提交。此为事后对账门槛，不是费用预留/provider 实时硬限；只统计 scheduler 关联的 Goal Run，真实 usage/费用仍未验。旧/default 数据库不自动迁移。
 - 依赖切片及预算切片证据分别见 [依赖证据](evidence/v3-p0-autonomy-dependencies.json)、[预算证据](evidence/v3-p0-autonomy-budget.json)，设计见 [ADR 0025](adr/0025-task-dependency-gating-and-successor-wakeup.md) / [ADR 0026](adr/0026-opt-in-goal-run-and-cost-budgets.md)。Artifact 仍是声明，未验证实际测试命令执行；failure backoff、no-progress watchdog/pause、Drive loop 尚未完成。P0 整体验收未通过。
 - 预算切片完整 `go test -p 1 -count=1 ./...` 与 `go test -p 1 -count=1 -race ./...` 各 238 tests/14 packages 通过；`go vet ./...`、Go build、diff check 通过。无远程模型请求。
-- Git：依赖工程子切片 `6cdd610d34a794b63419628844a38474582164df` 与预算子切片 `c4e08fd8e3848f9c2bd467cb6d80a746c839ce27` 均已推送 `origin/main`；各次推送后远端 SHA 一致、工作树干净。
+- Git：依赖工程子切片 `6cdd610d34a794b63419628844a38474582164df` 与预算子切片 `c4e08fd8e3848f9c2bd467cb6d80a746c839ce27` 和后续统计补正 `f9b2acd0c30ca220724ee7ab66d8e78e635622da` 均已推送 `origin/main`；各次推送后远端 SHA 一致、工作树干净。
 
 ## 本次交付：P0 作用域记忆（`v3-p0-memory` 工程切片通过）
 
