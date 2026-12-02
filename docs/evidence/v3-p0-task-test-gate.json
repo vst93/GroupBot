@@ -1,0 +1,31 @@
+{
+  "baseline": "21de658fb11829979f0306f462cdc0816f7c83a2",
+  "scope": "A26 optional task requirement for independently signed Go project tests at a pinned Git revision",
+  "environment": "Linux amd64, Go 1.26.3, Node 26.2.0, Chromium 148.0.7778.178, isolated development SQLite and generated Ed25519 keys",
+  "commands": [
+    {"command":"npm run build:worker && go test -json -p 1 -count=1 ./...","passedTestEvents":271,"skippedTestEvents":44,"failed":0},
+    {"command":"go test -p 1 -race -count=1 -run 'Test(ProjectTaskRequiresSameVersionArtifactAndAttempt|ProjectTaskRequirementRejectsUnsupportedOrUnpinnedVersion|OwnerImportsIndependentProjectTests|JSONTaskRequiresPassingArtifactFromClaimBeforeSuccessor|NativeFencingMigrationDryRunRollbackAndRecovery|NativeModeIsExplicitAndNeverMigratesLegacyDeployment)$' ./internal/api ./internal/storage","exit":0},
+    {"command":"go vet ./... && go build -o .tmp/groupbot ./cmd/groupbot","exit":0},
+    {"command":"npm run typecheck:web && npm run build:web && npm run test:web -- --no-file-parallelism","passedWebTests":26,"failed":0},
+    {"command":"GROUPBOT_TASK_GATE_WEB_TEST=1 go test -v -count=1 ./internal/api -run '^TestProjectTaskWeb$'","checksPassed":6,"pageErrors":0},
+    {"command":"node scripts/verify-test-receipt.mjs RECEIPT.json OUTPUT.log TRUSTED_PUBLIC_KEY_BASE64","verified":2,"executionExitCodes":[1,0],"note":"Generated fixture receipts and exact combined logs extracted from TestOwnerImportsIndependentProjectTests; verifier returns the signed execution status."}
+  ],
+  "observations": [
+    "Owner creation persists required_test=go-test/v1 with a full lowercase git commit. Unknown checkers and unpinned versions are refused.",
+    "The temporary project executes go test -count=1 ./... twice, with different fixture inputs on the same source commit. Missing evidence and the exit-1 receipt block task completion and artifact approval; the exit-0 receipt permits completion and one dependent Job. Replayed completion creates no extra Job.",
+    "Synthetic signed negative cases cover another commit, separate artifacts holding the two required checks, rejected artifacts and a previous Run's receipts. Both requested checks must qualify the same artifact from the current claim.",
+    "Browser logs in through Owner UI, selects the test requirement and pinned version, imports failed then successful signed fixture receipts, checks approval refusal and success, and reloads persisted approval. Browser fixtures do not execute a model or a project test; actual command execution is covered separately.",
+    "Desktop 1440x1000 and mobile 390x844 captures reviewed locally. Full artifact version and receipt outcome wrap without horizontal overflow. Test artifacts contain no personal data or credentials."
+  ],
+  "failures_and_reruns": [
+    "First browser run timed out waiting for task creation. Direct navigation mounted before groups loaded, leaving the selected group ID empty. Added group selection synchronization on both Task and Goal pages.",
+    "Second browser run completed import and approval but expected the wrong translated status text after reload. Corrected the assertion to the actual approved label; the full browser test passed, including after the final copy/layout adjustment."
+  ],
+  "migration": "Additive migration 027 only for explicit native development. Existing required_check values and legacy migration range remain unchanged; generated migration/recovery regressions pass. Production migration is not qualified.",
+  "limits": [
+    "Signed attestations rely on the explicitly configured runner public key. The external runner retains its private key and original logs.",
+    "A passing receipt satisfies this criterion even if failed executions are also retained; this is not a latest-execution-only policy.",
+    "Native Pi Task/Artifact tools and controlled native Drive dispatch remain open. Shared storage tools in fixtures do not establish native end-to-end execution.",
+    "Real-model quality, costs, long-duration autonomy and Phase 0/P0 formal qualification remain unverified."
+  ]
+}

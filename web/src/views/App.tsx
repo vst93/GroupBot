@@ -3436,6 +3436,13 @@ function TaskManager({
   const [target, setTarget] = useState("");
   const [version, setVersion] = useState("current");
   const [requireJSON, setRequireJSON] = useState(false);
+  const [requireTest, setRequireTest] = useState(false);
+  useEffect(() => {
+    if (groups.length)
+      setGroupId((current) =>
+        groups.some((group) => group.id === current) ? current : groups[0].id,
+      );
+  }, [groups]);
   const [workType, setWorkType] = useState("implementation");
   const [lane, setLane] = useState("execute");
   const [variant, setVariant] = useState("");
@@ -3479,6 +3486,9 @@ function TaskManager({
       await api.createTask(groupId, {
         title: title.trim(),
         work_type: workType,
+        ...(checksEnabled && requireTest
+          ? { required_test: "go-test/v1" as const }
+          : {}),
         ...(checksEnabled && requireJSON
           ? { required_check: "utf8-json-syntax/v1" as const }
           : {}),
@@ -3497,6 +3507,7 @@ function TaskManager({
       setTitle("");
       setTarget("");
       setRequireJSON(false);
+      setRequireTest(false);
       setVariant("");
       setResourcePath("");
       await refresh();
@@ -3612,6 +3623,16 @@ function TaskManager({
                 完成任务前，要求成果文件通过 UTF-8 JSON 语法检查
               </label>
             )}
+            {checksEnabled && (
+              <label className="native-confirm">
+                <input
+                  type="checkbox"
+                  checked={requireTest}
+                  onChange={(e) => setRequireTest(e.target.checked)}
+                />
+                完成任务前，要求独立执行者签名确认 Go 项目测试通过
+              </label>
+            )}
             <label htmlFor="task-target">目标</label>
             <input
               id="task-target"
@@ -3626,6 +3647,21 @@ function TaskManager({
                 <label htmlFor="task-version">目标版本</label>
                 <input
                   id="task-version"
+                  pattern={
+                    checksEnabled && requireTest
+                      ? "git:([0-9a-f]{40}|[0-9a-f]{64})"
+                      : undefined
+                  }
+                  title={
+                    checksEnabled && requireTest
+                      ? "填写 git: 加完整的小写 Git 提交哈希"
+                      : undefined
+                  }
+                  aria-describedby={
+                    checksEnabled && requireTest
+                      ? "task-test-version-hint"
+                      : undefined
+                  }
                   value={version}
                   onChange={(event) => setVersion(event.target.value)}
                   maxLength={200}
@@ -3645,6 +3681,12 @@ function TaskManager({
                 </div>
               )}
             </div>
+            {checksEnabled && requireTest && (
+              <p id="task-test-version-hint" className="field-hint">
+                目标版本填写 git:
+                加完整提交哈希。成果须绑定此提交及本次执行；所选检查须在同一成果上全部通过。
+              </p>
+            )}
             {workspaces.length > 0 && (
               <>
                 <label htmlFor="task-workspace">授权 workspace（可选）</label>
@@ -3733,6 +3775,9 @@ function TaskManager({
                       <small>
                         {task.target} · {task.target_version}
                       </small>
+                      {task.required_test && (
+                        <small>验收要求 · 独立签名的 Go 测试通过</small>
+                      )}
                       {task.required_check && (
                         <small>验收要求 · UTF-8 JSON 语法检查</small>
                       )}

@@ -72,6 +72,10 @@ Linux、macOS 和 Windows 均为桌面服务端目标，共用 Go 后端和内�
 
 ### 核验项目测试执行记录
 
+在 Web「任务」页可勾选「要求独立执行者签名确认 Go 项目测试通过」，并将目标版本填写为 `git:<完整的小写提交哈希>`。Owner API 创建任务使用 `required_test: "go-test/v1"` 和同样的 `target_version`。该要求仅在显式开发库启用。普通任务无需添加验收要求。
+
+「目标 → 成果证据」可上传最大 32 KiB 的签名回执 JSON。缺失、失败、版本不匹配或上一轮 Run 的回执不能完成任务；通过回执须对应本次认领 Run、Task、Artifact 和任务指定的 Git 提交。若同时选择 JSON 语法要求，同一 Artifact 须满足两项检查。重复执行各留一条回执，历史失败仍可复核；一条有效的成功回执即可满足该项要求。Owner 批准成果仍需单独操作。原生 Pi 的 Task/Artifact 写工具尚待接入，此切片验证 Owner Web/API 与共用任务存储规则。
+
 Owner 可从独立执行者导入固定命令 `go test -count=1 ./...` 的回执。在开发库的 `config.json` 设置 `test_receipt_public_key` 为执行者 32 字节 Ed25519 公钥的标准 Base64 编码。私钥由执行者单独持有。登记项目 Artifact 时将 `version` 设为 `git:<完整提交哈希>`。
 
 执行者在该提交的干净工作副本运行命令，保存 stdout 与 stderr 的合并原始字节，记录实际退出码并对日志计算 SHA-256。为每次执行分配独立 UUID。签名输入是以下各行的 UTF-8 字节，行间和最后一行末尾各有一个 LF。四个 ID 使用规范的小写 UUID，提交和摘要使用小写十六进制，退出码是 0–255 的十进制整数。

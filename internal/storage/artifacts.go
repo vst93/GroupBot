@@ -231,7 +231,7 @@ func (s *Store) ReviewArtifact(ctx context.Context, owner, id, decision, note st
 	}
 	if decision == "approve" && s.nativeDevelopment {
 		var missing bool
-		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tasks WHERE id=? AND required_check!='') AND NOT EXISTS(SELECT 1 FROM passing_task_artifacts WHERE id=?)`, item.TaskID, item.ID).Scan(&missing)
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tasks WHERE id=? AND (required_check!='' OR required_test!='')) AND NOT EXISTS(SELECT 1 FROM passing_task_artifacts WHERE id=?)`, item.TaskID, item.ID).Scan(&missing)
 		if err != nil {
 			return item, err
 		}

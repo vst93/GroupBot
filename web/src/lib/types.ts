@@ -235,6 +235,7 @@ export type ApprovalRequest = {
 };
 export type Task = {
   required_check?: "utf8-json-syntax/v1";
+  required_test?: "go-test/v1";
   id: string;
   cursor: number;
   group_id: string;

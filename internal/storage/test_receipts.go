@@ -28,6 +28,8 @@ type TestReceipt struct {
 	Signature    []byte `json:"signature"`
 }
 
+const TestReceiptChecker = "go-test/v1"
+
 const TestReceiptCommand = "go test -count=1 ./..."
 
 var gitCommitPattern = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)

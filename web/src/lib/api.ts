@@ -329,6 +329,11 @@ export const api = {
     ),
   artifacts: (groupId: string) =>
     list<Artifact>(`/api/v1/groups/${encodeURIComponent(groupId)}/artifacts`),
+  importTestReceipt: (id: string, file: File) =>
+    request<{ execution_id: string; exit_code: number }>(
+      `/api/v1/artifacts/${encodeURIComponent(id)}/test-receipts`,
+      { method: "POST", body: file },
+    ),
   verifyArtifactJSON: (id: string, file: File) =>
     request<{ passed: boolean }>(
       `/api/v1/artifacts/${encodeURIComponent(id)}/checks/json`,
@@ -386,6 +391,7 @@ export const api = {
       lane: string;
       conversation_id?: string;
       required_check?: "utf8-json-syntax/v1";
+      required_test?: "go-test/v1";
       variant?: string;
       workspace_root_id?: string;
       resource_path?: string;

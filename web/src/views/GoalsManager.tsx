@@ -11,6 +11,7 @@ import {
   Square,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { ArtifactTestReceipt } from "./ArtifactTestReceipt";
 import { ArtifactFileCheck } from "./ArtifactFileCheck";
 import { GoalRunPolicy } from "./GoalRunPolicy";
 import type {
@@ -34,6 +35,12 @@ export function GoalsManager({
   onError: (message: string) => void;
 }) {
   const [groupID, setGroupID] = useState(groups[0]?.id ?? "");
+  useEffect(() => {
+    if (groups.length)
+      setGroupID((current) =>
+        groups.some((group) => group.id === current) ? current : groups[0].id,
+      );
+  }, [groups]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [mission, setMission] = useState<Mission | null>(null);
@@ -803,10 +810,19 @@ export function GoalsManager({
                         {a.source_run_id.slice(0, 8)}
                         {a.uri ? ` · ${a.uri}` : ""}
                       </small>
+                      {a.version && (
+                        <p className="artifact-test-version">
+                          成果版本 · <code>{a.version}</code>
+                        </p>
+                      )}
                       {a.status === "submitted" &&
                         tasks.some(
                           (t) => t.id === a.task_id && t.required_check,
                         ) && <ArtifactFileCheck artifactId={a.id} />}
+                      {a.status === "submitted" &&
+                        tasks.some(
+                          (t) => t.id === a.task_id && t.required_test,
+                        ) && <ArtifactTestReceipt artifactId={a.id} />}
                       {a.status === "rejected" && (
                         <button
                           className="secondary-button"

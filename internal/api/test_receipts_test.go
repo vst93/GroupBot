@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"groupbot/internal/runtime"
 	"groupbot/internal/storage"
 )
 
@@ -62,8 +63,30 @@ func TestOwnerImportsIndependentProjectTests(t *testing.T) {
 	ctx := t.Context()
 	dir, commit := receiptProject(t)
 	f := setupNativeReferences(t)
-	group, task, run, tool := claimedArtifactTask(t, f)
+	group, task, run, tool := claimedArtifactTask(t, f, storage.TaskSpec{Title: "Deliver tested project", WorkType: "implementation", Target: "project", TargetVersion: "git:" + commit, Lane: "execute", RequiredTest: storage.TestReceiptChecker})
 	artifact := decodeInto[storage.Artifact](t, tool("project", "register_artifact", map[string]any{"task_id": task.ID, "title": "Project revision", "kind": "source", "version": "git:" + commit, "summary": "Author reports passing tests"}))
+	next, err := f.store.CreateTask(ctx, owner, group.ID, "", storage.TaskSpec{Title: "Use tested project", WorkType: "document", Target: "report", TargetVersion: "1", Lane: "execute", DependsOn: []string{task.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	complete := func(key string) runtime.ToolResult {
+		raw, _ := json.Marshal(map[string]any{"task_id": task.ID, "action": "complete", "note": "Tests passed"})
+		return f.store.ExecuteTool(ctx, run.ID, runtime.ToolCall{CallID: key, Name: "update_task", Arguments: raw})
+	}
+	blocked := func(key string) {
+		t.Helper()
+		if result := complete(key); result.Error != "task_verified_artifact_required" {
+			t.Fatalf("%s completion: %+v", key, result)
+		}
+		jobs, e := f.store.Jobs(ctx, owner, group.ID)
+		if e != nil || len(jobs) != 0 {
+			t.Fatalf("premature jobs %+v %v", jobs, e)
+		}
+		if status, _ := f.request(t, "POST", "/api/v1/artifacts/"+artifact.ID+"/review", map[string]any{"decision": "approve", "expected_revision": 1}, ""); status != 409 {
+			t.Fatalf("premature approval %d", status)
+		}
+	}
+	blocked("no-test")
 	path := "/api/v1/artifacts/" + artifact.ID + "/test-receipts"
 	if status, body := f.request(t, "POST", path, map[string]any{}, ""); status != 409 || !bytes.Contains(body, []byte(`"test_signer_unconfigured"`)) {
 		t.Fatalf("unconfigured signer: %d", status)
@@ -128,6 +151,9 @@ func TestOwnerImportsIndependentProjectTests(t *testing.T) {
 		if !reflect.DeepEqual(got.TestReceipt, r) || !bytes.Equal(got.PublicKey, key) || got.RecordedAt == "" || !ed25519.Verify(key, receiptPayload(got.TestReceipt), got.Signature) {
 			t.Fatal("stored result did not verify")
 		}
+		if exit != 0 {
+			blocked("test-failed")
+		}
 		accepted = append(accepted, got)
 		status, body = client.request(t, "POST", path, r, "")
 		if status != 200 || !reflect.DeepEqual(decodeInto[storage.RecordedTestReceipt](t, body), got) {
@@ -186,11 +212,29 @@ func TestOwnerImportsIndependentProjectTests(t *testing.T) {
 		})
 	}
 	events, err := f.store.Events(ctx, owner, group.MainConversationID, cursor, 20)
-	if err != nil || len(events) != 2 || events[0].Type != "artifact.test_recorded" || events[1].Type != "artifact.test_recorded" {
+	receipts := 0
+	for _, e := range events {
+		if e.Type == "artifact.test_recorded" {
+			receipts++
+		}
+	}
+	if err != nil || receipts != 2 {
 		t.Fatalf("execution audit: %+v %v", events, err)
 	}
 	items, err := f.store.Artifacts(ctx, owner, group.ID)
 	if err != nil || len(items) != 1 || items[0].Status != "submitted" || items[0].Revision != 1 {
 		t.Fatalf("unexpected review: %+v %v", items, err)
+	}
+	for range 2 {
+		if result := complete("tested-complete"); result.Error != "" {
+			t.Fatal(result.Error)
+		}
+	}
+	jobs, err := f.store.Jobs(ctx, owner, group.ID)
+	if err != nil || len(jobs) != 1 || jobs[0].TaskID != next.ID {
+		t.Fatalf("successor %+v %v", jobs, err)
+	}
+	if status, body := client.request(t, "POST", "/api/v1/artifacts/"+artifact.ID+"/review", map[string]any{"decision": "approve", "expected_revision": 1}, ""); status != 200 {
+		t.Fatalf("approval %d %s", status, body)
 	}
 }

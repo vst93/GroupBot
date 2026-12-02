@@ -3677,6 +3677,25 @@ kbd {
   font-size: 10px;
   overflow-wrap: anywhere;
 }
+.artifact-test-receipt {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.artifact-test-receipt input {
+  display: block;
+  max-width: 100%;
+  min-height: 36px;
+  margin-top: 4px;
+}
+.review-card .artifact-test-receipt p,
+.review-card .artifact-test-version,
+#task-test-version-hint {
+  color: var(--ink-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
 .review-card pre {
   max-height: 140px;
   margin: 0;

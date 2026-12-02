@@ -14,7 +14,7 @@ import (
 	"groupbot/internal/storage"
 )
 
-func claimedArtifactTask(t *testing.T, f *fixture) (storage.Group, storage.Task, storage.Run, func(string, string, map[string]any) json.RawMessage) {
+func claimedArtifactTask(t *testing.T, f *fixture, spec storage.TaskSpec) (storage.Group, storage.Task, storage.Run, func(string, string, map[string]any) json.RawMessage) {
 	t.Helper()
 	f.service.Close() // Seed an active fixture Run without dispatching to a model.
 	ctx := t.Context()
@@ -23,10 +23,11 @@ func claimedArtifactTask(t *testing.T, f *fixture) (storage.Group, storage.Task,
 	if err != nil {
 		t.Fatal(err)
 	}
-	task, err := f.store.CreateTask(ctx, owner, group.ID, "", storage.TaskSpec{Title: "Deliver a verified artifact", WorkType: "document", Target: "deliverable", TargetVersion: "1", Lane: "execute"})
-	if err != nil {
-		t.Fatal(err)
+	status, body := f.request(t, "POST", "/api/v1/groups/"+group.ID+"/tasks", map[string]any{"title": spec.Title, "work_type": spec.WorkType, "target": spec.Target, "target_version": spec.TargetVersion, "lane": spec.Lane, "required_check": spec.RequiredCheck, "required_test": spec.RequiredTest}, "")
+	if status != 201 {
+		t.Fatalf("create task: %d %s", status, body)
 	}
+	task := decodeInto[storage.Task](t, body)
 	_, _, _, err = f.store.SendMessage(ctx, owner, group.MainConversationID, "prepare-document", "Prepare manifest", []string{agent.ID})
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +54,7 @@ func claimedArtifactTask(t *testing.T, f *fixture) (storage.Group, storage.Task,
 
 func TestOwnerChecksArtifactJSONBytes(t *testing.T) {
 	f := setupNativeReferences(t)
-	group, task, run, tool := claimedArtifactTask(t, f)
+	group, task, run, tool := claimedArtifactTask(t, f, storage.TaskSpec{Title: "Deliver a verified artifact", WorkType: "document", Target: "deliverable", TargetVersion: "1", Lane: "execute"})
 	ctx := t.Context()
 	put := func(path string, data []byte, authenticated bool, wantStatus int) []byte {
 		t.Helper()
