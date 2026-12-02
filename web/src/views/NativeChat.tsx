@@ -12,7 +12,7 @@ export function nativeError(code?: string | null) {
     native_extension_unavailable:
       "产品扩展未能加载。请检查 native_extension 与原生扩展兼容性。",
     native_supervision_unavailable:
-      "无法确认进程监督。请检查服务主机的进程监督。Linux 需要用户级 systemd 与 cgroup v2，macOS 需要系统 sandbox-exec。",
+      "无法确认进程监督。请检查服务主机的进程监督。Linux 使用用户级 systemd/cgroup v2，macOS 使用 sandbox-exec，Windows 使用 Job Object。",
     native_resource_unknown:
       "原生进程资源状态未知。已暂停新的原生执行，需要先核对进程及副作用。",
     native_unknown:
@@ -32,7 +32,7 @@ export function nativeError(code?: string | null) {
     cancel_requires_reconciliation:
       "停止请求已记录，正在等待资源核对；尚不能视为进程已停止。",
     native_platform_unsupported:
-      "这台服务器仅支持基础 Web/API。运行原生 Pi 需要 Linux 或 macOS 上的进程监督。",
+      "这台服务器仅支持基础 Web/API。运行原生 Pi 需要 Linux、macOS 或 Windows 上可用的进程监督。",
     native_chat_unavailable:
       "服务尚未接通原生执行端。请配置 native_extension 后重启服务。",
   };

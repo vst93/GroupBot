@@ -333,5 +333,7 @@ func existingPath(path string, directory, executable bool) bool {
 	if directory {
 		return info.IsDir()
 	}
-	return info.Mode().IsRegular() && (!executable || info.Mode().Perm()&0111 != 0)
+	// Windows does not expose Unix executable permission bits; the configured
+	// binary is validated by CreateProcess when the supervised child starts.
+	return info.Mode().IsRegular()
 }

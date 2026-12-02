@@ -45,6 +45,12 @@
       "result": "cross_compile_passed",
       "observed": "Windows amd64 and Darwin arm64 packages and runtime test binaries compile. Cross-built test binaries were not executed on Linux; this does not qualify Windows native Pi supervision or process-group termination.",
       "evidence": "command output"
+    },
+    {
+      "command": "GOOS=windows GOARCH=amd64 go build ./...; GOOS=windows GOARCH=amd64 go test -c ./internal/execution/pi",
+      "result": "windows_supervision_engineering_compile_passed",
+      "observed": "Windows native Pi ChatPort, Windows LockFileEx session locking, suspended Job Object launch, descendant termination and active-process reconciliation compile; the platform test binary was not executed on a Windows host.",
+      "evidence": "commit 08714a5; command output"
     }
   ],
   "formal_acceptance": {
@@ -52,6 +58,7 @@
     "A30": "inconclusive; no authorized real native Pi versus GroupBot single-Pi A/B with comparable quality and usage",
     "A31": "not_run; three-member 72-hour autonomy and failure injection require explicit long-duration authorization and environment",
     "A32": "development_qualification_passed; production snapshot, cutover and rollback remain unverified",
+    "A22": "engineering supervision now has Linux systemd/cgroup, macOS guard and Windows Job Object paths; Windows host cancellation/descendant evidence remains pending",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
     "A36": "engineering MCP transport qualified; no third-party MCP client or real MCP Agent",
     "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; no real retrieval effect, adaptive heartbeat or cost/quality evidence"

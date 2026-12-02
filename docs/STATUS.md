@@ -102,7 +102,7 @@ Mac 执行端已接入共用的 Pi RPC 私聊链路，使用固定的单进程�
 
 ## Windows 基础服务
 
-Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 Owner 凭证时检查实际文件的 DACL，数据库使用 Windows 文件锁。Linux、macOS 和 Windows 三台主机均已通过相同的基础服务冒烟。[CI 记录](https://github.com/vst93/GroupBot/actions/runs/46845401778)。Windows 原生 Pi、Workspace 写锁、备份恢复资格仍待交付。[构建与检查记录](evidence/v3-windows-base.json)
+Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 Owner 凭证时检查实际文件的 DACL，数据库使用 Windows 文件锁。Linux、macOS 和 Windows 三台主机均已通过相同的基础服务冒烟。[CI 记录](https://github.com/vst93/GroupBot/actions/runs/46845401778)。Windows 原生 Pi 现在具备 Job Object 监督、Windows 文件锁和平台专属拒绝前提的工程入口；对应 Windows 主机上的真实 Pi 启动、取消、后代终止和 Workspace 写锁/备份恢复仍待实机验收。[构建与检查记录](evidence/v3-windows-base.json)
 
 ## 桌面本机与远端服务切换
 
