@@ -354,79 +354,18 @@ describe("GroupBot web shell", () => {
     );
   });
 
-  it("creates a Codex Agent with the selected Codex model", async () => {
-    const fetchMock = installApi();
-    const codexModel = {
-      id: "codex-test",
-      runtime: "codex",
-      provider: "codex-cli",
-      name: "Codex test",
-      model: "model-test",
-      configured: true,
-      api: "",
-    };
-    let submitted: Record<string, unknown> | undefined;
-    fetchMock.mockImplementation(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = String(input);
-        if (path.endsWith("/api/v1/agents") && init?.method === "POST") {
-          submitted = JSON.parse(String(init.body)) as Record<string, unknown>;
-          return json(
-            {
-              ...agent,
-              id: "codex-agent",
-              name: "Codex teammate",
-              runtime: "codex",
-              model_id: "codex-test",
-            },
-            201,
-          );
-        }
-        if (path.endsWith("/api/v1/status"))
-          return json({ version: "test", runtimes: ["mock", "codex"] });
-        if (path.endsWith("/api/v1/models"))
-          return json({ items: [codexModel] });
-        if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
-        if (path.endsWith("/api/v1/groups")) return json({ items: [] });
-        if (path.endsWith("/api/v1/conversations"))
-          return json({ items: [conversation] });
-        if (path.endsWith("/messages?before=latest&limit=200"))
-          return json({ items: [message], next_cursor: 1 });
-        if (path.includes("/events?after=latest"))
-          return json({ items: [], next_cursor: 0 });
-        if (path.includes("/events"))
-          return new Response(
-            new ReadableStream({
-              start(controller) {
-                controller.enqueue(
-                  new TextEncoder().encode(": connected\\n\\n"),
-                );
-              },
-            }),
-            { status: 200, headers: { "Content-Type": "text/event-stream" } },
-          );
-        return json({ items: [] });
-      },
-    );
-    const user = userEvent.setup();
+  it("keeps unfinished Codex and legacy Pi carriers out of Agent creation", async () => {
+    installApi();
     render(<App />);
     await screen.findByText("先确认目标");
-    await user.click(screen.getByRole("button", { name: /Agent1/ }));
-    await user.click(await screen.findByRole("button", { name: /创建 Agent/ }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /Agent1/ }));
+    await userEvent.setup().click(
+      await screen.findByRole("button", { name: /创建 Agent/ }),
+    );
     const dialog = await screen.findByRole("dialog");
-    await user.type(
-      within(dialog).getByLabelText("Agent 名称"),
-      "Codex teammate",
-    );
-    await user.selectOptions(within(dialog).getByLabelText("运行时"), "codex");
-    await user.click(within(dialog).getByRole("button", { name: /创建/ }));
-    await waitFor(() =>
-      expect(submitted).toEqual({
-        name: "Codex teammate",
-        runtime: "codex",
-        model_id: "codex-test",
-      }),
-    );
+    expect(within(dialog).queryByText(/Codex/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/旧版执行器/)).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText("工具载体")).toBeInTheDocument();
   });
 
   it("opens task, five-scope memory, and service settings from keyboard navigation", async () => {

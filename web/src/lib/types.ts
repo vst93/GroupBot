@@ -1,6 +1,25 @@
+export type AgentTool = {
+  id: string;
+  name: string;
+  description: string;
+  available: boolean;
+  reason?: string;
+  model_source?: string;
+};
+export type NativeModel = {
+  id: string;
+  name: string;
+  provider: string;
+};
+export type NativeModelCatalog = {
+  items: NativeModel[];
+  default_model?: string;
+  source: string;
+};
 export type ServiceStatus = {
   version: string;
   runtimes: string[];
+  tools?: AgentTool[];
   event_transport: string;
   native_development?: boolean;
   native_chat_ready?: boolean;
@@ -69,6 +88,8 @@ export type NativeCollaborationAuditPage = {
 export type Agent = {
   id: string;
   name: string;
+  instructions: string;
+  personality: string;
   runtime: string;
   model_id: string;
 };
@@ -188,6 +209,19 @@ export type Drive = {
   enabled: boolean;
   revision: number;
   updated_at: string;
+};
+export type DriveTaskCandidate = {
+  task_id: string;
+  title: string;
+  conversation_id: string;
+  task_updated_at: string;
+  goal_revision: number;
+  drive_revision: number;
+  group_control_revision: number;
+};
+export type DriveSelection = {
+  reason: string;
+  candidate: DriveTaskCandidate | null;
 };
 export type GroupControl = {
   group_id: string;

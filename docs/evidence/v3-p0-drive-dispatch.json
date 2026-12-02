@@ -1,0 +1,60 @@
+{
+  "slice": "P0 Owner-controlled Drive candidate dispatch",
+  "date": "2026-12-02T17:30:13Z",
+  "baseline": "f6b349ce778a607c0798d5cfc301111729d8ca3e",
+  "environment": "Linux amd64, Go 1.26.3, Node 26.2.0, isolated native-development SQLite databases, loopback HTTP, no model or CLI request",
+  "product_entry": {
+    "preview": "GET /api/v1/goals/{goal}/drive-candidate/{agent}",
+    "dispatch": "POST /api/v1/goals/{goal}/drive-candidate/{agent}/dispatch",
+    "web": "Goals page: 查看 Drive 候选 -> 核对并入队一次"
+  },
+  "server_guards": [
+    "Dispatch accepts only the candidate snapshot returned by the owner-scoped preview.",
+    "The write transaction rechecks native-group membership, running Group, active Goal and Mission, enabled L2/L3 Drive, Goal/Drive/Group control revisions, Task title/conversation/status/update timestamp, dependencies, budget, loop backoff and unknown/interrupted/quarantined side effects.",
+    "The deterministic drive/{goal}/{task}/{agent} event key makes repeated Owner submission idempotent and returns the existing Job.",
+    "Dispatch queues a durable Job and event only; native background Claim remains gated and no model call is made."
+  ],
+  "tests": [
+    {
+      "command": "go test -count=1 ./internal/api ./internal/storage ./internal/service ./internal/execution/pi",
+      "passed": 203,
+      "failed": 0
+    },
+    {
+      "command": "go test -count=1 -race ./internal/api ./internal/storage",
+      "passed": 172,
+      "failed": 0
+    },
+    {
+      "command": "go test -count=1 ./...",
+      "passed": 276,
+      "failed": 0
+    },
+    {
+      "command": "go vet ./internal/api ./internal/storage ./internal/service ./internal/execution/pi",
+      "exit": 0
+    },
+    {
+      "command": "npm run typecheck:web && npm run test:web -- --no-file-parallelism --testTimeout=15000",
+      "passedWebTests": 27,
+      "failed": 0
+    },
+    {
+      "command": "npm run build:web",
+      "exit": 0
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0
+    }
+  ],
+  "regression": {
+    "prior_full_suite": "A concurrent go test ./... invocation had 4 intermittent Pi Bridge/mixed-runtime failures; the clean rerun recorded above passed 276 tests. The known isolated runtime bridge flakiness remains documented in prior evidence and is not attributed to this slice.",
+    "web": "The existing Web user edits were preserved; the no-file-parallelism suite passed 27 tests."
+  },
+  "limits": [
+    "This is deterministic fixture and product-entry engineering evidence, not real-model quality, cost, billing, 24-hour idle or 72-hour autonomy qualification.",
+    "Human Inbox currently lists failed/interrupted Jobs and provides expired-lease reconciliation; complete review/cancellation/recovery coverage for every blocked item remains part of p0-loop.",
+    "Production migration and deployment rollback remain unqualified."
+  ]
+}

@@ -18,6 +18,7 @@ import type {
   ApprovalRequest,
   Artifact,
   Drive,
+  DriveSelection,
   Goal,
   Group,
   GroupControl,
@@ -30,11 +31,13 @@ import type {
 export function GoalsManager({
   groups,
   onError,
+  initialGroupId,
 }: {
   groups: Group[];
   onError: (message: string) => void;
+  initialGroupId?: string;
 }) {
-  const [groupID, setGroupID] = useState(groups[0]?.id ?? "");
+  const [groupID, setGroupID] = useState(initialGroupId || groups[0]?.id || "");
   useEffect(() => {
     if (groups.length)
       setGroupID((current) =>
@@ -57,6 +60,10 @@ export function GoalsManager({
   const [driveLevel, setDriveLevel] = useState(0);
   const [driveFocus, setDriveFocus] = useState("");
   const [driveEnabled, setDriveEnabled] = useState(true);
+  const [driveSelection, setDriveSelection] = useState<DriveSelection | null>(
+    null,
+  );
+  const [driveChecking, setDriveChecking] = useState(false);
   const [title, setTitle] = useState("");
   const [objective, setObjective] = useState("");
   const [criteria, setCriteria] = useState("");
@@ -77,6 +84,7 @@ export function GoalsManager({
       setArtifacts([]);
       setApprovals([]);
       setControl(null);
+      setDriveSelection(null);
       return;
     }
     setLoading(true);
@@ -131,6 +139,9 @@ export function GoalsManager({
     void refresh();
   }, [refresh]);
   useEffect(() => {
+    setDriveSelection(null);
+  }, [groupID, selectedGoal, selectedAgent]);
+  useEffect(() => {
     if (!selectedAgent) {
       setDrive(null);
       return;
@@ -165,6 +176,20 @@ export function GoalsManager({
       onError(message);
     } finally {
       setSaving(false);
+    }
+  };
+  const checkDrive = async () => {
+    if (!selectedGoal || !selectedAgent) return;
+    setDriveChecking(true);
+    setError("");
+    try {
+      setDriveSelection(await api.driveCandidate(selectedGoal, selectedAgent));
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "无法读取 Drive 候选";
+      setError(message);
+      onError(message);
+    } finally {
+      setDriveChecking(false);
     }
   };
   const createGoal = () =>
@@ -664,6 +689,63 @@ export function GoalsManager({
                       )}
                     </article>
                   ))}
+                </div>
+              )}
+            </section>
+            <section className="settings-card">
+              <div className="settings-card-head">
+                <div className="context-icon blue">
+                  <ShieldCheck size={16} />
+                </div>
+                <div>
+                  <h2>Drive 受控触发</h2>
+                  <p>先查看候选，再由 Owner 核对快照并明确入队；不会因 Drive 配置自动运行。</p>
+                </div>
+              </div>
+              <button
+                className="secondary-button"
+                disabled={
+                  !currentGoal ||
+                  currentGoal.status !== "active" ||
+                  !selectedAgent ||
+                  driveChecking ||
+                  saving
+                }
+                onClick={() => void checkDrive()}
+              >
+                <RefreshCw size={15} />
+                {driveChecking ? "正在检查候选…" : "查看 Drive 候选"}
+              </button>
+              {driveSelection && (
+                <div className="goal-job-list">
+                  {driveSelection.candidate ? (
+                    <div className="goal-row">
+                      <span>
+                        <strong>{driveSelection.candidate.title}</strong>
+                        <small>候选任务 · {driveSelection.candidate.task_id}</small>
+                      </span>
+                      <button
+                        className="primary-button"
+                        disabled={saving}
+                        onClick={() =>
+                          void act(async () => {
+                            await api.dispatchDriveCandidate(
+                              selectedGoal,
+                              selectedAgent,
+                              driveSelection.candidate!,
+                            );
+                            setDriveSelection(null);
+                          })
+                        }
+                      >
+                        <Check size={14} /> 核对并入队一次
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="goal-muted">
+                      当前没有可安全入队的候选（{driveSelection.reason}）。
+                    </p>
+                  )}
                 </div>
               )}
             </section>

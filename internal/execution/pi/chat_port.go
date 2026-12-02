@@ -14,9 +14,9 @@ type ChatPort struct {
 	Env       []string
 }
 type ChatSpec struct {
-	Binary, CWD, AgentDir, SessionFile, NativeID string
-	Create                                       bool
-	MaxSeconds                                   int
+	Binary, CWD, AgentDir, SessionFile, NativeID, ModelID string
+	Create                                                bool
+	MaxSeconds                                            int
 	// Nil inherits the server account environment; explicit env is for tests.
 	Env []string
 }

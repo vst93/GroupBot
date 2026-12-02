@@ -45,6 +45,7 @@ type Agent struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
 	Instructions string `json:"instructions"`
+	Personality  string `json:"personality"`
 	Runtime      string `json:"runtime"`
 	CreatedAt    string `json:"created_at"`
 }
@@ -156,6 +157,9 @@ func open(path string, nativeDevelopment bool) (_ *Store, err error) {
 	if err = s.migrate(); err != nil {
 		return nil, err
 	}
+	if err = s.ensureAgentDetails(context.Background()); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 func (s *Store) Close() error {
@@ -216,7 +220,7 @@ func (s *Store) migrate() error {
 	for _, file := range files {
 		// The parallel development migration line starts at 014; default
 		// deployments remain pinned to 001–013 until cutover is qualified.
-		if file.Name() >= nativeVersion && !s.nativeDevelopment {
+		if file.Name() >= nativeVersion && !s.nativeDevelopment && file.Name() != "029_agent_tools_and_personality.sql" {
 			continue
 		}
 		body, err := migrations.ReadFile("migrations/" + file.Name())
@@ -262,6 +266,10 @@ func event(ctx context.Context, tx *sql.Tx, conversation, kind string, data any)
 }
 
 func (s *Store) CreateAgent(ctx context.Context, owner, name, instructions, runtime string, modelIDs ...string) (Agent, error) {
+	return s.CreateAgentWithDetails(ctx, owner, name, instructions, "", runtime, modelIDs...)
+}
+
+func (s *Store) CreateAgentWithDetails(ctx context.Context, owner, name, instructions, personality, runtime string, modelIDs ...string) (Agent, error) {
 	if runtime == "pi-native" {
 		return Agent{}, ErrConflict
 	}
@@ -269,20 +277,33 @@ func (s *Store) CreateAgent(ctx context.Context, owner, name, instructions, runt
 	if len(modelIDs) > 0 {
 		modelID = modelIDs[0]
 	}
-	a := Agent{ModelID: modelID, ID: id(), Name: name, Instructions: instructions, Runtime: runtime, CreatedAt: now()}
-	_, err := s.db.ExecContext(ctx, "INSERT INTO agents(id,owner_id,name,instructions,runtime,created_at,model_id) VALUES(?,?,?,?,?,?,?)", a.ID, owner, a.Name, a.Instructions, a.Runtime, a.CreatedAt, a.ModelID)
-	return a, err
+	a := Agent{ModelID: modelID, ID: id(), Name: name, Instructions: instructions, Personality: personality, Runtime: runtime, CreatedAt: now()}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Agent{}, err
+	}
+	defer tx.Rollback()
+	if err = ensureAgentDetailsTx(ctx, tx); err != nil {
+		return Agent{}, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO agents(id,owner_id,name,instructions,runtime,created_at,model_id) VALUES(?,?,?,?,?,?,?)", a.ID, owner, a.Name, a.Instructions, a.Runtime, a.CreatedAt, a.ModelID); err != nil {
+		return Agent{}, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO agent_details(agent_id,personality,model_id) VALUES(?,?,?) ON CONFLICT(agent_id) DO UPDATE SET personality=excluded.personality,model_id=excluded.model_id", a.ID, a.Personality, a.ModelID); err != nil {
+		return Agent{}, err
+	}
+	return a, tx.Commit()
 }
 func scanAgent(row interface{ Scan(...any) error }) (Agent, error) {
 	var a Agent
-	err := row.Scan(&a.ID, &a.Name, &a.Instructions, &a.Runtime, &a.CreatedAt, &a.ModelID)
+	err := row.Scan(&a.ID, &a.Name, &a.Instructions, &a.Personality, &a.Runtime, &a.CreatedAt, &a.ModelID)
 	return a, mapped(err)
 }
 func (s *Store) Agent(ctx context.Context, owner, id string) (Agent, error) {
-	return scanAgent(s.db.QueryRowContext(ctx, "SELECT id,name,instructions,runtime,created_at,model_id FROM agents WHERE id=? AND owner_id=? AND archived=0", id, owner))
+	return scanAgent(s.db.QueryRowContext(ctx, "SELECT a.id,a.name,a.instructions,COALESCE((SELECT personality FROM agent_details WHERE agent_id=a.id),''),a.runtime,a.created_at,COALESCE(NULLIF(a.model_id,''),(SELECT model_id FROM agent_details WHERE agent_id=a.id),'') FROM agents a WHERE a.id=? AND a.owner_id=? AND a.archived=0", id, owner))
 }
 func (s *Store) Agents(ctx context.Context, owner string) ([]Agent, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,name,instructions,runtime,created_at,model_id FROM agents WHERE owner_id=? AND archived=0 ORDER BY created_at,id LIMIT 500", owner)
+	rows, err := s.db.QueryContext(ctx, "SELECT a.id,a.name,a.instructions,COALESCE((SELECT personality FROM agent_details WHERE agent_id=a.id),''),a.runtime,a.created_at,COALESCE(NULLIF(a.model_id,''),(SELECT model_id FROM agent_details WHERE agent_id=a.id),'') FROM agents a WHERE a.owner_id=? AND a.archived=0 ORDER BY a.created_at,a.id LIMIT 500", owner)
 	if err != nil {
 		return nil, err
 	}
@@ -298,13 +319,33 @@ func (s *Store) Agents(ctx context.Context, owner string) ([]Agent, error) {
 	return out, rows.Err()
 }
 func (s *Store) UpdateAgent(ctx context.Context, owner, agentID string, name, instructions *string) (Agent, error) {
-	result, err := s.db.ExecContext(ctx, "UPDATE agents SET name=COALESCE(?,name),instructions=COALESCE(?,instructions) WHERE id=? AND owner_id=? AND archived=0", name, instructions, agentID, owner)
+	return s.UpdateAgentWithDetails(ctx, owner, agentID, name, instructions, nil)
+}
+
+func (s *Store) UpdateAgentWithDetails(ctx context.Context, owner, agentID string, name, instructions, personality *string) (Agent, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Agent{}, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, "UPDATE agents SET name=COALESCE(?,name),instructions=COALESCE(?,instructions) WHERE id=? AND owner_id=? AND archived=0", name, instructions, agentID, owner)
 	if err != nil {
 		return Agent{}, err
 	}
 	n, _ := result.RowsAffected()
 	if n == 0 {
 		return Agent{}, ErrNotFound
+	}
+	if personality != nil {
+		if err = ensureAgentDetailsTx(ctx, tx); err != nil {
+			return Agent{}, err
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO agent_details(agent_id,personality) VALUES(?,?) ON CONFLICT(agent_id) DO UPDATE SET personality=excluded.personality", agentID, *personality); err != nil {
+			return Agent{}, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return Agent{}, err
 	}
 	return s.Agent(ctx, owner, agentID)
 }

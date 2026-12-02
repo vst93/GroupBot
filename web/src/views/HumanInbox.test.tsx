@@ -34,13 +34,15 @@ describe("HumanInbox", () => {
         }),
       ),
     );
-    const onOpenGoals = vi.fn();
-    render(<HumanInbox onError={vi.fn()} onOpenGoals={onOpenGoals} />);
+    const onOpenItem = vi.fn();
+    render(<HumanInbox onError={vi.fn()} onOpenItem={onOpenItem} />);
 
     expect(await screen.findByText("Paused release goal")).toBeTruthy();
     expect(screen.getByText("Inbox group · paused")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /查看目标/ }));
-    expect(onOpenGoals).toHaveBeenCalledOnce();
+    expect(onOpenItem).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "goal", group_id: "group-1" }),
+    );
   });
 
   it("shows an empty state when no action is pending", async () => {
@@ -48,7 +50,7 @@ describe("HumanInbox", () => {
       "fetch",
       vi.fn(async () => Response.json({ items: [] })),
     );
-    render(<HumanInbox onError={vi.fn()} onOpenGoals={vi.fn()} />);
+    render(<HumanInbox onError={vi.fn()} onOpenItem={vi.fn()} />);
     await waitFor(() =>
       expect(screen.getByText("暂时没有待处理事项")).toBeTruthy(),
     );

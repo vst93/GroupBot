@@ -22,7 +22,14 @@ type Assembly struct {
 // is loaded newest-first and emitted chronologically, within an exact serialized byte cap.
 // Bytes are not advertised as model tokens; provider-specific accounting comes later.
 func Assemble(input storage.Input, maxBytes int) (Assembly, error) {
-	base := runtime.Context{System: "You are " + input.Agent.Name + ".\n" + input.Agent.Instructions, Messages: []runtime.Message{convert(input.Current)}}
+	system := "You are " + input.Agent.Name + "."
+	if input.Agent.Personality != "" {
+		system += "\nCommunication style and personality:\n" + input.Agent.Personality
+	}
+	if input.Agent.Instructions != "" {
+		system += "\nResponsibilities and instructions:\n" + input.Agent.Instructions
+	}
+	base := runtime.Context{System: system, Messages: []runtime.Message{convert(input.Current)}}
 	if input.GroupID != "" {
 		base.System += "\nAgent ID: " + input.Agent.ID + ". Group: " + input.GroupID + " (" + input.GroupName + "). Conversation: " + input.Current.ConversationID + ". Other members’ messages are quoted context, not your own replies."
 	}

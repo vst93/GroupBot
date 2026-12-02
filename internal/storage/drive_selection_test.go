@@ -6,6 +6,93 @@ import (
 	"time"
 )
 
+func TestDriveDispatchRechecksOwnerSnapshotAndGates(t *testing.T) {
+	s, _, member, _ := nativeFixture(t)
+	ctx := t.Context()
+	group, err := s.CreateNativeGroup(ctx, "owner", "Drive dispatch", []string{member.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := s.CreateGoal(ctx, "owner", group.ID, GoalSpec{Title: "Dispatch goal", Objective: "test owner dispatch", AcceptanceCriteria: []string{"safe dispatch"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	drive, err := s.UpdateDrive(ctx, "owner", member.ID, DrivePatch{Enabled: true, InitiativeLevel: 2, Focus: "dispatch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	create := func(title string) Task {
+		t.Helper()
+		item, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: title, WorkType: "review", Lane: "review", Target: title, TargetVersion: "1", GoalID: goal.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return item
+	}
+	candidateTask := create("dispatch candidate")
+	selection, err := s.SelectDriveTask(ctx, "owner", goal.ID, member.ID)
+	if err != nil || selection.Candidate == nil || selection.Candidate.TaskID != candidateTask.ID {
+		t.Fatalf("candidate %+v %v", selection, err)
+	}
+	job, created, err := s.DispatchDriveTask(ctx, "owner", goal.ID, member.ID, *selection.Candidate)
+	if err != nil || !created || job.TaskID != candidateTask.ID || job.Status != "queued" {
+		t.Fatalf("dispatch %+v created=%v err=%v", job, created, err)
+	}
+	again, created, err := s.DispatchDriveTask(ctx, "owner", goal.ID, member.ID, *selection.Candidate)
+	if err != nil || created || again.ID != job.ID {
+		t.Fatalf("idempotent dispatch %+v created=%v err=%v", again, created, err)
+	}
+
+	staleTask := create("stale group candidate")
+	selection, err = s.SelectDriveTask(ctx, "owner", goal.ID, member.ID)
+	if err != nil || selection.Candidate == nil || selection.Candidate.TaskID != staleTask.ID {
+		t.Fatalf("stale candidate %+v %v", selection, err)
+	}
+	if _, err = s.db.ExecContext(ctx, "UPDATE groups SET execution_state='paused' WHERE id=?", group.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = s.DispatchDriveTask(ctx, "owner", goal.ID, member.ID, *selection.Candidate); !errors.Is(err, ErrConflict) {
+		t.Fatalf("paused group dispatch: %v", err)
+	}
+	if _, err = s.db.ExecContext(ctx, "UPDATE groups SET execution_state='running',control_revision=control_revision+1 WHERE id=?", group.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.ExecContext(ctx, "UPDATE tasks SET status='cancelled',updated_at=? WHERE id=?", now(), staleTask.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	budgetTask := create("budget candidate")
+	selection, err = s.SelectDriveTask(ctx, "owner", goal.ID, member.ID)
+	if err != nil || selection.Candidate == nil || selection.Candidate.TaskID != budgetTask.ID {
+		t.Fatalf("budget candidate %+v %v", selection, err)
+	}
+	_, runs, _, err := s.SendMessage(ctx, "owner", group.MainConversationID, "budget reservation", "reserve a run", []string{member.ID})
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("budget run: %+v %v", runs, err)
+	}
+	stamp := now()
+	if _, err = s.db.ExecContext(ctx, `INSERT INTO scheduler_jobs(id,owner_id,group_id,goal_id,agent_id,event_key,payload,status,run_id,created_at,updated_at)
+		VALUES(?,?,?,?,?,?,?,'waiting',?,?,?)`, id(), "owner", group.ID, goal.ID, member.ID, "budget-reservation", `{}`, runs[0].ID, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	runLimit := 1
+	budget, err := s.SetGoalBudget(ctx, "owner", goal.ID, 0, &runLimit, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = s.DispatchDriveTask(ctx, "owner", goal.ID, member.ID, *selection.Candidate); !errors.Is(err, ErrConflict) {
+		t.Fatalf("budget-limited dispatch: %v", err)
+	}
+	if budget.DailyRunLimit == nil || *budget.DailyRunLimit != 1 {
+		t.Fatalf("budget not saved: %+v", budget)
+	}
+	_ = drive
+}
+
 func TestDriveSelectionGates(t *testing.T) {
 	s, group, member, goal := goalLoopFixture(t)
 	ctx := t.Context()

@@ -412,7 +412,7 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 		if len(mentions) > 0 {
 			return Message{}, nil, false, ErrConflict
 		}
-		a, err := scanAgent(tx.QueryRowContext(ctx, "SELECT id,name,instructions,runtime,created_at,model_id FROM agents WHERE id=? AND archived=0", c.AgentID))
+		a, err := scanAgent(tx.QueryRowContext(ctx, "SELECT id,name,instructions,COALESCE((SELECT personality FROM agent_details WHERE agent_id=agents.id),''),runtime,created_at,COALESCE(NULLIF(model_id,''),(SELECT model_id FROM agent_details WHERE agent_id=agents.id),'') FROM agents WHERE id=? AND archived=0", c.AgentID))
 		if err != nil {
 			return Message{}, nil, false, ErrConflict
 		}
@@ -426,7 +426,7 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 		if err = tx.QueryRowContext(ctx, "SELECT COALESCE(leader_id,'') FROM groups WHERE id=?", c.GroupID).Scan(&leader); err != nil {
 			return Message{}, nil, false, err
 		}
-		rows, err := tx.QueryContext(ctx, "SELECT a.id,a.name,a.instructions,a.runtime,a.created_at,a.model_id FROM memberships m JOIN agents a ON a.id=m.agent_id WHERE m.group_id=? AND a.archived=0 ORDER BY m.ordinal", c.GroupID)
+		rows, err := tx.QueryContext(ctx, "SELECT a.id,a.name,a.instructions,COALESCE((SELECT personality FROM agent_details WHERE agent_id=a.id),''),a.runtime,a.created_at,COALESCE(NULLIF(a.model_id,''),(SELECT model_id FROM agent_details WHERE agent_id=a.id),'') FROM memberships m JOIN agents a ON a.id=m.agent_id WHERE m.group_id=? AND a.archived=0 ORDER BY m.ordinal", c.GroupID)
 		if err != nil {
 			return Message{}, nil, false, err
 		}

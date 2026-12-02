@@ -344,6 +344,27 @@ func (a *API) driveCandidate(w http.ResponseWriter, r *http.Request) {
 	write(w, http.StatusOK, selection)
 }
 
+func (a *API) dispatchDriveCandidate(w http.ResponseWriter, r *http.Request) {
+	if !a.nativeMode(w) {
+		return
+	}
+	var candidate storage.DriveTaskCandidate
+	if !decode(w, r, &candidate) {
+		return
+	}
+	job, created, err := a.service.Store.DispatchDriveTask(r.Context(), owner, r.PathValue("id"), r.PathValue("agent"), candidate)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	if created {
+		write(w, http.StatusCreated, job)
+		return
+	}
+	write(w, http.StatusOK, job)
+}
+
 func (a *API) drive(w http.ResponseWriter, r *http.Request) {
 	item, err := a.service.Store.Drive(r.Context(), owner, r.PathValue("id"))
 	if err != nil {

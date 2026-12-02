@@ -1,10 +1,18 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-02。**`v3-p0-autonomy` 仍在推进。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板和 Human Inbox 摘要。Owner 可按需查看 Drive 候选 Task，并核验成果文件的 UTF-8 JSON 语法或独立执行者签名的 Go 项目测试记录。已接入 JSON 文件和指定 Git 提交的独立 Go 测试完成条件。原生群聊已可维护 Owner 指定的任务与成果。Drive 受控派发、完整 Human Inbox 审核/恢复仍待交付，Phase 0/P0 正式整体验收待完成。**
+更新时间：2026-12-02。**`v3-p0-autonomy` 仍在推进。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 摘要。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Owner 也可核验成果文件的 UTF-8 JSON 语法或独立执行者签名的 Go 项目测试记录。已接入 JSON 文件和指定 Git 提交的独立 Go 测试完成条件。原生群聊已可维护 Owner 指定的任务与成果。Human Inbox 的完整阻塞项审核/恢复、原生后台派发和 Phase 0/P0 正式整体验收仍待完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
+
+## 本次切片：工具载体 Agent 与 Profile 模型归属（A01/A03/A29）
+
+Web Agent 创建现在以工具载体为执行选择，支持 Agent 性格、职责和工作指令；产品创建入口当前提供本地测试工具与 Pi 原生工具，旧 `runtime` 字段和历史 Pi/Codex 标识保留兼容读取。Pi 模型属于所选 Profile：服务端只读 Profile 的公开模型/settings 元数据，保存所选 provider/model ID，不读取或复制 auth、凭证或模型历史；未选择 `model_id` 时沿用 Pi 自己的 Profile 默认模型。
+
+**T**：模型目录格式、默认模型解析、秘密字段不回传、性格/指令持久化、Profile 绑定和未知模型拒绝均通过；目标 Go 包 203 项通过，API/storage race 172 项通过，Web typecheck、27 项 Web 测试、生产构建和 vet 通过。[脱敏证据](evidence/v3-p0-agent-tool-profile.json)
+
+该切片补齐 Agent 产品入口，但不计入 Durable Group Loop 完成度；真实 Profile/模型、成本质量和正式验收仍待后置授权。
 
 ## Linux/macOS 普通 init 的 Pi 原生入口
 
@@ -59,6 +67,14 @@ Go 1.27.1 在 Linux 上交叉编译生成了 Apple Silicon 服务程序。Linux 
 ## 成果文件 JSON 语法回执
 
 开发库迁移 024 保存检查器、原文件哈希、字节数、通过或失败和时间。Owner API 将回执关联到具体 Artifact、Task 和来源 Run。相同请求复用同一回执与审计事件。验收条件涉及项目行为时仍需项目测试证据。API 与存储回归 154 项通过，另有专项 race 与迁移检查。[工程证据](evidence/v3-p0-artifact-json-check.json)
+
+## 本次切片：Owner 受控 Drive 派发（A24/A25/A26）
+
+Owner 在 Web Goal 页面先查看候选，再提交候选快照到 `POST /api/v1/goals/{goal}/drive-candidate/{agent}/dispatch`。写事务重新检查原生组、运行中的组和 Goal/可选 Mission、Drive 主动级别、Goal/Drive/组控制 revision、Task 标题/会话/更新时间、依赖、预算、退避以及 interrupted/unknown/quarantined 副作用。确定性的 `drive/{goal}/{task}/{agent}` 事件键保证重复点击只返回原 Job；只入队并写事件，原生组仍不能由通用 Claim 在后台派发，也没有模型调用。
+
+**T**：API/storage/service/PI 目标包 203 项通过；API/storage race 172 项通过；Go 全量 276 项通过；vet、Web typecheck、Web 27 项测试、生产构建和 diff check 通过。回归覆盖候选快照、重复提交幂等、Drive revision 变化拒绝、组暂停、预算门禁、无副作用预览和原生后台 Claim 门禁。[脱敏证据](evidence/v3-p0-drive-dispatch.json)
+
+这完成了受控 Drive 触发的工程入口，但不等于 `p0-loop` 完成：Human Inbox 尚未覆盖所有阻塞 Job/Task/Artifact 的统一审核、取消、对账和安全恢复；独立测试执行与 Artifact 关联虽已有工程证据，仍需与受控原生交接和正式验收合并。
 
 ## 前一切片：按需查看 Drive 候选任务
 

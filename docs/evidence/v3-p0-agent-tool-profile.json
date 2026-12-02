@@ -1,0 +1,54 @@
+{
+  "slice": "P0 product Agent creation: tool carrier, personality and Profile-owned Pi models",
+  "date": "2026-12-02T17:30:13Z",
+  "baseline": "f6b349ce778a607c0798d5cfc301111729d8ca3e",
+  "environment": "Linux amd64, Go 1.26.3, Node 26.2.0, isolated native-development SQLite databases and temporary Profile configuration files",
+  "product_behavior": [
+    "Web Agent creation presents the tool carrier and currently exposes mock plus pi-native; unfinished Pi/Codex legacy identifiers remain readable for API compatibility.",
+    "Agent personality and work instructions persist in additive lazy agent_details storage and are included in context/bootstrap assembly.",
+    "Pi model metadata is read from the selected Profile's public models/settings files. GroupBot stores only the selected provider/model identifier; auth files, credentials and model history are not read or copied.",
+    "Native model selection is optional: empty model_id preserves Pi's Profile default; a selected identifier must exist in that Profile catalog and is sent to Pi through set_model."
+  ],
+  "tests": [
+    {
+      "command": "go test -count=1 ./internal/storage ./internal/api ./internal/service ./internal/execution/pi",
+      "passed": 203,
+      "failed": 0
+    },
+    {
+      "command": "go test -count=1 -race ./internal/api ./internal/storage",
+      "passed": 172,
+      "failed": 0
+    },
+    {
+      "command": "npm run typecheck:web && npm run test:web -- --no-file-parallelism --testTimeout=15000",
+      "passedWebTests": 27,
+      "failed": 0
+    },
+    {
+      "command": "npm run build:web && go vet ./internal/api ./internal/storage ./internal/service ./internal/execution/pi && git diff --check",
+      "exit": 0
+    },
+    {
+      "test": "TestNativeProfileModelCatalogAndAgentToolBinding",
+      "checks": [
+        "providers-envelope and direct provider-key model formats",
+        "Profile settings default provider/model",
+        "secret redaction",
+        "personality/instructions persistence",
+        "Profile model binding",
+        "unknown model rejection"
+      ],
+      "passed": true
+    }
+  ],
+  "compatibility": [
+    "GET /api/v1/profiles/discover-pi remains binary_path/cwd-only; model metadata uses a separate endpoint.",
+    "Backend accepts tool and legacy runtime request fields, with tool taking precedence.",
+    "Native Agent creation does not write model_id into the old constrained agents column; lazy details storage preserves old fixtures and migration qualification."
+  ],
+  "limits": [
+    "No real personal Profile model call, billing, quality A/B or long-duration autonomy was performed.",
+    "This slice does not complete controlled Drive-to-Run execution, Human Inbox recovery or P0 formal acceptance."
+  ]
+}

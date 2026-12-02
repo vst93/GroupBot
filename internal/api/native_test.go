@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	goruntime "runtime"
 	"strings"
@@ -89,6 +91,60 @@ func TestNativeProfileAPIRequiresExplicitModeAndTrust(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != 403 {
 		t.Fatal("foreign Origin accepted")
+	}
+}
+
+func TestNativeProfileModelCatalogAndAgentToolBinding(t *testing.T) {
+	f := setupNativeReferences(t)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "models.json"), []byte(`{"providers":{"fixture":{"apiKey":"do-not-return","models":[{"id":"one","name":"Fixture One"},{"id":"two"}]}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"defaultProvider":"fixture","defaultModel":"one"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	profileBody := map[string]any{"name": "Catalog Profile", "binary_path": "/usr/bin/pi", "cwd": t.TempDir(), "agent_dir": dir, "trust_mode": "personal_trusted_local", "max_run_seconds": 60, "trust_acknowledged": true}
+	status, body := f.request(t, "POST", "/api/v1/profiles", profileBody, "")
+	if status != 201 {
+		t.Fatalf("profile: %d %s", status, body)
+	}
+	profile := decodeInto[storage.NativeProfile](t, body)
+	status, body = f.request(t, "GET", "/api/v1/profiles/"+profile.ID+"/models?generation=1", nil, "")
+	if status != 200 || strings.Contains(string(body), "do-not-return") {
+		t.Fatalf("catalog response: %d %s", status, body)
+	}
+	var catalog struct {
+		Items []struct {
+			ID       string `json:"id"`
+			Name     string `json:"name"`
+			Provider string `json:"provider"`
+		} `json:"items"`
+		DefaultModel string `json:"default_model"`
+	}
+	if err := json.Unmarshal(body, &catalog); err != nil {
+		t.Fatal(err)
+	}
+	if len(catalog.Items) != 2 || catalog.Items[0].ID != "fixture/one" || catalog.DefaultModel != "fixture/one" {
+		t.Fatalf("unexpected catalog: %+v", catalog)
+	}
+	status, body = f.request(t, "POST", "/api/v1/agents", map[string]any{
+		"name": "Configured native Agent", "tool": "pi-native", "model_id": "fixture/one",
+		"personality": "calm and precise", "instructions": "review evidence before answering",
+		"profile_id": profile.ID, "profile_generation": profile.Generation,
+	}, "")
+	if status != 201 {
+		t.Fatalf("agent: %d %s", status, body)
+	}
+	agent := decodeInto[storage.Agent](t, body)
+	if agent.Runtime != "pi-native" || agent.ModelID != "fixture/one" || agent.Personality != "calm and precise" || agent.Instructions != "review evidence before answering" {
+		t.Fatalf("agent binding: %+v", agent)
+	}
+	status, _ = f.request(t, "POST", "/api/v1/agents", map[string]any{
+		"name": "Unknown native model", "tool": "pi-native", "model_id": "fixture/missing",
+		"profile_id": profile.ID, "profile_generation": profile.Generation,
+	}, "")
+	if status != 422 {
+		t.Fatalf("unknown profile model accepted: %d", status)
 	}
 }
 

@@ -10,9 +10,9 @@
 
 | ID | 验收预期 | 当前实际 / 证据 | 状态与下一验证 |
 |---|---|---|---|
-| A01 | 用户原生模型、登录、Skills、常用扩展加载且不改全局配置 | P：个人默认模型及资源计数；settings/models/auth 前后一致。N：生成 Profile 的实际认证和资源 canary；Linux/macOS 普通 `init` 默认打开原生开发入口。[入口证据](evidence/v3-linux-pi-selection.json) | 部分；个人登录和常用扩展功能需 R |
+| A01 | 用户原生模型、登录、Skills、常用扩展加载且不改全局配置 | P：个人默认模型及资源计数；settings/models/auth 前后一致。N：生成 Profile 的实际认证和资源 canary；Linux/macOS 普通 `init` 默认打开原生开发入口。[入口证据](evidence/v3-linux-pi-selection.json)。Agent 创建以工具载体为入口，Pi 模型目录按所选 Profile 只读发现并脱敏。[Agent 证据](evidence/v3-p0-agent-tool-profile.json) | 部分；个人登录、常用扩展和真实模型调用需 R |
 | A02 | RPC 生命周期与真实完成事件 | N：ACK 不等于 settled；503/overflow 多个 agent_end；原生阈值压缩在 end 后、settled 前完成；摘要失败不重试 | 部分；产品端等待 accepted + settled + cgroup 停止 + 原生文件后结算 N 通过；真实模型待验 |
-| A03 | 同成员同会话连续多任务不新建 Session | N：多轮与工具链同 ID/file | 部分；新开发库 T + 产品多 turn/cold restart 同 ID/file N 通过；真实模型/部署迁移待验 |
+| A03 | 同成员同会话连续多任务不新建 Session | N：多轮与工具链同 ID/file。Agent 选定 Profile/model 只保存绑定 ID，Pi Session/history 仍由原生 Agent 持有。[Agent 证据](evidence/v3-p0-agent-tool-profile.json) | 部分；新开发库 T + 产品多 turn/cold restart 同 ID/file N 通过；真实模型/部署迁移待验 |
 | A04 | 进程退出后恢复原生历史、不平台重放 | N：关闭/重开原 ref，历史/工具/压缩投影及离线已有文件恢复；新 bash-only 引用无文件，拒绝假恢复 | 部分；产品 HTTP/Web 重启续聊、缺失/变更/损坏引用拒绝 N 通过；真实模型/部署恢复待验 |
 | A05 | 运行中消息按能力 steer/排队 | N：阻塞中 steer+follow_up，最终 3 次请求完成 | 部分；产品 FIFO 当前消息队列/不提前注入 N 通过，尚不开放 steer；真实模型待验 |
 | A06 | 同 Session 单写者、跨组并行 | T/N：harness 路径锁；两个 cwd/ref 独立进展 | 部分；终端/旧 Worker 不守该锁；当前 Service 原生全局串行，跨会话并行/完整 fencing 待交付 |
@@ -33,9 +33,9 @@
 | A21 | 审批绑定身份、资源、参数 | T：提案参数 hash 与 revision 审阅。原生组仅有 scoped 工具白名单。[授权证据](evidence/v3-p0-delivery-scoped-collaboration.json) | 缺少高风险动作到期、执行绑定和拒绝越权验证 |
 | A22 | 暂停/取消阻止新工作并处理进程组 | N：Agent/摘要取消成功；独立 RPC bash 需 abort_bash；裸组杀进程不足，cgroup stop/独立时限通过 | 部分且有失败；产品手动 Run cancel/独立期限/停止核对 N 通过；生产组暂停、manager 故障/OS 边界待验 |
 | A23 | 空闲零模型调用 | T：高主动级 Drive 空闲、Watchdog 暂停均经 runtime 计数。N：短时打开/恢复。P：cacheWarming=idle | 部分，24h 真实运行待授权 |
-| A24 | 依赖完成自动推进 | T：前置 Task 完成时，事务为已就绪 successor 插入唯一 Job。入队和租用均检查依赖。[依赖证据](evidence/v3-p0-autonomy-dependencies.json) | 工程切片已验，待安全受控的原生组端到端交接 |
-| A25 | 失败退避、无进展暂停 | T：已知失败触发有界退避或暂停，Watchdog 检查持久状态，Owner 收件箱展示暂停 Goal。[监督证据](evidence/v3-p0-autonomy-loop-supervision.json) | 工程切片已验，待带故障的实际组织运行 |
-| A26 | Artifact 关联实际测试证据 | T：Owner 核验 [JSON 语法](evidence/v3-p0-artifact-json-check.json)，或导入独立执行者对指定项目提交的 [Go 测试回执](evidence/v3-p0-project-test-receipts.json)。退出码与原始日志摘要均可复核 | 开发库已验证 [JSON 文件任务完成条件与依赖唤醒](evidence/v3-p0-task-json-gate.json)。[项目测试完成条件及 Web 回执导入](evidence/v3-p0-task-test-gate.json) 已有工程证据；[Owner 指定任务的原生工具链](evidence/v3-p0-native-task-tools.json) 已测；正式验收待完成 |
+| A24 | 依赖完成自动推进 | T：前置 Task 完成时，事务为已就绪 successor 插入唯一 Job。入队和租用均检查依赖。[依赖证据](evidence/v3-p0-autonomy-dependencies.json)。Owner Drive 提交再检查依赖和快照，并以 `drive/{goal}/{task}/{agent}` 幂等键入队。[受控派发证据](evidence/v3-p0-drive-dispatch.json) | 受控 Drive 入口工程已验；原生组后台 Claim、端到端交接和正式自治仍待验 |
+| A25 | 失败退避、无进展暂停 | T：已知失败触发有界退避或暂停，Watchdog 检查持久状态，Owner 收件箱展示暂停 Goal。[监督证据](evidence/v3-p0-autonomy-loop-supervision.json)。Drive 写入端重新检查 backoff、预算和 interrupted/unknown/quarantined 副作用。[受控派发证据](evidence/v3-p0-drive-dispatch.json) | 工程门禁已验；Human Inbox 完整恢复动作、带故障的实际组织运行和正式自治仍待验 |
+| A26 | Artifact 关联实际测试证据 | T：Owner 核验 [JSON 语法](evidence/v3-p0-artifact-json-check.json)，或导入独立执行者对指定项目提交的 [Go 测试回执](evidence/v3-p0-project-test-receipts.json)。退出码与原始日志摘要均可复核 | 开发库已验证 [JSON 文件任务完成条件与依赖唤醒](evidence/v3-p0-task-json-gate.json)。[项目测试完成条件及 Web 回执导入](evidence/v3-p0-task-test-gate.json) 已有工程证据；[Owner 指定任务的原生工具链](evidence/v3-p0-native-task-tools.json) 已测；受控 Drive 提交入口及其未知副作用门禁见 [受控派发证据](evidence/v3-p0-drive-dispatch.json)；原生交接、Human Inbox 恢复和正式验收待完成 |
 | A27 | 普通聊天不强制 Task | T：旧私聊/群聊不强制 Task | 部分；产品实际 CLI + 合成 Provider 私聊无需 Task 的 N 通过；原生 Web N 工程通过，真实模型待验 |
 | A28 | 未知费用保留 unknown | T：开发库的 Goal 成本上限遇缺失 usage 时阻止租用，日次数包含活动预留。[预算证据](evidence/v3-p0-autonomy-budget.json) | 部分，原生摘要 usage 覆盖、真实账单对照与生产预留待验 |
 | A29 | 无中央推理/每任务总结 | D：未发现强制 Brain；N：harness 只透传新输入 | 部分；产品私聊 bypass Assembler/SDK、只发当前输入 T/N 通过；默认切换/全组织/真实调用追踪待验 |

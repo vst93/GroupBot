@@ -318,7 +318,7 @@ func handoffTool(ctx context.Context, tx *sql.Tx, r Run, raw json.RawMessage) ru
 	if r.GroupID == "" || args.Target == r.AgentID {
 		return toolError("handoff_denied")
 	}
-	target, err := scanAgent(tx.QueryRowContext(ctx, "SELECT a.id,a.name,a.instructions,a.runtime,a.created_at,a.model_id FROM agents a JOIN memberships m ON m.agent_id=a.id WHERE m.group_id=? AND a.id=? AND a.archived=0", r.GroupID, args.Target))
+	target, err := scanAgent(tx.QueryRowContext(ctx, "SELECT a.id,a.name,a.instructions,COALESCE((SELECT personality FROM agent_details WHERE agent_id=a.id),''),a.runtime,a.created_at,COALESCE(NULLIF(a.model_id,''),(SELECT model_id FROM agent_details WHERE agent_id=a.id),'') FROM agents a JOIN memberships m ON m.agent_id=a.id WHERE m.group_id=? AND a.id=? AND a.archived=0", r.GroupID, args.Target))
 	if errors.Is(err, ErrNotFound) {
 		return toolError("handoff_denied")
 	}

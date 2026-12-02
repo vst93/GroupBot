@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"groupbot/internal/runtime"
@@ -65,7 +66,7 @@ func TestDriveCandidateNativeOwnerPreview(t *testing.T) {
 	createTask("Review after input check", first.ID)
 	preview("ready", first.ID)
 	preferred := createTask("REVIEW independent component")
-	createTask("Review later component")
+	later := createTask("Review later component")
 	before, err := f.store.EventCursor(ctx, owner, group.MainConversationID)
 	if err != nil {
 		t.Fatal(err)
@@ -84,6 +85,63 @@ func TestDriveCandidateNativeOwnerPreview(t *testing.T) {
 	task, err := f.store.Task(ctx, owner, preferred.ID)
 	if err != nil || task.Status != "pending" || task.ClaimRunID != "" {
 		t.Fatalf("preview changed task: %+v, %v", task, err)
+	}
+	// Owner selection is a separate, explicit write. The displayed snapshot is
+	// submitted back so the server can reject a changed goal/Drive/task state.
+	status, body := f.request(t, "GET", path, nil, "")
+	if status != http.StatusOK {
+		t.Fatalf("candidate snapshot: %d %s", status, body)
+	}
+	selected := decodeInto[storage.DriveSelection](t, body)
+	if selected.Candidate == nil || selected.Candidate.TaskID != preferred.ID {
+		t.Fatalf("candidate snapshot: %+v", selected)
+	}
+	status, body = f.request(t, "POST", path+"/dispatch", selected.Candidate, "")
+	if status != http.StatusCreated {
+		t.Fatalf("dispatch candidate: %d %s", status, body)
+	}
+	firstJob := decodeInto[storage.SchedulerJob](t, body)
+	if firstJob.TaskID != preferred.ID || firstJob.EventKey != "drive/"+goal.ID+"/"+preferred.ID+"/"+agent.ID || firstJob.Status != "queued" {
+		t.Fatalf("unexpected Drive Job: %+v", firstJob)
+	}
+	status, body = f.request(t, "POST", path+"/dispatch", selected.Candidate, "")
+	if status != http.StatusOK {
+		t.Fatalf("idempotent dispatch: %d %s", status, body)
+	}
+	secondJob := decodeInto[storage.SchedulerJob](t, body)
+	if secondJob.ID != firstJob.ID {
+		t.Fatalf("duplicate dispatch created another Job: %+v vs %+v", firstJob, secondJob)
+	}
+	jobs, err = f.store.Jobs(ctx, owner, group.ID)
+	if err != nil || len(jobs) != 1 || jobs[0].ID != firstJob.ID {
+		t.Fatalf("dispatch jobs: %+v, %v", jobs, err)
+	}
+	preview("ready", later.ID)
+
+	createTask("REVIEW stale candidate")
+	drive, err := f.store.Drive(ctx, owner, agent.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	drive, err = f.store.UpdateDrive(ctx, owner, agent.ID, storage.DrivePatch{ExpectedRevision: drive.Revision, InitiativeLevel: 2, Enabled: true, Focus: "stale"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body = f.request(t, "GET", path, nil, "")
+	if status != http.StatusOK {
+		t.Fatalf("stale candidate snapshot: %d %s", status, body)
+	}
+	staleSelection := decodeInto[storage.DriveSelection](t, body)
+	if staleSelection.Candidate == nil || !strings.Contains(staleSelection.Candidate.Title, "stale") {
+		t.Fatalf("stale candidate: %+v", staleSelection)
+	}
+	drive, err = f.store.UpdateDrive(ctx, owner, agent.ID, storage.DrivePatch{ExpectedRevision: drive.Revision, InitiativeLevel: 2, Enabled: true, Focus: "changed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body = f.request(t, "POST", path+"/dispatch", staleSelection.Candidate, "")
+	if status != http.StatusConflict {
+		t.Fatalf("stale Drive snapshot accepted: %d %s", status, body)
 	}
 	resp, err := f.server.Client().Get(f.server.URL + path)
 	if err != nil {

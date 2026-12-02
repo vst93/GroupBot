@@ -207,7 +207,7 @@ it("creates native Agent from Profile without platform model and traps keyboard 
   fireEvent.keyDown(window, { key: "2", ctrlKey: true });
   await user.click(await screen.findByRole("button", { name: "创建 Agent" }));
   const dialog = screen.getByRole("dialog");
-  expect(within(dialog).getByLabelText("运行时")).toHaveValue("pi-native");
+  expect(within(dialog).getByLabelText("工具载体")).toHaveValue("pi-native");
   expect(within(dialog).queryByLabelText("已配置模型")).not.toBeInTheDocument();
   await user.type(within(dialog).getByLabelText("Agent 名称"), "新的原生伙伴");
   const submit = within(dialog).getByRole("button", {
@@ -237,7 +237,7 @@ it("creates native Agent from Profile without platform model and traps keyboard 
   );
   expect(body).toEqual({
     name: "新的原生伙伴",
-    runtime: "pi-native",
+    tool: "pi-native",
     profile_id: profile.id,
     profile_generation: 1,
   });
@@ -524,8 +524,8 @@ it("offers native Pi in a legacy workspace and explains the detected CLI without
     )[0],
   );
   await user.type(screen.getByLabelText("Agent 名称"), "Installed Pi");
-  await user.selectOptions(screen.getByLabelText("运行时"), "pi-native");
-  expect(screen.getByLabelText("运行时")).toHaveValue("pi-native");
+  await user.selectOptions(screen.getByLabelText("工具载体"), "pi-native");
+  expect(screen.getByLabelText("工具载体")).toHaveValue("pi-native");
   expect(await screen.findByText(/服务已找到 Pi/)).toBeVisible();
   expect(screen.getByText("/home/owner/.local/bin/pi")).toBeVisible();
   expect(screen.getByText(/groupbot desktop --data-dir/)).toBeVisible();

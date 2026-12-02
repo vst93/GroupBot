@@ -12,10 +12,11 @@ import (
 // bounded authorized memory bootstrap only when opening a genuinely new native
 // Session. It never assembles or replays model history.
 type NativeInput struct {
-	Profile  NativeProfile
-	Session  NativeSession
-	Text     string
-	Memories []Memory
+	Profile      NativeProfile
+	Session      NativeSession
+	AgentModelID string
+	Text         string
+	Memories     []Memory
 }
 
 func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
@@ -31,11 +32,13 @@ func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 	if _, _, err = verifyNativeExecution(ctx, tx, r, false); err != nil {
 		return in, err
 	}
-	var owner, name, instructions string
-	err = tx.QueryRowContext(ctx, `SELECT c.owner_id,a.name,a.instructions,m.content FROM runs r JOIN agents a ON a.id=r.agent_id JOIN conversations c ON c.id=r.conversation_id JOIN messages m ON m.id=r.message_id WHERE r.id=? AND r.session_id=? AND r.status='running' AND a.archived=0 AND a.runtime='pi-native' AND a.owner_id=c.owner_id AND (c.agent_id=a.id OR EXISTS(SELECT 1 FROM memberships mm JOIN native_groups ng ON ng.group_id=mm.group_id WHERE mm.group_id=c.group_id AND mm.agent_id=a.id))`, r.ID, r.SessionID).Scan(&owner, &name, &instructions, &in.Text)
+	var owner, name, instructions, personality, modelID string
+	err = tx.QueryRowContext(ctx, `SELECT c.owner_id,a.name,a.instructions,COALESCE((SELECT personality FROM agent_details WHERE agent_id=a.id),''),COALESCE(NULLIF(a.model_id,''),(SELECT model_id FROM agent_details WHERE agent_id=a.id),''),m.content FROM runs r JOIN agents a ON a.id=r.agent_id JOIN conversations c ON c.id=r.conversation_id JOIN messages m ON m.id=r.message_id WHERE r.id=? AND r.session_id=? AND r.status='running' AND a.archived=0 AND a.runtime='pi-native' AND a.owner_id=c.owner_id AND (c.agent_id=a.id OR EXISTS(SELECT 1 FROM memberships mm JOIN native_groups ng ON ng.group_id=mm.group_id WHERE mm.group_id=c.group_id AND mm.agent_id=a.id))`, r.ID, r.SessionID).Scan(&owner, &name, &instructions, &personality, &modelID, &in.Text)
+	in.AgentModelID = modelID
 	if err != nil {
 		return in, mapped(err)
 	}
+	_ = personality
 	n := &in.Session
 	err = tx.QueryRowContext(ctx, `SELECT s.id,s.conversation_id,s.agent_id,s.generation,n.profile_id,n.profile_generation,n.reference,n.native_id,n.state,n.error_code FROM sessions s JOIN native_sessions n ON n.session_id=s.id WHERE s.id=? AND n.state='busy'`, r.SessionID).Scan(&n.SessionID, &n.ConversationID, &n.AgentID, &n.Generation, &n.ProfileID, &n.ProfileGeneration, &n.Reference, &n.NativeID, &n.State, &n.ErrorCode)
 	if err != nil {
@@ -56,7 +59,7 @@ func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 	}
 	if n.NativeID == "" {
 		// One organizational bootstrap, not a system prompt or historical transcript.
-		identity, _ := json.Marshal(map[string]string{"agent_id": r.AgentID, "name": name, "responsibility": instructions, "conversation_id": r.ConversationID})
+		identity, _ := json.Marshal(map[string]string{"agent_id": r.AgentID, "name": name, "personality": personality, "responsibility": instructions, "conversation_id": r.ConversationID})
 		kind := "private"
 		if r.GroupID != "" {
 			kind = "group"

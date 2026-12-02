@@ -67,6 +67,8 @@ import type {
   Memory,
   Message,
   Model,
+  AgentTool,
+  NativeModel,
   Run,
   RuntimeEvent,
   Task,
@@ -175,6 +177,7 @@ export function App() {
   const nativeDeliveryRequest = useRef(0);
   const nativeAuditRequest = useRef(0);
   const [models, setModels] = useState<Model[]>([]);
+  const [tools, setTools] = useState<AgentTool[]>([]);
   const [activeId, setActiveId] = useState(
     () => new URLSearchParams(location.search).get("conversation") ?? "",
   );
@@ -221,6 +224,7 @@ export function App() {
   const [notice, setNotice] = useState("");
   const [contextOpen, setContextOpen] = useState(true);
   const [selectedGroup, setSelectedGroup] = useState("");
+  const [managementGroupId, setManagementGroupId] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
   const [installPrompt, setInstallPrompt] =
@@ -332,12 +336,14 @@ export function App() {
         nextAgents,
         nextConversations,
         nextModels,
+        nextTools,
         nextStatus,
       ] = await Promise.all([
         api.groups(),
         api.agents(),
         api.conversations(),
         api.models(),
+        api.tools(),
         api.status(),
       ]);
       setServiceStatus(nextStatus);
@@ -346,6 +352,7 @@ export function App() {
       setAgents(nextAgents);
       setConversations(nextConversations);
       setModels(nextModels);
+      setTools(nextTools);
       setActiveId((current) =>
         current && nextConversations.some((item) => item.id === current)
           ? current
@@ -2130,7 +2137,11 @@ export function App() {
           onSignOut={signOut}
           onRefresh={loadWorkspace}
           onError={setPageError}
-          onOpenGoals={() => setSection("goals")}
+          onOpenInboxItem={(item) => {
+            setManagementGroupId(item.group_id);
+            setSection(item.kind === "task" ? "tasks" : "goals");
+          }}
+          managementGroupId={managementGroupId}
         />
       )}
       {modal && (
@@ -2139,7 +2150,7 @@ export function App() {
           modal={modal}
           agents={agents}
           groups={groups}
-          models={models}
+          tools={tools}
           nativeDevelopment={Boolean(serviceStatus?.native_development)}
           nativeReady={Boolean(serviceStatus?.native_chat_ready)}
           unsupported={
@@ -2158,11 +2169,20 @@ export function App() {
           initialAgentId={selectedAgent}
           onStartCreateAgent={() => setModal("agent")}
           onClose={() => setModal(null)}
-          onCreateAgent={async (name, runtime, modelId, profile) => {
+          onCreateAgent={async (
+            name,
+            tool,
+            modelId,
+            personality,
+            instructions,
+            profile,
+          ) => {
             const agent = await api.createAgent({
               name,
-              runtime,
-              model_id: modelId || undefined,
+              tool,
+              ...(instructions ? { instructions } : {}),
+              ...(personality ? { personality } : {}),
+              ...(modelId ? { model_id: modelId } : {}),
               ...(profile
                 ? {
                     profile_id: profile.id,
@@ -2451,7 +2471,7 @@ function CreateModal({
   modal,
   agents,
   groups,
-  models,
+  tools,
   nativeDevelopment,
   nativeReady,
   unsupported,
@@ -2470,7 +2490,7 @@ function CreateModal({
   modal: Modal;
   agents: Agent[];
   groups: Group[];
-  models: Model[];
+  tools: AgentTool[];
   nativeDevelopment: boolean;
   nativeReady: boolean;
   unsupported: boolean;
@@ -2483,8 +2503,10 @@ function CreateModal({
   onClose: () => void;
   onCreateAgent: (
     name: string,
-    runtime: string,
+    tool: string,
     model: string,
+    personality: string,
+    instructions: string,
     profile?: NativeProfile,
   ) => Promise<void>;
   onCreateGroup: (
@@ -2497,8 +2519,10 @@ function CreateModal({
 }) {
   const [name, setName] = useState("");
   const [runtime, setRuntime] = useState(
-    nativeDevelopment ? "pi-native" : "mock",
+    nativeDevelopment && nativeReady ? "pi-native" : "mock",
   );
+  const [personality, setPersonality] = useState("");
+  const [instructions, setInstructions] = useState("");
   const [chosenProfile, setProfileId] = useState<string>();
   const [discovery, setDiscovery] = useState<{
     binary_path: string;
@@ -2569,10 +2593,57 @@ function CreateModal({
       dialog?.removeEventListener("keydown", keydown);
     };
   }, []);
-  const [modelId, setModelId] = useState(
-    models.find((model) => model.runtime === "pi" && model.configured)?.id ??
-      "",
-  );
+  const [modelId, setModelId] = useState("");
+  const [nativeModels, setNativeModels] = useState<NativeModel[]>([]);
+  const [nativeDefaultModel, setNativeDefaultModel] = useState("");
+  const [nativeModelsLoading, setNativeModelsLoading] = useState(false);
+  const [nativeModelsError, setNativeModelsError] = useState("");
+  useEffect(() => {
+    if (modal !== "agent" || runtime !== "pi-native" || !nativeDevelopment) {
+      setNativeModels([]);
+      setNativeDefaultModel("");
+      setNativeModelsError("");
+      return;
+    }
+    let current = true;
+    setNativeModelsLoading(true);
+    setNativeModelsError("");
+    const request: Promise<{
+      items: NativeModel[];
+      default_model?: string;
+      source: string;
+    }> =
+      profileId === "system"
+        ? api.discoverPiModels()
+        : profileId
+          ? api.profileModels(
+              profileId,
+              profiles.find((profile) => profile.id === profileId)?.generation,
+            )
+          : Promise.resolve({ items: [], source: "pi-profile" });
+    request
+      .then((catalog) => {
+        if (!current) return;
+        setNativeModels(catalog.items);
+        setNativeDefaultModel(catalog.default_model ?? "");
+        setModelId((selected) => selected || catalog.default_model || "");
+      })
+      .catch((reason) => {
+        if (current) {
+          setNativeModelsError(
+            reason instanceof Error ? reason.message : "读取 Pi 模型失败",
+          );
+          setNativeModels([]);
+          setNativeDefaultModel("");
+        }
+      })
+      .finally(() => {
+        if (current) setNativeModelsLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [modal, runtime, nativeDevelopment, profileId, discovery]);
   const [agentId, setAgentId] = useState(
     agents.find((agent) => agent.id === initialAgentId)?.id ??
       agents[0]?.id ??
@@ -2623,7 +2694,9 @@ function CreateModal({
         await onCreateAgent(
           name.trim(),
           runtime,
-          runtime === "mock" || runtime === "pi-native" ? "" : modelId,
+          modelId,
+          personality.trim(),
+          instructions.trim(),
           profile,
         );
       } else if (modal === "group")
@@ -2704,44 +2777,52 @@ function CreateModal({
                 placeholder="例如：研究伙伴…"
                 required
               />
-              <label htmlFor="new-agent-runtime">运行时</label>
+              <label htmlFor="new-agent-personality">性格与交流方式</label>
+              <textarea
+                id="new-agent-personality"
+                maxLength={8000}
+                value={personality}
+                onChange={(event) => setPersonality(event.target.value)}
+                placeholder="例如：冷静、直接，先说明依据再给建议…"
+                rows={3}
+              />
+              <label htmlFor="new-agent-instructions">职责与工作指令</label>
+              <textarea
+                id="new-agent-instructions"
+                maxLength={8000}
+                value={instructions}
+                onChange={(event) => setInstructions(event.target.value)}
+                placeholder="例如：负责整理研究结论，并标注仍需核实的事实…"
+                rows={4}
+              />
+              <label htmlFor="new-agent-tool">工具载体</label>
               <select
-                id="new-agent-runtime"
+                id="new-agent-tool"
+                aria-label="工具载体"
                 value={runtime}
                 onChange={(event) => {
-                  const nextRuntime = event.target.value;
-                  setRuntime(nextRuntime);
-                  setModelId(
-                    models.find(
-                      (model) =>
-                        model.runtime === nextRuntime && model.configured,
-                    )?.id ?? "",
-                  );
+                  const nextTool = event.target.value;
+                  setRuntime(nextTool);
+                  setModelId("");
                 }}
               >
-                <option value="pi-native">Pi 原生 Profile</option>
-                <option value="mock">本地 Mock（无需凭证）</option>
-                <option
-                  value="pi"
-                  disabled={
-                    !models.some(
-                      (model) => model.runtime === "pi" && model.configured,
-                    )
-                  }
-                >
-                  Pi 模型（旧版执行器）
-                </option>
-                <option
-                  value="codex"
-                  disabled={
-                    !models.some(
-                      (model) => model.runtime === "codex" && model.configured,
-                    )
-                  }
-                >
-                  Codex App Server
-                </option>
+                {(tools.length
+                  ? tools
+                  : [
+                      { id: "mock", name: "本地测试工具", description: "", available: true },
+                      { id: "pi-native", name: "Pi 原生工具载体", description: "", available: true },
+                    ]
+                ).map((tool) => (
+                  <option key={tool.id} value={tool.id} disabled={
+                    !tool.available
+                  }>
+                    {tool.name}{tool.available ? "" : "（暂不可用）"}
+                  </option>
+                ))}
               </select>
+              <p className="field-hint">
+                工具载体负责执行方式；模型属于所选工具的配置。
+              </p>
               {runtime === "pi-native" && nativeDevelopment && (
                 <>
                   <label htmlFor="new-agent-profile">已有 Profile</label>
@@ -2860,33 +2941,28 @@ function CreateModal({
                   此服务主机暂不支持原生 Pi 聊天，可连接 Linux 或 macOS 服务。
                 </p>
               )}
-              {runtime !== "mock" && runtime !== "pi-native" && (
+              {runtime === "pi-native" && nativeDevelopment && (
                 <>
-                  <label htmlFor="new-agent-model">已配置模型</label>
+                  <label htmlFor="new-agent-model">Pi 已配置模型（可选）</label>
                   <select
                     id="new-agent-model"
                     value={modelId}
                     onChange={(event) => setModelId(event.target.value)}
+                    disabled={nativeModelsLoading}
                   >
-                    {models
-                      .filter(
-                        (model) =>
-                          model.runtime === runtime && model.configured,
-                      )
-                      .map((model) => (
-                        <option key={model.id} value={model.id}>
-                          {model.name} · {model.provider}
-                        </option>
-                      ))}
+                    <option value="">
+                      {nativeDefaultModel ? `使用 Profile 默认模型（${nativeDefaultModel}）` : "使用 Pi 默认模型"}
+                    </option>
+                    {nativeModels.map((model) => (
+                      <option key={model.id} value={model.id}>
+                        {model.name} · {model.provider}
+                      </option>
+                    ))}
                   </select>
-                  {!models.some(
-                    (model) => model.runtime === runtime && model.configured,
-                  ) && (
-                    <p className="field-hint">
-                      {runtime === "codex"
-                        ? "尚无 Codex 模型配置。Codex 使用本机 Codex CLI 登录状态。"
-                        : "尚无已配置凭证的模型。模型密钥只能通过专用环境变量配置。"}
-                    </p>
+                  {nativeModelsLoading && <p className="field-hint">正在读取所选 Pi Profile 的模型配置…</p>}
+                  {nativeModelsError && <p className="field-hint" role="alert">{nativeModelsError}</p>}
+                  {!nativeModelsLoading && !nativeModelsError && nativeModels.length === 0 && (
+                    <p className="field-hint">没有读到额外的模型目录，将使用 Pi 自己的默认模型。登录信息仍由 Pi 管理。</p>
                   )}
                 </>
               )}
@@ -3112,7 +3188,8 @@ function SectionOverlay({
   onSignOut,
   onRefresh,
   onError,
-  onOpenGoals,
+  onOpenInboxItem,
+  managementGroupId,
 }: {
   section: Section;
   modalOpen: boolean;
@@ -3133,7 +3210,8 @@ function SectionOverlay({
   onSignOut: () => void;
   onRefresh: () => void;
   onError: (message: string) => void;
-  onOpenGoals: () => void;
+  onOpenInboxItem: (item: import("../lib/types").HumanInboxItem) => void;
+  managementGroupId: string;
 }) {
   const title =
     section === "agents"
@@ -3279,13 +3357,18 @@ function SectionOverlay({
           groups={groups}
           checksEnabled={Boolean(serviceStatus?.native_development)}
           onError={onError}
+          initialGroupId={managementGroupId}
         />
       )}
       {section === "goals" && (
-        <GoalsManager groups={groups} onError={onError} />
+        <GoalsManager
+          groups={groups}
+          onError={onError}
+          initialGroupId={managementGroupId}
+        />
       )}
       {section === "inbox" && (
-        <HumanInbox onError={onError} onOpenGoals={onOpenGoals} />
+        <HumanInbox onError={onError} onOpenItem={onOpenInboxItem} />
       )}
       {section === "memories" && (
         <MemoryManager
@@ -3455,12 +3538,14 @@ function TaskManager({
   checksEnabled,
   groups,
   onError,
+  initialGroupId,
 }: {
   checksEnabled: boolean;
   groups: Group[];
   onError: (message: string) => void;
+  initialGroupId?: string;
 }) {
-  const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
+  const [groupId, setGroupId] = useState(initialGroupId || groups[0]?.id || "");
   const [nativeAgentId, setNativeAgentId] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
   const nativeGroup =

@@ -120,6 +120,17 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 		result.Code = "native_extension_unavailable"
 		return
 	}
+	if spec.ModelID != "" {
+		provider, modelID, ok := strings.Cut(spec.ModelID, "/")
+		if !ok || provider == "" || modelID == "" || strings.ContainsAny(spec.ModelID, "\r\n") {
+			result.Code = "native_model_unavailable"
+			return
+		}
+		if _, err = c.Call(runCtx, "set_model", map[string]any{"provider": provider, "modelId": modelID}); err != nil {
+			result.Code = "native_model_unavailable"
+			return
+		}
+	}
 	// The durable outbox transition MUST happen before the only write attempt.
 	if err = emit(ChatEvent{Kind: "submitted", Text: result.NativeID}); err != nil {
 		result.Code = "native_persistence_failed"

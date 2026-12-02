@@ -10,6 +10,8 @@ import type {
   Artifact,
   Conversation,
   Drive,
+  DriveSelection,
+  DriveTaskCandidate,
   Goal,
   GoalBudget,
   GoalLoopControl,
@@ -23,6 +25,8 @@ import type {
   Mission,
   Message,
   Model,
+  AgentTool,
+  NativeModelCatalog,
   Page,
   Run,
   Task,
@@ -118,7 +122,14 @@ export const api = {
     request<{ binary_path: string; cwd: string }>(
       "/api/v1/profiles/discover-pi",
     ),
+  discoverPiModels: () =>
+    request<NativeModelCatalog>("/api/v1/profiles/discover-pi/models"),
   profiles: () => list<NativeProfile>("/api/v1/profiles"),
+  tools: () => list<AgentTool>("/api/v1/tools"),
+  profileModels: (id: string, generation?: number) =>
+    request<NativeModelCatalog>(
+      `/api/v1/profiles/${encodeURIComponent(id)}/models${generation ? `?generation=${generation}` : ""}`,
+    ),
   createProfile: (
     body: Omit<NativeProfile, "id" | "generation"> & {
       trust_acknowledged: boolean;
@@ -171,7 +182,10 @@ export const api = {
     list<Member>(`/api/v1/groups/${encodeURIComponent(id)}/members`),
   createAgent: (body: {
     name: string;
-    runtime: string;
+    tool?: string;
+    runtime?: string;
+    instructions?: string;
+    personality?: string;
     model_id?: string;
     profile_id?: string;
     profile_generation?: number;
@@ -218,6 +232,19 @@ export const api = {
     list<Goal>(`/api/v1/groups/${encodeURIComponent(groupId)}/goals`),
   drive: (agentId: string) =>
     request<Drive>(`/api/v1/agents/${encodeURIComponent(agentId)}/drive`),
+  driveCandidate: (goalId: string, agentId: string) =>
+    request<DriveSelection>(
+      `/api/v1/goals/${encodeURIComponent(goalId)}/drive-candidate/${encodeURIComponent(agentId)}`,
+    ),
+  dispatchDriveCandidate: (
+    goalId: string,
+    agentId: string,
+    candidate: DriveTaskCandidate,
+  ) =>
+    request<SchedulerJob>(
+      `/api/v1/goals/${encodeURIComponent(goalId)}/drive-candidate/${encodeURIComponent(agentId)}/dispatch`,
+      { method: "POST", body: JSON.stringify(candidate) },
+    ),
   updateDrive: (agentId: string, drive: DrivePatch) =>
     request<Drive>(`/api/v1/agents/${encodeURIComponent(agentId)}/drive`, {
       method: "PATCH",

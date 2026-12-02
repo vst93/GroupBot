@@ -160,8 +160,8 @@ func (a *API) nativeMessageDeliveries(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, map[string]any{"items": items, "next_cursor": next, "has_more": hasMore})
 }
 
-// Discovery is owner-only and read-only. Pi resolves its own model, login and
-// agent directory from the service environment when the owner sends a message.
+// Discovery is owner-only and read-only. Model metadata is read from Pi's
+// public configuration files; credentials and session history are never read.
 func (a *API) discoverPi(w http.ResponseWriter, r *http.Request) {
 	binary, err := exec.LookPath("pi")
 	if err != nil || !filepath.IsAbs(binary) {
@@ -173,4 +173,11 @@ func (a *API) discoverPi(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	write(w, 200, map[string]string{"binary_path": binary, "cwd": cwd})
+}
+
+func (a *API) discoverPiModels(w http.ResponseWriter, r *http.Request) {
+	if !a.nativeMode(w) {
+		return
+	}
+	write(w, 200, readPiModelCatalog(""))
 }

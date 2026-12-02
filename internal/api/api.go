@@ -59,16 +59,20 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 		if a.service.NativeChatEnabled() {
 			runtimes = append(runtimes, "pi-native")
 		}
+		// Keep the legacy capability fields for API compatibility. Product Agent
+		// creation uses /tools and does not expose these unfinished carriers.
 		if a.options.PiEnabled {
 			runtimes = append(runtimes, "pi")
 		}
 		if a.options.CodexEnabled {
 			runtimes = append(runtimes, "codex")
 		}
-		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single", "native_development": a.options.NativeDevelopment, "native_chat_ready": a.service.NativeChatEnabled(), "native_chat_unavailable_reason": a.service.NativeChatUnavailableReason(), "native_execution_blocked": blocked})
+		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "tools": a.agentTools(), "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single", "native_development": a.options.NativeDevelopment, "native_chat_ready": a.service.NativeChatEnabled(), "native_chat_unavailable_reason": a.service.NativeChatUnavailableReason(), "native_execution_blocked": blocked})
 	})
 	mux.HandleFunc("GET /api/v1/profiles/discover-pi", a.discoverPi)
+	mux.HandleFunc("GET /api/v1/profiles/discover-pi/models", a.discoverPiModels)
 	mux.HandleFunc("GET /api/v1/profiles", a.nativeProfiles)
+	mux.HandleFunc("GET /api/v1/profiles/{id}/models", a.nativeProfileModels)
 	mux.HandleFunc("POST /api/v1/profiles", a.createNativeProfile)
 	mux.HandleFunc("PUT /api/v1/profiles/{id}", a.reviseNativeProfile)
 	mux.HandleFunc("GET /api/v1/agents/{id}/native-profile", a.nativeBinding)
@@ -78,6 +82,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/native/collaboration", a.nativeCollaboration)
 	mux.HandleFunc("POST /api/v1/native/memory", a.nativeMemory)
 	mux.HandleFunc("GET /api/v1/groups/{id}/native-collaboration-audit", a.nativeCollaborationAudit)
+	mux.HandleFunc("GET /api/v1/tools", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.agentTools()}) })
 	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
 	mux.HandleFunc("GET /api/v1/human-inbox", a.humanInbox)
 	mux.HandleFunc("GET /api/v1/groups", a.groups)
@@ -121,6 +126,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("PATCH /api/v1/goals/{id}/loop", a.setGoalLoop)
 	mux.HandleFunc("GET /api/v1/agents/{id}/drive", a.drive)
 	mux.HandleFunc("GET /api/v1/goals/{id}/drive-candidate/{agent}", a.driveCandidate)
+	mux.HandleFunc("POST /api/v1/goals/{id}/drive-candidate/{agent}/dispatch", a.dispatchDriveCandidate)
 	mux.HandleFunc("PATCH /api/v1/agents/{id}/drive", a.updateDrive)
 	mux.HandleFunc("GET /api/v1/tasks/{id}", a.task)
 	mux.HandleFunc("POST /api/v1/tasks/{id}/resolve", a.resolveTask)
@@ -287,7 +293,9 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name              string `json:"name"`
 		Instructions      string `json:"instructions"`
+		Personality       string `json:"personality"`
 		Runtime           string `json:"runtime"`
+		Tool              string `json:"tool"`
 		ModelID           string `json:"model_id"`
 		ProfileID         string `json:"profile_id"`
 		ProfileGeneration int    `json:"profile_generation"`
@@ -296,22 +304,34 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body.Name = strings.TrimSpace(body.Name)
+	if body.Tool != "" {
+		body.Runtime = body.Tool
+	}
 	if body.Runtime == "" {
 		body.Runtime = "mock"
 	}
-	if !validName(body.Name, 80) || !validText(body.Instructions, 8000) {
-		problem(w, 400, "invalid_agent", "name must be 1..80 characters; instructions at most 8000 bytes")
+	if !validName(body.Name, 80) || !validText(body.Instructions, 8000) || !validText(body.Personality, 8000) {
+		problem(w, 400, "invalid_agent", "name must be 1..80 characters; personality and instructions at most 8000 bytes")
 		return
 	}
 	if body.Runtime == "pi-native" {
 		if !a.nativeMode(w) {
 			return
 		}
-		if body.ModelID != "" || body.ProfileID == "" || body.ProfileGeneration < 1 {
-			problem(w, 400, "invalid_profile", "Select an existing native Profile version, not a platform model")
+		if body.ProfileID == "" || body.ProfileGeneration < 1 {
+			problem(w, 400, "invalid_profile", "Select an existing native Pi Profile")
 			return
 		}
-		item, err := a.service.Store.CreateNativeAgent(r.Context(), owner, body.Name, body.Instructions, body.ProfileID, body.ProfileGeneration)
+		profile, err := a.service.Store.NativeProfile(r.Context(), owner, body.ProfileID, body.ProfileGeneration)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		if err = nativeProfileModel(profile, body.ModelID); err != nil {
+			problem(w, 422, "model_unavailable", "Select a model configured in the chosen Pi Profile, or use its default")
+			return
+		}
+		item, err := a.service.Store.CreateNativeAgentWithDetails(r.Context(), owner, body.Name, body.Instructions, body.Personality, body.ModelID, body.ProfileID, body.ProfileGeneration)
 		if err != nil {
 			failure(w, err)
 			return
@@ -320,15 +340,15 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.ProfileID != "" || body.ProfileGeneration != 0 {
-		problem(w, 400, "invalid_profile", "Native Profiles cannot be attached to legacy runtimes")
+		problem(w, 400, "invalid_profile", "Native Profiles can only be attached to the Pi native tool")
 		return
 	}
 	if body.Runtime != "mock" && body.Runtime != "pi" && body.Runtime != "codex" || body.Runtime == "pi" && !a.options.PiEnabled || body.Runtime == "codex" && !a.options.CodexEnabled {
-		problem(w, 422, "runtime_unavailable", "Requested runtime is not configured")
+		problem(w, 422, "tool_unavailable", "Requested tool carrier is not available")
 		return
 	}
 	if body.Runtime == "mock" && body.ModelID != "" {
-		problem(w, 400, "invalid_model", "Mock agents do not use a model")
+		problem(w, 400, "invalid_model", "The local test tool does not use a model")
 		return
 	}
 	if body.Runtime == "pi" || body.Runtime == "codex" {
@@ -340,11 +360,11 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if !found {
-			problem(w, 422, "model_unavailable", "Select a configured model id for the selected runtime")
+			problem(w, 422, "model_unavailable", "Select a configured model id for the selected tool")
 			return
 		}
 	}
-	item, err := a.service.Store.CreateAgent(r.Context(), owner, body.Name, body.Instructions, body.Runtime, body.ModelID)
+	item, err := a.service.Store.CreateAgentWithDetails(r.Context(), owner, body.Name, body.Instructions, body.Personality, body.Runtime, body.ModelID)
 	if err != nil {
 		failure(w, err)
 		return
@@ -355,6 +375,7 @@ func (a *API) updateAgent(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name         *string `json:"name"`
 		Instructions *string `json:"instructions"`
+		Personality  *string `json:"personality"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -363,11 +384,11 @@ func (a *API) updateAgent(w http.ResponseWriter, r *http.Request) {
 		trimmed := strings.TrimSpace(*body.Name)
 		body.Name = &trimmed
 	}
-	if (body.Name == nil && body.Instructions == nil) || (body.Name != nil && !validName(*body.Name, 80)) || (body.Instructions != nil && !validText(*body.Instructions, 8000)) {
+	if (body.Name == nil && body.Instructions == nil && body.Personality == nil) || (body.Name != nil && !validName(*body.Name, 80)) || (body.Instructions != nil && !validText(*body.Instructions, 8000)) || (body.Personality != nil && !validText(*body.Personality, 8000)) {
 		problem(w, 400, "invalid_agent", "Provide supported fields within their limits")
 		return
 	}
-	item, err := a.service.Store.UpdateAgent(r.Context(), owner, r.PathValue("id"), body.Name, body.Instructions)
+	item, err := a.service.Store.UpdateAgentWithDetails(r.Context(), owner, r.PathValue("id"), body.Name, body.Instructions, body.Personality)
 	if err != nil {
 		failure(w, err)
 		return

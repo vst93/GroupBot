@@ -119,7 +119,7 @@ func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 	} else if native {
 		return in, ErrConflict
 	}
-	a, err := scanAgent(s.db.QueryRowContext(ctx, "SELECT a.id,a.name,a.instructions,a.runtime,a.created_at,a.model_id FROM agents a JOIN sessions s ON s.agent_id=a.id WHERE s.id=?", r.SessionID))
+	a, err := scanAgent(s.db.QueryRowContext(ctx, "SELECT a.id,a.name,a.instructions,COALESCE((SELECT personality FROM agent_details WHERE agent_id=a.id),''),a.runtime,a.created_at,COALESCE(NULLIF(a.model_id,''),(SELECT model_id FROM agent_details WHERE agent_id=a.id),'') FROM agents a JOIN sessions s ON s.agent_id=a.id WHERE s.id=?", r.SessionID))
 	if err != nil {
 		return in, err
 	}

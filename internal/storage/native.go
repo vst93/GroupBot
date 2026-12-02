@@ -123,6 +123,10 @@ func (s *Store) NativeProfiles(ctx context.Context, owner string) ([]NativeProfi
 }
 
 func (s *Store) CreateNativeAgent(ctx context.Context, owner, name, instructions, profileID string, profileGeneration int) (Agent, error) {
+	return s.CreateNativeAgentWithDetails(ctx, owner, name, instructions, "", "", profileID, profileGeneration)
+}
+
+func (s *Store) CreateNativeAgentWithDetails(ctx context.Context, owner, name, instructions, personality, modelID, profileID string, profileGeneration int) (Agent, error) {
 	if !s.nativeDevelopment || strings.TrimSpace(name) == "" || !utf8.ValidString(name) || utf8.RuneCountInString(name) > 80 || !utf8.ValidString(instructions) || len(instructions) > 8000 {
 		return Agent{}, ErrConflict
 	}
@@ -135,8 +139,17 @@ func (s *Store) CreateNativeAgent(ctx context.Context, owner, name, instructions
 	if err = tx.QueryRowContext(ctx, "SELECT 1 FROM native_profiles WHERE id=? AND generation=? AND owner_id=?", profileID, profileGeneration, owner).Scan(&exists); err != nil {
 		return Agent{}, mapped(err)
 	}
-	a := Agent{ID: id(), Name: name, Instructions: instructions, Runtime: "pi-native", CreatedAt: now()}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO agents(id,owner_id,name,instructions,runtime,created_at) VALUES(?,?,?,?,?,?)", a.ID, owner, name, instructions, a.Runtime, a.CreatedAt); err != nil {
+	if !utf8.ValidString(personality) || len(personality) > 8000 || !utf8.ValidString(modelID) || len(modelID) > 300 || strings.ContainsAny(modelID, "\r\n") {
+		return Agent{}, ErrConflict
+	}
+	a := Agent{ID: id(), Name: name, Instructions: instructions, Personality: personality, ModelID: modelID, Runtime: "pi-native", CreatedAt: now()}
+	if err = ensureAgentDetailsTx(ctx, tx); err != nil {
+		return Agent{}, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO agents(id,owner_id,name,instructions,runtime,created_at,model_id) VALUES(?,?,?,?,?,?,?)", a.ID, owner, name, instructions, a.Runtime, a.CreatedAt, ""); err != nil {
+		return Agent{}, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO agent_details(agent_id,personality,model_id) VALUES(?,?,?) ON CONFLICT(agent_id) DO UPDATE SET personality=excluded.personality,model_id=excluded.model_id", a.ID, personality, modelID); err != nil {
 		return Agent{}, err
 	}
 	if _, err = tx.ExecContext(ctx, "INSERT INTO native_agent_profiles(agent_id,generation,profile_id,profile_generation) VALUES(?,1,?,?)", a.ID, profileID, profileGeneration); err != nil {

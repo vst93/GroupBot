@@ -13,10 +13,10 @@ const labels: Record<HumanInboxItem["kind"], string> = {
 
 export function HumanInbox({
   onError,
-  onOpenGoals,
+  onOpenItem,
 }: {
   onError: (message: string) => void;
-  onOpenGoals: () => void;
+  onOpenItem: (item: HumanInboxItem) => void;
 }) {
   const [items, setItems] = useState<HumanInboxItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,14 +77,19 @@ export function HumanInbox({
                   {item.group_name} · {item.status}
                 </p>
               </div>
-              {item.kind === "goal" && (
-                <button
-                  className="secondary-button entity-action"
-                  onClick={onOpenGoals}
-                >
-                  查看目标 <ArrowRight size={14} />
-                </button>
-              )}
+              <button
+                className="secondary-button entity-action"
+                onClick={() => onOpenItem(item)}
+              >
+                {item.kind === "task"
+                  ? "查看任务"
+                  : item.kind === "goal"
+                    ? "查看目标"
+                    : item.kind === "job"
+                      ? "核对调度"
+                      : "打开审核"}
+                <ArrowRight size={14} />
+              </button>
             </article>
           ))}
         </div>
