@@ -27,7 +27,7 @@
     {
       "command": "go test ./...",
       "result": "passed",
-      "observed": "287 tests across 17 packages"
+      "observed": "288 tests across 17 packages"
     },
     {
       "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",

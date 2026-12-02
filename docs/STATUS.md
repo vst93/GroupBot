@@ -34,7 +34,7 @@ Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发
 
 新增 native 迁移 031。Task 完成在同一事务中写入去重的 `reflection_requests` candidate，Owner 通过 Group reflection control 显式开启后才允许后端按 lease 领取；每日 claim 数受 Group 限制，Group 暂停、未启用和预算耗尽都不领取。完成结果可以生成绑定 source Run/message 的 `experience` candidate memory，常见 credential-shaped 内容在 normal sensitivity 下拒绝，之后仍必须走已有 Owner 原子批量 `promote`。反思结果可提出 `strategy_proposals`，审批只记录 candidate → approved/rejected，不自动改变执行策略。
 
-**T**：storage/API 反思专项通过去重、默认关闭、lease/预算、完成权限、敏感数据负例、来源保留、经验晋升和策略审批重放拒绝；Go 全量 287 项、vet/build/diff check 通过。[脱敏证据](evidence/v3-p1-reflection-budget.json)
+**T**：storage/API 反思专项通过去重、默认关闭、lease/预算、完成权限、敏感数据负例、来源保留、经验晋升和策略审批重放拒绝；Go 全量 288 项、vet/build/diff check 通过；ACP Service 只向 runtime 发送当前 turn 的回归通过。[脱敏证据](evidence/v3-p1-reflection-budget.json)
 
 这条切片默认不唤醒进程、不生成模型调用；自动反思执行器、自适应心跳、真实成本/净收益、策略 apply/rollback、撤权后的真实检索失效和 A37–A38 正式验收仍待后续工作。
 

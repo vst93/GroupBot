@@ -321,15 +321,23 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 	input, err := s.Store.Input(ctx, r)
 	var assembly contextengine.Assembly
 	if err == nil {
-		budget := s.maxContextBytes
-		if r.Runtime == "pi" {
-			if policy, ok := s.runtime.(interface{ ContextBudget(string, int) int }); ok {
-				budget = policy.ContextBudget(r.ModelID, budget)
+		if r.Runtime == "acp" {
+			// ACP owns the native session context. GroupBot records only the
+			// current turn needed for durable settlement; it never assembles or
+			// replays legacy transcript history into the ACP prompt.
+			assembly.Context = runtime.Context{Messages: []runtime.Message{{Role: input.Current.Role, Content: input.Current.Content, SourceID: input.Current.ID}}}
+			assembly.Bytes = len(input.Current.Content)
+		} else {
+			budget := s.maxContextBytes
+			if r.Runtime == "pi" {
+				if policy, ok := s.runtime.(interface{ ContextBudget(string, int) int }); ok {
+					budget = policy.ContextBudget(r.ModelID, budget)
+				}
 			}
-		}
-		assembly, err = contextengine.Assemble(input, budget)
-		if errors.Is(err, contextengine.ErrBudget) {
-			code = "context_budget_exceeded"
+			assembly, err = contextengine.Assemble(input, budget)
+			if errors.Is(err, contextengine.ErrBudget) {
+				code = "context_budget_exceeded"
+			}
 		}
 	}
 	if err == nil {
