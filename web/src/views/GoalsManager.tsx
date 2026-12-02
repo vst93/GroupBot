@@ -827,6 +827,19 @@ export function GoalsManager({
                         <em className={`status-pill ${job.status}`}>
                           {stateLabel(job.status)}
                         </em>
+                        {(job.status === "queued" ||
+                          job.status === "waiting") && (
+                          <button
+                            className="text-button danger-text"
+                            disabled={saving}
+                            onClick={() => {
+                              if (window.confirm("取消这条尚未完成的调度？"))
+                                void act(() => api.cancelJob(job.id));
+                            }}
+                          >
+                            取消调度
+                          </button>
+                        )}
                         {job.status === "interrupted" &&
                           job.error_code === "lease_expired" && (
                             <button

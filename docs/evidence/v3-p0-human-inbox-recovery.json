@@ -1,0 +1,36 @@
+{
+  "slice": "P0 Human Inbox review, cancellation, reconciliation and safe recovery",
+  "date": "2026-12-02T17:57:28Z",
+  "baseline": "edbeb0ccdc9ec358a62b3356cd9dacf1f04afe17",
+  "environment": "Linux amd64, isolated SQLite fixtures, loopback HTTP and Web Vitest; no model or external account",
+  "owner_actions": [
+    "Pending approvals and submitted Artifacts open their existing revisioned review pages; approval arguments remain excluded from the Inbox summary.",
+    "Paused Goals and needs_review Tasks open their existing management pages.",
+    "needs_review Tasks now expose Owner reset and cancel actions from the Inbox. The server retains native run/session safety checks and refuses reset while execution is active, interrupted or quarantined.",
+    "Expired scheduler leases expose reconciliation only when error_code is lease_expired and require the persisted Job fence. Reconciliation re-queues the same Job; it is not an unconditional replay.",
+    "Queued/waiting Jobs can be cancelled from Goal management. Failed or unknown work has no automatic retry action."
+  ],
+  "tests": [
+    {
+      "command": "go test -count=1 ./internal/api ./internal/storage",
+      "passed": 172,
+      "failed": 0,
+      "coverage": "owner-scoped Inbox listing, task recovery, job lease reconciliation and stale fence refusal"
+    },
+    {
+      "command": "npm run typecheck:web && npm run test:web -- --no-file-parallelism --testTimeout=15000",
+      "passedWebTests": 28,
+      "failed": 0,
+      "coverage": "Inbox navigation plus Task reset and expired Job reconciliation request paths"
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0
+    }
+  ],
+  "limits": [
+    "Fixtures do not qualify real model behavior, long-duration supervision, production migration or external side effects.",
+    "Native background Claim remains intentionally gated; Owner dispatch creates a durable Job but does not silently start a native model Run.",
+    "A failed Job with unknown external effects remains pending reconciliation and is not automatically retried."
+  ]
+}

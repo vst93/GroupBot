@@ -74,7 +74,9 @@ Owner 在 Web Goal 页面先查看候选，再提交候选快照到 `POST /api/v
 
 **T**：API/storage/service/PI 目标包 203 项通过；API/storage race 172 项通过；Go 全量 276 项通过；vet、Web typecheck、Web 27 项测试、生产构建和 diff check 通过。回归覆盖候选快照、重复提交幂等、Drive revision 变化拒绝、组暂停、预算门禁、无副作用预览和原生后台 Claim 门禁。[脱敏证据](evidence/v3-p0-drive-dispatch.json)
 
-这完成了受控 Drive 触发的工程入口，但不等于 `p0-loop` 完成：Human Inbox 尚未覆盖所有阻塞 Job/Task/Artifact 的统一审核、取消、对账和安全恢复；独立测试执行与 Artifact 关联虽已有工程证据，仍需与受控原生交接和正式验收合并。
+受控 Drive 触发与人工恢复入口现已接通。Human Inbox 对 `needs_review` Task 提供 Owner 重置/取消，对租约过期 Job 提供带 fence 的核对恢复；排队/等待中的 Job 可在 Goal 管理中取消，失败或未知副作用不提供自动重试。成果与审批继续通过各自 revisioned 审核入口处理。[脱敏证据](evidence/v3-p0-human-inbox-recovery.json)
+
+这完成了 `p0-loop` 的工程闭环：受控 Drive 触发、独立测试执行与 Artifact 关联、阻塞事项的人工审核和安全恢复均已有正常入口与测试证据。原生后台 Claim 仍受门禁，真实模型、长时运行、生产迁移和 P0 正式整体验收继续作为后置资格，不在此处冒充通过。
 
 ## 前一切片：按需查看 Drive 候选任务
 

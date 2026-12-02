@@ -35,7 +35,7 @@
 | A23 | 空闲零模型调用 | T：高主动级 Drive 空闲、Watchdog 暂停均经 runtime 计数。N：短时打开/恢复。P：cacheWarming=idle | 部分，24h 真实运行待授权 |
 | A24 | 依赖完成自动推进 | T：前置 Task 完成时，事务为已就绪 successor 插入唯一 Job。入队和租用均检查依赖。[依赖证据](evidence/v3-p0-autonomy-dependencies.json)。Owner Drive 提交再检查依赖和快照，并以 `drive/{goal}/{task}/{agent}` 幂等键入队。[受控派发证据](evidence/v3-p0-drive-dispatch.json) | 受控 Drive 入口工程已验；原生组后台 Claim、端到端交接和正式自治仍待验 |
 | A25 | 失败退避、无进展暂停 | T：已知失败触发有界退避或暂停，Watchdog 检查持久状态，Owner 收件箱展示暂停 Goal。[监督证据](evidence/v3-p0-autonomy-loop-supervision.json)。Drive 写入端重新检查 backoff、预算和 interrupted/unknown/quarantined 副作用。[受控派发证据](evidence/v3-p0-drive-dispatch.json) | 工程门禁已验；Human Inbox 完整恢复动作、带故障的实际组织运行和正式自治仍待验 |
-| A26 | Artifact 关联实际测试证据 | T：Owner 核验 [JSON 语法](evidence/v3-p0-artifact-json-check.json)，或导入独立执行者对指定项目提交的 [Go 测试回执](evidence/v3-p0-project-test-receipts.json)。退出码与原始日志摘要均可复核 | 开发库已验证 [JSON 文件任务完成条件与依赖唤醒](evidence/v3-p0-task-json-gate.json)。[项目测试完成条件及 Web 回执导入](evidence/v3-p0-task-test-gate.json) 已有工程证据；[Owner 指定任务的原生工具链](evidence/v3-p0-native-task-tools.json) 已测；受控 Drive 提交入口及其未知副作用门禁见 [受控派发证据](evidence/v3-p0-drive-dispatch.json)；原生交接、Human Inbox 恢复和正式验收待完成 |
+| A26 | Artifact 关联实际测试证据 | T：Owner 核验 [JSON 语法](evidence/v3-p0-artifact-json-check.json)，或导入独立执行者对指定项目提交的 [Go 测试回执](evidence/v3-p0-project-test-receipts.json)。退出码与原始日志摘要均可复核 | 开发库已验证 [JSON 文件任务完成条件与依赖唤醒](evidence/v3-p0-task-json-gate.json)。[项目测试完成条件及 Web 回执导入](evidence/v3-p0-task-test-gate.json) 已有工程证据；[Owner 指定任务的原生工具链](evidence/v3-p0-native-task-tools.json) 已测；受控 Drive 提交入口及其未知副作用门禁见 [受控派发证据](evidence/v3-p0-drive-dispatch.json)；Human Inbox 的 Task/Job 恢复动作见 [恢复证据](evidence/v3-p0-human-inbox-recovery.json)；真实组织交接和正式验收仍待完成 |
 | A27 | 普通聊天不强制 Task | T：旧私聊/群聊不强制 Task | 部分；产品实际 CLI + 合成 Provider 私聊无需 Task 的 N 通过；原生 Web N 工程通过，真实模型待验 |
 | A28 | 未知费用保留 unknown | T：开发库的 Goal 成本上限遇缺失 usage 时阻止租用，日次数包含活动预留。[预算证据](evidence/v3-p0-autonomy-budget.json) | 部分，原生摘要 usage 覆盖、真实账单对照与生产预留待验 |
 | A29 | 无中央推理/每任务总结 | D：未发现强制 Brain；N：harness 只透传新输入 | 部分；产品私聊 bypass Assembler/SDK、只发当前输入 T/N 通过；默认切换/全组织/真实调用追踪待验 |
@@ -60,7 +60,7 @@
 | [PRODUCT](../plan-v3/PRODUCT.md) | Web 私聊、小组、子话题、成员和作用域记忆已有工程证据，Owner 有待办摘要 | 逐项核对聊天操作、附件与任务卡片、成果来源、用户干预及跨组授权 |
 | [ARCHITECTURE](../plan-v3/ARCHITECTURE.md)、[NATIVE_INTEGRATION](../plan-v3/NATIVE_INTEGRATION.md) | HTTP/SSE、SQLite、原生 Session 引用与 fencing 见 A01–A07、A15–A19 | 跨会话并行与资源约束，ACP 能力协商、恢复/取消、MCP 统一语义及混合组 |
 | [CONTEXT](../plan-v3/CONTEXT.md)、[MEMORY](../plan-v3/MEMORY.md) | 原生增量投递、五作用域读取与撤权见 A08–A17 | 共享检查点与黑板、记忆整理/晋升与授权失效，真实场景检索效果 |
-| [COLLABORATION](../plan-v3/COLLABORATION.md) | 任务认领、依赖、监督和组内只读工具见 A13–A26。Owner 可查看 [Drive 候选](evidence/v3-p0-drive-selection.json) | P0 受控触发、实际测试证据及人工核对闭环。P1 反思和经验晋升。P2 Proposal/Charter、授权委托与成果分享 |
+| [COLLABORATION](../plan-v3/COLLABORATION.md) | 任务认领、依赖、监督和组内只读工具见 A13–A26。Owner 可查看候选并通过 [受控派发](evidence/v3-p0-drive-dispatch.json) 入队；[Human Inbox](evidence/v3-p0-human-inbox-recovery.json) 提供 Task/Job 恢复动作 | P0 工程闭环已交付；原生后台 Claim、真实组织运行和正式自治仍待验。P1 反思和经验晋升。P2 Proposal/Charter、授权委托与成果分享 |
 | [SECURITY](../plan-v3/SECURITY.md)、[EFFICIENCY](../plan-v3/EFFICIENCY.md) | 运行代次、撤权、受限本地模式、预算见 A10–A11、A18–A23、A28 | 完整 OS 隔离及在线出口、具体动作审批、生产监督、后台预算和每项有效成果成本 |
 | [PLAN](../plan-v3/PLAN.md) | Phase 0 准备与 P0 工程进度见 [状态](STATUS.md) | P0 安全与自治，P1 混合组和治理，P2 跨组/飞书/更多工具。OMP、Claude Code 依据兼容性实测决定，embedding 和远程执行依实际需要评估 |
 | [ACCEPTANCE](../plan-v3/ACCEPTANCE.md)、[BENCHMARKS](../plan-v3/BENCHMARKS.md) | 上表 A01–A38 与分级证据，真实成本仍待测 | 待授权后对 A/B/C、可用的 D/E、P1 的 F 使用相同快照与验收标准，每组至少 3 次，报告中位数、范围、失败与未知值。覆盖 72h 三成员、24h 空闲、故障、资源使用与返工 |

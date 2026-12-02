@@ -343,7 +343,11 @@ export const api = {
     ),
   jobs: (groupId: string) =>
     list<SchedulerJob>(`/api/v1/groups/${encodeURIComponent(groupId)}/jobs`),
-  resolveExpiredJob: (job: SchedulerJob) =>
+  cancelJob: (jobId: string) =>
+    request<SchedulerJob>(`/api/v1/jobs/${encodeURIComponent(jobId)}/cancel`, {
+      method: "POST",
+    }),
+  resolveExpiredJob: (job: Pick<SchedulerJob, "id" | "fence">) =>
     request<SchedulerJob>(
       `/api/v1/jobs/${encodeURIComponent(job.id)}/resolve`,
       {

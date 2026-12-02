@@ -56,6 +56,9 @@ type HumanInboxItem struct {
 	Title          string `json:"title"`
 	Status         string `json:"status"`
 	OccurredAt     string `json:"occurred_at"`
+	Revision       int64  `json:"revision,omitempty"`
+	Fence          int64  `json:"fence,omitempty"`
+	ErrorCode      string `json:"error_code,omitempty"`
 }
 type artifactArgs struct {
 	TaskID      string `json:"task_id"`
@@ -163,20 +166,20 @@ func createArtifactTx(ctx context.Context, tx *sql.Tx, r Run, task Task, spec Ar
 // It deliberately exposes identifiers and summaries only, never approval arguments.
 func (s *Store) HumanInbox(ctx context.Context, owner string) ([]HumanInboxItem, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT kind,id,group_id,group_name,conversation_id,title,status,occurred_at FROM (
-			SELECT 'approval' AS kind,a.id,a.group_id,g.name AS group_name,g.main_conversation_id AS conversation_id,a.action AS title,a.status,a.created_at AS occurred_at
+		SELECT kind,id,group_id,group_name,conversation_id,title,status,occurred_at,revision,fence,error_code FROM (
+			SELECT 'approval' AS kind,a.id,a.group_id,g.name AS group_name,g.main_conversation_id AS conversation_id,a.action AS title,a.status,a.created_at AS occurred_at,a.revision,0 AS fence,'' AS error_code
 			FROM approval_requests a JOIN groups g ON g.id=a.group_id WHERE a.owner_id=? AND a.status='pending'
 			UNION ALL
-			SELECT 'artifact',a.id,a.group_id,g.name,g.main_conversation_id,a.title,a.status,a.created_at
+			SELECT 'artifact',a.id,a.group_id,g.name,g.main_conversation_id,a.title,a.status,a.created_at,a.revision,0,''
 			FROM artifacts a JOIN groups g ON g.id=a.group_id WHERE a.owner_id=? AND a.status='submitted'
 			UNION ALL
-			SELECT 'task',t.id,t.group_id,g.name,t.conversation_id,t.title,t.status,t.updated_at
+			SELECT 'task',t.id,t.group_id,g.name,t.conversation_id,t.title,t.status,t.updated_at,0,0,''
 			FROM tasks t JOIN groups g ON g.id=t.group_id WHERE g.owner_id=? AND t.status='needs_review'
 			UNION ALL
-			SELECT 'goal',goal.id,goal.group_id,g.name,g.main_conversation_id,goal.title,goal.status,goal.updated_at
+			SELECT 'goal',goal.id,goal.group_id,g.name,g.main_conversation_id,goal.title,goal.status,goal.updated_at,goal.revision,0,''
 			FROM goals goal JOIN groups g ON g.id=goal.group_id WHERE goal.owner_id=? AND goal.status='paused'
 			UNION ALL
-			SELECT 'job',j.id,j.group_id,g.name,g.main_conversation_id,'Scheduled work requires reconciliation',j.status,j.updated_at
+			SELECT 'job',j.id,j.group_id,g.name,g.main_conversation_id,'Scheduled work requires reconciliation',j.status,j.updated_at,0,j.fence,j.error_code
 			FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id WHERE j.owner_id=? AND j.status IN ('failed','interrupted')
 		) ORDER BY occurred_at DESC,kind,id LIMIT 500`, owner, owner, owner, owner, owner)
 	if err != nil {
@@ -186,7 +189,7 @@ func (s *Store) HumanInbox(ctx context.Context, owner string) ([]HumanInboxItem,
 	items := []HumanInboxItem{}
 	for rows.Next() {
 		var item HumanInboxItem
-		if err = rows.Scan(&item.Kind, &item.ID, &item.GroupID, &item.GroupName, &item.ConversationID, &item.Title, &item.Status, &item.OccurredAt); err != nil {
+		if err = rows.Scan(&item.Kind, &item.ID, &item.GroupID, &item.GroupName, &item.ConversationID, &item.Title, &item.Status, &item.OccurredAt, &item.Revision, &item.Fence, &item.ErrorCode); err != nil {
 			return nil, err
 		}
 		items = append(items, item)

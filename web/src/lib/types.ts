@@ -254,6 +254,9 @@ export type HumanInboxItem = {
   title: string;
   status: string;
   occurred_at: string;
+  revision?: number;
+  fence?: number;
+  error_code?: string;
 };
 export type ApprovalRequest = {
   id: string;

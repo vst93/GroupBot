@@ -45,6 +45,88 @@ describe("HumanInbox", () => {
     );
   });
 
+  it("offers safe task reset and expired lease reconciliation actions", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [
+            {
+              kind: "task",
+              id: "task-1",
+              group_id: "group-1",
+              group_name: "Inbox group",
+              conversation_id: "conversation-1",
+              title: "Interrupted task",
+              status: "needs_review",
+              occurred_at: "2026-12-02T10:00:00Z",
+            },
+            {
+              kind: "job",
+              id: "job-1",
+              group_id: "group-1",
+              group_name: "Inbox group",
+              conversation_id: "conversation-1",
+              title: "Scheduled work requires reconciliation",
+              status: "interrupted",
+              error_code: "lease_expired",
+              fence: 3,
+              occurred_at: "2026-12-02T09:00:00Z",
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ id: "task-1" }))
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [
+            {
+              kind: "job",
+              id: "job-1",
+              group_id: "group-1",
+              group_name: "Inbox group",
+              conversation_id: "conversation-1",
+              title: "Scheduled work requires reconciliation",
+              status: "interrupted",
+              error_code: "lease_expired",
+              fence: 3,
+              occurred_at: "2026-12-02T09:00:00Z",
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ id: "job-1" }))
+      .mockResolvedValueOnce(Response.json({ items: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    render(<HumanInbox onError={vi.fn()} onOpenItem={vi.fn()} />);
+
+    expect(await screen.findByText("Interrupted task")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /重置/ }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/tasks/task-1/resolve",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ action: "reset" }),
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText("Scheduled work requires reconciliation"),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /核对并恢复/ }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/jobs/job-1/resolve",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ action: "reconcile", expected_fence: 3 }),
+        }),
+      ),
+    );
+  });
+
   it("shows an empty state when no action is pending", async () => {
     vi.stubGlobal(
       "fetch",
