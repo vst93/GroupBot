@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -125,6 +126,67 @@ func TestSchedulerWaitingJobReconcilesCancelledRun(t *testing.T) {
 	run, err := store.Run(context.Background(), "owner", cancelled.RunID)
 	if err != nil || run.Status != "cancelled" {
 		t.Fatalf("cancelled Job does not match Run: %+v %v", run, err)
+	}
+}
+
+func TestSchedulerFailureBackoffPreventsImmediateModelRedispatch(t *testing.T) {
+	ctx := context.Background()
+	store, err := storage.OpenNativeDevelopment(filepath.Join(t.TempDir(), "scheduler-backoff.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	agent, err := store.CreateAgent(ctx, "owner", "backoff agent", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := store.CreateGroup(ctx, "owner", "backoff group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := store.CreateGoal(ctx, "owner", group.ID, storage.GoalSpec{Title: "backoff Goal", Objective: "do not retry failures immediately", AcceptanceCriteria: []string{"backoff prevents redispatch"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = store.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.SetGoalLoop(ctx, "owner", goal.ID, storage.GoalLoopPatch{FailureLimit: 3, BaseBackoffSeconds: 30, MaxBackoffSeconds: 60}); err != nil {
+		t.Fatal(err)
+	}
+	first, err := store.CreateJob(ctx, "owner", storage.JobSpec{GroupID: group.ID, GoalID: goal.ID, AgentID: agent.ID, EventKey: "first-known-failure"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	failedRuntime := runtimeFunc(func(context.Context, runtime.Request, func(string) error) (runtime.Result, error) {
+		calls.Add(1)
+		return runtime.Result{}, errors.New("fixture provider failure")
+	})
+	svc, err := Start(store, failedRuntime, 1, 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	svc.Changed()
+	failed := waitSchedulerJob(t, store, first.ID, "failed")
+	state, err := store.GoalLoop(ctx, "owner", goal.ID)
+	if err != nil || state.FailureCount != 1 || state.NextDispatchAt == "" {
+		t.Fatalf("service did not persist failure backoff: %+v %v", state, err)
+	}
+	second, err := store.CreateJob(ctx, "owner", storage.JobSpec{GroupID: group.ID, GoalID: goal.ID, AgentID: agent.ID, EventKey: "job-during-backoff"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Changed()
+	time.Sleep(150 * time.Millisecond)
+	current, err := store.Job(ctx, "owner", second.ID)
+	if err != nil || current.Status != "queued" {
+		t.Fatalf("job dispatched during backoff: %+v %v", current, err)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("failure backoff did not bound runtime calls: calls=%d first=%+v", calls.Load(), failed)
 	}
 }
 
