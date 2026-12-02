@@ -1,8 +1,10 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"testing"
+	"time"
 
 	"groupbot/internal/storage"
 )
@@ -65,4 +67,50 @@ func TestP1GovernanceOwnerAPIsUseRevisionsAndBatchMemoryReview(t *testing.T) {
 	}
 	_ = checkpoint
 	_ = entry
+}
+
+func TestP1ReflectionOwnerAPIsKeepQueueDisabledUntilConfigured(t *testing.T) {
+	f := setupNativeReferences(t)
+	ctx := context.Background()
+	profile, err := f.store.SaveNativeProfile(ctx, owner, "", 0, storage.NativeProfile{Name: "Reflection profile", BinaryPath: "/usr/bin/pi", CWD: "/work", TrustMode: "personal_trusted_local", MaxRunSeconds: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, err := f.store.CreateNativeAgent(ctx, owner, "Reflection member", "", profile.ID, profile.Generation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := f.store.CreateNativeGroup(ctx, owner, "Reflection API", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body := f.request(t, "GET", "/api/v1/groups/"+group.ID+"/reflection-control", nil, "")
+	if status != 200 || !bytes.Contains(body, []byte(`"enabled":false`)) {
+		t.Fatalf("default reflection control: %d %s", status, body)
+	}
+	queued, err := f.store.EnqueueReflection(ctx, owner, group.ID, "", "", "owner.requested", "api-reflection")
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body = f.request(t, "PATCH", "/api/v1/groups/"+group.ID+"/reflection-control", map[string]any{"expected_revision": 0, "enabled": true, "daily_run_limit": 2}, "")
+	if status != 200 {
+		t.Fatalf("enable reflection control: %d %s", status, body)
+	}
+	claimed, err := f.store.ClaimReflection(ctx, owner, "api-worker", time.Minute)
+	if err != nil || claimed.ID != queued.ID {
+		t.Fatalf("claim reflection: %+v %v", claimed, err)
+	}
+	status, body = f.request(t, "POST", "/api/v1/reflections/"+claimed.ID+"/complete", map[string]any{"worker": "api-worker", "status": "completed", "result": "bounded candidate"}, "")
+	if status != 200 {
+		t.Fatalf("complete reflection: %d %s", status, body)
+	}
+	status, body = f.request(t, "POST", "/api/v1/reflections/"+claimed.ID+"/strategy", map[string]any{"reflection_id": claimed.ID, "title": "Keep review", "proposal": "Require Owner approval before applying a change."}, "")
+	if status != 201 {
+		t.Fatalf("strategy proposal: %d %s", status, body)
+	}
+	proposal := decodeInto[storage.StrategyProposal](t, body)
+	status, body = f.request(t, "POST", "/api/v1/strategy-proposals/"+proposal.ID+"/review", map[string]any{"decision": "approve", "expected_revision": proposal.Revision}, "")
+	if status != 200 || !bytes.Contains(body, []byte(`"status":"approved"`)) {
+		t.Fatalf("strategy review: %d %s", status, body)
+	}
 }

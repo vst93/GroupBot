@@ -19,6 +19,7 @@ import (
 	"groupbot/internal/api"
 	"groupbot/internal/backup"
 	"groupbot/internal/config"
+	"groupbot/internal/execution/acp"
 	native "groupbot/internal/execution/pi"
 	"groupbot/internal/runtime"
 	"groupbot/internal/service"
@@ -132,6 +133,9 @@ func serve(root string, onReady func(*net.TCPAddr)) error {
 	if cfg.CodexPath != "" {
 		router.Codex = &runtime.Codex{BinaryPath: cfg.CodexPath, DataDir: filepath.Join(root, "runtimes", "codex")}
 	}
+	if cfg.ACPPath != "" {
+		router.ACP = &runtime.ACP{Client: &acp.Client{Command: cfg.ACPPath, SessionRefsPath: filepath.Join(root, "runtimes", "acp", "sessions.json")}, CWD: root}
+	}
 	listener, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		return err
@@ -166,8 +170,12 @@ func serve(root string, onReady func(*net.TCPAddr)) error {
 			// Configured means the CLI path is set; it does not imply valid login or connectivity.
 			models[i].Configured = router.Codex != nil
 		}
+		if models[i].Runtime == "acp" {
+			// Configured means an ACP bridge path is set; handshake and model access remain runtime facts.
+			models[i].Configured = router.ACP != nil
+		}
 	}
-	server := &http.Server{Handler: api.New(worker, cfg.Token, api.Options{TestReceiptPublicKey: cfg.TestReceiptPublicKey, Models: models, PiEnabled: router.Pi != nil, CodexEnabled: router.Codex != nil, NativeDevelopment: cfg.NativeDevelopment}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
+	server := &http.Server{Handler: api.New(worker, cfg.Token, api.Options{TestReceiptPublicKey: cfg.TestReceiptPublicKey, Models: models, PiEnabled: router.Pi != nil, CodexEnabled: router.Codex != nil, ACPEnabled: router.ACP != nil, NativeDevelopment: cfg.NativeDevelopment}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	result := make(chan error, 1)

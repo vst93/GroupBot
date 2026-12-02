@@ -1,0 +1,44 @@
+{
+  "generatedAt": "2026-12-02T20:53:00Z",
+  "scope": "P1 reflection, memory promotion and backend budget gate engineering qualification.",
+  "environment": {
+    "platform": "linux/amd64",
+    "database": "explicit native development SQLite database",
+    "remote_model_requests": 0,
+    "provider": "storage/API fixtures only"
+  },
+  "implementation": {
+    "migration": "031_p1_reflection_budget.sql",
+    "tables": ["reflection_controls", "reflection_requests", "strategy_proposals"],
+    "flow": "Task completion inserts a deterministic, deduplicated reflection candidate in the same transaction. Owner configuration is required before a queue can be claimed. Claiming uses Group running state, a lease and a per-Group daily run limit. A completed reflection can capture a source-linked candidate experience memory; normal candidates reject common credential-shaped content, and promotion still requires the existing atomic Owner memory review. Strategy proposals remain candidate/approved/rejected records and approval does not mutate execution policy.",
+    "idle_boundary": "Queue insertion does not wake a process or model. No model call is made by this slice; an explicit budgeted executor remains a later qualification step."
+  },
+  "verification": [
+    {
+      "command": "go test -count=1 ./internal/storage -run TestP1ReflectionQueueBudgetAndStrategyReview",
+      "result": "passed",
+      "observed": "dedupe, disabled-by-default control, daily limit, lease ownership, completion, sensitive-data negative, source-linked candidate memory, promote and strategy review replay rejection"
+    },
+    {
+      "command": "go test -count=1 ./internal/api -run TestP1ReflectionOwnerAPIsKeepQueueDisabledUntilConfigured",
+      "result": "passed",
+      "observed": "Owner control API, explicit claim/complete path, strategy proposal and review API"
+    },
+    {
+      "command": "go test ./...",
+      "result": "passed",
+      "observed": "287 tests across 17 packages"
+    },
+    {
+      "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",
+      "result": "passed"
+    }
+  ],
+  "limits": [
+    "No real model request, reflection quality measurement or retrieval-effect benchmark was run.",
+    "The budgeted queue and claim primitive are delivered, but no automatic reflection executor is enabled; this prevents an idle Group from generating calls and keeps unknown usage unknown.",
+    "Sensitive detection is a bounded negative guard, not a secret scanner; callers must still label sensitivity and use Owner review.",
+    "Full Capture → Validate → Consolidate → Promote → Archive governance, adaptive heartbeat measurement, strategy application with rollback, cost/quality evidence and formal A37–A38 acceptance remain pending."
+  ],
+  "acceptance_status": "Reflection and budget gate engineering qualified; A37–A38 and P1 remain incomplete"
+}

@@ -1,0 +1,81 @@
+{
+  "generatedAt": "2026-12-02T20:24:00Z",
+  "scope": "P1 ACP/Codex engineering qualification: capability-negotiated ACP JSON-RPC client port and opt-in runtime adapter.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "codex_binary": "/home/tar/.local/bin/codex",
+    "codex_version": "codex-cli 0.172.0",
+    "remote_model_requests": 0,
+    "provider": "bounded local ACP fixture; no model provider"
+  },
+  "implementation": {
+    "package": "internal/execution/acp",
+    "runtime": "internal/runtime/acp.go",
+    "configuration": "optional acp_path and acp model runtime; ACP session references are persisted as opaque IDs only",
+    "protocol": [
+      "initialize capability negotiation",
+      "initialized notification",
+      "session/new",
+      "session/load using persisted opaque session reference",
+      "session/prompt and session/update agent_message_chunk",
+      "session/cancel with bounded flush and uncertain transport disposal",
+      "session/request_permission is denied fail-closed"
+    ],
+    "context_boundary": "The adapter sends only the current user turn to the ACP Agent. It does not serialize GroupBot transcript history or checkpoint/blackboard projections into ACP context. GroupBot retains organization state separately."
+  },
+  "verification": [
+    {
+      "command": "go test -count=1 ./internal/execution/acp",
+      "result": "passed",
+      "observed": "3 tests: continuous same-process Session, persisted load after transport restart, permission denial and cancellation notification"
+    },
+    {
+      "command": "go test -count=1 ./internal/runtime -run ACP",
+      "result": "passed",
+      "observed": "ACP runtime routes the current turn, emits update chunks and reuses the same Session key"
+    },
+    {
+      "command": "go test -count=1 ./internal/api -run ACPModelCatalogAndRuntimeSelection",
+      "result": "passed",
+      "observed": "ACP model is accepted only when the ACP runtime option is enabled; disabled runtime is rejected"
+    },
+    {
+      "command": "go test ./...",
+      "result": "passed",
+      "observed": "285 tests across 17 packages after the ACP runtime migration"
+    },
+    {
+      "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",
+      "result": "passed"
+    },
+    {
+      "command": "npm run typecheck:web && npm run test:web",
+      "result": "passed",
+      "observed": "Web typecheck and 28 tests across 7 files"
+    },
+    {
+      "command": "npm run build:web",
+      "result": "passed",
+      "observed": "Embedded production bundle rebuilt successfully"
+    },
+    {
+      "command": "npm run format:check",
+      "result": "failed_then_recorded",
+      "observed": "The repository check reports pre-existing formatting differences in six user-modified Web files; it was not auto-rewritten. The ACP JSX change was reviewed locally and the user's files were preserved."
+    }
+  ],
+  "codex_host_probe": {
+    "result": "not ACP-capable",
+    "observed": "codex app-server --help exposes experimental App Server commands (daemon, proxy, generate-ts, generate-json-schema); no ACP endpoint was advertised",
+    "decision": "Do not relabel the existing ephemeral App Server adapter as ACP. A real Codex ACP bridge must be supplied through acp_path and pass the same handshake and recovery gates."
+  },
+  "limits": [
+    "The fixture is a protocol and lifecycle test, not a real model or quality test.",
+    "No real Codex ACP process was available on this host, so Codex ACP native configuration and external Agent compatibility remain formally unverified.",
+    "UI-only ACP history display has no dedicated UI view yet; the adapter enforces no history injection and existing checkpoint/blackboard UI/API semantics remain separate.",
+    "Mixed Pi/ACP Group operation, third-party client interoperability, cost/quality, long-duration and formal A33–A35 acceptance remain pending."
+  ],
+  "acceptance_status": "ACP engineering port and opt-in runtime qualified; A33-A35 and P1 remain incomplete"
+}

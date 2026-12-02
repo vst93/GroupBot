@@ -31,6 +31,9 @@ import type {
   NativeModelCatalog,
   MemoryBatchDecision,
   MemoryBatchResult,
+  ReflectionControl,
+  ReflectionRequest,
+  StrategyProposal,
   Page,
   Run,
   Task,
@@ -284,6 +287,64 @@ export const api = {
           value: entry.value,
           expected_revision: entry.revision,
         }),
+      },
+    ),
+  reflectionControl: (groupId: string) =>
+    request<ReflectionControl>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/reflection-control`,
+    ),
+  setReflectionControl: (
+    groupId: string,
+    control: Pick<ReflectionControl, "enabled" | "daily_run_limit" | "revision">,
+  ) =>
+    request<ReflectionControl>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/reflection-control`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          enabled: control.enabled,
+          daily_run_limit: control.daily_run_limit,
+          expected_revision: control.revision,
+        }),
+      },
+    ),
+  reflections: (groupId: string, limit = 100) =>
+    request<{ items: ReflectionRequest[] }>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/reflections?after=0&limit=${limit}`,
+    ),
+  completeReflection: (
+    reflectionId: string,
+    body: { worker: string; status: string; result?: string; error_code?: string },
+  ) =>
+    request<ReflectionRequest>(
+      `/api/v1/reflections/${encodeURIComponent(reflectionId)}/complete`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  captureReflectionMemory: (
+    reflectionId: string,
+    body: { content: string; sensitivity: string },
+  ) =>
+    request<Memory>(
+      `/api/v1/reflections/${encodeURIComponent(reflectionId)}/memory`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  createStrategyProposal: (
+    reflectionId: string,
+    body: { title: string; proposal: string },
+  ) =>
+    request<StrategyProposal>(
+      `/api/v1/reflections/${encodeURIComponent(reflectionId)}/strategy`,
+      { method: "POST", body: JSON.stringify({ ...body, reflection_id: reflectionId }) },
+    ),
+  reviewStrategyProposal: (
+    proposal: StrategyProposal,
+    decision: "approve" | "reject",
+  ) =>
+    request<StrategyProposal>(
+      `/api/v1/strategy-proposals/${encodeURIComponent(proposal.id)}/review`,
+      {
+        method: "POST",
+        body: JSON.stringify({ decision, expected_revision: proposal.revision }),
       },
     ),
   drive: (agentId: string) =>

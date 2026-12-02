@@ -12,7 +12,7 @@ native development 数据库新增迁移 029，保存结构化 Group checkpoint 
 
 **T**：P1 存储专项 2 项、API 专项 1 项，均含 revision 冲突、Owner review、source/audit、native scoped read 和幂等检查；race 专项 3 项通过；Go 全量 279 项/16 包通过；Pi Worker Node 回归 39/39、Web 28 项、Worker/Extension/Web typecheck、Web production bundle、vet/build/diff check 通过。一次错误传入 Vitest 的 `--runInBand` 被重跑为正常 `npm run test:web`，不计能力失败；一次新增工具目录导致的 Worker `invalid_limits` 已修正并重跑混合 Pi/Codex handoff 通过。[脱敏证据](evidence/v3-p1-governance.json)
 
-这项交付只证明组织投影、权限边界、事务和恢复语义的工程资格。ACP 连续 Session、Codex 原生恢复、反思/经验净收益、后台预算调度、混合组真实运行、真实模型、长时自治和正式 A33–A38 验收仍待后续切片或授权；P1 不标完成。
+这项交付只证明组织投影、权限边界、事务和恢复语义的工程资格。ACP 工程 Client 已有独立切片，但真实 Codex ACP、反思/经验净收益、后台预算调度、混合组真实运行、真实模型、长时自治和正式 A33–A38 验收仍待后续切片或授权；P1 不标完成。
 
 ## 本次切片：MCP 协作传输（工程交付，A36 未正式验收）
 
@@ -20,7 +20,23 @@ native development 数据库新增迁移 029，保存结构化 Group checkpoint 
 
 **T**：Owner bearer 被拒绝；Run-scoped native capability 可完成初始化、目录查询和当前 checkpoint 读取；重复 JSON-RPC request 复用同一 operation receipt，审计只保留一条。Go 全量 280 项、vet/build/diff check 通过。[脱敏证据](evidence/v3-p1-mcp.json)
 
-Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发现 ACP 原生入口；旧 App Server adapter 继续保持历史/兼容用途，不能改称 ACP 连续 Session。ACP 适配仍待能力探测和独立实现，MCP 本切片不代替 A33–A35 或 P1 正式验收。
+Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发现 ACP 原生入口；旧 App Server adapter 继续保持历史/兼容用途，不能改称 ACP 连续 Session。MCP 本切片不代替 A33–A35 或 P1 正式验收。
+
+## 本次切片：ACP/Codex 协议 Client 与可选 Runtime（工程交付，A33–A35 未正式验收）
+
+新增 `internal/execution/acp` 协议 Client 和 `internal/runtime/acp.go` 可选 Runtime。Client 先协商 `initialize` 能力，再使用稳定的 GroupBot Session key 管理 `session/new`；进程重启时只从受保护文件加载 opaque ACP Session reference 并调用 `session/load`，不保存 transcript。`session/prompt` 只发送当前用户 turn，`session/update` 转发文本增量；取消会发送 `session/cancel`，在有限 flush 后丢弃不确定 transport；ACP `session/request_permission` 默认 fail-closed。配置入口为可选 `acp_path` 和 `acp` model runtime，Agent/组织核心仍由现有 Go Run/Session/Agent/Group/fence 管理。
+
+**T**：ACP fixture 通过连续同一 Session、persisted `load`、prompt/update、取消和权限拒绝；runtime/API 适配通过；新增 legacy `013_acp_runtime` 与 native `030_acp_runtime` 迁移回归通过；Go 全量 285 项、vet/build/diff check 通过。[脱敏证据](evidence/v3-p1-acp.json)
+
+限制：本机 `/home/tar/.local/bin/codex` 版本 0.172.0 的 `codex app-server --help` 只显示 experimental App Server，没有 ACP 原生入口。因此没有把旧 ephemeral Codex App Server adapter 改名为 ACP；真实 Codex ACP bridge、第三方兼容、UI-only 历史视图、Pi/ACP 混合组、真实模型和 A33–A35 正式验收仍待完成。
+
+## 本次切片：反思队列、经验晋升与后台预算门（工程交付，A37–A38 未正式验收）
+
+新增 native 迁移 031。Task 完成在同一事务中写入去重的 `reflection_requests` candidate，Owner 通过 Group reflection control 显式开启后才允许后端按 lease 领取；每日 claim 数受 Group 限制，Group 暂停、未启用和预算耗尽都不领取。完成结果可以生成绑定 source Run/message 的 `experience` candidate memory，常见 credential-shaped 内容在 normal sensitivity 下拒绝，之后仍必须走已有 Owner 原子批量 `promote`。反思结果可提出 `strategy_proposals`，审批只记录 candidate → approved/rejected，不自动改变执行策略。
+
+**T**：storage/API 反思专项通过去重、默认关闭、lease/预算、完成权限、敏感数据负例、来源保留、经验晋升和策略审批重放拒绝；Go 全量 287 项、vet/build/diff check 通过。[脱敏证据](evidence/v3-p1-reflection-budget.json)
+
+这条切片默认不唤醒进程、不生成模型调用；自动反思执行器、自适应心跳、真实成本/净收益、策略 apply/rollback、撤权后的真实检索失效和 A37–A38 正式验收仍待后续工作。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 

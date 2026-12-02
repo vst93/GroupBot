@@ -1937,7 +1937,9 @@ export function App() {
                           ? "Pi runtime"
                           : activeAgent?.runtime === "codex"
                             ? "Codex App Server"
-                            : "GroupBot"}
+                            : activeAgent?.runtime === "acp"
+                              ? "ACP bridge · 费用未知"
+                              : "GroupBot"}
                     </span>
                     <button
                       type="submit"
@@ -3274,7 +3276,9 @@ function SectionOverlay({
                           ? `${agent.model_id || "Pi runtime"} · Pi`
                           : agent.runtime === "codex"
                             ? `${agent.model_id} · Codex`
-                            : "本地 Mock runtime"}
+                            : agent.runtime === "acp"
+                              ? `${agent.model_id} · ACP bridge`
+                              : "本地 Mock runtime"}
                     </p>
                   </div>
                   <span className="entity-state">

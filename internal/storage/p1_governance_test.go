@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestP1CheckpointBlackboardAndMemoryGovernance(t *testing.T) {
@@ -125,4 +126,65 @@ func TestP1NativeCheckpointToolsAreScopedAndAudited(t *testing.T) {
 
 func containsJSON(raw []byte, value string) bool {
 	return json.Valid(raw) && strings.Contains(string(raw), value)
+}
+
+func TestP1ReflectionQueueBudgetAndStrategyReview(t *testing.T) {
+	s, _, leader, _ := nativeFixture(t)
+	ctx := context.Background()
+	group, err := s.CreateNativeGroup(ctx, "owner", "Reflection group", []string{leader.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err = s.SendMessage(ctx, "owner", group.MainConversationID, "reflection-source", "Review the completed work", []string{leader.ID}); err != nil {
+		t.Fatal(err)
+	}
+	run := claimNative(t, s)
+	queued, err := s.EnqueueReflection(ctx, "owner", group.ID, "", run.ID, "owner.requested", "reflection/one")
+	if err != nil || queued.Status != "queued" {
+		t.Fatalf("enqueue reflection: %+v %v", queued, err)
+	}
+	duplicate, err := s.EnqueueReflection(ctx, "owner", group.ID, "", "", "owner.requested", "reflection/one")
+	if err != nil || duplicate.ID != queued.ID {
+		t.Fatalf("reflection dedupe: %+v %v", duplicate, err)
+	}
+	if _, err = s.ClaimReflection(ctx, "owner", "reflection-worker", time.Second); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("disabled reflection queue claimed: %v", err)
+	}
+	control, err := s.SetReflectionControl(ctx, "owner", group.ID, 0, true, 1)
+	if err != nil || !control.Enabled || control.Revision != 1 {
+		t.Fatalf("enable reflection control: %+v %v", control, err)
+	}
+	leased, err := s.ClaimReflection(ctx, "owner", "reflection-worker", time.Minute)
+	if err != nil || leased.ID != queued.ID || leased.Status != "leased" {
+		t.Fatalf("claim reflection: %+v %v", leased, err)
+	}
+	if _, err = s.ClaimReflection(ctx, "owner", "reflection-worker-2", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("daily reflection budget ignored: %v", err)
+	}
+	completed, err := s.CompleteReflection(ctx, "owner", leased.ID, "reflection-worker", "completed", "candidate experience", "")
+	if err != nil || completed.Status != "completed" {
+		t.Fatalf("complete reflection: %+v %v", completed, err)
+	}
+	if _, err = s.CaptureReflectionMemory(ctx, "owner", leased.ID, "api_key=should-not-enter-normal-memory", "normal"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("sensitive reflection content accepted: %v", err)
+	}
+	memory, err := s.CaptureReflectionMemory(ctx, "owner", leased.ID, "Bounded review experience", "normal")
+	if err != nil || memory.Status != "candidate" || len(memory.SourceRefs) != 1 {
+		t.Fatalf("capture reflection memory: %+v %v", memory, err)
+	}
+	promoted, err := s.ReviewMemoryBatch(ctx, "owner", []MemoryBatchDecision{{MemoryID: memory.ID, ExpectedRevision: memory.Revision, Decision: "promote"}})
+	if err != nil || len(promoted.Items) != 1 || promoted.Items[0].Status != "active" {
+		t.Fatalf("promote reflection memory: %+v %v", promoted, err)
+	}
+	proposal, err := s.CreateStrategyProposal(ctx, "owner", leased.ID, "Use bounded review", "Keep the change behind Owner review and a daily budget.")
+	if err != nil || proposal.Status != "candidate" {
+		t.Fatalf("strategy proposal: %+v %v", proposal, err)
+	}
+	approved, err := s.ReviewStrategyProposal(ctx, "owner", proposal.ID, "approve", proposal.Revision)
+	if err != nil || approved.Status != "approved" || approved.Revision != 2 {
+		t.Fatalf("strategy review: %+v %v", approved, err)
+	}
+	if _, err = s.ReviewStrategyProposal(ctx, "owner", proposal.ID, "approve", proposal.Revision); !errors.Is(err, ErrConflict) {
+		t.Fatalf("strategy review replay accepted: %v", err)
+	}
 }

@@ -356,7 +356,7 @@ func TestNativeModeIsExplicitAndNeverMigratesLegacyDeployment(t *testing.T) {
 		t.Fatal(err)
 	}
 	var versions int
-	if err = s.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&versions); err != nil || versions != 13 {
+	if err = s.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&versions); err != nil || versions != 14 {
 		t.Fatalf("legacy schema changed: %d %v", versions, err)
 	}
 	msgs, err := s.Messages(ctx, "owner", c.ID, 0, 10)
@@ -379,7 +379,7 @@ func TestNativeModeIsExplicitAndNeverMigratesLegacyDeployment(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if err = s.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&versions); err != nil || versions != 29 {
+	if err = s.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&versions); err != nil || versions != 31 {
 		t.Fatalf("native migrations=%d %v", versions, err)
 	}
 }

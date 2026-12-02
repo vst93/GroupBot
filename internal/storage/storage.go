@@ -223,6 +223,12 @@ func (s *Store) migrate() error {
 		if file.Name() >= nativeVersion && !s.nativeDevelopment && file.Name() != "029_agent_tools_and_personality.sql" {
 			continue
 		}
+		// 013_acp_runtime.sql is the legacy-table variant. Native development
+		// uses 030_acp_runtime.sql after 014_native_chat has established its
+		// native Agent constraint.
+		if s.nativeDevelopment && file.Name() == "013_acp_runtime.sql" {
+			continue
+		}
 		body, err := migrations.ReadFile("migrations/" + file.Name())
 		if err != nil {
 			return err

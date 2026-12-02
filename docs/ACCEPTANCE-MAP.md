@@ -42,12 +42,12 @@
 | A30 | 单成员原生对照成本/质量 | 尚无 R；合成 tokens 不计入成本对照 | 待原生终端 A vs 单 Pi B ≥3 次，当前 inconclusive |
 | A31 | 72h 自治及故障注入报告 | 仅短时 N 故障实验 | 待 P0 72h 三成员真实运行，不能以模拟替代 |
 | A32 | 备份恢复及迁移回滚 | T：停机备份/锁定 WAL checkpoint/integrity_check、manifest hash、外部 Workspace 排除、恢复覆盖/穿越/符号链接/校验和/坏库负例；native busy/quarantined 阻止一致备份；014→015 开发库 dry run、外键/数量/权限/rollback 与 unknown Recover 通过。[P0 安全证据](evidence/v3-p0-safety.json) | 开发库资格通过；真实用户数据、生产快照授权、部署切换和回滚演练仍待验 |
-| A33 | ACP 历史仅 UI、不回灌（P1） | 旧 Codex adapter 是 ephemeral+重组历史，不可复用为通过证据；P1 checkpoint/blackboard 只返回结构化组织投影，不读取原生历史。[P1 治理证据](evidence/v3-p1-governance.json) | 待 ACP 实现与 UI-only 历史/恢复验证 |
-| A34 | Codex ACP 原生配置/恢复（P1） | Codex dynamic schema 增加受限治理工具；当前 Codex 仍是旧 ephemeral adapter，未作 ACP 连续性证据 | 待实际 ACP 原生配置、load/resume、取消和恢复 |
-| A35 | 新增 ACP 不改组织核心（P1） | P1 治理迁移、Owner API 与 native capability 复用 Group/Run/fence/记忆事务；组织核心专项和全量 Go 回归通过。[P1 治理证据](evidence/v3-p1-governance.json) | 待真正 ACP port、兼容测试与混合组验证 |
+| A33 | ACP 历史仅 UI、不回灌（P1） | ACP adapter 只发送当前用户 turn，opaque Session reference 可持久化恢复，不序列化或回灌 GroupBot transcript、checkpoint/blackboard 或 Pi/Codex 历史；治理投影继续走独立组织 API。[ACP 工程证据](evidence/v3-p1-acp.json) | dedicated UI-only history view、真实 ACP Agent、恢复和正式验收待完成 |
+| A34 | Codex ACP 原生配置/恢复（P1） | 可选 `acp_path`、能力协商、session/new/load、prompt/update、cancel、permission fail-closed 和 transport restart fixture 已交付；主机 Codex 0.172.0 实测无 ACP 入口，旧 App Server 不改称 ACP。[ACP 工程证据](evidence/v3-p1-acp.json) | 待真实 Codex ACP bridge、原生配置和混合组恢复 |
+| A35 | 新增 ACP 不改组织核心（P1） | ACP runtime 复用既有 Runtime/Session key，工具和组织状态仍由 Go Run/Session/Agent/Group/fence 核心决定；ACP client 不提供身份或权限。[ACP/MCP 工程证据](evidence/v3-p1-acp.json) | 待 Pi/ACP 混合组、第三方兼容和正式验收 |
 | A36 | MCP 身份授权/语义一致（P1） | `POST /api/v1/native/mcp` 提供 JSON-RPC/MCP initialize、tools/list、tools/call；工具复用 native capability、Run/Session/Agent/Group/fence、幂等和审计，Owner bearer/跨 scope/无 Group 工具均受拒。[MCP 工程证据](evidence/v3-p1-mcp.json) | 工程 transport 已接通；待第三方 MCP client、真实 MCP Agent、混合组和正式授权验收 |
-| A37 | 经验晋升不泄漏项目秘密（P1） | Batch memory review 在 Owner revision 事务中保留 source/audit；promote 仅允许 normal `experience` 且保留原 scope，不复制跨组。[P1 治理证据](evidence/v3-p1-governance.json) | 待完整晋升治理、泄漏负例、撤权及真实检索效果 |
-| A38 | 后台预算及受控改进（P1） | P1 记忆批次是显式 Owner API；尚无后台预算、反思调度或自动策略改进 | 待实现后台预算/策略与成本证据 |
+| A37 | 经验晋升不泄漏项目秘密（P1） | 031 reflection queue 将完成结果绑定 source Run/message；candidate memory 保留 source，normal 内容拒绝常见 credential-shaped 负例；既有 atomic Owner batch `promote` 只允许 sourced normal `experience`、保留原 scope，敏感/跨 scope 不会自动晋升。[反思/预算证据](evidence/v3-p1-reflection-budget.json) | 待完整敏感数据策略、撤权后检索失效、更多泄漏负例及真实检索效果 |
+| A38 | 后台预算及受控改进（P1） | Owner 显式开启 Group reflection control 后，queued reflection 才能按 lease 和 daily limit claim；strategy proposal 只能经 Owner review 变为 approved，审批不自动改执行策略；默认插入队列不唤醒、不调用模型。[反思/预算证据](evidence/v3-p1-reflection-budget.json) | 待自适应心跳、自动执行器、真实成本/净收益和策略 apply/rollback 证据 |
 
 ## 规范覆盖与交付顺序
 

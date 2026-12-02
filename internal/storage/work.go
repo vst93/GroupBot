@@ -583,6 +583,13 @@ func (s *Store) updateTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byt
 		if err = recordGoalProgress(ctx, tx, task.GoalID); err != nil {
 			return toolError("tool_storage_error")
 		}
+		var reflectionOwner string
+		if err = tx.QueryRowContext(ctx, "SELECT owner_id FROM groups WHERE id=?", r.GroupID).Scan(&reflectionOwner); err != nil {
+			return toolError("tool_storage_error")
+		}
+		if _, err = enqueueReflectionTx(ctx, tx, reflectionOwner, r.GroupID, task.GoalID, r.ID, "task.completed", "task-completed/"+task.ID+"/"+r.ID); err != nil {
+			return toolError("tool_storage_error")
+		}
 		if err = enqueueReadyDependentJobs(ctx, tx, r, task.ID); err != nil {
 			return toolError("tool_storage_error")
 		}

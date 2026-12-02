@@ -125,6 +125,43 @@ export type MemoryBatchDecision = {
   decision: "activate" | "archive" | "promote";
 };
 export type MemoryBatchResult = { batch_id: string; items: Memory[] };
+export type ReflectionControl = {
+  group_id: string;
+  enabled: boolean;
+  daily_run_limit: number;
+  revision: number;
+  updated_at: string;
+};
+export type ReflectionRequest = {
+  id: string;
+  owner_id: string;
+  group_id: string;
+  goal_id: string;
+  source_run_id: string;
+  trigger: string;
+  dedupe_key: string;
+  status: string;
+  attempt: number;
+  lease_owner: string;
+  lease_until: string;
+  result: string;
+  error_code: string;
+  created_at: string;
+  updated_at: string;
+};
+export type StrategyProposal = {
+  id: string;
+  owner_id: string;
+  group_id: string;
+  reflection_id: string;
+  title: string;
+  proposal: string;
+  status: "candidate" | "approved" | "rejected" | "archived";
+  revision: number;
+  reviewed_at: string;
+  created_at: string;
+  updated_at: string;
+};
 export type Group = {
   id: string;
   name: string;

@@ -29,6 +29,7 @@ type Config struct {
 	MaxGroupRuns      int             `json:"max_group_runs"`
 	PiWorker          string          `json:"pi_worker,omitempty"`
 	CodexPath         string          `json:"codex_path,omitempty"`
+	ACPPath           string          `json:"acp_path,omitempty"`
 	Models            []runtime.Model `json:"models,omitempty"`
 	Listen            string          `json:"listen"`
 	MaxConcurrentRuns int             `json:"max_concurrent_runs"`
@@ -170,7 +171,7 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 	if requireWorker && host.GOOS == "windows" && (c.PiWorker != "" || c.CodexPath != "") {
 		return c, errors.New("legacy Pi and Codex worker supervision requires Unix")
 	}
-	if c.NativeDevelopment && (c.PiWorker != "" || c.CodexPath != "" || len(c.Models) != 0) {
+	if c.NativeDevelopment && (c.PiWorker != "" || c.CodexPath != "" || c.ACPPath != "" || len(c.Models) != 0) {
 		return c, errors.New("native_development cannot enable legacy workers or platform model configuration")
 	}
 	if c.PiWorker != "" {
@@ -194,6 +195,18 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 			info, statErr := os.Stat(c.CodexPath)
 			if statErr != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
 				return c, errors.New("codex_path must be an executable regular file")
+			}
+		}
+	}
+	if c.ACPPath != "" {
+		c.ACPPath, err = filepath.Abs(c.ACPPath)
+		if err != nil {
+			return c, errors.New("invalid acp_path")
+		}
+		if requireWorker {
+			info, statErr := os.Stat(c.ACPPath)
+			if statErr != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
+				return c, errors.New("acp_path must be an executable regular file")
 			}
 		}
 	}

@@ -24,12 +24,31 @@ type Router struct {
 	Models []Model
 	Pi     *Pi
 	Codex  *Codex
+	ACP    *ACP
 	Mock   Mock
+}
+
+func (r *Router) Close() error {
+	if r != nil && r.ACP != nil && r.ACP.Client != nil {
+		return r.ACP.Client.Close()
+	}
+	return nil
 }
 
 func (r *Router) Run(ctx context.Context, request Request, emit func(string) error) (Result, error) {
 	if request.Runtime == "mock" {
 		return r.Mock.Run(ctx, request, emit)
+	}
+	if request.Runtime == "acp" {
+		if r.ACP == nil {
+			return Result{}, &Failure{Code: "runtime_unavailable"}
+		}
+		for _, m := range r.Models {
+			if m.ID == request.ModelID && m.Runtime == "acp" {
+				return r.ACP.Run(ctx, request, m, emit)
+			}
+		}
+		return Result{}, &Failure{Code: "model_unavailable"}
 	}
 	if request.Runtime == "codex" {
 		if r.Codex == nil {

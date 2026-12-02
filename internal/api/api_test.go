@@ -320,6 +320,24 @@ func TestNativeModelCatalogAndSelection(t *testing.T) {
 	}
 }
 
+func TestACPModelCatalogAndRuntimeSelection(t *testing.T) {
+	models := runtime.ModelViews([]runtime.Model{{Runtime: "acp", ID: "acp-local", Name: "ACP local", Provider: "bridge", Model: "local"}})
+	f := setup(t, runtime.Mock{}, Options{Models: models, ACPEnabled: true})
+	status, body := f.request(t, "GET", "/api/v1/status", nil, "")
+	if status != 200 || !bytes.Contains(body, []byte(`"acp"`)) {
+		t.Fatalf("ACP runtime not advertised: %d %s", status, body)
+	}
+	status, body = f.request(t, "POST", "/api/v1/agents", map[string]string{"name": "ACP", "runtime": "acp", "model_id": "acp-local"}, "")
+	agent := decodeInto[storage.Agent](t, body)
+	if status != 201 || agent.Runtime != "acp" || agent.ModelID != "acp-local" {
+		t.Fatalf("ACP Agent binding lost: %d %s", status, body)
+	}
+	fDisabled := setup(t, runtime.Mock{}, Options{Models: models})
+	if status, _ = fDisabled.request(t, "POST", "/api/v1/agents", map[string]string{"name": "Disabled ACP", "runtime": "acp", "model_id": "acp-local"}, ""); status != 422 {
+		t.Fatal("disabled ACP runtime accepted")
+	}
+}
+
 func TestCodexModelCatalogAndRuntimeSelection(t *testing.T) {
 	models := runtime.ModelViews([]runtime.Model{{Runtime: "codex", ID: "codex-local", Name: "Codex local", Provider: "codex-cli", Model: "gpt-test"}})
 	f := setup(t, runtime.Mock{}, Options{Models: models, CodexEnabled: true})

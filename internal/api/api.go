@@ -33,6 +33,7 @@ type Options struct {
 	Models               []runtime.ModelView
 	PiEnabled            bool
 	CodexEnabled         bool
+	ACPEnabled           bool
 }
 type API struct {
 	options Options
@@ -66,6 +67,9 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 		}
 		if a.options.CodexEnabled {
 			runtimes = append(runtimes, "codex")
+		}
+		if a.options.ACPEnabled {
+			runtimes = append(runtimes, "acp")
 		}
 		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "tools": a.agentTools(), "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single", "native_development": a.options.NativeDevelopment, "native_chat_ready": a.service.NativeChatEnabled(), "native_chat_unavailable_reason": a.service.NativeChatUnavailableReason(), "native_execution_blocked": blocked})
 	})
@@ -123,6 +127,13 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/groups/{id}/blackboard", a.setGroupBlackboard)
 	mux.HandleFunc("POST /api/v1/checkpoints/{id}/review", a.reviewCheckpoint)
 	mux.HandleFunc("POST /api/v1/memories/review-batch", a.reviewMemoryBatch)
+	mux.HandleFunc("GET /api/v1/groups/{id}/reflection-control", a.reflectionControl)
+	mux.HandleFunc("PATCH /api/v1/groups/{id}/reflection-control", a.setReflectionControl)
+	mux.HandleFunc("GET /api/v1/groups/{id}/reflections", a.groupReflections)
+	mux.HandleFunc("POST /api/v1/reflections/{id}/complete", a.completeReflection)
+	mux.HandleFunc("POST /api/v1/reflections/{id}/memory", a.captureReflectionMemory)
+	mux.HandleFunc("POST /api/v1/reflections/{id}/strategy", a.createStrategyProposal)
+	mux.HandleFunc("POST /api/v1/strategy-proposals/{id}/review", a.reviewStrategyProposal)
 	mux.HandleFunc("GET /api/v1/groups/{id}/goals", a.goals)
 	mux.HandleFunc("POST /api/v1/groups/{id}/goals", a.createGoal)
 	mux.HandleFunc("GET /api/v1/goals/{id}", a.goal)
@@ -355,7 +366,7 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_profile", "Native Profiles can only be attached to the Pi native tool")
 		return
 	}
-	if body.Runtime != "mock" && body.Runtime != "pi" && body.Runtime != "codex" || body.Runtime == "pi" && !a.options.PiEnabled || body.Runtime == "codex" && !a.options.CodexEnabled {
+	if body.Runtime != "mock" && body.Runtime != "pi" && body.Runtime != "codex" && body.Runtime != "acp" || body.Runtime == "pi" && !a.options.PiEnabled || body.Runtime == "codex" && !a.options.CodexEnabled || body.Runtime == "acp" && !a.options.ACPEnabled {
 		problem(w, 422, "tool_unavailable", "Requested tool carrier is not available")
 		return
 	}
@@ -363,7 +374,7 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_model", "The local test tool does not use a model")
 		return
 	}
-	if body.Runtime == "pi" || body.Runtime == "codex" {
+	if body.Runtime == "pi" || body.Runtime == "codex" || body.Runtime == "acp" {
 		found := false
 		for _, m := range a.options.Models {
 			if m.ID == body.ModelID && m.Runtime == body.Runtime && m.Configured {

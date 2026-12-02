@@ -46,9 +46,9 @@ func (m *Model) Validate() error {
 		if !regexp.MustCompile(`^GROUPBOT_MODEL_[A-Z0-9_]{1,100}$`).MatchString(m.APIKeyEnv) {
 			return errors.New("model credential reference must use GROUPBOT_MODEL_* environment variables")
 		}
-	case "codex":
+	case "codex", "acp":
 		if m.API != "" || m.BaseURL != "" || m.APIKeyEnv != "" {
-			return errors.New("Codex models use Codex CLI authentication, not provider endpoint credentials")
+			return errors.New("native protocol models use agent authentication, not provider endpoint credentials")
 		}
 	default:
 		return errors.New("unsupported model runtime")
@@ -92,7 +92,7 @@ func ModelViews(models []Model) []ModelView {
 		if runtimeName == "" {
 			runtimeName = "pi"
 		}
-		configured := runtimeName == "codex" || os.Getenv(m.APIKeyEnv) != ""
+		configured := runtimeName == "codex" || runtimeName == "acp" || os.Getenv(m.APIKeyEnv) != ""
 		views = append(views, ModelView{runtimeName, max(m.MaxRequestsPerRun, 1), m.ID, m.Name, m.Provider, m.Model, m.API, configured})
 	}
 	return views

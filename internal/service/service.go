@@ -83,7 +83,13 @@ func start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxConte
 	s.Changed()
 	return s, nil
 }
-func (s *Service) Close() { s.cancel(); <-s.done }
+func (s *Service) Close() {
+	s.cancel()
+	<-s.done
+	if closer, ok := s.runtime.(interface{ Close() error }); ok {
+		_ = closer.Close()
+	}
+}
 func (s *Service) signalEvents() {
 	s.eventMu.Lock()
 	close(s.eventChanged)
