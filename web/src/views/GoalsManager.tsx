@@ -977,16 +977,19 @@ export function GoalsManager({
                   <p>批准只记录授权决策，不会执行请求或授予新权限</p>
                 </div>
               </div>
-              {approvals.filter((x) => x.status === "pending").length === 0 ? (
+              {approvals.filter((x) => x.status === "pending").length === 0 &&
+              approvals.filter((x) => x.status === "approved").length === 0 ? (
                 <p className="goal-muted">没有待处理审批。</p>
               ) : (
                 approvals
-                  .filter((x) => x.status === "pending")
+                  .filter((x) => x.status === "pending" || x.status === "approved")
                   .map((a) => (
                     <article className="review-card" key={a.id}>
                       <div className="goal-row">
                         <strong>{a.action}</strong>
-                        <em className="status-pill pending">待处理</em>
+                        <em className={`status-pill ${a.status}`}>
+                          {a.status === "pending" ? "待处理" : "已批准"}
+                        </em>
                       </div>
                       <p>{a.rationale}</p>
                       <pre>{JSON.stringify(a.arguments, null, 2)}</pre>
@@ -995,36 +998,55 @@ export function GoalsManager({
                         {a.arguments_hash.slice(0, 12)}
                       </small>
                       <div className="goal-action-row">
-                        <button
-                          className="primary-button"
-                          disabled={saving}
-                          onClick={() =>
-                            void act(() =>
-                              api.reviewApproval(
-                                a,
-                                "approve",
-                                "Owner approved this exact proposal; execution remains separate.",
-                              ),
-                            )
-                          }
-                        >
-                          <Check size={14} /> 批准提案
-                        </button>
-                        <button
-                          className="secondary-button"
-                          disabled={saving}
-                          onClick={() =>
-                            void act(() =>
-                              api.reviewApproval(
-                                a,
-                                "reject",
-                                "Owner rejected this proposal.",
-                              ),
-                            )
-                          }
-                        >
-                          拒绝
-                        </button>
+                        {a.status === "pending" ? (
+                          <>
+                            <button
+                              className="primary-button"
+                              disabled={saving}
+                              onClick={() =>
+                                void act(() =>
+                                  api.reviewApproval(
+                                    a,
+                                    "approve",
+                                    "Owner approved this exact proposal; execution remains separately bound.",
+                                  ),
+                                )
+                              }
+                            >
+                              <Check size={14} /> 批准提案
+                            </button>
+                            <button
+                              className="secondary-button"
+                              disabled={saving}
+                              onClick={() =>
+                                void act(() =>
+                                  api.reviewApproval(
+                                    a,
+                                    "reject",
+                                    "Owner rejected this proposal.",
+                                  ),
+                                )
+                              }
+                            >
+                              拒绝
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            className="secondary-button"
+                            disabled={saving}
+                            onClick={() =>
+                              void act(() =>
+                                api.revokeApproval(
+                                  a,
+                                  "Owner revoked this authorization before external execution.",
+                                ),
+                              )
+                            }
+                          >
+                            撤销授权
+                          </button>
+                        )}
                       </div>
                     </article>
                   ))

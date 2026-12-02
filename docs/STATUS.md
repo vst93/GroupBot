@@ -1,6 +1,6 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-02。**`v3-p0-autonomy` 仍在推进。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 摘要。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Owner 也可核验成果文件的 UTF-8 JSON 语法或独立执行者签名的 Go 项目测试记录。已接入 JSON 文件和指定 Git 提交的独立 Go 测试完成条件。原生群聊已可维护 Owner 指定的任务与成果。Human Inbox 的完整阻塞项审核/恢复、原生后台派发和 Phase 0/P0 正式整体验收仍待完成。**
+更新时间：2026-12-02。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
@@ -74,7 +74,15 @@ Owner 在 Web Goal 页面先查看候选，再提交候选快照到 `POST /api/v
 
 **T**：API/storage/service/PI 目标包 203 项通过；API/storage race 172 项通过；Go 全量 276 项通过；vet、Web typecheck、Web 27 项测试、生产构建和 diff check 通过。回归覆盖候选快照、重复提交幂等、Drive revision 变化拒绝、组暂停、预算门禁、无副作用预览和原生后台 Claim 门禁。[脱敏证据](evidence/v3-p0-drive-dispatch.json)
 
-受控 Drive 触发与人工恢复入口现已接通。Human Inbox 对 `needs_review` Task 提供 Owner 重置/取消，对租约过期 Job 提供带 fence 的核对恢复；排队/等待中的 Job 可在 Goal 管理中取消，失败或未知副作用不提供自动重试。成果与审批继续通过各自 revisioned 审核入口处理。[脱敏证据](evidence/v3-p0-human-inbox-recovery.json)
+受控 Drive 触发与人工恢复入口现已接通。Human Inbox 对 `needs_review` Task 提供 Owner 重置/取消，对租约过期 Job 提供带 fence 的核对恢复；排队/等待中的 Job 可在 Goal 管理中取消，失败或未知副作用不提供自动重试。成果与审批继续通过各自 revisioned 审核入口处理。[恢复证据](evidence/v3-p0-human-inbox-recovery.json)
+
+## 本次切片：P0 安全、监督、恢复和迁移资格（工程通过，正式验收部分）
+
+新增 Owner 审批执行绑定：批准提案后生成 15 分钟绑定，执行端必须提供同一 Owner、Group、source Run、Agent、动作和完整参数哈希，且 Run 仍为 running；授权只可消费一次。过期、撤销、重复、跨 Agent/Run/动作/参数和 stale revision 全部服务端拒绝，并保留 `approval.expired`/`approval.revoked` 审计事件。Web/HTTP 提供 Owner 撤销入口；Human Inbox 不返回原始审批参数。当前产品没有把审批当作发布、删除或支付执行器，未来高风险执行必须调用同一绑定门禁。
+
+安全审计同时复核 native execution fence、取消/重启/租约过期、unknown/quarantine、Scope 撤权、Workspace canonical lock、Goal/Drive 未知副作用门禁，以及锁定 WAL checkpoint、integrity check、manifest/hash 恢复、外部 Workspace 排除和 014→015 开发迁移 dry-run/rollback。Linux isolated development database 工程验证通过：目标 Go 包 211 项、storage/API race 172 项、Go 全量 276 项、storage/API/service race 194 项、Web 28 项、typecheck/build/vet/diff check 通过；合成 Provider 请求 18 次，真实模型请求 0 次。[脱敏证据](evidence/v3-p0-safety.json)
+
+限制：Personal-trusted native Profile 是可信本地执行而非 OS sandbox；在线网络出口、Windows 原生 Pi、真实用户生产快照/切换/回滚、付费模型、72h 自治、24h idle 和成本质量基准未验。Docker Compose 配置可解析，但此前镜像构建两次因 Docker Hub 网络超时未验证。P0 safety 工程门禁通过，P0 正式整体验收保持部分。
 
 这完成了 `p0-loop` 的工程闭环：受控 Drive 触发、独立测试执行与 Artifact 关联、阻塞事项的人工审核和安全恢复均已有正常入口与测试证据。原生后台 Claim 仍受门禁，真实模型、长时运行、生产迁移和 P0 正式整体验收继续作为后置资格，不在此处冒充通过。
 

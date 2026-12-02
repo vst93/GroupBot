@@ -1,12 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"testing"
 	"time"
 
 	"groupbot/internal/runtime"
+	"groupbot/internal/storage"
 )
 
 func TestOwnerReviewsArtifactsAndApprovalBeforeGoalCompletion(t *testing.T) {
@@ -101,6 +103,11 @@ func TestOwnerReviewsArtifactsAndApprovalBeforeGoalCompletion(t *testing.T) {
 	status, body = f.request(t, "POST", "/api/v1/approvals/"+approval.ID+"/review", map[string]any{"decision": "approve", "note": "Approved proposal; this does not execute it", "expected_revision": approval.Revision}, "")
 	if status != 200 {
 		t.Fatalf("review approval: %d %s", status, body)
+	}
+	approved := decodeInto[storage.ApprovalRequest](t, body)
+	status, body = f.request(t, "POST", "/api/v1/approvals/"+approval.ID+"/revoke", map[string]any{"note": "Owner revoked before any external execution", "expected_revision": approved.Revision}, "")
+	if status != 200 || !bytes.Contains(body, []byte(`"status":"rejected"`)) {
+		t.Fatalf("revoke approval: %d %s", status, body)
 	}
 	status, body = f.request(t, "POST", "/api/v1/goals/"+goal.ID+"/transition", map[string]any{"action": "complete", "expected_revision": goal.Revision}, "")
 	if status != 200 {

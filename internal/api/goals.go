@@ -158,6 +158,23 @@ func (a *API) reviewApproval(w http.ResponseWriter, r *http.Request) {
 	write(w, http.StatusOK, item)
 }
 
+func (a *API) revokeApproval(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Note             string `json:"note"`
+		ExpectedRevision int64  `json:"expected_revision"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	item, err := a.service.Store.RevokeApproval(r.Context(), owner, r.PathValue("id"), body.Note, body.ExpectedRevision)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	write(w, http.StatusOK, item)
+}
+
 func (a *API) mission(w http.ResponseWriter, r *http.Request) {
 	groupID := r.PathValue("id")
 	if _, err := a.service.Store.Group(r.Context(), owner, groupID); err != nil {

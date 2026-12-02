@@ -1,0 +1,106 @@
+{
+  "generatedAt": "2026-12-02T02:50:00Z",
+  "scope": "P0 safety engineering qualification: server authorization, approval binding and revocation, native resource quarantine, cancellation/recovery, unknown side effects, backup/restore, and development migration rollback.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "database": "SQLite WAL with foreign keys",
+    "remote_model_requests": 0,
+    "provider": "bounded local synthetic Provider only"
+  },
+  "verification": [
+    {
+      "command": "go test -count=1 ./internal/storage ./internal/api ./internal/service ./internal/execution/pi",
+      "result": "passed",
+      "observed": "211 tests across 5 packages"
+    },
+    {
+      "command": "go test -count=1 -race ./internal/storage ./internal/api",
+      "result": "passed",
+      "observed": "172 tests across 2 packages"
+    },
+    {
+      "command": "go test -p 1 -count=1 ./...",
+      "result": "passed",
+      "observed": "276 tests across 16 packages"
+    },
+    {
+      "command": "go test -p 1 -count=1 -race ./internal/storage ./internal/api ./internal/service",
+      "result": "passed",
+      "observed": "194 tests across 3 packages"
+    },
+    {
+      "command": "npm run typecheck:web && npm run test:web -- --no-file-parallelism && npm run build:web",
+      "result": "passed",
+      "observed": "28 Web tests; production embedded bundle built"
+    },
+    {
+      "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",
+      "result": "passed"
+    }
+  ],
+  "approval_contract": {
+    "result": "engineering_gate_passed",
+    "implemented": [
+      "Owner revisioned review creates a 15-minute execution binding.",
+      "Binding requires the same Owner, Group, source Run, Agent, action, and complete arguments hash; the Run must be running.",
+      "A binding is single-use and cannot be reused by another Run or Agent.",
+      "Expired bindings become expired and emit an approval.expired audit event before refusal.",
+      "Owner can revoke an approved but unconsumed binding through POST /api/v1/approvals/{id}/revoke; revocation is revision checked and audited.",
+      "Sensitive approval argument keys remain rejected and approval arguments are never returned by the Human Inbox summary."
+    ],
+    "negative_cases": [
+      "different action refused",
+      "different Agent refused",
+      "different or non-source Run refused",
+      "repeated binding refused",
+      "expired binding refused",
+      "revoked binding refused",
+      "consumed binding cannot be revoked",
+      "stale Owner review refused"
+    ],
+    "boundary": "request_approval remains a proposal API; no existing product path treats approval as proof that an external publish/delete/payment occurred. Future high-risk executors must call BindApprovalExecution."
+  },
+  "execution_and_recovery": {
+    "result": "engineering_gate_passed",
+    "evidence": [
+      "Native execution claims use a monotonic fence and close callback authority atomically.",
+      "Cancellation, restart recovery, lease expiry, failed writes and unconfirmed process termination retain interrupted/unknown state.",
+      "Quarantined native sessions block new native claims and prevent silent Session rebuild or replay.",
+      "Workspace writes use canonical physical paths and locks; prepared or uncertain writes require Owner review.",
+      "Goal/Drive dispatch refuses interrupted, unknown, prepared, uncertain or quarantined side effects and does not start a model call."
+    ],
+    "source_tests": [
+      "native_fencing_migration_test.go",
+      "native_runs_test.go",
+      "native_group_test.go",
+      "work_test.go",
+      "drive_selection_test.go",
+      "v3-p0-human-inbox-recovery.json"
+    ]
+  },
+  "backup_and_migration": {
+    "result": "development_qualification_passed",
+    "evidence": [
+      "Backup holds the exclusive store lock, checkpoints WAL, runs integrity_check, records file hashes and excludes external workspace contents.",
+      "Restore requires a new target, stages files privately, rejects traversal/symlink/checksum/corrupt database input, validates configuration and atomically renames the staged tree.",
+      "Native busy or quarantined Sessions block a consistent backup.",
+      "Native migration dry run, counts, foreign keys, permissions, rollback and unknown-run recovery pass in isolated development databases; default deployment schema remains pinned until cutover qualification."
+    ],
+    "source_tests": [
+      "internal/backup/backup_test.go",
+      "native_fencing_migration_test.go",
+      "native_test.go",
+      "storage_test.go"
+    ],
+    "external_workspace_policy": "Workspace roots are references; their external contents are not copied. Restore preserves the reference and requires the external path to be managed separately."
+  },
+  "limits": [
+    "This is an engineering and isolated development qualification, not production migration approval.",
+    "Personal credentials, paid remote models, online egress policy, Windows native Pi supervision, 72-hour autonomy, 24-hour idle and real cost/quality benchmarks remain unverified.",
+    "Personal-trusted native Profiles are trusted local execution, not an OS sandbox; untrusted unattended work requires a separately qualified OS/container boundary.",
+    "The previously recorded Docker image build could not reach Docker Hub; compose syntax passed but container runtime qualification remains pending."
+  ],
+  "formal_acceptance": "partial"
+}

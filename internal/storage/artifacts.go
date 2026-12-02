@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"groupbot/internal/runtime"
@@ -46,6 +47,18 @@ type ApprovalRequest struct {
 	CreatedAt     string          `json:"created_at"`
 	UpdatedAt     string          `json:"updated_at"`
 }
+
+type ApprovalExecutionBinding struct {
+	ApprovalID    string `json:"approval_id"`
+	RunID         string `json:"run_id"`
+	AgentID       string `json:"agent_id"`
+	BoundAt       string `json:"bound_at"`
+	ExpiresAt     string `json:"expires_at"`
+	ArgumentsHash string `json:"arguments_hash"`
+}
+
+const approvalExecutionLifetime = 15 * time.Minute
+
 type ArtifactSpec struct{ Kind, Title, Summary, URI, Version, ContentHash string }
 type HumanInboxItem struct {
 	Kind           string `json:"kind"`
@@ -354,6 +367,47 @@ func (s *Store) Approvals(ctx context.Context, owner, group string) ([]ApprovalR
 	}
 	return items, rows.Err()
 }
+func ensureApprovalBindingsTx(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS approval_execution_bindings (
+		approval_id TEXT PRIMARY KEY REFERENCES approval_requests(id) ON DELETE CASCADE,
+		arguments_hash TEXT NOT NULL,
+		expires_at TEXT NOT NULL,
+		bound_run_id TEXT NOT NULL DEFAULT '',
+		bound_agent_id TEXT NOT NULL DEFAULT '',
+		bound_at TEXT NOT NULL DEFAULT '',
+		revoked_at TEXT NOT NULL DEFAULT ''
+	)`); err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, "PRAGMA table_info(approval_execution_bindings)")
+	if err != nil {
+		return err
+	}
+	hasRevokedAt := false
+	for rows.Next() {
+		var cid int
+		var name, columnType string
+		var notNull, primaryKey int
+		var defaultValue any
+		if err = rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == "revoked_at" {
+			hasRevokedAt = true
+		}
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	if !hasRevokedAt {
+		_, err = tx.ExecContext(ctx, "ALTER TABLE approval_execution_bindings ADD COLUMN revoked_at TEXT NOT NULL DEFAULT ''")
+	}
+	return err
+}
+
 func (s *Store) ReviewApproval(ctx context.Context, owner, id, decision, note string, revision int64) (ApprovalRequest, error) {
 	if decision != "approve" && decision != "reject" || !utf8.ValidString(note) || len(note) > 2000 {
 		return ApprovalRequest{}, ErrConflict
@@ -390,5 +444,142 @@ func (s *Store) ReviewApproval(ctx context.Context, owner, id, decision, note st
 	if err = event(ctx, tx, conversation, "approval."+item.Status, item); err != nil {
 		return item, err
 	}
+	if item.Status == "approved" {
+		if err = ensureApprovalBindingsTx(ctx, tx); err != nil {
+			return item, err
+		}
+		expires := time.Now().UTC().Add(approvalExecutionLifetime).Format(time.RFC3339Nano)
+		if _, err = tx.ExecContext(ctx, `INSERT INTO approval_execution_bindings(approval_id,arguments_hash,expires_at)
+			VALUES(?,?,?) ON CONFLICT(approval_id) DO UPDATE SET arguments_hash=excluded.arguments_hash,expires_at=excluded.expires_at,bound_run_id='',bound_agent_id='',bound_at='',revoked_at=''`, item.ID, item.ArgumentsHash, expires); err != nil {
+			return item, err
+		}
+	}
 	return item, tx.Commit()
+}
+
+// RevokeApproval invalidates an approved proposal before an execution port uses
+// it. The request becomes rejected so the revocation is visible in the Inbox.
+func (s *Store) RevokeApproval(ctx context.Context, owner, id, note string, revision int64) (ApprovalRequest, error) {
+	if !utf8.ValidString(note) || len(note) > 2000 {
+		return ApprovalRequest{}, ErrConflict
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ApprovalRequest{}, err
+	}
+	defer tx.Rollback()
+	if err = ensureApprovalBindingsTx(ctx, tx); err != nil {
+		return ApprovalRequest{}, err
+	}
+	item, err := scanApproval(tx.QueryRowContext(ctx, "SELECT "+approvalColumns+" FROM approval_requests WHERE id=? AND owner_id=?", id, owner))
+	if err != nil {
+		return item, err
+	}
+	if item.Revision != revision || item.Status != "approved" {
+		return item, ErrConflict
+	}
+	var boundRun string
+	if err = tx.QueryRowContext(ctx, "SELECT bound_run_id FROM approval_execution_bindings WHERE approval_id=?", id).Scan(&boundRun); err != nil {
+		return item, mapped(err)
+	}
+	if boundRun != "" {
+		return item, ErrConflict
+	}
+	item.Status = "rejected"
+	item.ReviewedBy = owner
+	item.ReviewNote = note
+	item.Revision++
+	item.UpdatedAt = now()
+	result, err := tx.ExecContext(ctx, "UPDATE approval_requests SET status='rejected',reviewed_by=?,review_note=?,revision=?,updated_at=? WHERE id=? AND owner_id=? AND revision=? AND status='approved'", owner, note, item.Revision, item.UpdatedAt, id, owner, revision)
+	if err != nil {
+		return item, err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return item, ErrConflict
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE approval_execution_bindings SET revoked_at=? WHERE approval_id=?", item.UpdatedAt, id); err != nil {
+		return item, err
+	}
+	var conversation string
+	if err = tx.QueryRowContext(ctx, "SELECT main_conversation_id FROM groups WHERE id=?", item.GroupID).Scan(&conversation); err != nil {
+		return item, err
+	}
+	if err = event(ctx, tx, conversation, "approval.revoked", map[string]any{"approval_id": item.ID, "group_id": item.GroupID, "revision": item.Revision}); err != nil {
+		return item, err
+	}
+	return item, tx.Commit()
+}
+
+// BindApprovalExecution authorizes one exact, approved proposal for one running
+// Agent Run. Approval is single-use: a second run cannot reuse the same decision.
+func (s *Store) BindApprovalExecution(ctx context.Context, owner, approvalID, runID, agentID, action, argumentsHash string) (ApprovalExecutionBinding, error) {
+	if approvalID == "" || runID == "" || agentID == "" || action == "" || len(argumentsHash) != 64 {
+		return ApprovalExecutionBinding{}, ErrConflict
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ApprovalExecutionBinding{}, err
+	}
+	defer tx.Rollback()
+	if err = ensureApprovalBindingsTx(ctx, tx); err != nil {
+		return ApprovalExecutionBinding{}, err
+	}
+	var groupID, sourceRunID, approvedAction, approvedHash, status string
+	if err = tx.QueryRowContext(ctx, `SELECT group_id,source_run_id,action,arguments_hash,status FROM approval_requests WHERE id=? AND owner_id=?`, approvalID, owner).Scan(&groupID, &sourceRunID, &approvedAction, &approvedHash, &status); err != nil {
+		return ApprovalExecutionBinding{}, mapped(err)
+	}
+	if status != "approved" || approvedAction != action || approvedHash != argumentsHash {
+		return ApprovalExecutionBinding{}, ErrConflict
+	}
+	var runGroup, runAgent, runStatus string
+	if err = tx.QueryRowContext(ctx, `SELECT r.group_id,r.agent_id,r.status FROM runs r JOIN groups g ON g.id=r.group_id WHERE r.id=? AND g.owner_id=?`, runID, owner).Scan(&runGroup, &runAgent, &runStatus); err != nil {
+		return ApprovalExecutionBinding{}, mapped(err)
+	}
+	if runID != sourceRunID || runGroup != groupID || runAgent != agentID || runStatus != "running" {
+		return ApprovalExecutionBinding{}, ErrConflict
+	}
+	var binding ApprovalExecutionBinding
+	var boundRun, boundAgent, boundAt, revokedAt string
+	if err = tx.QueryRowContext(ctx, `SELECT arguments_hash,expires_at,bound_run_id,bound_agent_id,bound_at,revoked_at FROM approval_execution_bindings WHERE approval_id=?`, approvalID).Scan(&binding.ArgumentsHash, &binding.ExpiresAt, &boundRun, &boundAgent, &boundAt, &revokedAt); err != nil {
+		return ApprovalExecutionBinding{}, mapped(err)
+	}
+	if boundRun != "" || revokedAt != "" {
+		return ApprovalExecutionBinding{}, ErrConflict
+	}
+	if expiry, parseErr := time.Parse(time.RFC3339Nano, binding.ExpiresAt); parseErr != nil || !time.Now().UTC().Before(expiry) {
+		stamp := now()
+		result, updateErr := tx.ExecContext(ctx, "UPDATE approval_requests SET status='expired',revision=revision+1,updated_at=? WHERE id=? AND status='approved'", stamp, approvalID)
+		if updateErr != nil {
+			return ApprovalExecutionBinding{}, updateErr
+		}
+		if affected, _ := result.RowsAffected(); affected == 1 {
+			var conversation string
+			if updateErr = tx.QueryRowContext(ctx, "SELECT main_conversation_id FROM groups WHERE id=?", groupID).Scan(&conversation); updateErr == nil {
+				updateErr = event(ctx, tx, conversation, "approval.expired", map[string]any{"approval_id": approvalID, "group_id": groupID})
+			}
+		}
+		if updateErr != nil {
+			return ApprovalExecutionBinding{}, updateErr
+		}
+		if updateErr = tx.Commit(); updateErr != nil {
+			return ApprovalExecutionBinding{}, updateErr
+		}
+		return ApprovalExecutionBinding{}, ErrConflict
+	}
+	boundAt = now()
+	result, err := tx.ExecContext(ctx, `UPDATE approval_execution_bindings SET bound_run_id=?,bound_agent_id=?,bound_at=? WHERE approval_id=? AND bound_run_id=''`, runID, agentID, boundAt, approvalID)
+	if err != nil {
+		return ApprovalExecutionBinding{}, err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return ApprovalExecutionBinding{}, ErrConflict
+	}
+	binding.ApprovalID = approvalID
+	binding.RunID = runID
+	binding.AgentID = agentID
+	binding.BoundAt = boundAt
+	if err = tx.Commit(); err != nil {
+		return ApprovalExecutionBinding{}, err
+	}
+	return binding, nil
 }

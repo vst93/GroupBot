@@ -410,6 +410,17 @@ export const api = {
         }),
       },
     ),
+  revokeApproval: (approval: ApprovalRequest, note: string) =>
+    request<ApprovalRequest>(
+      `/api/v1/approvals/${encodeURIComponent(approval.id)}/revoke`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          note,
+          expected_revision: approval.revision,
+        }),
+      },
+    ),
   workspaces: (groupId: string) =>
     list<Workspace>(`/api/v1/groups/${encodeURIComponent(groupId)}/workspaces`),
   createTask: (

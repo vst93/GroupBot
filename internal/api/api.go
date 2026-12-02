@@ -104,6 +104,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("PUT /api/v1/artifacts/{id}/checks/json", a.checkArtifactJSON)
 	mux.HandleFunc("GET /api/v1/groups/{id}/approvals", a.approvals)
 	mux.HandleFunc("POST /api/v1/approvals/{id}/review", a.reviewApproval)
+	mux.HandleFunc("POST /api/v1/approvals/{id}/revoke", a.revokeApproval)
 	mux.HandleFunc("GET /api/v1/groups/{id}/members", a.members)
 	mux.HandleFunc("PUT /api/v1/groups/{id}/members/{agent}", a.setMember)
 	mux.HandleFunc("DELETE /api/v1/groups/{id}/members/{agent}", a.setMember)
