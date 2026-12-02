@@ -295,6 +295,34 @@ func (a *API) setGoalBudget(w http.ResponseWriter, r *http.Request) {
 	write(w, http.StatusOK, item)
 }
 
+func (a *API) goalLoop(w http.ResponseWriter, r *http.Request) {
+	item, err := a.service.Store.GoalLoop(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, http.StatusOK, item)
+}
+func (a *API) setGoalLoop(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ExpectedRevision   int64 `json:"expected_revision"`
+		FailureLimit       int   `json:"failure_limit"`
+		BaseBackoffSeconds int   `json:"base_backoff_seconds"`
+		MaxBackoffSeconds  int   `json:"max_backoff_seconds"`
+		NoProgressSeconds  int   `json:"no_progress_seconds"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	item, err := a.service.Store.SetGoalLoop(r.Context(), owner, r.PathValue("id"), storage.GoalLoopPatch{ExpectedRevision: body.ExpectedRevision, FailureLimit: body.FailureLimit, BaseBackoffSeconds: body.BaseBackoffSeconds, MaxBackoffSeconds: body.MaxBackoffSeconds, NoProgressSeconds: body.NoProgressSeconds})
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	write(w, http.StatusOK, item)
+}
+
 func (a *API) drive(w http.ResponseWriter, r *http.Request) {
 	item, err := a.service.Store.Drive(r.Context(), owner, r.PathValue("id"))
 	if err != nil {

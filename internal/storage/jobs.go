@@ -346,6 +346,14 @@ func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration
 			rows.Close()
 			return SchedulerJob{}, err
 		}
+		if !allowed {
+			continue
+		}
+		allowed, err = goalLoopAllows(ctx, tx, goalID)
+		if err != nil {
+			rows.Close()
+			return SchedulerJob{}, err
+		}
 		if allowed {
 			found = true
 			break
@@ -439,7 +447,19 @@ func (s *Store) FinishJob(ctx context.Context, id, worker string, fence int64, s
 		return SchedulerJob{}, ErrConflict
 	}
 	stamp := now()
-	res, err := s.db.ExecContext(ctx, "UPDATE scheduler_jobs SET status=?,result=?,error_code=?,run_id=CASE WHEN ?='waiting' THEN ? ELSE run_id END,lease_owner='',lease_until=NULL,updated_at=? WHERE id=? AND status='leased' AND lease_owner=? AND fence=? AND lease_until>?", status, result, code, status, result, stamp, id, worker, fence, stamp)
+	tx, err := s.db.BeginTx(context.Background(), nil)
+	if err != nil {
+		return SchedulerJob{}, err
+	}
+	defer tx.Rollback()
+	var groupID, goalID, taskID string
+	if err = tx.QueryRowContext(context.Background(), "SELECT j.group_id,COALESCE(j.goal_id,t.goal_id,''),COALESCE(j.task_id,'') FROM scheduler_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE j.id=? AND j.status='leased' AND j.lease_owner=? AND j.fence=? AND j.lease_until>?", id, worker, fence, stamp).Scan(&groupID, &goalID, &taskID); err != nil {
+		if errors.Is(mapped(err), ErrNotFound) {
+			return SchedulerJob{}, ErrInactive
+		}
+		return SchedulerJob{}, err
+	}
+	res, err := tx.ExecContext(context.Background(), "UPDATE scheduler_jobs SET status=?,result=?,error_code=?,run_id=CASE WHEN ?='waiting' THEN ? ELSE run_id END,lease_owner='',lease_until=NULL,updated_at=? WHERE id=? AND status='leased' AND lease_owner=? AND fence=? AND lease_until>?", status, result, code, status, result, stamp, id, worker, fence, stamp)
 	if err != nil {
 		return SchedulerJob{}, err
 	}
@@ -447,7 +467,26 @@ func (s *Store) FinishJob(ctx context.Context, id, worker string, fence int64, s
 	if n != 1 {
 		return SchedulerJob{}, ErrInactive
 	}
-	return scanJob(s.db.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM scheduler_jobs WHERE id=?", id))
+	if status == "failed" {
+		if err = applyGoalFailure(context.Background(), tx, goalID); err != nil {
+			return SchedulerJob{}, err
+		}
+	}
+	conversation, err := mainConversation(context.Background(), tx, groupID)
+	if err != nil {
+		return SchedulerJob{}, err
+	}
+	if err = event(context.Background(), tx, conversation, "scheduler.job_handoff", map[string]any{"job_id": id, "goal_id": goalID, "task_id": taskID, "status": status, "error_code": code, "run_id": result}); err != nil {
+		return SchedulerJob{}, err
+	}
+	job, err := scanJob(tx.QueryRowContext(context.Background(), "SELECT "+jobColumns+" FROM scheduler_jobs WHERE id=?", id))
+	if err != nil {
+		return job, err
+	}
+	if err = tx.Commit(); err != nil {
+		return SchedulerJob{}, err
+	}
+	return job, nil
 }
 func (s *Store) ReapExpiredJobs(ctx context.Context) (int64, error) {
 	stamp := now()
@@ -461,7 +500,17 @@ func (s *Store) SettleWaitingJob(ctx context.Context, id, status, code string) e
 	if status != "completed" && status != "failed" && status != "cancelled" && status != "interrupted" {
 		return ErrConflict
 	}
-	res, err := s.db.ExecContext(ctx, "UPDATE scheduler_jobs SET status=?,error_code=?,updated_at=? WHERE id=? AND status='waiting'", status, code, now(), id)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var group, goalID, taskID string
+	if err = tx.QueryRowContext(ctx, "SELECT j.group_id,COALESCE(j.goal_id,t.goal_id,''),COALESCE(j.task_id,'') FROM scheduler_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE j.id=? AND j.status='waiting'", id).Scan(&group, &goalID, &taskID); err != nil {
+		return mapped(err)
+	}
+	stamp := now()
+	res, err := tx.ExecContext(ctx, "UPDATE scheduler_jobs SET status=?,error_code=?,updated_at=? WHERE id=? AND status='waiting'", status, code, stamp, id)
 	if err != nil {
 		return err
 	}
@@ -469,7 +518,19 @@ func (s *Store) SettleWaitingJob(ctx context.Context, id, status, code string) e
 	if n != 1 {
 		return ErrInactive
 	}
-	return nil
+	if status == "failed" {
+		if err = applyGoalFailure(ctx, tx, goalID); err != nil {
+			return err
+		}
+	}
+	conversation, err := mainConversation(ctx, tx, group)
+	if err != nil {
+		return err
+	}
+	if err = event(ctx, tx, conversation, "scheduler.job_settled", map[string]any{"job_id": id, "goal_id": goalID, "task_id": taskID, "status": status, "error_code": code}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) WaitingJobs(ctx context.Context, owner string) ([]SchedulerJob, error) {

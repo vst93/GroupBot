@@ -1,6 +1,6 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-02。**原生私聊 Web 工程闭环已交付；`v3-p0-delivery` 的受限原生群聊/子话题增量协作工程切片通过其本地测试契约（含 scoped Extension、逐事件 ACK/unknown 恢复和双台账 UI）。`v3-p0-autonomy` 正推进：受限开发库已完成持久 Task 依赖门控/完成后 successor Job 唤醒，以及 opt-in Goal 日运行数/成本上限子切片。此子切片不等于完整 Durable Group Loop、实际测试执行证据、失败退避/无进展暂停、无人值守自治或真实模型验收；Phase 0/P0 正式整体验收仍未完成。**
+更新时间：2026-12-02。**原生私聊 Web 工程闭环已交付；`v3-p0-delivery` 的受限原生群聊/子话题增量协作工程切片通过其本地测试契约（含 scoped Extension、逐事件 ACK/unknown 恢复和双台账 UI）。`v3-p0-autonomy` 正推进：受限开发库已完成持久 Task 依赖门控/完成后 successor Job 唤醒、opt-in Goal 日运行数/成本上限，以及 opt-in failure backoff/no-progress pause 子切片。此子切片不等于完整 Durable Group Loop、独立实际测试执行证据、Drive/Human Inbox、无人值守自治或真实模型验收；Phase 0/P0 正式整体验收仍未完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。旧进度保留在 [STATUS-v2.md](STATUS-v2.md)，不继承旧 P0/P1 或 A/E 完成状态。
 
@@ -16,10 +16,12 @@
 - 新增开发库 migration 021，保存同 Group、同 Goal 的有界 Task 依赖；拒绝跨域、重复、自引用和已取消前置任务。旧/default 数据库不自动升级；未启用显式原生开发迁移时，依赖配置明确拒绝。
 - Scheduler Job 的创建和 claim 均检查前置 Task 完成。Task 由其当前 claim Agent/Run 提交 Artifact 并完成时，在同一 SQLite 事务中为新解锁的 successor 插入唯一 event key 的 Job 和事件；因此无需成员自行通知下一步。组/Goal/Mission 的已有暂停门控继续生效。
 - **T**：`go test -race ./internal/storage ./internal/api` 141 tests/2 packages、`go vet ./internal/storage ./internal/api`、`git diff --check` 通过。新增测试覆盖 blocked enqueue、状态门控、唯一 successor 创建及 fence claim。无远程模型请求。
-- 新增 opt-in Goal 预算：owner 可设 UTC 日调度运行数和 USD 成本硬上限；缺用量/null cost 时保守阻止后续预算任务，不当作零；被阻止的 Goal 不饿死其他可运行 Goal。配置与事件审计原子提交。此为事后对账门槛，不是费用预留/provider 实时硬限；只统计 scheduler 关联的 Goal Run，真实 usage/费用仍未验。旧/default 数据库不自动迁移。
-- 依赖切片及预算切片证据分别见 [依赖证据](evidence/v3-p0-autonomy-dependencies.json)、[预算证据](evidence/v3-p0-autonomy-budget.json)，设计见 [ADR 0025](adr/0025-task-dependency-gating-and-successor-wakeup.md) / [ADR 0026](adr/0026-opt-in-goal-run-and-cost-budgets.md)。Artifact 仍是声明，未验证实际测试命令执行；failure backoff、no-progress watchdog/pause、Drive loop 尚未完成。P0 整体验收未通过。
-- 预算切片完整 `go test -p 1 -count=1 ./...` 与 `go test -p 1 -count=1 -race ./...` 各 238 tests/14 packages 通过；`go vet ./...`、Go build、diff check 通过。无远程模型请求。
-- Git：依赖工程子切片 `6cdd610d34a794b63419628844a38474582164df` 与预算子切片 `c4e08fd8e3848f9c2bd467cb6d80a746c839ce27` 和后续统计补正 `f9b2acd0c30ca220724ee7ab66d8e78e635622da` 均已推送 `origin/main`；各次推送后远端 SHA 一致、工作树干净。
+- 新增 opt-in Goal 预算：owner 可设 UTC 日调度运行数和 USD 成本硬上限；缺用量/null cost 时保守阻止后续预算任务，不当作零；被阻止的 Goal 不饿死其他可运行 Goal。配置与事件审计原子提交。此为事后对账门槛，不是费用预留/provider 实时硬限；统计 scheduler 关联 Run 及 Task 当前 claim/completion Run，历史重做尝试未完整归集，真实 usage/费用仍未验。旧/default 数据库不自动迁移。
+- 新增 opt-in Goal 监督策略与 migration 023：Owner revisioned 配置失败阈值、指数 backoff 上限、可选无进展期限。已结算的确定失败会延迟后续派发，不重放失败/unknown Job；连续失败到阈值则自动暂停 Goal。成功完成 Task 清零失败计数并更新 last_progress。每秒规则 Watchdog 仅对已配置且存在待办工作、没有 active/interrupted Run/leased Job 的 stale Goal 自动暂停；不制造任务、不发模型请求。Owner 显式 resume 才清退失败/冷却。
+- 监督证据见 [loop supervision report](evidence/v3-p0-autonomy-loop-supervision.json) 与 [ADR 0027](adr/0027-opt-in-goal-loop-supervision.md)。这仅是 SQLite 组织状态规则，不是 OS 进程监督或语义进展判断；interrupted/unknown Run 阻止 watchdog 将其误判为空闲。Artifact 仍是 Agent 声明，实际测试执行证据缺失；Drive 触发和 Human Inbox 尚未完成。
+- 依赖切片及预算切片证据分别见 [依赖证据](evidence/v3-p0-autonomy-dependencies.json)、[预算证据](evidence/v3-p0-autonomy-budget.json)，设计见 [ADR 0025](adr/0025-task-dependency-gating-and-successor-wakeup.md) / [ADR 0026](adr/0026-opt-in-goal-run-and-cost-budgets.md)。Artifact 仍是声明，未验证实际测试命令执行；Drive loop 与 Human Inbox 尚未完成。P0 整体验收未通过。
+- 预算切片完整 `go test -p 1 -count=1 ./...` 与 `go test -p 1 -count=1 -race ./...` 各 238 tests/14 packages 通过；追加 loop supervision 后各 241 tests/14 packages 通过；`go vet ./...`、Go build、diff check 通过。无远程模型请求。
+- Git：依赖工程子切片 `6cdd610d34a794b63419628844a38474582164df`、预算子切片 `c4e08fd8e3848f9c2bd467cb6d80a746c839ce27` 和统计补正 `f9b2acd0c30ca220724ee7ab66d8e78e635622da` 均已推送 `origin/main`；loop supervision 子切片仍待提交推送。
 
 ## 本次交付：P0 作用域记忆（`v3-p0-memory` 工程切片通过）
 

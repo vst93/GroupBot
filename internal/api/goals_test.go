@@ -71,6 +71,20 @@ func TestMissionGoalDriveHTTPOwnerRevisionAndLifecycle(t *testing.T) {
 	if status != 409 {
 		t.Fatalf("unqualified budget schema was silently enabled: %d %s", status, body)
 	}
+	status, body = f.request(t, "GET", "/api/v1/goals/"+goal.ID+"/loop", nil, "")
+	if status != 200 {
+		t.Fatalf("read default loop policy: %d %s", status, body)
+	}
+	defaultLoop := decodeInto[struct {
+		FailureLimit int `json:"failure_limit"`
+	}](t, body)
+	if defaultLoop.FailureLimit != 0 {
+		t.Fatalf("loop supervision unexpectedly enabled by default: %+v", defaultLoop)
+	}
+	status, body = f.request(t, "PATCH", "/api/v1/goals/"+goal.ID+"/loop", map[string]any{"expected_revision": 0, "failure_limit": 3, "base_backoff_seconds": 5, "max_backoff_seconds": 60}, "")
+	if status != 409 {
+		t.Fatalf("unqualified loop migration was silently enabled: %d %s", status, body)
+	}
 	status, body = f.request(t, "POST", "/api/v1/goals/"+goal.ID+"/transition", map[string]any{"action": "pause", "expected_revision": updated.Revision + 1}, "")
 	if status != 200 {
 		t.Fatalf("pause goal: %d %s", status, body)

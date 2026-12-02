@@ -151,6 +151,11 @@ func (s *Service) loop() {
 		case <-s.wake:
 		case <-watchdog.C:
 		}
+		if paused, err := s.Store.CheckGoalWatchdogs(s.ctx); err != nil && s.ctx.Err() == nil {
+			slog.Error("goal watchdog failed", "error", err)
+		} else if paused > 0 {
+			s.Changed()
+		}
 		s.processSchedulerJobs()
 		s.reconcileSchedulerJobs()
 		for s.ctx.Err() == nil {
@@ -281,6 +286,8 @@ func (s *Service) reconcileSchedulerJobs() {
 		}
 		if err != nil && !errors.Is(err, storage.ErrInactive) {
 			slog.Error("scheduler job settlement failed", "job_id", job.ID, "error", err)
+		} else if err == nil {
+			s.Changed()
 		}
 	}
 }

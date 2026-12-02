@@ -1,0 +1,34 @@
+{
+  "generatedAt": "2026-12-02",
+  "scope": "P0 autonomy engineering slice: explicitly configured durable Goal failure backoff and no-progress watchdog; pause and resume audit state.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "database": "generated SQLite development database with explicit native-development migrations through 023",
+    "remote_model_requests": 0
+  },
+  "verification": [
+    { "command": "go test -p 1 -count=1 ./...", "result": "passed; 241 tests across 14 packages" },
+    { "command": "go test -p 1 -count=1 -race ./...", "result": "passed; 241 tests across 14 packages" },
+    { "command": "go vet ./... && go build -o /tmp/groupbot-goal-loop ./cmd/groupbot", "result": "passed; temporary binary removed" },
+    { "command": "git diff --check", "result": "passed" }
+  ],
+  "behaviors_tested": [
+    "Owner-configured policy is revisioned and event-audited; absent migration/policy means supervision is disabled rather than silently activating unattended behavior.",
+    "Settled known Goal Job failures increase consecutive failure count and set bounded exponential next-dispatch delay; scheduler does not automatically replay failed or interrupted Jobs.",
+    "Reaching configured consecutive-failure limit automatically pauses Goal and records reason; explicit Owner resume clears counters/backoff and renews last-progress time.",
+    "Successful claimed Task completion resets failure count/backoff and advances last-progress timestamp in the same transaction as Task completion.",
+    "Periodic watchdog pauses only opted-in active Goals with stale progress, pending work and no active/interrupted Runs or leased Jobs; it does not create Tasks or model calls.",
+    "Goal pause gates scheduler claims and pause events are persisted to the Group conversation event log."
+  ],
+  "limitations": [
+    "This is deterministic local engineering evidence, not real model/autonomous behavior or 72-hour runtime evidence.",
+    "Only explicitly configured Goals are supervised; default databases do not apply migration 023 and loop policy is disabled by default.",
+    "Backoff delays future queued dispatch but does not retry failed work. Unknown/interrupted execution is never automatically replayed and remains for explicit reconciliation.",
+    "Watchdog sees persisted Task/Job/Run state, not semantic quality or OS resource release; active/interrupted Runs suppress no-progress pause until reconciled.",
+    "Artifact remains an Agent claim; independent actual test execution evidence is still missing. Drive-triggered exploration and Human Inbox integration are not complete.",
+    "No safety qualification or unattended execution authorization is implied."
+  ],
+  "passed": true,
+  "acceptance": "Partial P0 autonomy implementation only. The v3-p0-autonomy task and P0 acceptance remain incomplete."
+}

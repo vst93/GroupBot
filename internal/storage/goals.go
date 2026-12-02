@@ -470,6 +470,11 @@ func (s *Store) TransitionGoal(ctx context.Context, owner, id, action string, ex
 	if _, err = tx.ExecContext(ctx, "UPDATE goals SET status=?,revision=?,updated_at=? WHERE id=? AND owner_id=?", status, item.Revision, item.UpdatedAt, id, owner); err != nil {
 		return item, err
 	}
+	if action == "resume" {
+		if err = recordGoalProgress(ctx, tx, id); err != nil {
+			return item, err
+		}
+	}
 	conversation, err := mainConversation(ctx, tx, item.GroupID)
 	if err != nil {
 		return item, err

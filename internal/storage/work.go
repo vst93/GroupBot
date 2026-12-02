@@ -522,6 +522,9 @@ func updateTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byte) runtime.
 		return toolError("tool_storage_error")
 	}
 	if status == "completed" {
+		if err = recordGoalProgress(ctx, tx, task.GoalID); err != nil {
+			return toolError("tool_storage_error")
+		}
 		if err = enqueueReadyDependentJobs(ctx, tx, r, task.ID); err != nil {
 			return toolError("tool_storage_error")
 		}
