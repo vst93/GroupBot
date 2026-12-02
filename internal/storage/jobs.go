@@ -2,7 +2,9 @@ package storage
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 )
@@ -37,6 +39,16 @@ type JobSpec struct {
 	GroupID, GoalID, TaskID, AgentID, EventKey string
 	Payload                                    json.RawMessage
 }
+type GoalBudget struct {
+	GoalID            string   `json:"goal_id"`
+	DailyRunLimit     *int     `json:"daily_run_limit"`
+	DailyCostLimitUSD *float64 `json:"daily_cost_limit_usd"`
+	RunsUsedToday     int      `json:"runs_used_today"`
+	CostUsedTodayUSD  *float64 `json:"cost_used_today_usd"`
+	CostUsageUnknown  bool     `json:"cost_usage_unknown"`
+	Revision          int64    `json:"revision"`
+	UpdatedAt         string   `json:"updated_at"`
+}
 
 const jobColumns = "id,group_id,COALESCE(goal_id,''),COALESCE(task_id,''),agent_id,COALESCE(run_id,''),event_key,status,attempt,fence,lease_owner,COALESCE(lease_until,''),COALESCE(heartbeat_at,''),payload,result,error_code,created_at,updated_at"
 
@@ -48,6 +60,93 @@ func scanJob(row interface{ Scan(...any) error }) (SchedulerJob, error) {
 		j.Payload = append(json.RawMessage(nil), payload...)
 	}
 	return j, mapped(err)
+}
+
+func (s *Store) GoalBudget(ctx context.Context, owner, goalID string) (GoalBudget, error) {
+	var budget GoalBudget
+	budget.GoalID = goalID
+	if _, err := s.Goal(ctx, owner, goalID); err != nil {
+		return budget, err
+	}
+	var enabled int
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='goal_budgets'").Scan(&enabled); err != nil {
+		return budget, err
+	}
+	if enabled == 0 {
+		return budget, nil
+	}
+	if err := s.db.QueryRowContext(ctx, "SELECT b.daily_run_limit,b.daily_cost_limit_usd,b.revision,b.updated_at FROM goal_budgets b JOIN goals g ON g.id=b.goal_id WHERE b.goal_id=? AND g.owner_id=?", goalID, owner).Scan(&budget.DailyRunLimit, &budget.DailyCostLimitUSD, &budget.Revision, &budget.UpdatedAt); err != nil && !errors.Is(mapped(err), ErrNotFound) {
+		return budget, mapped(err)
+	}
+	start := time.Now().UTC().Format("2006-01-02") + "T00:00:00Z"
+	query := `SELECT count(DISTINCT r.id),sum(u.cost_usd) FROM scheduler_jobs j JOIN runs r ON r.id=j.run_id LEFT JOIN usage_records u ON u.run_id=r.id LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND r.created_at>=?`
+	if err := s.db.QueryRowContext(ctx, query, goalID, start).Scan(&budget.RunsUsedToday, &budget.CostUsedTodayUSD); err != nil {
+		return budget, err
+	}
+	var unknown int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(DISTINCT r.id) FROM scheduler_jobs j JOIN runs r ON r.id=j.run_id LEFT JOIN usage_records u ON u.run_id=r.id LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND r.created_at>=? AND (u.run_id IS NULL OR u.cost_usd IS NULL)`, goalID, start).Scan(&unknown); err != nil {
+		return budget, err
+	}
+	budget.CostUsageUnknown = unknown > 0
+	return budget, nil
+}
+
+func (s *Store) SetGoalBudget(ctx context.Context, owner, goalID string, expected int64, dailyRuns *int, dailyCost *float64) (GoalBudget, error) {
+	if dailyRuns != nil && (*dailyRuns < 1 || *dailyRuns > 10000) || dailyCost != nil && (*dailyCost <= 0 || *dailyCost > 1e9) {
+		return GoalBudget{}, ErrConflict
+	}
+	if _, err := s.Goal(ctx, owner, goalID); err != nil {
+		return GoalBudget{}, err
+	}
+	var enabled int
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='goal_budgets'").Scan(&enabled); err != nil || enabled == 0 {
+		return GoalBudget{}, ErrConflict
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return GoalBudget{}, err
+	}
+	defer tx.Rollback()
+	var revision int64
+	err = tx.QueryRowContext(ctx, "SELECT revision FROM goal_budgets WHERE goal_id=?", goalID).Scan(&revision)
+	if errors.Is(mapped(err), ErrNotFound) {
+		if expected != 0 {
+			return GoalBudget{}, ErrConflict
+		}
+		if dailyRuns == nil && dailyCost == nil {
+			return GoalBudget{GoalID: goalID}, tx.Commit()
+		}
+		_, err = tx.ExecContext(ctx, "INSERT INTO goal_budgets(goal_id,daily_run_limit,daily_cost_limit_usd,revision,updated_at) VALUES(?,?,?,?,?)", goalID, dailyRuns, dailyCost, 1, now())
+	} else if err != nil {
+		return GoalBudget{}, err
+	} else {
+		if revision != expected {
+			return GoalBudget{}, ErrConflict
+		}
+		if dailyRuns == nil && dailyCost == nil {
+			_, err = tx.ExecContext(ctx, "DELETE FROM goal_budgets WHERE goal_id=? AND revision=?", goalID, expected)
+		} else {
+			_, err = tx.ExecContext(ctx, "UPDATE goal_budgets SET daily_run_limit=?,daily_cost_limit_usd=?,revision=revision+1,updated_at=? WHERE goal_id=? AND revision=?", dailyRuns, dailyCost, now(), goalID, expected)
+		}
+	}
+	if err != nil {
+		return GoalBudget{}, mappedConstraint(err)
+	}
+	var groupID string
+	if err = tx.QueryRowContext(ctx, "SELECT group_id FROM goals WHERE id=? AND owner_id=?", goalID, owner).Scan(&groupID); err != nil {
+		return GoalBudget{}, mapped(err)
+	}
+	conversation, err := mainConversation(ctx, tx, groupID)
+	if err != nil {
+		return GoalBudget{}, err
+	}
+	if err = event(ctx, tx, conversation, "goal.budget_updated", map[string]any{"goal_id": goalID, "daily_run_limit": dailyRuns, "daily_cost_limit_usd": dailyCost}); err != nil {
+		return GoalBudget{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return GoalBudget{}, err
+	}
+	return s.GoalBudget(ctx, owner, goalID)
 }
 
 func (s *Store) GroupControl(ctx context.Context, owner, group string) (GroupControl, error) {
@@ -221,7 +320,7 @@ func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration
 	}
 	defer tx.Rollback()
 	var id string
-	query := "SELECT j.id FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id LEFT JOIN tasks linked_task ON linked_task.id=j.task_id WHERE j.status='queued' AND g.execution_state='running' AND (COALESCE(j.goal_id,linked_task.goal_id) IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=COALESCE(j.goal_id,linked_task.goal_id) AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active'))) AND (j.task_id IS NULL OR EXISTS(SELECT 1 FROM tasks task WHERE task.id=j.task_id AND task.group_id=j.group_id AND task.status='pending'))"
+	query := "SELECT j.id,COALESCE(j.goal_id,linked_task.goal_id,'') FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id LEFT JOIN tasks linked_task ON linked_task.id=j.task_id WHERE j.status='queued' AND g.execution_state='running' AND (COALESCE(j.goal_id,linked_task.goal_id) IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=COALESCE(j.goal_id,linked_task.goal_id) AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active'))) AND (j.task_id IS NULL OR EXISTS(SELECT 1 FROM tasks task WHERE task.id=j.task_id AND task.group_id=j.group_id AND task.status='pending'))"
 	var dependenciesEnabled int
 	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='task_dependencies'").Scan(&dependenciesEnabled); err != nil {
 		return SchedulerJob{}, err
@@ -229,10 +328,38 @@ func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration
 	if dependenciesEnabled > 0 {
 		query += " AND (j.task_id IS NULL OR NOT EXISTS(SELECT 1 FROM task_dependencies d JOIN tasks predecessor ON predecessor.id=d.depends_on_task_id WHERE d.task_id=j.task_id AND predecessor.status!='completed'))"
 	}
-	query += " ORDER BY j.created_at,j.id LIMIT 1"
-	err = tx.QueryRowContext(ctx, query).Scan(&id)
+	query += " ORDER BY j.created_at,j.id"
+	rows, err := tx.QueryContext(ctx, query)
 	if err != nil {
-		return SchedulerJob{}, mapped(err)
+		return SchedulerJob{}, err
+	}
+	found := false
+	for rows.Next() {
+		var goalID string
+		if err = rows.Scan(&id, &goalID); err != nil {
+			rows.Close()
+			return SchedulerJob{}, err
+		}
+		var allowed bool
+		allowed, err = goalBudgetAllows(ctx, tx, goalID)
+		if err != nil {
+			rows.Close()
+			return SchedulerJob{}, err
+		}
+		if allowed {
+			found = true
+			break
+		}
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return SchedulerJob{}, err
+	}
+	if err = rows.Close(); err != nil {
+		return SchedulerJob{}, err
+	}
+	if !found {
+		return SchedulerJob{}, ErrNotFound
 	}
 	stamp := time.Now().UTC()
 	until := stamp.Add(lease).Format(time.RFC3339Nano)
@@ -251,6 +378,42 @@ func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration
 	}
 	return job, tx.Commit()
 }
+func goalBudgetAllows(ctx context.Context, tx *sql.Tx, goalID string) (bool, error) {
+	if goalID == "" {
+		return true, nil
+	}
+	var enabled int
+	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='goal_budgets'").Scan(&enabled); err != nil || enabled == 0 {
+		return true, err
+	}
+	var dailyRuns sql.NullInt64
+	var dailyCost sql.NullFloat64
+	if err := tx.QueryRowContext(ctx, "SELECT daily_run_limit,daily_cost_limit_usd FROM goal_budgets WHERE goal_id=?", goalID).Scan(&dailyRuns, &dailyCost); errors.Is(mapped(err), ErrNotFound) {
+		return true, nil
+	} else if err != nil {
+		return false, err
+	}
+	start := time.Now().UTC().Format("2006-01-02") + "T00:00:00Z"
+	var usedRuns int
+	if err := tx.QueryRowContext(ctx, `SELECT count(DISTINCT r.id) FROM scheduler_jobs j JOIN runs r ON r.id=j.run_id LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND r.created_at>=?`, goalID, start).Scan(&usedRuns); err != nil {
+		return false, err
+	}
+	if dailyRuns.Valid && usedRuns >= int(dailyRuns.Int64) {
+		return false, nil
+	}
+	if dailyCost.Valid {
+		var unknown int
+		var spent sql.NullFloat64
+		if err := tx.QueryRowContext(ctx, `SELECT count(DISTINCT CASE WHEN u.run_id IS NULL OR u.cost_usd IS NULL THEN r.id END),sum(u.cost_usd) FROM scheduler_jobs j JOIN runs r ON r.id=j.run_id LEFT JOIN usage_records u ON u.run_id=r.id LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND r.created_at>=?`, goalID, start).Scan(&unknown, &spent); err != nil {
+			return false, err
+		}
+		if unknown > 0 || spent.Valid && spent.Float64 >= dailyCost.Float64 {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
 func (s *Store) HeartbeatJob(ctx context.Context, id, worker string, fence int64, lease time.Duration) (SchedulerJob, error) {
 	if lease < time.Second || lease > time.Hour {
 		return SchedulerJob{}, ErrConflict

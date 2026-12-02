@@ -57,6 +57,20 @@ func TestMissionGoalDriveHTTPOwnerRevisionAndLifecycle(t *testing.T) {
 	if status != 200 {
 		t.Fatalf("start goal: %d %s", status, body)
 	}
+	status, body = f.request(t, "GET", "/api/v1/goals/"+goal.ID+"/budget", nil, "")
+	if status != 200 {
+		t.Fatalf("read unconfigured goal budget: %d %s", status, body)
+	}
+	unconfiguredBudget := decodeInto[struct {
+		DailyRunLimit *int `json:"daily_run_limit"`
+	}](t, body)
+	if unconfiguredBudget.DailyRunLimit != nil {
+		t.Fatalf("budget default is not unlimited: %+v", unconfiguredBudget)
+	}
+	status, body = f.request(t, "PATCH", "/api/v1/goals/"+goal.ID+"/budget", map[string]any{"expected_revision": 0, "daily_run_limit": 2}, "")
+	if status != 409 {
+		t.Fatalf("unqualified budget schema was silently enabled: %d %s", status, body)
+	}
 	status, body = f.request(t, "POST", "/api/v1/goals/"+goal.ID+"/transition", map[string]any{"action": "pause", "expected_revision": updated.Revision + 1}, "")
 	if status != 200 {
 		t.Fatalf("pause goal: %d %s", status, body)

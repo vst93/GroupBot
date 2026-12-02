@@ -269,6 +269,32 @@ func (a *API) transitionGoal(w http.ResponseWriter, r *http.Request) {
 	a.service.Changed()
 	write(w, http.StatusOK, item)
 }
+func (a *API) goalBudget(w http.ResponseWriter, r *http.Request) {
+	item, err := a.service.Store.GoalBudget(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, http.StatusOK, item)
+}
+func (a *API) setGoalBudget(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ExpectedRevision  int64    `json:"expected_revision"`
+		DailyRunLimit     *int     `json:"daily_run_limit"`
+		DailyCostLimitUSD *float64 `json:"daily_cost_limit_usd"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	item, err := a.service.Store.SetGoalBudget(r.Context(), owner, r.PathValue("id"), body.ExpectedRevision, body.DailyRunLimit, body.DailyCostLimitUSD)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	write(w, http.StatusOK, item)
+}
+
 func (a *API) drive(w http.ResponseWriter, r *http.Request) {
 	item, err := a.service.Store.Drive(r.Context(), owner, r.PathValue("id"))
 	if err != nil {

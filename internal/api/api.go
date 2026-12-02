@@ -106,6 +106,8 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/goals/{id}", a.goal)
 	mux.HandleFunc("PATCH /api/v1/goals/{id}", a.updateGoal)
 	mux.HandleFunc("POST /api/v1/goals/{id}/transition", a.transitionGoal)
+	mux.HandleFunc("GET /api/v1/goals/{id}/budget", a.goalBudget)
+	mux.HandleFunc("PATCH /api/v1/goals/{id}/budget", a.setGoalBudget)
 	mux.HandleFunc("GET /api/v1/agents/{id}/drive", a.drive)
 	mux.HandleFunc("PATCH /api/v1/agents/{id}/drive", a.updateDrive)
 	mux.HandleFunc("GET /api/v1/tasks/{id}", a.task)

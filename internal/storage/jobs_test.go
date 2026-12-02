@@ -6,6 +6,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"groupbot/internal/runtime"
 )
 
 func TestDurableJobIdempotencyLeaseFencingAndWatchdog(t *testing.T) {
@@ -310,5 +312,88 @@ func TestTaskDependenciesGateClaimsAndAutoQueueSuccessors(t *testing.T) {
 	}
 	if _, err = s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "cycle attempt", WorkType: "test", Target: "dependency", TargetVersion: "3", Lane: "execute", GoalID: goal.ID, DependsOn: []string{next.ID, next.ID}}); !errors.Is(err, ErrConflict) {
 		t.Fatalf("duplicate dependency accepted: %v", err)
+	}
+}
+
+func TestGoalBudgetBlocksDailyLimitAndUnknownCost(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenNativeDevelopment(t.TempDir() + "/budget.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	agent, err := s.CreateAgent(ctx, "owner", "budget agent", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := s.CreateGroup(ctx, "owner", "budget group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := s.CreateGoal(ctx, "owner", group.ID, GoalSpec{Title: "budget goal", Objective: "fail closed on unknown cost", AcceptanceCriteria: []string{"no over-budget work"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	costCap := 1.0
+	if _, err = s.SetGoalBudget(ctx, "owner", goal.ID, 0, nil, &costCap); err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.CreateJob(ctx, "owner", JobSpec{GroupID: group.ID, GoalID: goal.ID, AgentID: agent.ID, EventKey: "budget-running-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, runs, _, err := s.SendMessage(ctx, "owner", group.MainConversationID, "budget-run", "first budgeted run", []string{agent.ID})
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("create run: %+v %v", runs, err)
+	}
+	if _, err = s.db.ExecContext(ctx, "UPDATE scheduler_jobs SET status='waiting',run_id=? WHERE id=?", runs[0].ID, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.CreateJob(ctx, "owner", JobSpec{GroupID: group.ID, GoalID: goal.ID, AgentID: agent.ID, EventKey: "budget-running-2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ClaimJob(ctx, "budget-worker", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown cost treated as zero; dispatched %+v, error=%v", second, err)
+	}
+	freeGoal, err := s.CreateGoal(ctx, "owner", group.ID, GoalSpec{Title: "unbudgeted", Objective: "verify no starvation", AcceptanceCriteria: []string{"unbudgeted work remains available"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	freeGoal, err = s.TransitionGoal(ctx, "owner", freeGoal.ID, "start", freeGoal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	freeJob, err := s.CreateJob(ctx, "owner", JobSpec{GroupID: group.ID, GoalID: freeGoal.ID, AgentID: agent.ID, EventKey: "unbudgeted-work"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eligible, err := s.ClaimJob(ctx, "budget-worker", time.Minute)
+	if err != nil || eligible.ID != freeJob.ID {
+		t.Fatalf("blocked budget starved independent Goal: %+v %v", eligible, err)
+	}
+	budget, err := s.GoalBudget(ctx, "owner", goal.ID)
+	if err != nil || !budget.CostUsageUnknown || budget.RunsUsedToday != 1 {
+		t.Fatalf("budget accounting lost unknown usage: %+v %v", budget, err)
+	}
+	// A known cost still enforces the hard cap; it is not silently treated as an unknown zero.
+	usage := runtime.Usage{Source: "fixture", CostUSD: &costCap}
+	if err = s.RecordUsage(ctx, runs[0], runtime.Result{Usage: usage}, len("first budgeted run")); err != nil {
+		t.Fatal(err)
+	}
+	budget, err = s.GoalBudget(ctx, "owner", goal.ID)
+	if err != nil || budget.CostUsageUnknown || budget.CostUsedTodayUSD == nil || *budget.CostUsedTodayUSD != costCap {
+		t.Fatalf("known cost accounting: %+v %v", budget, err)
+	}
+	runLimit := 1
+	if _, err = s.SetGoalBudget(ctx, "owner", goal.ID, budget.Revision, &runLimit, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ClaimJob(ctx, "budget-worker", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("daily run limit exceeded: %+v %v", second, err)
 	}
 }
