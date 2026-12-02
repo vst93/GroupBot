@@ -13,6 +13,7 @@
 - `v3-p0-memory-scoped-native.json`：Global/Agent/Group/Membership/Session 范围过滤、五作用域 CRUD/来源/revision/删除审计、限额新原生 Session 记忆引导、Pi Extension run-scoped memory_search/read、SQLite 查询审计、Web DOM/API 与 Pi 1.7.0 + synthetic Provider 群聊实际调用；记录 Go race、连续三次原生产品测试、Web timeout 并发失败及隔离复跑。没有真实模型记忆有效性、费用、视觉人工验收或 P0 整体验收声明。
 - `v3-p0-autonomy-policy-ui.json` 与 `v3-p0-autonomy-policy-ui/`：Goal Owner Web 的 opt-in 日运行/成本预算、失败退避与无进展暂停策略面板；记录 TypeScript/Vitest/格式/构建及 Chromium Mock-runtime desktop/mobile smoke、浏览器错误和限制。仅为 UI 工程证据，非迁移库策略写入、真实模型成本或自治验收。
 - `v3-p0-human-inbox.json`：owner-scoped 待处理摘要 API 与 Web 收件箱，包括 pending approval、submitted artifact、needs-review task、paused goal、failed/interrupted job。记录 SQL/API/前端测试、Go race、类型检查和嵌入式 Web 构建。明确首轮 Web 仅 paused Goal 可直达管理页面；其它事项还不是一站式审核/恢复动作流程；保留一次既有 NativeChat 测试超时及完整重跑通过。无浏览器人工视觉/无障碍、真实模型、生产迁移或自治验收。
+- [v3-p0-drive-selection.json](v3-p0-drive-selection.json)：按需 Drive 工作选择的原生组 HTTP 测试、SQLite 门控和 Go 回归，含旧 Pi Bridge 失败及分包重跑记录。
 - `phase-0-*`、`p0-*`、`p1-*`（包括截图）：**旧 v2 阶段证据**。其 A/E 编号、SDK/Context Engine、Codex App Server 或旧模拟长期门槛不映射成 v3 完成状态。参考 [STATUS-v2.md](../STATUS-v2.md) 和 [ACCEPTANCE-MAP-v2.md](../ACCEPTANCE-MAP-v2.md)。保留历史，不抹去失败，不复用为新版真实质量/成本结论。
 - 新回归可能重跑旧测试；报告必须明确“旧实现复用基础”，不改写其架构含义。旧脚本仍会写旧报告路径，使用时应审查差异而非覆盖原验收结论。
 - 只提交复核过的脱敏测试输出。运行数据、数据库、原生 Session、原始模型 payload、凭证、隐藏推理及 `.pi` 状态不在公开证据范围。

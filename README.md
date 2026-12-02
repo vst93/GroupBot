@@ -11,7 +11,7 @@
 - 已交付：原生 Profile／独立 Session 到私聊、流式 Web、停止及恢复展示；受限原生群聊/子话题与逐事件投递、运行代次、unknown 不自动重放；作用域记忆与撤权。
 - 正推进 P0 Goal/Task 与受门槛保护的 Durable Group Loop：包括同 Goal Task 依赖、就绪任务自动排队、每日运行/成本限制、未知费用 fail-closed、显式配置的失败退避与无进展暂停，以及 Owner 暂停/恢复控制。
 - Goal 预算和 Loop 监督仅在显式启用的原生开发库中可配置；已有普通数据目录不自动应用后续迁移或切换执行器。Web 会明确显示默认无限/未启用状态；不支持的数据库对写入请求返回拒绝。
-- Artifact 仍需 Owner 审阅，尚不能独立证明其中声称的测试确实执行。主动 Drive 工作选择、Human Inbox、生产安全/迁移资格、真实模型质量与费用、长时自治尚未完成。
+- Artifact 仍需 Owner 审阅，尚不能独立证明其中声称的测试确实执行。Drive 已提供按需候选查询，Human Inbox 已提供 owner 摘要。自动触发、审核/恢复工作流、生产安全与迁移资格、真实模型质量与费用和长时自治仍待完成。
 
 详细进度、限制和验证等级见 [`docs/STATUS.md`](docs/STATUS.md)、[P0 验收映射](docs/ACCEPTANCE-MAP.md) 与 [脱敏工程证据](docs/evidence/README.md)。
 
@@ -39,6 +39,12 @@ go build -o .tmp/groupbot ./cmd/groupbot
 在支持相应迁移的开发库中，从 **目标** 工作区为选定 Goal 配置 UTC 每日调度运行上限、USD 成本上限、连续失败阈值、指数退避范围及可选无进展暂停时限。空预算表示不设该类上限；loop 监督需显式保存才启用。未知 usage/cost 会保守阻止继续调度，不作为零费用。
 
 退避不会自动重放失败或未知副作用；达到限制会暂停新调度，Owner 可核对后显式恢复。Watchdog 按持久化的 Task/Job/Run 状态工作，不判断语义质量、不制造任务，也不在空闲时调用模型。上述边界不能替代生产级费用预留、进程监督、安全资格或真实长时验收。
+
+### 查看 Drive 候选任务
+
+在独立开发库中，Owner 可调用 `GET /api/v1/goals/{goal_id}/drive-candidate/{agent_id}`，查看该组成员当前可考虑的一项已有 Task。成员须已启用 L2 或 L3 Drive，组和 Goal 处于活动状态。Go 优先选择标题或工作类型包含完整 focus 文本的候选，再按创建时间和 ID 排序。已有调度记录的 Task 留给原调度或人工核对流程。
+
+响应含 `reason` 与 `candidate`。`ready` 返回 Task ID、标题和会话 ID；`idle` 表示没有候选。`drive_inactive`、`scope_inactive`、`budget`、`backoff` 和 `reconciliation_required` 说明本次查询被哪项条件挡住。查询只读，重复查看同一条建议不会认领、派发或调用模型。
 
 ## 开发与验证
 

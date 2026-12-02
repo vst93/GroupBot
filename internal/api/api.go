@@ -112,6 +112,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/goals/{id}/loop", a.goalLoop)
 	mux.HandleFunc("PATCH /api/v1/goals/{id}/loop", a.setGoalLoop)
 	mux.HandleFunc("GET /api/v1/agents/{id}/drive", a.drive)
+	mux.HandleFunc("GET /api/v1/goals/{id}/drive-candidate/{agent}", a.driveCandidate)
 	mux.HandleFunc("PATCH /api/v1/agents/{id}/drive", a.updateDrive)
 	mux.HandleFunc("GET /api/v1/tasks/{id}", a.task)
 	mux.HandleFunc("POST /api/v1/tasks/{id}/resolve", a.resolveTask)

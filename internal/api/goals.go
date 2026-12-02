@@ -332,6 +332,18 @@ func (a *API) setGoalLoop(w http.ResponseWriter, r *http.Request) {
 	write(w, http.StatusOK, item)
 }
 
+func (a *API) driveCandidate(w http.ResponseWriter, r *http.Request) {
+	if !a.nativeMode(w) {
+		return
+	}
+	selection, err := a.service.Store.SelectDriveTask(r.Context(), owner, r.PathValue("id"), r.PathValue("agent"))
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, http.StatusOK, selection)
+}
+
 func (a *API) drive(w http.ResponseWriter, r *http.Request) {
 	item, err := a.service.Store.Drive(r.Context(), owner, r.PathValue("id"))
 	if err != nil {

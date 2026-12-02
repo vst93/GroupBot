@@ -1,8 +1,14 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-02。**原生私聊 Web、受限原生群聊/子话题增量协作与作用域记忆工程切片已交付。`v3-p0-autonomy` 仍在推进：持久 Task 依赖门控/完成后 successor Job 唤醒、opt-in Goal 日运行数/成本上限、opt-in failure backoff/no-progress pause，以及本次 Goal Owner Web 预算/监督策略面板已完成对应工程切片。面板允许为单个 Goal 设置每日运行/成本限制、失败退避和无进展暂停，展示已用/预留运行及 unknown cost；默认不启用监督、预算不设上限，未显式迁移的数据库不能写入。此进展不等于完整 Durable Group Loop、独立实际测试执行证据、Drive/Human Inbox、无人值守自治或真实模型验收；Phase 0/P0 正式整体验收仍未完成。**
+更新时间：2026-12-02。**`v3-p0-autonomy` 仍在推进。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板和 Human Inbox 摘要。本次新增 Owner 按需查看 Drive 候选 Task 的只读 API。自动触发、独立测试执行证据和 Human Inbox 审核/恢复仍待交付，Phase 0/P0 正式整体验收待完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
+
+## 本次交付：按需查看 Drive 候选任务
+
+Owner 在显式开发库中用 `GET /api/v1/goals/{goal_id}/drive-candidate/{agent_id}` 查询成员建议。Go 在同一只读事务中核对成员归属、Drive 主动级别、组/Goal/可选 Mission 状态、预算、退避及待核对副作用。从依赖已就绪且没有调度记录的 pending Task 中，优先选择标题或工作类型匹配 focus 的一项。同一建议可重复读取，原生组 HTTP 测试核对了 Task、Job、Run 和事件游标。
+
+本次新增 2 项专项测试。API/storage race 150 项通过，`go vet ./...` 和构建通过。四次单命令全包回归均出现旧 Pi Bridge 失败，涉及 `worker_protocol_error` 或本地 Provider 5 秒等待超时。完整 runtime 包和其余包分开执行后合计 249 项通过、43 项跳过。保留了每次失败和独立复跑结果。[脱敏测试证据](evidence/v3-p0-drive-selection.json)
 
 ## 当前用户可以做什么
 

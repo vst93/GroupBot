@@ -1,0 +1,115 @@
+{
+  "slice": "P0 owner-requested Drive task selection",
+  "date": "2026-12-02",
+  "baseline": "05c8fc2772dd1d1cb2efc4be9680c998a618bfeb",
+  "environment": {
+    "go": "go1.26.3-X:nodwarf5 linux/amd64",
+    "node": "v26.2.0",
+    "fixtures": "Temporary SQLite databases and loopback HTTP. Native group and member records for the HTTP preview. No CLI or model needed for selection."
+  },
+  "reproduceSelection": {
+    "command": "go test -p 1 -count=1 -run '^TestDrive(Candidate|Selection)' ./internal/api ./internal/storage",
+    "passed": 2,
+    "cases": {
+      "TestDriveCandidateNativeOwnerPreview": "Uses owner HTTP to set Drive, add tasks with and without dependencies to a native group Goal without a Mission, and request candidates. Checks default, idle and preferred-task responses, repeated reads, event cursor, empty jobs/runs, pending task, unauthenticated and default-mode rejection.",
+      "TestDriveSelectionGates": "Exercises SQLite work selection with inactive Drive, membership and owner scope, group/Goal/Mission pause, backoff, unknown cost under a configured budget, interrupted jobs/runs and existing job history."
+    }
+  },
+  "regressionRuns": [
+    {
+      "command": "go test -p 1 -count=1 -json ./...",
+      "testEvents": {
+        "pass": 247,
+        "skip": 43,
+        "fail": 2
+      },
+      "failed": [
+        "TestPiBridgeAuthenticatesAndRecordsProviderUsage",
+        "TestPiBridgeCancellationAbortsHTTP"
+      ]
+    },
+    {
+      "command": "go test -p 1 -count=1 -json -run '^TestPiBridge(AuthenticatesAndRecordsProviderUsage|CancellationAbortsHTTP)$' ./internal/runtime",
+      "testEvents": {
+        "pass": 2
+      },
+      "failed": []
+    },
+    {
+      "command": "go test -p 1 -count=1 -json ./...",
+      "testEvents": {
+        "pass": 248,
+        "skip": 43,
+        "fail": 1
+      },
+      "failed": [
+        "TestPiBridgeCancellationAbortsHTTP"
+      ]
+    },
+    {
+      "command": "go test -p 1 -count=1 -json ./...",
+      "testEvents": {
+        "pass": 248,
+        "skip": 43,
+        "fail": 1
+      },
+      "failed": [
+        "TestPiBridgeCancellationAbortsHTTP"
+      ]
+    },
+    {
+      "command": "go test -p 1 -count=1 -race -json ./internal/api ./internal/storage",
+      "testEvents": {
+        "pass": 150
+      },
+      "failed": []
+    },
+    {
+      "command": "GOMAXPROCS=2 go test -p 1 -count=1 -json ./...",
+      "testEvents": {
+        "pass": 247,
+        "skip": 43,
+        "fail": 2
+      },
+      "failed": [
+        "TestPiBridgeAuthenticatesAndRecordsProviderUsage",
+        "TestPiBridgeCancellationAbortsHTTP"
+      ]
+    },
+    {
+      "command": "go test -p 1 -count=1 -json ./internal/runtime",
+      "testEvents": {
+        "pass": 19
+      },
+      "failed": []
+    },
+    {
+      "command": "go test -p 1 -count=1 -json $(go list ./... | rg -v '^groupbot/internal/runtime$')",
+      "testEvents": {
+        "pass": 230,
+        "skip": 43
+      },
+      "failed": []
+    }
+  ],
+  "failureDetails": {
+    "TestPiBridgeAuthenticatesAndRecordsProviderUsage": "worker_protocol_error at pi_test.go:64",
+    "TestPiBridgeCancellationAbortsHTTP": "provider never called within the existing five-second deadline at pi_test.go:100",
+    "outcome": "All-package single invocations remained intermittent/failing. The entire runtime package passed in isolation. The complementary package set passed separately, totaling 249 passed test events and 43 skips across the two batches. Deadlines and bridge code were unchanged. Cause not established."
+  },
+  "otherChecks": [
+    {
+      "command": "go vet ./...",
+      "exit": 0
+    },
+    {
+      "command": "go build -o .tmp/drive-selection/groupbot ./cmd/groupbot",
+      "exit": 0
+    }
+  ],
+  "limitations": [
+    "This read-only snapshot neither claims a Task nor reserves a budget. Dispatch and event/timer triggers remain open.",
+    "Independent Artifact test receipts and the Human Inbox review/recovery workflow remain open.",
+    "Engineering verification used temporary data. Production migration, real model behavior, billing, 72-hour autonomy and 24-hour idle acceptance remain unverified."
+  ]
+}
