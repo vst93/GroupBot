@@ -18,7 +18,7 @@ native development 数据库新增迁移 029，保存结构化 Group checkpoint 
 
 新增 `POST /api/v1/native/mcp`，实现受限 JSON-RPC 2.0/MCP 2024-11-05 子集：`initialize`、`tools/list`、`tools/call` 和初始化通知。工具目录按当前 capability 是否属于 Group 动态生成，工具调用复用已有 `NativeMemoryQuery` / `NativeCollaboration`，因此身份、Group、Agent、Session、execution fence、幂等和审计仍由 Go 组织核心决定。MCP 客户端不能传入身份，也不能唤醒 Agent、执行 shell/文件写入、消费审批、派发后台 Job 或绕过 Owner 权限；它只是协作工具传输层。
 
-**T**：Owner bearer 被拒绝；Run-scoped native capability 可完成初始化、目录查询和当前 checkpoint 读取；重复 JSON-RPC request 复用同一 operation receipt，审计只保留一条。Go 全量 280 项、vet/build/diff check 通过。[脱敏证据](evidence/v3-p1-mcp.json)
+**T**：Owner bearer 被拒绝；Run-scoped native capability 可完成初始化、目录查询和当前 checkpoint 读取；重复 JSON-RPC request 复用同一 operation receipt，审计只保留一条。Go 全量 289 项、vet/build/diff check 通过。[脱敏证据](evidence/v3-p1-mcp.json)
 
 Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发现 ACP 原生入口；旧 App Server adapter 继续保持历史/兼容用途，不能改称 ACP 连续 Session。MCP 本切片不代替 A33–A35 或 P1 正式验收。
 

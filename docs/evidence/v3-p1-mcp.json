@@ -21,7 +21,16 @@
       "groupbot_propose_checkpoint",
       "groupbot_list_members",
       "groupbot_get_group_state",
-      "groupbot_list_tasks"
+      "groupbot_list_tasks",
+      "groupbot_claim_task",
+      "groupbot_create_task",
+      "groupbot_update_task",
+      "groupbot_register_artifact",
+      "groupbot_request_approval",
+      "groupbot_send_message",
+      "groupbot_write_resource",
+      "groupbot_read_message",
+      "groupbot_search_messages"
     ],
     "authority": "Every call uses the existing in-memory Run/Session/Agent/Group/fence capability. The MCP client cannot provide identity, group, owner token, wakeup authority, shell/file authority, approval authority or background dispatch authority. MCP does not wake an Agent. Tool effects, idempotency and audit remain in the existing Go storage functions."
   },
@@ -34,7 +43,7 @@
     {
       "command": "go test ./...",
       "result": "passed",
-      "observed": "280 tests across 16 packages"
+      "observed": "289 tests across 17 packages on the current full re-run"
     },
     {
       "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",

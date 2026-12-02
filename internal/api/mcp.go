@@ -103,6 +103,9 @@ func mcpTools(group bool) []mcpTool {
 			}, nil),
 		},
 	)
+	for _, operation := range []string{"claim_task", "create_task", "update_task", "register_artifact", "request_approval", "send_message", "write_resource", "read_message", "search_messages"} {
+		tools = append(tools, mcpTool{Name: "groupbot_" + operation, Description: "Use the existing scoped GroupBot collaboration operation; identity and authority remain capability-bound.", InputSchema: map[string]any{"type": "object"}})
+	}
 	return tools
 }
 
@@ -215,7 +218,7 @@ func (a *API) mcpCall(r *http.Request, request mcpRequest, capability service.Na
 		body, err = a.service.Store.NativeMemoryQuery(r.Context(), capability.RunID, capability.SessionID, capability.AgentID, capability.Fence, "memory_search", operationID, params.Arguments)
 	case "groupbot_memory_read":
 		body, err = a.service.Store.NativeMemoryQuery(r.Context(), capability.RunID, capability.SessionID, capability.AgentID, capability.Fence, "memory_read", operationID, params.Arguments)
-	case "groupbot_get_checkpoint", "groupbot_get_blackboard", "groupbot_propose_checkpoint", "groupbot_list_members", "groupbot_get_group_state", "groupbot_list_tasks":
+	case "groupbot_get_checkpoint", "groupbot_get_blackboard", "groupbot_propose_checkpoint", "groupbot_list_members", "groupbot_get_group_state", "groupbot_list_tasks", "groupbot_claim_task", "groupbot_create_task", "groupbot_update_task", "groupbot_register_artifact", "groupbot_request_approval", "groupbot_send_message", "groupbot_write_resource", "groupbot_read_message", "groupbot_search_messages":
 		if capability.GroupID == "" {
 			return mcpToolResult(json.RawMessage(`{"error":"operation_not_authorized"}`), nil)
 		}
