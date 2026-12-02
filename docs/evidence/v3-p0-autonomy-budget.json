@@ -8,14 +8,15 @@
     "remote_model_requests": 0
   },
   "verification": [
-    { "command": "go test -p 1 -count=1 ./...", "result": "passed; 238 tests across 14 packages" },
-    { "command": "go test -p 1 -count=1 -race ./...", "result": "passed; 238 tests across 14 packages" },
+    { "command": "go test -p 1 -count=1 ./...", "result": "passed; 246 tests across 14 packages" },
+    { "command": "go test -p 1 -count=1 -race ./...", "result": "passed; 246 tests across 14 packages" },
     { "command": "go vet ./... && go build -o /tmp/groupbot-p0-autonomy ./cmd/groupbot", "result": "passed; temporary binary removed" },
     { "command": "git diff --check", "result": "passed" }
   ],
   "behaviors_tested": [
     "Owner can configure daily run or USD ceilings with optimistic revision control; changes are written to the Group event audit in the same transaction.",
-    "Scheduler evaluates limits before leasing and blocks when daily dispatched run count reaches its cap.",
+    "Scheduler evaluates limits before leasing and blocks when daily dispatched Run count plus outstanding no-Run lease reservations reaches its cap.",
+    "A configured daily USD ceiling conservatively permits at most one outstanding unassociated scheduler lease, preventing concurrent unknown-cost dispatches before usage arrives."
     "A configured cost ceiling blocks new work whenever any same-day Goal Run has missing usage or a null cost; unknown is never treated as zero.",
     "Known spend is reported and a hard cost ceiling blocks at/above the configured amount.",
     "A budget-blocked Goal does not starve independent unbudgeted Goal work.",

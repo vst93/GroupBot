@@ -44,6 +44,7 @@ type GoalBudget struct {
 	DailyRunLimit     *int     `json:"daily_run_limit"`
 	DailyCostLimitUSD *float64 `json:"daily_cost_limit_usd"`
 	RunsUsedToday     int      `json:"runs_used_today"`
+	RunsReserved      int      `json:"runs_reserved"`
 	CostUsedTodayUSD  *float64 `json:"cost_used_today_usd"`
 	CostUsageUnknown  bool     `json:"cost_usage_unknown"`
 	Revision          int64    `json:"revision"`
@@ -88,6 +89,9 @@ func (s *Store) GoalBudget(ctx context.Context, owner, goalID string) (GoalBudge
 		return budget, err
 	}
 	budget.CostUsageUnknown = unknown > 0
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM scheduler_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND j.status='leased' AND j.run_id IS NULL AND j.created_at>=?", goalID, start).Scan(&budget.RunsReserved); err != nil {
+		return budget, err
+	}
 	return budget, nil
 }
 
@@ -406,10 +410,23 @@ func goalBudgetAllows(ctx context.Context, tx *sql.Tx, goalID string) (bool, err
 	if err := tx.QueryRowContext(ctx, `WITH goal_runs(run_id) AS (SELECT j.run_id FROM scheduler_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND j.run_id IS NOT NULL UNION SELECT claim_run_id FROM tasks WHERE goal_id=? AND claim_run_id IS NOT NULL UNION SELECT completion_run_id FROM tasks WHERE goal_id=? AND completion_run_id IS NOT NULL) SELECT count(DISTINCT r.id) FROM goal_runs gr JOIN runs r ON r.id=gr.run_id WHERE r.created_at>=?`, goalID, goalID, goalID, start).Scan(&usedRuns); err != nil {
 		return false, err
 	}
-	if dailyRuns.Valid && usedRuns >= int(dailyRuns.Int64) {
-		return false, nil
+	if dailyRuns.Valid {
+		var reserved int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM scheduler_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND j.status='leased' AND j.run_id IS NULL AND j.created_at>=?", goalID, start).Scan(&reserved); err != nil {
+			return false, err
+		}
+		if usedRuns+reserved >= int(dailyRuns.Int64) {
+			return false, nil
+		}
 	}
 	if dailyCost.Valid {
+		var reserved int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM scheduler_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND j.status='leased' AND j.run_id IS NULL AND j.created_at>=?", goalID, start).Scan(&reserved); err != nil {
+			return false, err
+		}
+		if reserved > 0 {
+			return false, nil
+		}
 		var unknown int
 		var spent sql.NullFloat64
 		if err := tx.QueryRowContext(ctx, `WITH goal_runs(run_id) AS (SELECT j.run_id FROM scheduler_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND j.run_id IS NOT NULL UNION SELECT claim_run_id FROM tasks WHERE goal_id=? AND claim_run_id IS NOT NULL UNION SELECT completion_run_id FROM tasks WHERE goal_id=? AND completion_run_id IS NOT NULL) SELECT count(DISTINCT CASE WHEN u.run_id IS NULL OR u.cost_usd IS NULL THEN r.id END),sum(u.cost_usd) FROM goal_runs gr JOIN runs r ON r.id=gr.run_id LEFT JOIN usage_records u ON u.run_id=r.id WHERE r.created_at>=?`, goalID, goalID, goalID, start).Scan(&unknown, &spent); err != nil {

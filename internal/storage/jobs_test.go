@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -395,5 +396,90 @@ func TestGoalBudgetBlocksDailyLimitAndUnknownCost(t *testing.T) {
 	}
 	if _, err = s.ClaimJob(ctx, "budget-worker", time.Minute); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("daily run limit exceeded: %+v %v", second, err)
+	}
+}
+
+func TestDailyRunBudgetReservesOutstandingLeaseAtomically(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenNativeDevelopment(t.TempDir() + "/budget-reservation.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	agent, err := s.CreateAgent(ctx, "owner", "reservation agent", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := s.CreateGroup(ctx, "owner", "reservation group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := s.CreateGoal(ctx, "owner", group.ID, GoalSpec{Title: "one dispatch", Objective: "reserve run quota while leased", AcceptanceCriteria: []string{"one outstanding lease consumes daily run capacity"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limit := 1
+	if _, err = s.SetGoalBudget(ctx, "owner", goal.ID, 0, &limit, nil); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err = s.CreateJob(ctx, "owner", JobSpec{GroupID: group.ID, GoalID: goal.ID, AgentID: agent.ID, EventKey: fmt.Sprintf("reserved-%d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	leased, err := s.ClaimJob(ctx, "quota-worker", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	budget, err := s.GoalBudget(ctx, "owner", goal.ID)
+	if err != nil || budget.RunsReserved != 1 {
+		t.Fatalf("lease not reserved in budget view: %+v %v", budget, err)
+	}
+	if _, err = s.ClaimJob(ctx, "quota-worker-2", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("daily run limit oversubscribed before Run creation: leased=%+v err=%v", leased, err)
+	}
+}
+
+func TestCostBudgetReservesUnknownPendingDispatch(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenNativeDevelopment(t.TempDir() + "/cost-reservation.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	agent, err := s.CreateAgent(ctx, "owner", "cost reservation agent", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := s.CreateGroup(ctx, "owner", "cost reservation group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := s.CreateGoal(ctx, "owner", group.ID, GoalSpec{Title: "cost reservation", Objective: "unknown outstanding dispatch blocks additional spend", AcceptanceCriteria: []string{"one outstanding dispatch"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cap := 10.0
+	if _, err = s.SetGoalBudget(ctx, "owner", goal.ID, 0, nil, &cap); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err = s.CreateJob(ctx, "owner", JobSpec{GroupID: group.ID, GoalID: goal.ID, AgentID: agent.ID, EventKey: fmt.Sprintf("cost-reserved-%d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = s.ClaimJob(ctx, "cost-worker", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ClaimJob(ctx, "cost-worker-2", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown cost reservation allowed concurrent dispatch: %v", err)
 	}
 }
