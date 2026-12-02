@@ -234,7 +234,7 @@ Inbox 状态包括 unread、queued、running、acknowledged、failed、cancelled
 
 硬循环限制为：禁止自唤醒、同一根因中每条定向成员边一次、深度最多 3、总交接最多 8、每个 Run 最多 16 次工具调用。交接仍服从队列及 Agent/Group 并发限制。拒绝和重放也写审计，但事件及审计不保存原始参数。撤员、归档或取消后重新授权失败。
 
-目前已提供主动消息交接、基础状态/历史查询、五作用域记忆、精确 Task 认领和基本资源写锁；Artifact 证据及完整任务调度仍未实现。
+目前已提供主动消息交接、基础状态/历史查询、五作用域记忆、精确 Task 认领、Artifact 证据与基本资源写锁；Task 依赖、Goal 预算/监督、Owner 控制的 Drive 派发和 Human Inbox 恢复入口也已接通。原生后台 Job Claim 仍受显式门禁，未知副作用不会自动重试。
 
 ## Task 与工作空间
 
@@ -248,7 +248,7 @@ workspace path 必须是 owner 明确注册的现有绝对目录；模型只看�
 
 write_resource 只原子替换 Task 指定的唯一文件，内容最多 12 KiB。临时文件和最终文件为 0600，写入经过 fsync、rename 和目录 fsync；不能列目录、mkdir 或改写其他路径。prepared 写在崩溃恢复后变为 uncertain，Task 保持 needs_review 和锁，不自动重试。owner 必须调用 resolve reset/cancel。锁只覆盖 GroupBot 工具写入，不能阻止宿主上的其他进程绕过服务。
 
-update_task complete 要求非空结果说明，但说明仍是执行者自报，不代表测试或独立评审通过。Artifact、证据关联、依赖、租约和 Watchdog 尚未实现。
+update_task complete 要求非空结果说明，但说明仍是执行者自报，不代表测试或独立评审通过。Artifact 仍需 Owner 审核；JSON 检查和独立项目测试回执可以作为任务验收条件。依赖、租约、失败退避和 Watchdog 已由开发库迁移和服务端规则提供，Owner Drive 派发会再次核对快照、预算、暂停状态及未知副作用。
 
 ## 五作用域记忆
 
