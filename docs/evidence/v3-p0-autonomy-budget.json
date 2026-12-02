@@ -23,7 +23,7 @@
   ],
   "limitations": [
     "The USD ceiling is conservative post-run accounting, not a provider-side reservation or real-time spend limiter. Missing usage blocks further budgeted work but cannot undo spend already incurred.",
-    "Accounting currently covers Runs associated with scheduler Jobs for the Goal; manual Task runs not linked to scheduler Jobs are not comprehensively attributed.",
+    "Accounting covers scheduler-linked Goal Runs and the Task's current claim/completion Run references; historical manual attempts overwritten by Task rework are not comprehensively attributed."
     "The budget is opt-in, per Goal and UTC day; no Group/Agent/global budget hierarchy or owner UI visualization was added.",
     "This deterministic storage test is not real usage/cost evidence, model authorization, autonomy qualification or production migration qualification.",
     "Failure backoff, no-progress watchdog/pause, independently verified test execution evidence and complete Drive loop remain outstanding."

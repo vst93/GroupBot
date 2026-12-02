@@ -79,12 +79,12 @@ func (s *Store) GoalBudget(ctx context.Context, owner, goalID string) (GoalBudge
 		return budget, mapped(err)
 	}
 	start := time.Now().UTC().Format("2006-01-02") + "T00:00:00Z"
-	query := `SELECT count(DISTINCT r.id),sum(u.cost_usd) FROM scheduler_jobs j JOIN runs r ON r.id=j.run_id LEFT JOIN usage_records u ON u.run_id=r.id LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND r.created_at>=?`
-	if err := s.db.QueryRowContext(ctx, query, goalID, start).Scan(&budget.RunsUsedToday, &budget.CostUsedTodayUSD); err != nil {
+	query := `WITH goal_runs(run_id) AS (SELECT j.run_id FROM scheduler_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND j.run_id IS NOT NULL UNION SELECT claim_run_id FROM tasks WHERE goal_id=? AND claim_run_id IS NOT NULL UNION SELECT completion_run_id FROM tasks WHERE goal_id=? AND completion_run_id IS NOT NULL) SELECT count(DISTINCT r.id),sum(u.cost_usd) FROM goal_runs gr JOIN runs r ON r.id=gr.run_id LEFT JOIN usage_records u ON u.run_id=r.id WHERE r.created_at>=?`
+	if err := s.db.QueryRowContext(ctx, query, goalID, goalID, goalID, start).Scan(&budget.RunsUsedToday, &budget.CostUsedTodayUSD); err != nil {
 		return budget, err
 	}
 	var unknown int
-	if err := s.db.QueryRowContext(ctx, `SELECT count(DISTINCT r.id) FROM scheduler_jobs j JOIN runs r ON r.id=j.run_id LEFT JOIN usage_records u ON u.run_id=r.id LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND r.created_at>=? AND (u.run_id IS NULL OR u.cost_usd IS NULL)`, goalID, start).Scan(&unknown); err != nil {
+	if err := s.db.QueryRowContext(ctx, `WITH goal_runs(run_id) AS (SELECT j.run_id FROM scheduler_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND j.run_id IS NOT NULL UNION SELECT claim_run_id FROM tasks WHERE goal_id=? AND claim_run_id IS NOT NULL UNION SELECT completion_run_id FROM tasks WHERE goal_id=? AND completion_run_id IS NOT NULL) SELECT count(DISTINCT r.id) FROM goal_runs gr JOIN runs r ON r.id=gr.run_id LEFT JOIN usage_records u ON u.run_id=r.id WHERE r.created_at>=? AND (u.run_id IS NULL OR u.cost_usd IS NULL)`, goalID, goalID, goalID, start).Scan(&unknown); err != nil {
 		return budget, err
 	}
 	budget.CostUsageUnknown = unknown > 0
@@ -395,7 +395,7 @@ func goalBudgetAllows(ctx context.Context, tx *sql.Tx, goalID string) (bool, err
 	}
 	start := time.Now().UTC().Format("2006-01-02") + "T00:00:00Z"
 	var usedRuns int
-	if err := tx.QueryRowContext(ctx, `SELECT count(DISTINCT r.id) FROM scheduler_jobs j JOIN runs r ON r.id=j.run_id LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND r.created_at>=?`, goalID, start).Scan(&usedRuns); err != nil {
+	if err := tx.QueryRowContext(ctx, `WITH goal_runs(run_id) AS (SELECT j.run_id FROM scheduler_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND j.run_id IS NOT NULL UNION SELECT claim_run_id FROM tasks WHERE goal_id=? AND claim_run_id IS NOT NULL UNION SELECT completion_run_id FROM tasks WHERE goal_id=? AND completion_run_id IS NOT NULL) SELECT count(DISTINCT r.id) FROM goal_runs gr JOIN runs r ON r.id=gr.run_id WHERE r.created_at>=?`, goalID, goalID, goalID, start).Scan(&usedRuns); err != nil {
 		return false, err
 	}
 	if dailyRuns.Valid && usedRuns >= int(dailyRuns.Int64) {
@@ -404,7 +404,7 @@ func goalBudgetAllows(ctx context.Context, tx *sql.Tx, goalID string) (bool, err
 	if dailyCost.Valid {
 		var unknown int
 		var spent sql.NullFloat64
-		if err := tx.QueryRowContext(ctx, `SELECT count(DISTINCT CASE WHEN u.run_id IS NULL OR u.cost_usd IS NULL THEN r.id END),sum(u.cost_usd) FROM scheduler_jobs j JOIN runs r ON r.id=j.run_id LEFT JOIN usage_records u ON u.run_id=r.id LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND r.created_at>=?`, goalID, start).Scan(&unknown, &spent); err != nil {
+		if err := tx.QueryRowContext(ctx, `WITH goal_runs(run_id) AS (SELECT j.run_id FROM scheduler_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE COALESCE(j.goal_id,t.goal_id)=? AND j.run_id IS NOT NULL UNION SELECT claim_run_id FROM tasks WHERE goal_id=? AND claim_run_id IS NOT NULL UNION SELECT completion_run_id FROM tasks WHERE goal_id=? AND completion_run_id IS NOT NULL) SELECT count(DISTINCT CASE WHEN u.run_id IS NULL OR u.cost_usd IS NULL THEN r.id END),sum(u.cost_usd) FROM goal_runs gr JOIN runs r ON r.id=gr.run_id LEFT JOIN usage_records u ON u.run_id=r.id WHERE r.created_at>=?`, goalID, goalID, goalID, start).Scan(&unknown, &spent); err != nil {
 			return false, err
 		}
 		if unknown > 0 || spent.Valid && spent.Float64 >= dailyCost.Float64 {

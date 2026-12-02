@@ -17,6 +17,6 @@ A Goal-scoped scheduler needs deterministic hard limits, while native Provider c
 
 ## Consequences and limits
 
-This is not transactional cost reservation, provider-side rate/cost control, or a guarantee against spend already incurred. Usage attribution currently covers scheduler-linked Goal Runs, not every manual Task Run. No real costs were generated. The budget does not authorize unattended operation. Failure backoff, no-progress suspension, verified test execution evidence, and complete Drive behavior remain open.
+This is not transactional cost reservation, provider-side rate/cost control, or a guarantee against spend already incurred. Usage attribution covers scheduler-linked Goal Runs and current Task claim/completion Run references, but not every historical manual Task attempt after rework. No real costs were generated. The budget does not authorize unattended operation. Failure backoff, no-progress suspension, verified test execution evidence, and complete Drive behavior remain open.
 
 Evidence: [v3-p0-autonomy-budget.json](../evidence/v3-p0-autonomy-budget.json).
