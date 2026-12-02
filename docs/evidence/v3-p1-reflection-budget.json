@@ -5,13 +5,13 @@
     "platform": "linux/amd64",
     "database": "explicit native development SQLite database",
     "remote_model_requests": 0,
-    "provider": "storage/API fixtures only"
+    "provider": "storage/API plus local mock runtime fixture"
   },
   "implementation": {
-    "migration": "031_p1_reflection_budget.sql",
+    "migration": "031_p1_reflection_budget.sql + 032_reflection_dispatch.sql",
     "tables": ["reflection_controls", "reflection_requests", "strategy_proposals"],
-    "flow": "Task completion inserts a deterministic, deduplicated reflection candidate in the same transaction. Owner configuration is required before a queue can be claimed. Claiming uses Group running state, a lease and a per-Group daily run limit. A completed reflection can capture a source-linked candidate experience memory; normal candidates reject common credential-shaped content, and promotion still requires the existing atomic Owner memory review. Strategy proposals remain candidate/approved/rejected records and approval does not mutate execution policy.",
-    "idle_boundary": "Queue insertion does not wake a process or model. No model call is made by this slice; an explicit budgeted executor remains a later qualification step."
+    "flow": "Task completion inserts a deterministic, deduplicated reflection candidate in the same transaction. Owner configuration is required before a queue can be claimed. Claiming uses Group running state, a lease and a per-Group daily run limit. The backend can dispatch one bounded request to the selected Group member and settle the linked Run; native Agents can explicitly enqueue a candidate through the fenced request_reflection tool, while execution still requires Owner control and budget. A completed reflection can capture a source-linked candidate experience memory; normal candidates reject common credential-shaped content, and promotion still requires the existing atomic Owner memory review. Strategy proposals remain candidate/approved/rejected records and approval does not mutate execution policy.",
+    "idle_boundary": "Queue insertion does not wake a process or model. The backend dispatch loop claims only Owner-enabled Groups with remaining daily budget; disabled Groups remain inert."
   },
   "verification": [
     {
@@ -25,9 +25,14 @@
       "observed": "Owner control API, explicit claim/complete path, strategy proposal and review API"
     },
     {
+      "command": "go test -count=1 ./internal/service -run TestServiceDispatchesOwnerEnabledReflectionWithinBudget",
+      "result": "passed",
+      "observed": "Service claims an Owner-enabled reflection, sends a bounded request to the Group member, and settles the linked Run result within the daily budget"
+    },
+    {
       "command": "go test ./...",
       "result": "passed",
-      "observed": "289 tests across 17 packages"
+      "observed": "290 tests across 17 packages"
     },
     {
       "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",
@@ -35,8 +40,8 @@
     }
   ],
   "limits": [
-    "No real model request, reflection quality measurement or retrieval-effect benchmark was run.",
-    "The budgeted queue and claim primitive are delivered, but no automatic reflection executor is enabled; this prevents an idle Group from generating calls and keeps unknown usage unknown.",
+    "No real model or remote provider request, reflection quality measurement or retrieval-effect benchmark was run.",
+    "The backend reflection executor is enabled only after an Owner Group control is enabled; disabled Groups never claim or wake a model. Fixture dispatch used a local mock runtime, so unknown real usage remains unknown.",
     "Sensitive detection is a bounded negative guard, not a secret scanner; callers must still label sensitivity and use Owner review.",
     "Full Capture → Validate → Consolidate → Promote → Archive governance, adaptive heartbeat measurement, strategy application with rollback, cost/quality evidence and formal A37–A38 acceptance remain pending."
   ],

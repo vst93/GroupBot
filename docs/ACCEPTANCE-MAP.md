@@ -46,8 +46,8 @@
 | A34 | Codex ACP 原生配置/恢复（P1） | 可选 `acp_path`、能力协商、session/new/load、prompt/update、cancel、permission fail-closed 和 transport restart fixture 已交付；主机 Codex 0.172.0 实测无 ACP 入口，旧 App Server 不改称 ACP。[ACP 工程证据](evidence/v3-p1-acp.json) | 待真实 Codex ACP bridge、原生配置和混合组恢复 |
 | A35 | 新增 ACP 不改组织核心（P1） | ACP runtime 复用既有 Runtime/Session key，工具和组织状态仍由 Go Run/Session/Agent/Group/fence 核心决定；ACP client 不提供身份或权限。[ACP/MCP 工程证据](evidence/v3-p1-acp.json) | 待 Pi/ACP 混合组、第三方兼容和正式验收 |
 | A36 | MCP 身份授权/语义一致（P1） | `POST /api/v1/native/mcp` 提供 JSON-RPC/MCP initialize、tools/list、tools/call；工具复用 native capability、Run/Session/Agent/Group/fence、幂等和审计，Owner bearer/跨 scope/无 Group 工具均受拒。[MCP 工程证据](evidence/v3-p1-mcp.json) | 工程 transport 已接通；待第三方 MCP client、真实 MCP Agent、混合组和正式授权验收 |
-| A37 | 经验晋升不泄漏项目秘密（P1） | 031 reflection queue 将完成结果绑定 source Run/message；candidate memory 保留 source，normal 内容拒绝常见 credential-shaped 负例；既有 atomic Owner batch `promote` 只允许 sourced normal `experience`、保留原 scope，敏感/跨 scope 不会自动晋升。[反思/预算证据](evidence/v3-p1-reflection-budget.json) | 待完整敏感数据策略、撤权后检索失效、更多泄漏负例及真实检索效果 |
-| A38 | 后台预算及受控改进（P1） | Owner 显式开启 Group reflection control 后，queued reflection 才能按 lease 和 daily limit claim；strategy proposal 只能经 Owner review 变为 approved，审批不自动改执行策略；默认插入队列不唤醒、不调用模型。[反思/预算证据](evidence/v3-p1-reflection-budget.json) | 待自适应心跳、自动执行器、真实成本/净收益和策略 apply/rollback 证据 |
+| A37 | 经验晋升不泄漏项目秘密（P1） | 031/032 reflection queue 将完成结果绑定 source Run/message；candidate memory 保留 source，normal 内容拒绝常见 credential-shaped 负例；既有 atomic Owner batch `promote` 只允许 sourced normal `experience`、保留原 scope，敏感/跨 scope 不会自动晋升。[反思/预算证据](evidence/v3-p1-reflection-budget.json) | 待完整敏感数据策略、撤权后检索失效、更多泄漏负例及真实检索效果 |
+| A38 | 后台预算及受控改进（P1） | Owner 显式开启 Group reflection control 后，backend 才能按 lease 和 daily limit claim 并向 Group member dispatch bounded Run；native Agent 可经当前 Run/fence 的 `request_reflection` 入队；strategy proposal 只能经 Owner review 变为 approved，审批不自动改执行策略；默认插入队列不唤醒、不调用模型。[反思/预算证据](evidence/v3-p1-reflection-budget.json) | 待自适应心跳、真实成本/净收益和策略 apply/rollback 证据 |
 
 ## 规范覆盖与交付顺序
 

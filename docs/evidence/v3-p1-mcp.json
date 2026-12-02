@@ -21,6 +21,7 @@
       "groupbot_propose_checkpoint",
       "groupbot_list_members",
       "groupbot_get_group_state",
+      "groupbot_request_reflection",
       "groupbot_list_tasks",
       "groupbot_claim_task",
       "groupbot_create_task",
@@ -38,12 +39,12 @@
     {
       "command": "go test -count=1 ./internal/api -run TestNativeMCPUsesRunCapabilityAndExistingToolSemantics",
       "result": "passed",
-      "observed": "Owner bearer rejected; scoped initialize/tools/list/tools/call accepted; current checkpoint returned; repeated JSON-RPC call reused the existing operation receipt; one collaboration audit row retained."
+      "observed": "Owner bearer rejected; scoped initialize/tools/list/tools/call accepted; current checkpoint returned; request_reflection queued only a bounded Owner-controlled candidate and rejected unexpected arguments; repeated JSON-RPC call reused the existing operation receipt; collaboration audit rows retained."
     },
     {
       "command": "go test ./...",
       "result": "passed",
-      "observed": "289 tests across 17 packages on the current full re-run"
+      "observed": "290 tests across 17 packages on the current full re-run"
     },
     {
       "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",
@@ -53,7 +54,7 @@
   "limits": [
     "No real ACP Agent or remote model was invoked.",
     "This is a bounded MCP collaboration transport, not an MCP wakeup scheduler and not proof of a third-party MCP client integration.",
-    "MCP currently exposes the existing read and checkpoint proposal semantics; high-risk external actions, filesystem, shell, approval execution and background scheduling remain unavailable.",
+    "MCP exposes the existing scoped collaboration semantics, including a queue-only request_reflection operation; high-risk external actions, filesystem, shell, approval execution and MCP-triggered background scheduling remain unavailable.",
     "ACP continuity, Codex ACP native configuration/recovery, real mixed-agent operation and formal A36 acceptance remain pending."
   ],
   "acceptance_status": "MCP engineering transport qualified; A36 and P1 remain incomplete"

@@ -93,6 +93,26 @@ func TestNativeMCPUsesRunCapabilityAndExistingToolSemantics(t *testing.T) {
 	if !ok || firstResult["isError"] == true {
 		t.Fatalf("checkpoint tool error: %#v", first.Result)
 	}
+	status, reflectionCall := call(capability, map[string]any{"jsonrpc": "2.0", "id": "reflection-request", "method": "tools/call", "params": map[string]any{"name": "groupbot_request_reflection", "arguments": map[string]any{}}})
+	if status != http.StatusOK || reflectionCall.Error != nil {
+		t.Fatalf("reflection request call: %d %+v", status, reflectionCall)
+	}
+	reflectionResult, ok := reflectionCall.Result.(map[string]any)
+	if !ok || reflectionResult["isError"] == true {
+		t.Fatalf("reflection request tool error: %#v", reflectionCall.Result)
+	}
+	status, invalidReflection := call(capability, map[string]any{"jsonrpc": "2.0", "id": "reflection-invalid", "method": "tools/call", "params": map[string]any{"name": "groupbot_request_reflection", "arguments": map[string]any{"unexpected": true}}})
+	if status != http.StatusOK || invalidReflection.Error != nil {
+		t.Fatalf("invalid reflection request transport: %d %+v", status, invalidReflection)
+	}
+	invalidResult, ok := invalidReflection.Result.(map[string]any)
+	if !ok || invalidResult["isError"] != true {
+		t.Fatalf("invalid reflection request was accepted: %#v", invalidReflection.Result)
+	}
+	reflections, err := f.store.ReflectionRequests(ctx, owner, group.ID, 20)
+	if err != nil || len(reflections) != 1 || reflections[0].Status != "queued" {
+		t.Fatalf("reflection queue: %+v %v", reflections, err)
+	}
 	status, second := call(capability, map[string]any{"jsonrpc": "2.0", "id": "read-checkpoint", "method": "tools/call", "params": map[string]any{"name": "groupbot_get_checkpoint", "arguments": map[string]any{}}})
 	if status != http.StatusOK || second.Error != nil || jsonValueText(first.Result) != jsonValueText(second.Result) {
 		t.Fatalf("idempotent checkpoint call: %d %+v %+v", status, first.Result, second.Result)

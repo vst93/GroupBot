@@ -102,6 +102,7 @@ export default function (pi: ExtensionAPI) {
           Type.Literal("get_checkpoint"),
           Type.Literal("get_blackboard"),
           Type.Literal("propose_checkpoint"),
+          Type.Literal("request_reflection"),
           Type.Literal("list_members"),
           Type.Literal("get_group_state"),
           Type.Literal("list_tasks"),

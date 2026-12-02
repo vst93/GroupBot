@@ -210,7 +210,37 @@ func (s *Store) HumanInbox(ctx context.Context, owner string) ([]HumanInboxItem,
 		}
 		items = append(items, item)
 	}
-	return items, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	var reflectionTables int
+	if err = s.db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='reflection_requests'").Scan(&reflectionTables); err != nil {
+		return nil, err
+	}
+	if reflectionTables == 1 {
+		reflectionRows, queryErr := s.db.QueryContext(ctx, `
+			SELECT 'reflection',r.id,r.group_id,g.name,g.main_conversation_id,'Reflection result requires review',r.status,r.updated_at,0,0,r.error_code
+			FROM reflection_requests r JOIN groups g ON g.id=r.group_id WHERE r.owner_id=? AND r.status IN ('completed','rejected','cancelled')
+			UNION ALL
+			SELECT 'strategy',p.id,p.group_id,g.name,g.main_conversation_id,p.title,p.status,p.updated_at,p.revision,0,''
+			FROM strategy_proposals p JOIN groups g ON g.id=p.group_id WHERE p.owner_id=? AND p.status='candidate'
+			ORDER BY 8 DESC,2 LIMIT 200`, owner, owner)
+		if queryErr != nil {
+			return nil, queryErr
+		}
+		defer reflectionRows.Close()
+		for reflectionRows.Next() {
+			var item HumanInboxItem
+			if err = reflectionRows.Scan(&item.Kind, &item.ID, &item.GroupID, &item.GroupName, &item.ConversationID, &item.Title, &item.Status, &item.OccurredAt, &item.Revision, &item.Fence, &item.ErrorCode); err != nil {
+				return nil, err
+			}
+			items = append(items, item)
+		}
+		if err = reflectionRows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return items, nil
 }
 
 func (s *Store) Artifacts(ctx context.Context, owner, group string) ([]Artifact, error) {

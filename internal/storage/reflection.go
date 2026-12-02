@@ -17,21 +17,22 @@ type ReflectionControl struct {
 }
 
 type ReflectionRequest struct {
-	ID          string `json:"id"`
-	OwnerID     string `json:"owner_id"`
-	GroupID     string `json:"group_id"`
-	GoalID      string `json:"goal_id"`
-	SourceRunID string `json:"source_run_id"`
-	Trigger     string `json:"trigger"`
-	DedupeKey   string `json:"dedupe_key"`
-	Status      string `json:"status"`
-	Attempt     int    `json:"attempt"`
-	LeaseOwner  string `json:"lease_owner"`
-	LeaseUntil  string `json:"lease_until"`
-	Result      string `json:"result"`
-	ErrorCode   string `json:"error_code"`
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
+	ID            string `json:"id"`
+	OwnerID       string `json:"owner_id"`
+	GroupID       string `json:"group_id"`
+	GoalID        string `json:"goal_id"`
+	SourceRunID   string `json:"source_run_id"`
+	DispatchRunID string `json:"dispatch_run_id"`
+	Trigger       string `json:"trigger"`
+	DedupeKey     string `json:"dedupe_key"`
+	Status        string `json:"status"`
+	Attempt       int    `json:"attempt"`
+	LeaseOwner    string `json:"lease_owner"`
+	LeaseUntil    string `json:"lease_until"`
+	Result        string `json:"result"`
+	ErrorCode     string `json:"error_code"`
+	CreatedAt     string `json:"created_at"`
+	UpdatedAt     string `json:"updated_at"`
 }
 
 type StrategyProposal struct {
@@ -48,8 +49,8 @@ type StrategyProposal struct {
 	UpdatedAt    string `json:"updated_at"`
 }
 
-const reflectionColumns = "id,owner_id,group_id,COALESCE(goal_id,''),COALESCE(source_run_id,''),trigger,dedupe_key,status,attempt,lease_owner,lease_until,result,error_code,created_at,updated_at"
-const reflectionColumnsR = "r.id,r.owner_id,r.group_id,COALESCE(r.goal_id,''),COALESCE(r.source_run_id,''),r.trigger,r.dedupe_key,r.status,r.attempt,r.lease_owner,r.lease_until,r.result,r.error_code,r.created_at,r.updated_at"
+const reflectionColumns = "id,owner_id,group_id,COALESCE(goal_id,''),COALESCE(source_run_id,''),COALESCE(dispatch_run_id,''),trigger,dedupe_key,status,attempt,lease_owner,lease_until,result,error_code,created_at,updated_at"
+const reflectionColumnsR = "r.id,r.owner_id,r.group_id,COALESCE(r.goal_id,''),COALESCE(r.source_run_id,''),COALESCE(r.dispatch_run_id,''),r.trigger,r.dedupe_key,r.status,r.attempt,r.lease_owner,r.lease_until,r.result,r.error_code,r.created_at,r.updated_at"
 const strategyProposalColumns = "id,owner_id,group_id,reflection_id,title,proposal,status,revision,COALESCE(reviewed_at,''),created_at,updated_at"
 
 func reflectionTableEnabled(ctx context.Context, db interface {
@@ -64,7 +65,7 @@ func reflectionTableEnabled(ctx context.Context, db interface {
 
 func scanReflection(row interface{ Scan(...any) error }) (ReflectionRequest, error) {
 	var item ReflectionRequest
-	err := row.Scan(&item.ID, &item.OwnerID, &item.GroupID, &item.GoalID, &item.SourceRunID, &item.Trigger, &item.DedupeKey, &item.Status, &item.Attempt, &item.LeaseOwner, &item.LeaseUntil, &item.Result, &item.ErrorCode, &item.CreatedAt, &item.UpdatedAt)
+	err := row.Scan(&item.ID, &item.OwnerID, &item.GroupID, &item.GoalID, &item.SourceRunID, &item.DispatchRunID, &item.Trigger, &item.DedupeKey, &item.Status, &item.Attempt, &item.LeaseOwner, &item.LeaseUntil, &item.Result, &item.ErrorCode, &item.CreatedAt, &item.UpdatedAt)
 	return item, mapped(err)
 }
 
@@ -277,6 +278,48 @@ func (s *Store) ClaimReflection(ctx context.Context, owner, worker string, lease
 		return ReflectionRequest{}, err
 	}
 	return item, nil
+}
+
+func (s *Store) SetReflectionDispatch(ctx context.Context, owner, reflectionID, worker, dispatchRunID string) (ReflectionRequest, error) {
+	if strings.TrimSpace(dispatchRunID) == "" {
+		return ReflectionRequest{}, ErrConflict
+	}
+	item, err := scanReflection(s.db.QueryRowContext(ctx, "SELECT "+reflectionColumns+" FROM reflection_requests WHERE id=? AND owner_id=?", reflectionID, owner))
+	if err != nil {
+		return item, err
+	}
+	if item.Status != "leased" || item.LeaseOwner != worker || item.DispatchRunID != "" {
+		return item, ErrConflict
+	}
+	if _, err = s.db.ExecContext(ctx, "UPDATE reflection_requests SET dispatch_run_id=?,updated_at=? WHERE id=? AND status='leased' AND lease_owner=? AND COALESCE(dispatch_run_id,'')=''", dispatchRunID, now(), reflectionID, worker); err != nil {
+		return item, err
+	}
+	item.DispatchRunID, item.UpdatedAt = dispatchRunID, now()
+	return item, nil
+}
+
+func (s *Store) ReflectionDispatches(ctx context.Context, owner string) ([]ReflectionRequest, error) {
+	enabled, err := reflectionTableEnabled(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
+		return []ReflectionRequest{}, nil
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT "+reflectionColumns+" FROM reflection_requests WHERE owner_id=? AND status='leased' AND dispatch_run_id IS NOT NULL AND dispatch_run_id!='' ORDER BY created_at,id", owner)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReflectionRequest{}
+	for rows.Next() {
+		item, scanErr := scanReflection(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
 }
 
 func (s *Store) CompleteReflection(ctx context.Context, owner, reflectionID, worker, status, resultText, errorCode string) (ReflectionRequest, error) {

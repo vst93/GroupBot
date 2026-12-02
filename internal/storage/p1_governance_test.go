@@ -118,8 +118,12 @@ func TestP1NativeCheckpointToolsAreScopedAndAudited(t *testing.T) {
 	if _, err = s.NativeCollaborationQuery(ctx, run.ID, run.SessionID, run.AgentID, run.GroupID, run.NativeFence, "get_checkpoint", "checkpoint-read"); err != nil {
 		t.Fatalf("idempotent checkpoint read failed: %v", err)
 	}
+	reflection, err := s.NativeCollaboration(ctx, run.ID, run.SessionID, run.AgentID, run.GroupID, run.NativeFence, "request_reflection", "reflection-request", json.RawMessage(`{}`))
+	if err != nil || !containsJSON(reflection, "owner.requested") {
+		t.Fatalf("reflection request tool result: %s %v", reflection, err)
+	}
 	var count int
-	if err = s.db.QueryRowContext(ctx, "SELECT count(*) FROM native_collaboration_audit WHERE run_id=? AND operation IN ('get_checkpoint','get_blackboard','propose_checkpoint')", run.ID).Scan(&count); err != nil || count != 3 {
+	if err = s.db.QueryRowContext(ctx, "SELECT count(*) FROM native_collaboration_audit WHERE run_id=? AND operation IN ('get_checkpoint','get_blackboard','propose_checkpoint','request_reflection')", run.ID).Scan(&count); err != nil || count != 4 {
 		t.Fatalf("governance audit rows=%d err=%v", count, err)
 	}
 }

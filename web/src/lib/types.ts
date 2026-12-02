@@ -138,6 +138,7 @@ export type ReflectionRequest = {
   group_id: string;
   goal_id: string;
   source_run_id: string;
+  dispatch_run_id: string;
   trigger: string;
   dedupe_key: string;
   status: string;

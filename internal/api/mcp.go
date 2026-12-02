@@ -94,6 +94,7 @@ func mcpTools(group bool) []mcpTool {
 		},
 		mcpTool{Name: "groupbot_list_members", Description: "Read active members in the current Group; identity is bound by the capability.", InputSchema: mcpObjectSchema(nil, nil)},
 		mcpTool{Name: "groupbot_get_group_state", Description: "Read the current Group execution state; identity and scope cannot be overridden.", InputSchema: mcpObjectSchema(nil, nil)},
+		mcpTool{Name: "groupbot_request_reflection", Description: "Queue an Owner-controlled reflection candidate for this native Run. Queueing never grants authority or directly invokes a model.", InputSchema: mcpObjectSchema(nil, nil)},
 		mcpTool{
 			Name:        "groupbot_list_tasks",
 			Description: "Read bounded authoritative tasks in the current Group.",
@@ -218,7 +219,7 @@ func (a *API) mcpCall(r *http.Request, request mcpRequest, capability service.Na
 		body, err = a.service.Store.NativeMemoryQuery(r.Context(), capability.RunID, capability.SessionID, capability.AgentID, capability.Fence, "memory_search", operationID, params.Arguments)
 	case "groupbot_memory_read":
 		body, err = a.service.Store.NativeMemoryQuery(r.Context(), capability.RunID, capability.SessionID, capability.AgentID, capability.Fence, "memory_read", operationID, params.Arguments)
-	case "groupbot_get_checkpoint", "groupbot_get_blackboard", "groupbot_propose_checkpoint", "groupbot_list_members", "groupbot_get_group_state", "groupbot_list_tasks", "groupbot_claim_task", "groupbot_create_task", "groupbot_update_task", "groupbot_register_artifact", "groupbot_request_approval", "groupbot_send_message", "groupbot_write_resource", "groupbot_read_message", "groupbot_search_messages":
+	case "groupbot_get_checkpoint", "groupbot_get_blackboard", "groupbot_propose_checkpoint", "groupbot_list_members", "groupbot_get_group_state", "groupbot_request_reflection", "groupbot_list_tasks", "groupbot_claim_task", "groupbot_create_task", "groupbot_update_task", "groupbot_register_artifact", "groupbot_request_approval", "groupbot_send_message", "groupbot_write_resource", "groupbot_read_message", "groupbot_search_messages":
 		if capability.GroupID == "" {
 			return mcpToolResult(json.RawMessage(`{"error":"operation_not_authorized"}`), nil)
 		}

@@ -254,6 +254,23 @@ func (s *Store) NativeCollaboration(ctx context.Context, runID, sessionID, agent
 				return nil, err
 			}
 		}
+	case "request_reflection":
+		if string(canonical) != "{}" {
+			outcome = "refused"
+			body = map[string]string{"error": "invalid_tool_arguments"}
+			break
+		}
+		var owner string
+		if err = tx.QueryRowContext(ctx, "SELECT owner_id FROM groups WHERE id=?", groupID).Scan(&owner); err != nil {
+			return nil, err
+		}
+		reflection, enqueueErr := enqueueReflectionTx(ctx, tx, owner, groupID, "", r.ID, "owner.requested", "native-reflection/"+r.ID+"/"+operationID)
+		if enqueueErr != nil {
+			outcome = "refused"
+			body = map[string]string{"error": mapToolError(enqueueErr)}
+		} else {
+			body = map[string]any{"reflection": reflection}
+		}
 	case "list_members":
 		if string(canonical) != "{}" {
 			outcome = "refused"
