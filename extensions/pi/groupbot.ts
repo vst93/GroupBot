@@ -99,6 +99,9 @@ export default function (pi: ExtensionAPI) {
         "Read members, group state or tasks. On tasks explicitly assigned to you by the Owner, claim work, register artifact metadata and complete/release the current Run claim. Completion requires task evidence. No file access, test execution, approvals or background dispatch is authorized.",
       parameters: Type.Object({
         operation: Type.Union([
+          Type.Literal("get_checkpoint"),
+          Type.Literal("get_blackboard"),
+          Type.Literal("propose_checkpoint"),
           Type.Literal("list_members"),
           Type.Literal("get_group_state"),
           Type.Literal("list_tasks"),
@@ -108,6 +111,16 @@ export default function (pi: ExtensionAPI) {
         ]),
         arguments: Type.Optional(
           Type.Object({
+            objective: Type.Optional(Type.String({ maxLength: 4000 })),
+            constraints: Type.Optional(
+              Type.Array(Type.String({ maxLength: 500 }), { maxItems: 32 }),
+            ),
+            artifact_refs: Type.Optional(
+              Type.Array(Type.String({ maxLength: 100 }), { maxItems: 64 }),
+            ),
+            open_questions: Type.Optional(
+              Type.Array(Type.String({ maxLength: 500 }), { maxItems: 32 }),
+            ),
             task_id: Type.Optional(Type.String()),
             after: Type.Optional(Type.Integer({ minimum: 0 })),
             status: Type.Optional(Type.String()),

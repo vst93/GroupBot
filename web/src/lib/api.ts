@@ -15,6 +15,8 @@ import type {
   Goal,
   GoalBudget,
   GoalLoopControl,
+  GroupCheckpoint,
+  GroupBlackboardEntry,
   GroupControl,
   HumanInboxItem,
   SchedulerJob,
@@ -27,6 +29,8 @@ import type {
   Model,
   AgentTool,
   NativeModelCatalog,
+  MemoryBatchDecision,
+  MemoryBatchResult,
   Page,
   Run,
   Task,
@@ -230,6 +234,58 @@ export const api = {
     }),
   goals: (groupId: string) =>
     list<Goal>(`/api/v1/groups/${encodeURIComponent(groupId)}/goals`),
+  checkpoint: (groupId: string) =>
+    request<GroupCheckpoint | { checkpoint: null }>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/checkpoint`,
+    ),
+  checkpointHistory: (groupId: string, after = 0, limit = 100) =>
+    request<{ items: GroupCheckpoint[] }>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/checkpoint/history?after=${after}&limit=${limit}`,
+    ),
+  createCheckpoint: (
+    groupId: string,
+    body: Pick<
+      GroupCheckpoint,
+      "objective" | "constraints" | "artifact_refs" | "open_questions"
+    >,
+  ) =>
+    request<GroupCheckpoint>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/checkpoint`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  reviewCheckpoint: (
+    checkpoint: GroupCheckpoint,
+    decision: "approve" | "reject",
+  ) =>
+    request<GroupCheckpoint>(
+      `/api/v1/checkpoints/${encodeURIComponent(checkpoint.id)}/review`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          decision,
+          expected_revision: checkpoint.revision,
+        }),
+      },
+    ),
+  blackboard: (groupId: string) =>
+    request<{ items: GroupBlackboardEntry[] }>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/blackboard`,
+    ),
+  setBlackboard: (
+    groupId: string,
+    entry: Pick<GroupBlackboardEntry, "key" | "value" | "revision">,
+  ) =>
+    request<GroupBlackboardEntry>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/blackboard`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          key: entry.key,
+          value: entry.value,
+          expected_revision: entry.revision,
+        }),
+      },
+    ),
   drive: (agentId: string) =>
     request<Drive>(`/api/v1/agents/${encodeURIComponent(agentId)}/drive`),
   driveCandidate: (goalId: string, agentId: string) =>
@@ -462,6 +518,11 @@ export const api = {
     if (scope === "session") params.set("session_id", id);
     return list<Memory>(`/api/v1/memories?${params}`);
   },
+  reviewMemoryBatch: (items: MemoryBatchDecision[]) =>
+    request<MemoryBatchResult>(`/api/v1/memories/review-batch`, {
+      method: "POST",
+      body: JSON.stringify({ items }),
+    }),
   createMemory: (body: {
     scope_type: string;
     agent_id?: string;

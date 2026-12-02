@@ -93,6 +93,38 @@ export type Agent = {
   runtime: string;
   model_id: string;
 };
+export type GroupCheckpoint = {
+  id: string;
+  group_id: string;
+  revision: number;
+  status: "candidate" | "current" | "rejected" | "archived";
+  objective: string;
+  constraints: string[];
+  artifact_refs: string[];
+  open_questions: string[];
+  source_run_id: string;
+  author_agent_id: string;
+  created_at: string;
+  updated_at: string;
+};
+export type GroupBlackboardEntry = {
+  id: string;
+  group_id: string;
+  key: string;
+  value: string;
+  revision: number;
+  status: "active" | "archived";
+  source_run_id: string;
+  author_agent_id: string;
+  created_at: string;
+  updated_at: string;
+};
+export type MemoryBatchDecision = {
+  memory_id: string;
+  expected_revision: number;
+  decision: "activate" | "archive" | "promote";
+};
+export type MemoryBatchResult = { batch_id: string; items: Memory[] };
 export type Group = {
   id: string;
   name: string;

@@ -214,6 +214,46 @@ func (s *Store) NativeCollaboration(ctx context.Context, runID, sessionID, agent
 	var body any
 	outcome = "succeeded"
 	switch operation {
+	case "get_checkpoint":
+		if string(canonical) != "{}" {
+			outcome = "refused"
+			body = map[string]string{"error": "invalid_tool_arguments"}
+			break
+		}
+		result := checkpointTool(ctx, tx, r, canonical)
+		if result.Error != "" {
+			outcome = "refused"
+			body = map[string]string{"error": result.Error}
+		} else {
+			if err = json.Unmarshal(result.Output, &body); err != nil {
+				return nil, err
+			}
+		}
+	case "get_blackboard":
+		if string(canonical) != "{}" {
+			outcome = "refused"
+			body = map[string]string{"error": "invalid_tool_arguments"}
+			break
+		}
+		result := blackboardTool(ctx, tx, r, canonical)
+		if result.Error != "" {
+			outcome = "refused"
+			body = map[string]string{"error": result.Error}
+		} else {
+			if err = json.Unmarshal(result.Output, &body); err != nil {
+				return nil, err
+			}
+		}
+	case "propose_checkpoint":
+		result := checkpointProposalTool(ctx, tx, r, canonical)
+		if result.Error != "" {
+			outcome = "refused"
+			body = map[string]string{"error": result.Error}
+		} else {
+			if err = json.Unmarshal(result.Output, &body); err != nil {
+				return nil, err
+			}
+		}
 	case "list_members":
 		if string(canonical) != "{}" {
 			outcome = "refused"

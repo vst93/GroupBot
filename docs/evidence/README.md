@@ -14,6 +14,7 @@
 - `v3-p0-autonomy-policy-ui.json` 与 `v3-p0-autonomy-policy-ui/`：Goal Owner Web 的 opt-in 日运行/成本预算、失败退避与无进展暂停策略面板；记录 TypeScript/Vitest/格式/构建及 Chromium Mock-runtime desktop/mobile smoke、浏览器错误和限制。仅为 UI 工程证据，非迁移库策略写入、真实模型成本或自治验收。
 - `v3-p0-human-inbox.json`：owner-scoped 待处理摘要 API 与 Web 收件箱，包括 pending approval、submitted artifact、needs-review task、paused goal、failed/interrupted job。记录 SQL/API/前端测试、Go race、类型检查和嵌入式 Web 构建。明确首轮 Web 仅 paused Goal 可直达管理页面；其它事项还不是一站式审核/恢复动作流程；保留一次既有 NativeChat 测试超时及完整重跑通过。无浏览器人工视觉/无障碍、真实模型、生产迁移或自治验收。
 - `v3-p0-safety.json`：P0 安全工程资格摘要。记录审批短时执行绑定、单次消费、过期/撤销/跨身份/参数/Run 负例，native fence、unknown/quarantine、取消/撤权、Workspace 锁、备份恢复和 014→015 开发迁移回滚的来源测试及全量 Go/Web 回归。明确真实 OS 隔离、生产迁移、真实模型/费用、72h/24h 和 Docker 运行时未验，正式 P0 仍为部分。
+- `v3-p1-governance.json`：P1 共享 checkpoint/blackboard 与 Owner 批量记忆治理工程切片。记录 029 native 迁移、结构化组织投影、source/revision/audit、native Run/fence 受限读取、Pi Worker 工具目录边界修复、API/storage/native/Node/Web 回归和失败重跑。明确 ACP/MCP、真实模型、后台预算、长时运行及 A33–A38 正式验收仍未完成。
 - [v3-p0-drive-selection.json](v3-p0-drive-selection.json)：按需 Drive 工作选择的原生组 HTTP 测试、SQLite 门控和 Go 回归，含旧 Pi Bridge 失败及分包重跑记录。
 - `phase-0-*`、`p0-*`、`p1-*`（包括截图）：**旧 v2 阶段证据**。其 A/E 编号、SDK/Context Engine、Codex App Server 或旧模拟长期门槛不映射成 v3 完成状态。参考 [STATUS-v2.md](../STATUS-v2.md) 和 [ACCEPTANCE-MAP-v2.md](../ACCEPTANCE-MAP-v2.md)。保留历史，不抹去失败，不复用为新版真实质量/成本结论。
 - 新回归可能重跑旧测试；报告必须明确“旧实现复用基础”，不改写其架构含义。旧脚本仍会写旧报告路径，使用时应审查差异而非覆盖原验收结论。

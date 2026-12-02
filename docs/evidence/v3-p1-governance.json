@@ -1,0 +1,90 @@
+{
+  "generatedAt": "2026-12-02T19:46:55Z",
+  "scope": "P1 engineering slice: structured Group checkpoints, revisioned blackboard state, Owner batch memory governance, and restricted native reads through the existing organization core.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "database": "SQLite WAL with foreign keys; explicit native development database",
+    "remote_model_requests": 0,
+    "provider": "bounded local synthetic Provider only"
+  },
+  "implementation": {
+    "migration": "internal/storage/migrations/029_p1_governance.sql",
+    "storage": "internal/storage/p1_governance.go",
+    "owner_api": [
+      "GET/POST /api/v1/groups/{id}/checkpoint",
+      "GET /api/v1/groups/{id}/checkpoint/history",
+      "GET/POST /api/v1/groups/{id}/blackboard",
+      "POST /api/v1/checkpoints/{id}/review",
+      "POST /api/v1/memories/review-batch"
+    ],
+    "native_operations": ["get_checkpoint", "get_blackboard", "propose_checkpoint"],
+    "authority_boundary": "Checkpoint and blackboard data are GroupBot organizational projections. Native model history, prompts, credentials, and Session files are not read, copied, or replayed. Native reads require the current Run, Session, Agent, Group, membership, and execution fence capability."
+  },
+  "verification": [
+    {
+      "command": "go test -count=1 ./internal/storage -run TestP1",
+      "result": "passed",
+      "observed": "2 tests: checkpoint revision/review, blackboard optimistic concurrency, batch memory promotion/archive, source and audit retention; scoped native checkpoint tools and idempotency"
+    },
+    {
+      "command": "go test -race -count=1 ./internal/storage -run TestP1 && go test -race -count=1 ./internal/api -run TestP1",
+      "result": "passed",
+      "observed": "3 focused tests across storage and API"
+    },
+    {
+      "command": "go test -count=1 ./internal/api -run TestP1Governance",
+      "result": "passed",
+      "observed": "Owner checkpoint, blackboard stale revision, and batch memory review HTTP paths"
+    },
+    {
+      "command": "go test ./...",
+      "result": "passed",
+      "observed": "279 tests across 16 packages"
+    },
+    {
+      "command": "npm run test",
+      "result": "passed",
+      "observed": "39 Node worker tests; worker rebuilt with the expanded bounded tool catalog"
+    },
+    {
+      "command": "npm run test:web",
+      "result": "passed",
+      "observed": "28 Web tests across 7 files"
+    },
+    {
+      "command": "npm run build:web",
+      "result": "passed",
+      "observed": "Embedded production Web bundle rebuilt successfully"
+    },
+    {
+      "command": "npm run typecheck && npm run typecheck:web && npx tsc -p extensions/pi/tsconfig.json --noEmit",
+      "result": "passed"
+    },
+    {
+      "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check && npx prettier --check extensions/pi/groupbot.ts workers/pi/src/team-tools.ts workers/pi/src/worker.ts web/src/lib/api.ts web/src/lib/types.ts",
+      "result": "passed"
+    }
+  ],
+  "failures_and_reruns": [
+    {
+      "attempt": "npm run test:web -- --runInBand",
+      "result": "not_a_capability_failure",
+      "reason": "Vitest 4 does not accept the Jest-only --runInBand option; the command was rerun as npm run test:web and passed."
+    },
+    {
+      "attempt": "go test ./internal/service -run TestPiHandsOffToCodexMemberAcrossGroupBoundary",
+      "result": "failed_then_fixed",
+      "reason": "The expanded 18-tool Group catalog exceeded the Pi Worker’s unrelated 16-name catalog check and returned invalid_limits/worker_protocol_error.",
+      "resolution": "The Worker catalog bound is now 24 while the per-Run invocation bound remains 16; worker build and the mixed Pi/Codex handoff rerun passed."
+    }
+  ],
+  "limits": [
+    "No real model request, paid usage, quality or cost evidence was produced.",
+    "This slice does not implement ACP continuity, MCP transport, reflection policy, experience sharing across scopes, backend budget scheduling, or P1 formal acceptance.",
+    "Promotion preserves the candidate memory scope; it does not prove a portable cross-project experience policy.",
+    "The Owner API and native tools are engineering entry points; long-duration operation, production migration and A33-A38 acceptance remain pending."
+  ],
+  "acceptance_status": "engineering_slice_qualified; P1 remains incomplete"
+}

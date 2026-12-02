@@ -32,7 +32,7 @@ func toolOutput(value any) runtime.ToolResult {
 func toolError(code string) runtime.ToolResult { return runtime.ToolResult{Error: code} }
 func toolName(name string) string {
 	switch name {
-	case "get_group_state", "search_messages", "read_message", "send_message", "create_task", "list_tasks", "claim_task", "update_task", "write_resource", "register_artifact", "request_approval", "memory_search", "memory_read", "memory_propose", "memory_revise":
+	case "get_group_state", "get_checkpoint", "get_blackboard", "propose_checkpoint", "search_messages", "read_message", "send_message", "create_task", "list_tasks", "claim_task", "update_task", "write_resource", "register_artifact", "request_approval", "memory_search", "memory_read", "memory_propose", "memory_revise":
 		return name
 	}
 	return "unsupported"
@@ -121,6 +121,12 @@ func (s *Store) ExecuteTool(ctx context.Context, runID string, call runtime.Tool
 					return toolError("tool_storage_error")
 				}
 				switch name {
+				case "get_checkpoint":
+					result = checkpointTool(ctx, tx, r, call.Arguments)
+				case "get_blackboard":
+					result = blackboardTool(ctx, tx, r, call.Arguments)
+				case "propose_checkpoint":
+					result = checkpointProposalTool(ctx, tx, r, call.Arguments)
 				case "get_group_state":
 					result = groupStateTool(ctx, tx, r, call.Arguments)
 				case "search_messages":

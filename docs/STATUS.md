@@ -4,6 +4,16 @@
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
+## 本次切片：P1 共享检查点、黑板与批量记忆治理（工程交付，P1 未完成）
+
+native development 数据库新增迁移 029，保存结构化 Group checkpoint revision、按 key 的黑板 revision，以及 Owner 批量记忆审阅批次。检查点包含 objective、constraints、Artifact 引用、open questions、source Run、author Agent 和时间；候选提交与 Owner 发布/拒绝使用 revision 校验，发布时归档旧 current 投影。黑板更新要求当前 expected revision，过期写入拒绝。候选记忆批次在一个事务中逐条核对 Owner、candidate 状态和 revision，保留 decision、from/to revision、content hash 与 memory audit；`promote` 只允许带来源、normal sensitivity 的 `experience`，仍保留原作用域，不复制到 global 或其他项目。
+
+新增 Owner API：`/api/v1/groups/{id}/checkpoint`、`/checkpoint/history`、`/blackboard`、`/api/v1/checkpoints/{id}/review` 和 `/api/v1/memories/review-batch`。原生 Run capability 增加 `get_checkpoint`、`get_blackboard` 和 `propose_checkpoint`；前两者只返回当前 Group 组织投影，不读取或重放 Pi/Codex 原生历史，候选提案进入 Owner 审阅。Pi Extension、legacy Go tool catalog 和 Codex dynamic schema 共用这些名字，组织身份仍由当前 Run/fence 绑定。Pi Worker 将工具目录上限与单次工具调用上限分开，避免新增受限工具被错误的 16 项目录限制拒绝。
+
+**T**：P1 存储专项 2 项、API 专项 1 项，均含 revision 冲突、Owner review、source/audit、native scoped read 和幂等检查；race 专项 3 项通过；Go 全量 279 项/16 包通过；Pi Worker Node 回归 39/39、Web 28 项、Worker/Extension/Web typecheck、Web production bundle、vet/build/diff check 通过。一次错误传入 Vitest 的 `--runInBand` 被重跑为正常 `npm run test:web`，不计能力失败；一次新增工具目录导致的 Worker `invalid_limits` 已修正并重跑混合 Pi/Codex handoff 通过。[脱敏证据](evidence/v3-p1-governance.json)
+
+这项交付只证明组织投影、权限边界、事务和恢复语义的工程资格。ACP 连续 Session、Codex 原生恢复、MCP、反思/经验净收益、后台预算调度、混合组真实运行、真实模型、长时自治和正式 A33–A38 验收仍待后续切片或授权；P1 不标完成。
+
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
 ## 本次切片：工具载体 Agent 与 Profile 模型归属（A01/A03/A29）
