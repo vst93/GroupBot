@@ -47,7 +47,7 @@
 | A35 | 新增 ACP 不改组织核心（P1） | ACP runtime 复用既有 Runtime/Session key，工具和组织状态仍由 Go Run/Session/Agent/Group/fence 核心决定；ACP client 不提供身份或权限。[ACP/MCP 工程证据](evidence/v3-p1-acp.json) | 待 Pi/ACP 混合组、第三方兼容和正式验收 |
 | A36 | MCP 身份授权/语义一致（P1） | `POST /api/v1/native/mcp` 提供 JSON-RPC/MCP initialize、tools/list、tools/call；工具复用 native capability、Run/Session/Agent/Group/fence、幂等和审计，Owner bearer/跨 scope/无 Group 工具均受拒。[MCP 工程证据](evidence/v3-p1-mcp.json) | 工程 transport 已接通；待第三方 MCP client、真实 MCP Agent、混合组和正式授权验收 |
 | A37 | 经验晋升不泄漏项目秘密（P1） | 031/032 reflection queue 将完成结果绑定 source Run/message；candidate memory 保留 source，normal 内容拒绝常见 credential-shaped 负例；既有 atomic Owner batch `promote` 只允许 sourced normal `experience`、保留原 scope，敏感/跨 scope 不会自动晋升。[反思/预算证据](evidence/v3-p1-reflection-budget.json) | 待完整敏感数据策略、撤权后检索失效、更多泄漏负例及真实检索效果 |
-| A38 | 后台预算及受控改进（P1） | Owner 显式开启 Group reflection control 后，backend 才能按 lease 和 daily limit claim 并向 Group member dispatch bounded Run；native Agent 可经当前 Run/fence 的 `request_reflection` 入队；strategy proposal 只能经 Owner review 变为 approved，审批不自动改执行策略；默认插入队列不唤醒、不调用模型。[反思/预算证据](evidence/v3-p1-reflection-budget.json) | 待自适应心跳、真实成本/净收益和策略 apply/rollback 证据 |
+| A38 | 后台预算及受控改进（P1） | Owner 显式开启 Group reflection control 后，backend 才能按 lease 和 daily limit claim 并向 Group member dispatch bounded Run；native Agent 可经当前 Run/fence 的 `request_reflection` 入队；strategy proposal 只能经 Owner review 变为 approved，审批不自动改执行策略；默认插入队列不唤醒、不调用模型。[反思/预算证据](evidence/v3-p1-reflection-budget.json) | P2 已补充 revisioned strategy apply/rollback 工程入口；仍待自适应心跳、真实成本/净收益和真实策略质量效果 |
 
 ## 规范覆盖与交付顺序
 
@@ -60,9 +60,9 @@
 | [PRODUCT](../plan-v3/PRODUCT.md) | Web 私聊、小组、子话题、成员和作用域记忆已有工程证据，Owner 有待办摘要 | 逐项核对聊天操作、附件与任务卡片、成果来源、用户干预及跨组授权 |
 | [ARCHITECTURE](../plan-v3/ARCHITECTURE.md)、[NATIVE_INTEGRATION](../plan-v3/NATIVE_INTEGRATION.md) | HTTP/SSE、SQLite、原生 Session 引用与 fencing 见 A01–A07、A15–A19 | 跨会话并行与资源约束，ACP 能力协商、恢复/取消、MCP 统一语义及混合组 |
 | [CONTEXT](../plan-v3/CONTEXT.md)、[MEMORY](../plan-v3/MEMORY.md) | 原生增量投递、五作用域读取与撤权见 A08–A17；P1 结构化 checkpoint/blackboard、Owner revisioned memory batch 见 [治理证据](evidence/v3-p1-governance.json) | ACP/UI-only 历史边界、记忆整理/晋升与授权失效，真实场景检索效果 |
-| [COLLABORATION](../plan-v3/COLLABORATION.md) | 任务认领、依赖、监督和组内只读工具见 A13–A26。Owner 可查看候选并通过 [受控派发](evidence/v3-p0-drive-dispatch.json) 入队；[Human Inbox](evidence/v3-p0-human-inbox-recovery.json) 提供 Task/Job 恢复动作；P1 checkpoint/blackboard 与受限提案见 [治理证据](evidence/v3-p1-governance.json) | P0 工程闭环已交付；原生后台 Claim、真实组织运行和正式自治仍待验。ACP/MCP、反思和完整经验晋升。P2 Proposal/Charter、授权委托与成果分享 |
+| [COLLABORATION](../plan-v3/COLLABORATION.md) | 任务认领、依赖、监督和组内只读工具见 A13–A26。Owner 可查看候选并通过 [受控派发](evidence/v3-p0-drive-dispatch.json) 入队；[Human Inbox](evidence/v3-p0-human-inbox-recovery.json) 提供 Task/Job 恢复动作；P1 checkpoint/blackboard 与受限提案见 [治理证据](evidence/v3-p1-governance.json)；P2 Charter/Proposal、能力发现、跨组请求和 Artifact exchange 见 [P2 证据](evidence/v3-p2-organization-network.json) | P0 工程闭环已交付；原生后台 Claim、真实组织运行和正式自治仍待验。ACP/MCP、反思和完整经验晋升。P2 真实跨组运行、飞书 tenant 与正式验收仍待 qualification |
 | [SECURITY](../plan-v3/SECURITY.md)、[EFFICIENCY](../plan-v3/EFFICIENCY.md) | 运行代次、撤权、受限本地模式、预算、Unknown/quarantine、审批执行绑定和备份恢复见 A10–A11、A18–A23、A28、A32 及 [P0 安全证据](evidence/v3-p0-safety.json) | 工程门禁通过；完整 OS 隔离及在线出口、生产监督、真实高风险执行、后台预算和每项有效成果成本仍待验 |
-| [PLAN](../plan-v3/PLAN.md) | Phase 0 准备与 P0 工程进度见 [状态](STATUS.md) | P0 安全与自治，P1 混合组和治理，P2 跨组/飞书/更多工具。OMP、Claude Code 依据兼容性实测决定，embedding 和远程执行依实际需要评估 |
+| [PLAN](../plan-v3/PLAN.md) | Phase 0 准备与 P0 工程进度见 [状态](STATUS.md)；P2 组织治理、跨组网络和条件性 Feishu 入口见 [P2 证据](evidence/v3-p2-organization-network.json) | P0 安全与自治，P1 混合组和治理，P2 真实跨组/飞书/更多工具。OMP、Claude Code 依据兼容性实测决定，embedding 和远程执行依实际需要评估 |
 | [ACCEPTANCE](../plan-v3/ACCEPTANCE.md)、[BENCHMARKS](../plan-v3/BENCHMARKS.md) | 上表 A01–A38 与分级证据，真实成本仍待测 | 待授权后对 A/B/C、可用的 D/E、P1 的 F 使用相同快照与验收标准，每组至少 3 次，报告中位数、范围、失败与未知值。覆盖 72h 三成员、24h 空闲、故障、资源使用与返工 |
 
 ## 开发准入与正式验收分开

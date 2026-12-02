@@ -1,0 +1,74 @@
+{
+  "generatedAt": "2026-12-02T22:00:00Z",
+  "scope": "P2 organization growth, controlled strategy change, cross-Group discovery/exchange and conditional Feishu ingress engineering qualification",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "database": "SQLite WAL with foreign keys; isolated native development fixtures",
+    "remote_model_requests": 0,
+    "provider": "storage/API plus local native fixture; no external Feishu account"
+  },
+  "implementation": {
+    "migrations": ["033_p2_organization_network.sql", "034_feishu_bindings.sql"],
+    "governance": [
+      "versioned Group Charter with decision rules, quality requirements, budget policy and boundaries",
+      "draft/open/accepted/rejected/expired Proposal with revisioned Owner transition and member opinions",
+      "approved StrategyProposal can be explicitly applied to a Group policy and rolled back through revisioned history"
+    ],
+    "group_network": [
+      "public capability tag/description/constraints discovery excludes the requester Group",
+      "cross-Group request requires an active discovered capability and explicit Owner acceptance",
+      "only an approved Artifact from the provider Group can be offered and accepted as an exchange",
+      "cross-Group records expose descriptions and Artifact indexes; chat, memory and directories are not shared"
+    ],
+    "native_tools": [
+      "get_charter",
+      "propose_organization_change",
+      "discover_capabilities",
+      "request_cross_group",
+      "offer_result"
+    ],
+    "transport_boundary": "MCP and the Pi Extension route these operations through the same Run/Session/Agent/Group/fence capability and native collaboration audit.",
+    "feishu": "Owner binds a chat_id to a Group; an explicitly configured verification token gates the webhook; event_id becomes the existing message idempotency key and inbound content is delivered through the normal Group message path. No outbound Feishu client or credential storage is introduced."
+  },
+  "verification": [
+    {
+      "command": "go test -count=1 ./internal/storage -run TestP2CharterStrategyDiscoveryAndCrossGroupExchange",
+      "result": "passed",
+      "observed": "Charter revision conflict, Proposal transition/opinion, strategy apply/rollback, capability discovery/revocation, accepted request and approved Artifact exchange were exercised in an isolated native database."
+    },
+    {
+      "command": "go test -count=1 ./internal/api -run 'TestP2OwnerGovernanceAndCrossGroupAPIs|TestFeishuWebhookVerificationBindingAndIdempotentIngress|TestNativeMCPUsesRunCapabilityAndExistingToolSemantics'",
+      "result": "passed",
+      "observed": "Owner P2 routes, native MCP P2 tools, Feishu challenge/token gating, binding and duplicate event delivery were exercised through HTTP."
+    },
+    {
+      "command": "go test -race ./internal/storage ./internal/api",
+      "result": "passed",
+      "observed": "183 storage/API tests passed under the race detector, including P2 governance, native tool and Feishu ingress cases."
+    },
+    {
+      "command": "go test ./...",
+      "result": "passed",
+      "observed": "293 tests across 17 packages passed on the current tree."
+    },
+    {
+      "command": "go vet ./... && go build -trimpath ./cmd/groupbot && npm run typecheck:web && npm run build:web && npx tsc -p extensions/pi/tsconfig.json --noEmit && npm test -- --run",
+      "result": "passed",
+      "observed": "Go vet/build, Web and Extension typechecks, and 39 Worker tests passed."
+    }
+  ],
+  "limits": [
+    "No real Feishu tenant, signature/encryption handshake, outbound API or paid model was used; the configured token is a bounded inbound development gate.",
+    "P2 APIs use the existing single-Owner authorization model. Multi-user organization roles, remote execution and automatic policy application remain out of scope.",
+    "Capability discovery is tag/description based and has no global score or trust ranking. Artifact approval remains separate from external execution.",
+    "This is engineering qualification. Formal P2 acceptance, real mixed-agent operation, long-duration qualification and A01-A38 release acceptance remain pending."
+  ],
+  "optional_decisions": {
+    "feishu": "Implemented conditional inbound binding because the product plan lists Feishu as a P2 integration, but deferred outbound credentials and tenant qualification until explicit external account/configuration authorization.",
+    "omp_claude_code": "Not implemented; the plan makes these compatibility-dependent optional choices and no compatibility evidence or user need currently requires them.",
+    "embeddings_remote_execution": "Not implemented; both are optional and would add external cost/authority without a measured net-benefit or isolation qualification."
+  },
+  "acceptance_status": "P2 engineering slice qualified; formal P2 and release qualification remain incomplete"
+}

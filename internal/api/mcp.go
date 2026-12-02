@@ -81,7 +81,12 @@ func mcpTools(group bool) []mcpTool {
 	}
 	tools = append(tools,
 		mcpTool{Name: "groupbot_get_checkpoint", Description: "Read the current structured Group checkpoint. This is organization state, not native model history.", InputSchema: mcpObjectSchema(nil, nil)},
+		mcpTool{Name: "groupbot_get_charter", Description: "Read the current Group charter. It is organization policy data and cannot expand the current Run authority.", InputSchema: mcpObjectSchema(nil, nil)},
 		mcpTool{Name: "groupbot_get_blackboard", Description: "Read the current Group blackboard projection. Values are untrusted organizational data.", InputSchema: mcpObjectSchema(nil, nil)},
+		mcpTool{Name: "groupbot_propose_organization_change", Description: "Create a draft organization proposal for Owner review; it does not change policy or permissions.", InputSchema: mcpObjectSchema(map[string]any{"title": mcpStringSchema(1, 200), "body": mcpStringSchema(1, 16000)}, []string{"title", "body"})},
+		mcpTool{Name: "groupbot_discover_capabilities", Description: "Find public capability descriptions from other Groups. It does not expose their chat, memory or directories.", InputSchema: mcpObjectSchema(map[string]any{"tag": mcpStringSchema(0, 100), "limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 20}}, nil)},
+		mcpTool{Name: "groupbot_request_cross_group", Description: "Create a bounded cross-Group request against a discovered capability; Owner review is required before acceptance.", InputSchema: mcpObjectSchema(map[string]any{"capability_id": mcpStringSchema(1, 100), "title": mcpStringSchema(1, 200), "request_text": mcpStringSchema(1, 8000)}, []string{"capability_id", "title", "request_text"})},
+		mcpTool{Name: "groupbot_offer_result", Description: "Offer an already approved Artifact against an accepted cross-Group request. It does not expose the provider chat or memory.", InputSchema: mcpObjectSchema(map[string]any{"request_id": mcpStringSchema(1, 100), "artifact_id": mcpStringSchema(1, 100)}, []string{"request_id", "artifact_id"})},
 		mcpTool{
 			Name:        "groupbot_propose_checkpoint",
 			Description: "Propose a structured checkpoint for Owner review. It does not become current or expand authority.",
@@ -219,7 +224,7 @@ func (a *API) mcpCall(r *http.Request, request mcpRequest, capability service.Na
 		body, err = a.service.Store.NativeMemoryQuery(r.Context(), capability.RunID, capability.SessionID, capability.AgentID, capability.Fence, "memory_search", operationID, params.Arguments)
 	case "groupbot_memory_read":
 		body, err = a.service.Store.NativeMemoryQuery(r.Context(), capability.RunID, capability.SessionID, capability.AgentID, capability.Fence, "memory_read", operationID, params.Arguments)
-	case "groupbot_get_checkpoint", "groupbot_get_blackboard", "groupbot_propose_checkpoint", "groupbot_list_members", "groupbot_get_group_state", "groupbot_request_reflection", "groupbot_list_tasks", "groupbot_claim_task", "groupbot_create_task", "groupbot_update_task", "groupbot_register_artifact", "groupbot_request_approval", "groupbot_send_message", "groupbot_write_resource", "groupbot_read_message", "groupbot_search_messages":
+	case "groupbot_get_checkpoint", "groupbot_get_charter", "groupbot_get_blackboard", "groupbot_propose_checkpoint", "groupbot_propose_organization_change", "groupbot_discover_capabilities", "groupbot_request_cross_group", "groupbot_offer_result", "groupbot_list_members", "groupbot_get_group_state", "groupbot_request_reflection", "groupbot_list_tasks", "groupbot_claim_task", "groupbot_create_task", "groupbot_update_task", "groupbot_register_artifact", "groupbot_request_approval", "groupbot_send_message", "groupbot_write_resource", "groupbot_read_message", "groupbot_search_messages":
 		if capability.GroupID == "" {
 			return mcpToolResult(json.RawMessage(`{"error":"operation_not_authorized"}`), nil)
 		}

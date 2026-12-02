@@ -28,6 +28,9 @@ func TestNativeMCPUsesRunCapabilityAndExistingToolSemantics(t *testing.T) {
 	if _, err = f.store.CreateCheckpoint(ctx, owner, group.ID, storage.CheckpointSpec{Objective: "MCP current checkpoint"}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err = f.store.UpsertGroupCharter(ctx, owner, group.ID, 0, storage.GroupCharterSpec{DecisionRules: []string{"Owner review"}}, "owner"); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, _, err = f.store.SendMessage(ctx, owner, group.MainConversationID, "mcp-run", "Read the checkpoint", []string{agent.ID}); err != nil {
 		t.Fatal(err)
 	}
@@ -84,6 +87,18 @@ func TestNativeMCPUsesRunCapabilityAndExistingToolSemantics(t *testing.T) {
 	tools, ok := listedResult["tools"].([]any)
 	if !ok || len(tools) < 7 {
 		t.Fatalf("group MCP tools: %#v", listed.Result)
+	}
+	status, charterCall := call(capability, map[string]any{"jsonrpc": "2.0", "id": "read-charter", "method": "tools/call", "params": map[string]any{"name": "groupbot_get_charter", "arguments": map[string]any{}}})
+	if status != http.StatusOK || charterCall.Error != nil {
+		t.Fatalf("charter call: %d %+v", status, charterCall)
+	}
+	status, proposalCall := call(capability, map[string]any{"jsonrpc": "2.0", "id": "propose-org", "method": "tools/call", "params": map[string]any{"name": "groupbot_propose_organization_change", "arguments": map[string]any{"title": "Bounded review", "body": "Keep Owner approval required."}}})
+	if status != http.StatusOK || proposalCall.Error != nil {
+		t.Fatalf("organization proposal call: %d %+v", status, proposalCall)
+	}
+	status, discoverCall := call(capability, map[string]any{"jsonrpc": "2.0", "id": "discover", "method": "tools/call", "params": map[string]any{"name": "groupbot_discover_capabilities", "arguments": map[string]any{"tag": "missing"}}})
+	if status != http.StatusOK || discoverCall.Error != nil {
+		t.Fatalf("capability discovery call: %d %+v", status, discoverCall)
 	}
 	status, first := call(capability, map[string]any{"jsonrpc": "2.0", "id": "read-checkpoint", "method": "tools/call", "params": map[string]any{"name": "groupbot_get_checkpoint", "arguments": map[string]any{}}})
 	if status != http.StatusOK || first.Error != nil {

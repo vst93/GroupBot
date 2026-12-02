@@ -100,8 +100,10 @@ export default function (pi: ExtensionAPI) {
       parameters: Type.Object({
         operation: Type.Union([
           Type.Literal("get_checkpoint"),
+          Type.Literal("get_charter"),
           Type.Literal("get_blackboard"),
           Type.Literal("propose_checkpoint"),
+          Type.Literal("propose_organization_change"),
           Type.Literal("request_reflection"),
           Type.Literal("list_members"),
           Type.Literal("get_group_state"),
@@ -109,6 +111,9 @@ export default function (pi: ExtensionAPI) {
           Type.Literal("claim_task"),
           Type.Literal("update_task"),
           Type.Literal("register_artifact"),
+          Type.Literal("discover_capabilities"),
+          Type.Literal("request_cross_group"),
+          Type.Literal("offer_result"),
         ]),
         arguments: Type.Optional(
           Type.Object({
@@ -135,6 +140,12 @@ export default function (pi: ExtensionAPI) {
             uri: Type.Optional(Type.String()),
             version: Type.Optional(Type.String()),
             content_hash: Type.Optional(Type.String()),
+            body: Type.Optional(Type.String({ maxLength: 16000 })),
+            capability_id: Type.Optional(Type.String()),
+            request_id: Type.Optional(Type.String()),
+            tag: Type.Optional(Type.String({ maxLength: 100 })),
+            limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
+            artifact_id: Type.Optional(Type.String()),
           }),
         ),
       }),

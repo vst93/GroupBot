@@ -271,6 +271,13 @@ func (s *Store) NativeCollaboration(ctx context.Context, runID, sessionID, agent
 		} else {
 			body = map[string]any{"reflection": reflection}
 		}
+	case "get_charter", "discover_capabilities", "propose_organization_change", "request_cross_group", "offer_result":
+		var toolError string
+		body, toolError = p2NativeTool(ctx, tx, r, operation, operationID, canonical)
+		if toolError != "" {
+			outcome = "refused"
+			body = map[string]string{"error": toolError}
+		}
 	case "list_members":
 		if string(canonical) != "{}" {
 			outcome = "refused"

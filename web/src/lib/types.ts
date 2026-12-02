@@ -163,6 +163,101 @@ export type StrategyProposal = {
   created_at: string;
   updated_at: string;
 };
+export type GroupCharter = {
+  group_id: string;
+  owner_id: string;
+  revision: number;
+  decision_rules: string[];
+  quality_requirements: string[];
+  budget_policy: string;
+  boundaries: string[];
+  updated_by: string;
+  created_at: string;
+  updated_at: string;
+};
+export type GroupProposal = {
+  id: string;
+  owner_id: string;
+  group_id: string;
+  title: string;
+  body: string;
+  status: "draft" | "open" | "accepted" | "rejected" | "expired";
+  revision: number;
+  decision: string;
+  decision_basis: string;
+  source_run_id: string;
+  author_agent_id: string;
+  expires_at: string;
+  created_at: string;
+  updated_at: string;
+};
+export type GroupCapability = {
+  id: string;
+  owner_id: string;
+  group_id: string;
+  tag: string;
+  description: string;
+  constraints: string;
+  status: "active" | "revoked";
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
+export type CrossGroupRequest = {
+  id: string;
+  owner_id: string;
+  requester_group_id: string;
+  provider_group_id: string;
+  capability_id: string;
+  title: string;
+  request_text: string;
+  status: "proposed" | "accepted" | "rejected" | "completed" | "cancelled";
+  revision: number;
+  source_run_id: string;
+  created_at: string;
+  updated_at: string;
+};
+export type CrossGroupExchange = {
+  id: string;
+  owner_id: string;
+  request_id: string;
+  source_group_id: string;
+  target_group_id: string;
+  artifact_id: string;
+  status: "offered" | "accepted" | "rejected" | "revoked";
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
+export type GroupStrategyPolicy = {
+  group_id: string;
+  owner_id: string;
+  proposal_id: string;
+  policy_text: string;
+  revision: number;
+  updated_at: string;
+};
+export type P2StrategyHistory = {
+  id: string;
+  owner_id: string;
+  group_id: string;
+  proposal_id: string;
+  operation: "apply" | "rollback";
+  before_text: string;
+  after_text: string;
+  revision: number;
+  created_at: string;
+};
+export type FeishuBinding = {
+  id: string;
+  owner_id: string;
+  group_id: string;
+  chat_id: string;
+  status: "active" | "revoked";
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
 export type Group = {
   id: string;
   name: string;

@@ -24,18 +24,19 @@ type Config struct {
 	TestReceiptPublicKey   ed25519.PublicKey `json:"test_receipt_public_key,omitempty"`
 	NativeExtension        string            `json:"native_extension,omitempty"`
 	// Explicit, new-data-directory-only v3 development path. Not deployment cutover.
-	NativeDevelopment bool            `json:"native_development,omitempty"`
-	MaxAgentRuns      int             `json:"max_agent_runs"`
-	MaxGroupRuns      int             `json:"max_group_runs"`
-	PiWorker          string          `json:"pi_worker,omitempty"`
-	CodexPath         string          `json:"codex_path,omitempty"`
-	ACPPath           string          `json:"acp_path,omitempty"`
-	Models            []runtime.Model `json:"models,omitempty"`
-	Listen            string          `json:"listen"`
-	MaxConcurrentRuns int             `json:"max_concurrent_runs"`
-	ContextMaxBytes   int             `json:"context_max_bytes"`
-	DataDir           string          `json:"-"`
-	Token             string          `json:"-"`
+	NativeDevelopment       bool            `json:"native_development,omitempty"`
+	MaxAgentRuns            int             `json:"max_agent_runs"`
+	MaxGroupRuns            int             `json:"max_group_runs"`
+	PiWorker                string          `json:"pi_worker,omitempty"`
+	CodexPath               string          `json:"codex_path,omitempty"`
+	ACPPath                 string          `json:"acp_path,omitempty"`
+	FeishuVerificationToken string          `json:"-"`
+	Models                  []runtime.Model `json:"models,omitempty"`
+	Listen                  string          `json:"listen"`
+	MaxConcurrentRuns       int             `json:"max_concurrent_runs"`
+	ContextMaxBytes         int             `json:"context_max_bytes"`
+	DataDir                 string          `json:"-"`
+	Token                   string          `json:"-"`
 }
 
 func DefaultDir() (string, error) {
@@ -149,6 +150,9 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 		}
 		if value := os.Getenv("GROUPBOT_CODEX_PATH"); value != "" {
 			c.CodexPath = value
+		}
+		if value := os.Getenv("GROUPBOT_FEISHU_VERIFICATION_TOKEN"); value != "" {
+			c.FeishuVerificationToken = value
 		}
 	}
 	if c.TestReceiptPublicKey != nil && (!c.NativeDevelopment || len(c.TestReceiptPublicKey) != ed25519.PublicKeySize) {

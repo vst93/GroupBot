@@ -175,7 +175,7 @@ func serve(root string, onReady func(*net.TCPAddr)) error {
 			models[i].Configured = router.ACP != nil
 		}
 	}
-	server := &http.Server{Handler: api.New(worker, cfg.Token, api.Options{TestReceiptPublicKey: cfg.TestReceiptPublicKey, Models: models, PiEnabled: router.Pi != nil, CodexEnabled: router.Codex != nil, ACPEnabled: router.ACP != nil, NativeDevelopment: cfg.NativeDevelopment}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
+	server := &http.Server{Handler: api.New(worker, cfg.Token, api.Options{TestReceiptPublicKey: cfg.TestReceiptPublicKey, Models: models, PiEnabled: router.Pi != nil, CodexEnabled: router.Codex != nil, ACPEnabled: router.ACP != nil, NativeDevelopment: cfg.NativeDevelopment, FeishuVerificationToken: cfg.FeishuVerificationToken}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	result := make(chan error, 1)

@@ -36,7 +36,17 @@ Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发
 
 **T**：storage/API/Service 反思专项通过去重、默认关闭、lease/预算、完成权限、敏感数据负例、来源保留、经验晋升、策略审批重放拒绝和 Owner-enabled backend dispatch settlement；Go 全量 290 项、vet/build/diff check 通过；ACP Service 只向 runtime 发送当前 turn 的回归通过。[脱敏证据](evidence/v3-p1-reflection-budget.json)
 
-这条切片默认不唤醒进程、不生成模型调用；只有 Owner 开启 Group control 才由 backend dispatch 反思 Run。自适应心跳、真实成本/净收益、策略 apply/rollback、撤权后的真实检索失效和 A37–A38 正式验收仍待后续工作。Human Inbox 另已纳入 `acp` Group Run 的 interrupted 恢复项，以及 completed/rejected reflection 和 candidate strategy 的 Owner review 项，仍要求核对后处理，不提供盲目重试。
+这条切片默认不唤醒进程、不生成模型调用；只有 Owner 开启 Group control 才由 backend dispatch 反思 Run。自适应心跳、真实成本/净收益、真实策略质量效果、撤权后的真实检索失效和 A37–A38 正式验收仍待后续工作；P2 已补充 revisioned strategy apply/rollback 工程入口。Human Inbox 另已纳入 `acp` Group Run 的 interrupted 恢复项，以及 completed/rejected reflection 和 candidate strategy 的 Owner review 项，仍要求核对后处理，不提供盲目重试。
+
+## 本次切片：P2 组织治理、跨组网络与条件性飞书入口（工程交付，P2 未正式验收）
+
+新增 native 迁移 033、034。Group Charter 保存决策规则、质量要求、预算策略和边界，Proposal 经过 draft → open → accepted/rejected/expired 的 revisioned Owner transition，并可记录成员意见；已批准的 strategy proposal 只能由 Owner 显式 apply，策略保留历史并可用 revisioned rollback。Group 能力以 tag/description/constraints 公开发现，跨组请求必须使用仍 active 的能力并经过 Owner 接受；成果交换只允许 provider Group 的已审核 Artifact，跨组记录不暴露聊天、记忆或目录。
+
+native Run/fence 增加 `get_charter`、`propose_organization_change`、`discover_capabilities`、`request_cross_group` 和 `offer_result`；MCP 工具目录和 Owner API 共用同一组织核心。飞书入口只在显式设置 `GROUPBOT_FEISHU_VERIFICATION_TOKEN` 后接收 webhook，Owner 先把 chat ID 绑定到 Group，event ID 复用现有消息幂等键；未配置 token、错误 token 和撤销绑定均拒绝。没有保存飞书凭证、没有实现 outbound API，也没有把外部账号测试冒充通过。
+
+**T**：P2 storage/API/native-tool/Feishu 专项和全量 Go 回归通过；当前 Go 全量 293 项，storage/API race 183 项，vet/build、Web/Extension typecheck 和 Worker 39/39 通过。[脱敏证据](evidence/v3-p2-organization-network.json)
+
+限制：P2 仍是工程资格，不是正式验收；真实 Feishu tenant、第三方 Agent、Pi/Codex 混合组、策略质量/净收益和跨组长期运行仍待授权与 qualification。OMP/Claude Code、embeddings、远程执行依据当前没有兼容性/净收益/隔离证据暂不接入。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 

@@ -28,12 +28,13 @@ import (
 const owner = "owner"
 
 type Options struct {
-	TestReceiptPublicKey ed25519.PublicKey
-	NativeDevelopment    bool
-	Models               []runtime.ModelView
-	PiEnabled            bool
-	CodexEnabled         bool
-	ACPEnabled           bool
+	TestReceiptPublicKey    ed25519.PublicKey
+	NativeDevelopment       bool
+	Models                  []runtime.ModelView
+	PiEnabled               bool
+	CodexEnabled            bool
+	ACPEnabled              bool
+	FeishuVerificationToken string
 }
 type API struct {
 	options Options
@@ -134,6 +135,31 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/reflections/{id}/memory", a.captureReflectionMemory)
 	mux.HandleFunc("POST /api/v1/reflections/{id}/strategy", a.createStrategyProposal)
 	mux.HandleFunc("POST /api/v1/strategy-proposals/{id}/review", a.reviewStrategyProposal)
+	mux.HandleFunc("GET /api/v1/groups/{id}/charter", a.groupCharter)
+	mux.HandleFunc("PATCH /api/v1/groups/{id}/charter", a.setGroupCharter)
+	mux.HandleFunc("GET /api/v1/groups/{id}/proposals", a.groupProposals)
+	mux.HandleFunc("POST /api/v1/groups/{id}/proposals", a.groupProposals)
+	mux.HandleFunc("PATCH /api/v1/proposals/{id}", a.transitionGroupProposal)
+	mux.HandleFunc("GET /api/v1/proposals/{id}/opinions", a.proposalOpinions)
+	mux.HandleFunc("POST /api/v1/proposals/{id}/opinions", a.proposalOpinions)
+	mux.HandleFunc("GET /api/v1/groups/{id}/capabilities", a.groupCapabilities)
+	mux.HandleFunc("POST /api/v1/groups/{id}/capabilities", a.groupCapabilities)
+	mux.HandleFunc("GET /api/v1/groups/{id}/capabilities/discover", a.discoverGroupCapabilities)
+	mux.HandleFunc("POST /api/v1/capabilities/{id}/revoke", a.revokeGroupCapability)
+	mux.HandleFunc("GET /api/v1/groups/{id}/cross-group-requests", a.crossGroupRequests)
+	mux.HandleFunc("POST /api/v1/groups/{id}/cross-group-requests", a.crossGroupRequests)
+	mux.HandleFunc("GET /api/v1/groups/{id}/cross-group-exchanges", a.groupCrossGroupExchanges)
+	mux.HandleFunc("POST /api/v1/cross-group-requests/{id}/review", a.reviewCrossGroupRequest)
+	mux.HandleFunc("POST /api/v1/cross-group-requests/{id}/exchange", a.offerCrossGroupExchange)
+	mux.HandleFunc("POST /api/v1/cross-group-exchanges/{id}/review", a.reviewCrossGroupExchange)
+	mux.HandleFunc("GET /api/v1/groups/{id}/strategy", a.groupStrategyPolicy)
+	mux.HandleFunc("GET /api/v1/groups/{id}/strategy/history", a.groupStrategyHistory)
+	mux.HandleFunc("POST /api/v1/groups/{id}/strategy/apply", a.applyGroupStrategy)
+	mux.HandleFunc("POST /api/v1/groups/{id}/strategy/rollback", a.rollbackGroupStrategy)
+	mux.HandleFunc("GET /api/v1/groups/{id}/feishu-bindings", a.feishuBindings)
+	mux.HandleFunc("POST /api/v1/groups/{id}/feishu-bindings", a.bindFeishuGroup)
+	mux.HandleFunc("POST /api/v1/feishu-bindings/{id}/revoke", a.revokeFeishuBinding)
+	mux.HandleFunc("POST /api/v1/integrations/feishu/webhook", a.feishuWebhook)
 	mux.HandleFunc("GET /api/v1/groups/{id}/goals", a.goals)
 	mux.HandleFunc("POST /api/v1/groups/{id}/goals", a.createGoal)
 	mux.HandleFunc("GET /api/v1/goals/{id}", a.goal)
@@ -199,6 +225,10 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 				problem(w, 403, "origin_rejected", "Origin is not allowed")
 				return
 			}
+		}
+		if r.URL.Path == "/api/v1/integrations/feishu/webhook" && r.Method == http.MethodPost {
+			a.feishuWebhook(w, r)
+			return
 		}
 		if r.URL.Path == "/api/v1/native/collaboration" && r.Method == http.MethodPost {
 			a.nativeCollaboration(w, r)
