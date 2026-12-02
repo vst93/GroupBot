@@ -1,6 +1,25 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
+const backend = "http://127.0.0.1:8080";
+// The API rejects requests whose Origin host differs from the served host. The
+// dev server has its own origin, so the proxy must present the backend origin
+// instead of forwarding the page origin.
+const apiProxy = {
+  target: backend,
+  changeOrigin: true,
+  configure(proxy: {
+    on: (
+      event: "proxyReq",
+      handler: (request: {
+        setHeader: (name: string, value: string) => void;
+      }) => void,
+    ) => void;
+  }) {
+    proxy.on("proxyReq", (request) => request.setHeader("Origin", backend));
+  },
+};
+
 export default defineConfig({
   root: "web",
   plugins: [react()],
@@ -13,8 +32,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": "http://127.0.0.1:8080",
-      "/healthz": "http://127.0.0.1:8080",
+      "/api": apiProxy,
+      "/healthz": apiProxy,
     },
   },
   test: {
