@@ -22,22 +22,22 @@
 | A10 | Membership 记忆权限正确 | T：五作用域私聊/组/不同成员/Session 非继承测试；Native `memory_search/read` 在服务端先过滤作用域，foreign memory_read 为 not-found；每次调用写入去内容审计 | 部分；Run capability 不替代 OS sandbox，真实模型待验 |
 | A11 | 离组撤权、不泄漏私聊 | T：当前 run 无权读取 foreign Group/Membership/Agent 与 restricted 内容；撤权阻止 busy/quarantined 状态，既有 native session retire，不以重新加入恢复旧 session；native private bootstrap 和 search 不含项目 scope | 部分；合成数据/API/实际 CLI边界已验证，真实模型及真实用户数据待验 |
 | A12 | 记忆版本/来源/冲突/删除可审计 | T：来源引用、revision 乐观冲突、依赖阻止删除、FTS/source 事务与触发器、CRUD audit 在删除后保留；Web owner create/archive DOM/API 路径 | 部分；工程通过，真实使用/正式 P0 验收待验 |
-| A13 | @ 精确唤醒、普通消息不全员调用 | T：旧五成员路由 fixture | 待新执行链与真实组织验证 |
-| A14 | 自身回复不重复注入 | N：实验仅发送新输入，恢复不复制历史 | 部分；产品私聊只发新用户输入、native 历史中用户各一次 N 通过；群聊因果来源/增量协议待验 |
-| A15 | 重复事件幂等且不漏相关事件 | T/N：新私聊 pending/submitted/accepted/settled/unknown 已接真实 RPC；落库屏障、HTTP 幂等/FIFO、unknown 指令保留通过，ACK 不当作持久处理证明 | 待逐事件状态、去重和遗漏负例 |
+| A13 | @ 精确唤醒、普通消息不全员调用 | T/N：原生组主会话与子话题均经现有路由，显式 mention 定向投递，普通消息只选择一个成员。[群聊证据](evidence/v3-p0-delivery-group-routing.json) | 部分，待真实组织验证 |
+| A14 | 自身回复不重复注入 | T/N：自身回复的逐成员 delivery 记录 native_self_origin，已交付事件按会话核对。[群聊证据](evidence/v3-p0-delivery-group-routing.json) | 部分，待真实长对话验证 |
+| A15 | 重复事件幂等且不漏相关事件 | T/N：按事件与成员 Session 跟踪 pending 到 settled，未获处理的用户指令留待后续定向投递。[投递证据](evidence/v3-p0-delivery-group-routing.json) | 部分，待真实运行与故障基准 |
 | A16 | 崩溃未知投递不盲重放 | N：SIGKILL 后 unknown，重开不自动请求；T：新 Run 恢复/取消后持久 quarantine，不盲领取 | 部分；产品崩溃/落库失败不重试 N 与 attempt=1/unknown T 通过；旧回调在 Recover 废止、关闭 unknown 不被迟到结果重解释 T 通过；自动资源核对/完整投递待交付 |
 | A17 | 服务重启恢复组织状态 | T：旧恢复回归与新 Profile/ref/待处理消息重开、run.interrupted SSE 通过 | 部分；产品 HTTP/SSE/Web 正常重启同原生引用、刷新恢复流式展示/停止入口 N 通过，意外运行中重启保守 quarantine；自动核对/真实场景待验 |
 | A18 | 唯一认领及执行代次 | T：旧 Task 唯一认领与 Job fence/lease | 部分；原生 Session 单调 execution fence、claim 身份与过期回调拒绝 T/N 已测；资源生存期/任务整合待验 |
 | A19 | 旧进程未停不重分配冲突资源 | N：detached shell/连接退出后 cgroup 存活已复现；独立 timeout/显式 stop 清理，bus 不可用拒绝 | **裸进程组方案失败**；产品可信本地模式固定活 cgroup descriptor、停止核对/崩溃后代清理 N 通过，quarantine 全局阻止新原生进程；生产资源/fencing/逃逸边界待验 |
 | A20 | Workspace 锁与真实隔离区别明确 | D/T：旧锁仅约束 Go write_resource；N：父 PID 退出不含子组；离线 namespace 限定挂载/网络 | 离线 bwrap 文件/宿主网络负例局部通过；在线出口/凭证/生产隔离待验 |
-| A21 | 审批绑定身份/资源/参数、不可扩大 | N：只有 approve/deny/timeout 传输；T：旧提案 hash/revision | 未完成；产品当前全部 tool_call 拒绝并终止，不开放无绑定审批；过期、执行绑定与越权负例待验 |
+| A21 | 审批绑定身份、资源、参数 | T：提案参数 hash 与 revision 审阅。原生组仅有 scoped 工具白名单。[授权证据](evidence/v3-p0-delivery-scoped-collaboration.json) | 缺少高风险动作到期、执行绑定和拒绝越权验证 |
 | A22 | 暂停/取消阻止新工作并处理进程组 | N：Agent/摘要取消成功；独立 RPC bash 需 abort_bash；裸组杀进程不足，cgroup stop/独立时限通过 | 部分且有失败；产品手动 Run cancel/独立期限/停止核对 N 通过；生产组暂停、manager 故障/OS 边界待验 |
-| A23 | 无有效事件零模型调用 | N：短时打开/恢复不发请求；P：cacheWarming=idle | 未完成；原生后台行为与实际 24h 待验 |
-| A24 | 依赖完成自动推进、不依赖通知 | 现有 Job 仅显式入队，无完整 Group Loop | 待实现/验收 |
-| A25 | 失败退避、无进展暂停 | T：旧租约过期保守 interrupted；不具备完整进展监测 | 待组织循环/Watchdog 实现与实测 |
-| A26 | Artifact 关联真实测试证据 | T：旧 Artifact/Owner approve 只采纳模型声明 | 待实际工具/测试证据与评审验收 |
+| A23 | 空闲零模型调用 | T：高主动级 Drive 空闲、Watchdog 暂停均经 runtime 计数。N：短时打开/恢复。P：cacheWarming=idle | 部分，24h 真实运行待授权 |
+| A24 | 依赖完成自动推进 | T：前置 Task 完成时，事务为已就绪 successor 插入唯一 Job。入队和租用均检查依赖。[依赖证据](evidence/v3-p0-autonomy-dependencies.json) | 工程切片已验，待安全受控的原生组端到端交接 |
+| A25 | 失败退避、无进展暂停 | T：已知失败触发有界退避或暂停，Watchdog 检查持久状态，Owner 收件箱展示暂停 Goal。[监督证据](evidence/v3-p0-autonomy-loop-supervision.json) | 工程切片已验，待带故障的实际组织运行 |
+| A26 | Artifact 关联实际测试证据 | T：执行者注册声明并绑定来源 Run，Owner 可审阅。待审核项进入 [Human Inbox](evidence/v3-p0-human-inbox.json) | 缺少独立执行结果与具体成果版本的核验 |
 | A27 | 普通聊天不强制 Task | T：旧私聊/群聊不强制 Task | 部分；产品实际 CLI + 合成 Provider 私聊无需 Task 的 N 通过；原生 Web N 工程通过，真实模型待验 |
-| A28 | 未知费用不视为零 | N：普通回复 raw hook 区分缺失/显式零/部分值；原生摘要有/无 usage 均无 hook 回执；费用=null | **完整 usage 覆盖失败**；产品 usage 一律 unknown/null 的 T/N 通过，不累计无关联回执；完整统计/预算待验 |
+| A28 | 未知费用保留 unknown | T：开发库的 Goal 成本上限遇缺失 usage 时阻止租用，日次数包含活动预留。[预算证据](evidence/v3-p0-autonomy-budget.json) | 部分，原生摘要 usage 覆盖、真实账单对照与生产预留待验 |
 | A29 | 无中央推理/每任务总结 | D：未发现强制 Brain；N：harness 只透传新输入 | 部分；产品私聊 bypass Assembler/SDK、只发当前输入 T/N 通过；默认切换/全组织/真实调用追踪待验 |
 | A30 | 单成员原生对照成本/质量 | 尚无 R；合成 tokens 不计入成本对照 | 待原生终端 A vs 单 Pi B ≥3 次，当前 inconclusive |
 | A31 | 72h 自治及故障注入报告 | 仅短时 N 故障实验 | 待 P0 72h 三成员真实运行，不能以模拟替代 |
@@ -49,9 +49,25 @@
 | A37 | 经验晋升不泄漏项目秘密（P1） | T：旧记忆 origin 边界基础；无完整晋升 | 待治理流程/审批/泄漏负例和真实验证 |
 | A38 | 后台预算及受控改进（P1） | 尚无完整后台预算/反思策略 | 待实现与成本/权限证据 |
 
+## 规范覆盖与交付顺序
+
+本轮起点为 `main` 提交 `f8a4f8b0053e51e72371e8adf4228463844c09c6`，与 `origin/main` 一致。起步时 `web/src/views/` 中 `App.tsx`、`GoalsManager.tsx`、`HumanInbox.tsx`、`HumanInbox.test.tsx` 有本地修改。下表补充 A01–A38 未单列的产品与发布要求。
+
+| 规范 | 现有入口与证据 | 剩余验收 |
+|---|---|---|
+| [README](../plan-v3/README.md)、[AGENTS](../plan-v3/AGENTS.md)、[DECISIONS](../plan-v3/DECISIONS.md) | 完整 CLI、薄 Extension、Go 组织服务，见 ADR 0014–0024 | 每切片复核上下文所有权、能力降级、预算及暂停边界 |
+| [MIGRATION](../plan-v3/MIGRATION.md) | 开发库 dry run、备份和引用恢复见 A32 与迁移审计 | 生产快照授权、核对数量/外键/权限、回滚演练、切换后核对旧资料 |
+| [PRODUCT](../plan-v3/PRODUCT.md) | Web 私聊、小组、子话题、成员和作用域记忆已有工程证据，Owner 有待办摘要 | 逐项核对聊天操作、附件与任务卡片、成果来源、用户干预及跨组授权 |
+| [ARCHITECTURE](../plan-v3/ARCHITECTURE.md)、[NATIVE_INTEGRATION](../plan-v3/NATIVE_INTEGRATION.md) | HTTP/SSE、SQLite、原生 Session 引用与 fencing 见 A01–A07、A15–A19 | 跨会话并行与资源约束，ACP 能力协商、恢复/取消、MCP 统一语义及混合组 |
+| [CONTEXT](../plan-v3/CONTEXT.md)、[MEMORY](../plan-v3/MEMORY.md) | 原生增量投递、五作用域读取与撤权见 A08–A17 | 共享检查点与黑板、记忆整理/晋升与授权失效，真实场景检索效果 |
+| [COLLABORATION](../plan-v3/COLLABORATION.md) | 任务认领、依赖、监督和组内只读工具见 A13–A26。Owner 可查看 [Drive 候选](evidence/v3-p0-drive-selection.json) | P0 受控触发、实际测试证据及人工核对闭环。P1 反思和经验晋升。P2 Proposal/Charter、授权委托与成果分享 |
+| [SECURITY](../plan-v3/SECURITY.md)、[EFFICIENCY](../plan-v3/EFFICIENCY.md) | 运行代次、撤权、受限本地模式、预算见 A10–A11、A18–A23、A28 | 完整 OS 隔离及在线出口、具体动作审批、生产监督、后台预算和每项有效成果成本 |
+| [PLAN](../plan-v3/PLAN.md) | Phase 0 准备与 P0 工程进度见 [状态](STATUS.md) | P0 安全与自治，P1 混合组和治理，P2 跨组/飞书/更多工具。OMP、Claude Code 依据兼容性实测决定，embedding 和远程执行依实际需要评估 |
+| [ACCEPTANCE](../plan-v3/ACCEPTANCE.md)、[BENCHMARKS](../plan-v3/BENCHMARKS.md) | 上表 A01–A38 与分级证据，真实成本仍待测 | 待授权后对 A/B/C、可用的 D/E、P1 的 F 使用相同快照与验收标准，每组至少 3 次，报告中位数、范围、失败与未知值。覆盖 72h 三成员、24h 空闲、故障、资源使用与返工 |
+
 ## 开发准入与正式验收分开
 
-用户已明确“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。下列正式验收继续保留；不再阻塞 P0 及后续不依赖真实证据的开发。技术准备、原生私聊 Web 和群聊/增量投递工程切片已交付；当前推进作用域记忆。必要迁移、安全及模式准入仍在使用能力之前满足。
+用户已明确“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。下列正式验收继续保留；不再阻塞 P0 及后续不依赖真实证据的开发。技术准备、原生私聊 Web 和群聊/增量投递工程切片已交付；当前推进 Durable Group Loop。必要迁移、安全及模式准入仍在使用能力之前满足。
 
 - **技术准备收口**：审计、CLI/故障/隔离实验工程验证通过，允许进入产品开发；Phase 0 真实整体验收仍未完成。详情与历史失败见 V3-PHASE0。
 - **P0**：复核 A01–A32、真实成本质量和 72h/24h；安全/恢复不能推后，不因旧 P0 标“完成”省略新版要求。

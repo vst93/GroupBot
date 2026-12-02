@@ -4,6 +4,8 @@
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
+已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
+
 ## 本次交付：按需查看 Drive 候选任务
 
 Owner 在显式开发库中用 `GET /api/v1/goals/{goal_id}/drive-candidate/{agent_id}` 查询成员建议。Go 在同一只读事务中核对成员归属、Drive 主动级别、组/Goal/可选 Mission 状态、预算、退避及待核对副作用。从依赖已就绪且没有调度记录的 pending Task 中，优先选择标题或工作类型匹配 focus 的一项。同一建议可重复读取，原生组 HTTP 测试核对了 Task、Job、Run 和事件游标。

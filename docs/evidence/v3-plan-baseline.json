@@ -1,0 +1,17 @@
+{
+  "baseline": "f8a4f8b0053e51e72371e8adf4228463844c09c6",
+  "scope": "Document and local regression review for the complete v3 plan",
+  "verification": [
+    {
+      "command": "go test -p 1 -count=1 -run '^(TestTaskDependenciesGateClaimsAndAutoQueueSuccessors|TestGoalLoopBackoffAndFailureLimitPause|TestServiceWatchdogPausesStalledConfiguredGoalWithoutModelCall|TestEnabledDriveDoesNotManufactureModelWorkWhenIdle|TestGoalBudgetBlocksDailyLimitAndUnknownCost|TestDriveCandidateNativeOwnerPreview|TestHumanInboxListsOwnerActionItemsWithoutApprovalArguments|TestNativeGroupRoutingAndIncrementalSettlement)$' ./internal/storage ./internal/service ./internal/api",
+      "passed": 8,
+      "packages": 3
+    }
+  ],
+  "pending": [
+    "A26 independent test evidence",
+    "Controlled native Drive dispatch and owner reconciliation",
+    "Production qualification, real models, A/B and long-duration benchmarks",
+    "P1 and P2 implementation and qualification"
+  ]
+}
