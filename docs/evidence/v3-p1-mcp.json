@@ -1,0 +1,51 @@
+{
+  "generatedAt": "2026-12-02T20:03:00Z",
+  "scope": "P1 MCP collaboration transport engineering qualification: capability-bound JSON-RPC initialization, tool discovery and calls over the existing native organization core.",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "database": "SQLite WAL with foreign keys; explicit native development database",
+    "remote_model_requests": 0,
+    "provider": "no model request; storage/API fixtures only"
+  },
+  "implementation": {
+    "endpoint": "POST /api/v1/native/mcp",
+    "protocol": "JSON-RPC 2.0 MCP 2024-11-05 subset",
+    "methods": ["initialize", "notifications/initialized", "tools/list", "tools/call"],
+    "tools": [
+      "groupbot_memory_search",
+      "groupbot_memory_read",
+      "groupbot_get_checkpoint",
+      "groupbot_get_blackboard",
+      "groupbot_propose_checkpoint",
+      "groupbot_list_members",
+      "groupbot_get_group_state",
+      "groupbot_list_tasks"
+    ],
+    "authority": "Every call uses the existing in-memory Run/Session/Agent/Group/fence capability. The MCP client cannot provide identity, group, owner token, wakeup authority, shell/file authority, approval authority or background dispatch authority. MCP does not wake an Agent. Tool effects, idempotency and audit remain in the existing Go storage functions."
+  },
+  "verification": [
+    {
+      "command": "go test -count=1 ./internal/api -run TestNativeMCPUsesRunCapabilityAndExistingToolSemantics",
+      "result": "passed",
+      "observed": "Owner bearer rejected; scoped initialize/tools/list/tools/call accepted; current checkpoint returned; repeated JSON-RPC call reused the existing operation receipt; one collaboration audit row retained."
+    },
+    {
+      "command": "go test ./...",
+      "result": "passed",
+      "observed": "280 tests across 16 packages"
+    },
+    {
+      "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",
+      "result": "passed"
+    }
+  ],
+  "limits": [
+    "No real ACP Agent or remote model was invoked.",
+    "This is a bounded MCP collaboration transport, not an MCP wakeup scheduler and not proof of a third-party MCP client integration.",
+    "MCP currently exposes the existing read and checkpoint proposal semantics; high-risk external actions, filesystem, shell, approval execution and background scheduling remain unavailable.",
+    "ACP continuity, Codex ACP native configuration/recovery, real mixed-agent operation and formal A36 acceptance remain pending."
+  ],
+  "acceptance_status": "MCP engineering transport qualified; A36 and P1 remain incomplete"
+}

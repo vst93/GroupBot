@@ -45,7 +45,7 @@
 | A33 | ACP 历史仅 UI、不回灌（P1） | 旧 Codex adapter 是 ephemeral+重组历史，不可复用为通过证据；P1 checkpoint/blackboard 只返回结构化组织投影，不读取原生历史。[P1 治理证据](evidence/v3-p1-governance.json) | 待 ACP 实现与 UI-only 历史/恢复验证 |
 | A34 | Codex ACP 原生配置/恢复（P1） | Codex dynamic schema 增加受限治理工具；当前 Codex 仍是旧 ephemeral adapter，未作 ACP 连续性证据 | 待实际 ACP 原生配置、load/resume、取消和恢复 |
 | A35 | 新增 ACP 不改组织核心（P1） | P1 治理迁移、Owner API 与 native capability 复用 Group/Run/fence/记忆事务；组织核心专项和全量 Go 回归通过。[P1 治理证据](evidence/v3-p1-governance.json) | 待真正 ACP port、兼容测试与混合组验证 |
-| A36 | MCP 身份授权/语义一致（P1） | 受限治理操作接入现有 capability/Go tool 语义；MCP 未接入 | 待实际 MCP 身份绑定、幂等和负例 |
+| A36 | MCP 身份授权/语义一致（P1） | `POST /api/v1/native/mcp` 提供 JSON-RPC/MCP initialize、tools/list、tools/call；工具复用 native capability、Run/Session/Agent/Group/fence、幂等和审计，Owner bearer/跨 scope/无 Group 工具均受拒。[MCP 工程证据](evidence/v3-p1-mcp.json) | 工程 transport 已接通；待第三方 MCP client、真实 MCP Agent、混合组和正式授权验收 |
 | A37 | 经验晋升不泄漏项目秘密（P1） | Batch memory review 在 Owner revision 事务中保留 source/audit；promote 仅允许 normal `experience` 且保留原 scope，不复制跨组。[P1 治理证据](evidence/v3-p1-governance.json) | 待完整晋升治理、泄漏负例、撤权及真实检索效果 |
 | A38 | 后台预算及受控改进（P1） | P1 记忆批次是显式 Owner API；尚无后台预算、反思调度或自动策略改进 | 待实现后台预算/策略与成本证据 |
 

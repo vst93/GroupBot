@@ -1,0 +1,118 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"groupbot/internal/storage"
+)
+
+func TestNativeMCPUsesRunCapabilityAndExistingToolSemantics(t *testing.T) {
+	f := setupNativeReferences(t)
+	ctx := context.Background()
+	profile, err := f.store.SaveNativeProfile(ctx, owner, "", 0, storage.NativeProfile{Name: "MCP profile", BinaryPath: "/usr/bin/pi", CWD: "/work", TrustMode: "personal_trusted_local", MaxRunSeconds: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, err := f.store.CreateNativeAgent(ctx, owner, "MCP member", "", profile.ID, profile.Generation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := f.store.CreateNativeGroup(ctx, owner, "MCP group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.store.CreateCheckpoint(ctx, owner, group.ID, storage.CheckpointSpec{Objective: "MCP current checkpoint"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err = f.store.SendMessage(ctx, owner, group.MainConversationID, "mcp-run", "Read the checkpoint", []string{agent.ID}); err != nil {
+		t.Fatal(err)
+	}
+	run, err := f.store.ClaimAvailable(ctx, storage.ClaimLimits{Native: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	capability, revoke, err := f.service.IssueNativeCapability(run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer revoke()
+
+	call := func(token string, body any) (int, mcpResponse) {
+		t.Helper()
+		data, marshalErr := json.Marshal(body)
+		if marshalErr != nil {
+			t.Fatal(marshalErr)
+		}
+		req, requestErr := http.NewRequest(http.MethodPost, f.server.URL+"/api/v1/native/mcp", bytes.NewReader(data))
+		if requestErr != nil {
+			t.Fatal(requestErr)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		resp, requestErr := f.server.Client().Do(req)
+		if requestErr != nil {
+			t.Fatal(requestErr)
+		}
+		defer resp.Body.Close()
+		var result mcpResponse
+		if decodeErr := json.NewDecoder(resp.Body).Decode(&result); decodeErr != nil && resp.StatusCode == http.StatusOK {
+			t.Fatal(decodeErr)
+		}
+		return resp.StatusCode, result
+	}
+	if status, _ := call(testToken, map[string]any{"jsonrpc": "2.0", "id": "owner", "method": "initialize", "params": map[string]any{}}); status != http.StatusUnauthorized {
+		t.Fatalf("owner token accepted by MCP: %d", status)
+	}
+	status, initialized := call(capability, map[string]any{"jsonrpc": "2.0", "id": "init", "method": "initialize", "params": map[string]any{"protocolVersion": "2024-11-05"}})
+	if status != http.StatusOK || initialized.Error != nil {
+		t.Fatalf("initialize: %d %+v", status, initialized)
+	}
+	status, listed := call(capability, map[string]any{"jsonrpc": "2.0", "id": "list", "method": "tools/list", "params": map[string]any{}})
+	if status != http.StatusOK || listed.Error != nil {
+		t.Fatalf("tools/list: %d %+v", status, listed)
+	}
+	listedResult, ok := listed.Result.(map[string]any)
+	if !ok {
+		t.Fatalf("tools/list result: %#v", listed.Result)
+	}
+	tools, ok := listedResult["tools"].([]any)
+	if !ok || len(tools) < 7 {
+		t.Fatalf("group MCP tools: %#v", listed.Result)
+	}
+	status, first := call(capability, map[string]any{"jsonrpc": "2.0", "id": "read-checkpoint", "method": "tools/call", "params": map[string]any{"name": "groupbot_get_checkpoint", "arguments": map[string]any{}}})
+	if status != http.StatusOK || first.Error != nil {
+		t.Fatalf("checkpoint call: %d %+v", status, first)
+	}
+	firstResult, ok := first.Result.(map[string]any)
+	if !ok || firstResult["isError"] == true {
+		t.Fatalf("checkpoint tool error: %#v", first.Result)
+	}
+	status, second := call(capability, map[string]any{"jsonrpc": "2.0", "id": "read-checkpoint", "method": "tools/call", "params": map[string]any{"name": "groupbot_get_checkpoint", "arguments": map[string]any{}}})
+	if status != http.StatusOK || second.Error != nil || jsonValueText(first.Result) != jsonValueText(second.Result) {
+		t.Fatalf("idempotent checkpoint call: %d %+v %+v", status, first.Result, second.Result)
+	}
+	audits, _, err := f.store.NativeCollaborationAudits(ctx, owner, group.ID, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkpointAudits := 0
+	for _, audit := range audits {
+		if audit.RunID == run.ID && audit.Operation == "get_checkpoint" {
+			checkpointAudits++
+		}
+	}
+	if checkpointAudits != 1 {
+		t.Fatalf("MCP audit rows=%d", checkpointAudits)
+	}
+}
+
+func jsonValueText(value any) string {
+	data, _ := json.Marshal(value)
+	return string(data)
+}

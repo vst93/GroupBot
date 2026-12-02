@@ -12,7 +12,15 @@ native development 数据库新增迁移 029，保存结构化 Group checkpoint 
 
 **T**：P1 存储专项 2 项、API 专项 1 项，均含 revision 冲突、Owner review、source/audit、native scoped read 和幂等检查；race 专项 3 项通过；Go 全量 279 项/16 包通过；Pi Worker Node 回归 39/39、Web 28 项、Worker/Extension/Web typecheck、Web production bundle、vet/build/diff check 通过。一次错误传入 Vitest 的 `--runInBand` 被重跑为正常 `npm run test:web`，不计能力失败；一次新增工具目录导致的 Worker `invalid_limits` 已修正并重跑混合 Pi/Codex handoff 通过。[脱敏证据](evidence/v3-p1-governance.json)
 
-这项交付只证明组织投影、权限边界、事务和恢复语义的工程资格。ACP 连续 Session、Codex 原生恢复、MCP、反思/经验净收益、后台预算调度、混合组真实运行、真实模型、长时自治和正式 A33–A38 验收仍待后续切片或授权；P1 不标完成。
+这项交付只证明组织投影、权限边界、事务和恢复语义的工程资格。ACP 连续 Session、Codex 原生恢复、反思/经验净收益、后台预算调度、混合组真实运行、真实模型、长时自治和正式 A33–A38 验收仍待后续切片或授权；P1 不标完成。
+
+## 本次切片：MCP 协作传输（工程交付，A36 未正式验收）
+
+新增 `POST /api/v1/native/mcp`，实现受限 JSON-RPC 2.0/MCP 2024-11-05 子集：`initialize`、`tools/list`、`tools/call` 和初始化通知。工具目录按当前 capability 是否属于 Group 动态生成，工具调用复用已有 `NativeMemoryQuery` / `NativeCollaboration`，因此身份、Group、Agent、Session、execution fence、幂等和审计仍由 Go 组织核心决定。MCP 客户端不能传入身份，也不能唤醒 Agent、执行 shell/文件写入、消费审批、派发后台 Job 或绕过 Owner 权限；它只是协作工具传输层。
+
+**T**：Owner bearer 被拒绝；Run-scoped native capability 可完成初始化、目录查询和当前 checkpoint 读取；重复 JSON-RPC request 复用同一 operation receipt，审计只保留一条。Go 全量 280 项、vet/build/diff check 通过。[脱敏证据](evidence/v3-p1-mcp.json)
+
+Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发现 ACP 原生入口；旧 App Server adapter 继续保持历史/兼容用途，不能改称 ACP 连续 Session。ACP 适配仍待能力探测和独立实现，MCP 本切片不代替 A33–A35 或 P1 正式验收。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 

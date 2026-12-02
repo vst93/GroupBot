@@ -197,6 +197,10 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 			a.nativeMemory(w, r)
 			return
 		}
+		if r.URL.Path == "/api/v1/native/mcp" && r.Method == http.MethodPost {
+			a.nativeMCP(w, r)
+			return
+		}
 		header := r.Header.Get("Authorization")
 		if !strings.HasPrefix(header, "Bearer ") || token == "" || subtle.ConstantTimeCompare([]byte(strings.TrimPrefix(header, "Bearer ")), []byte(a.token)) != 1 {
 			w.Header().Set("WWW-Authenticate", "Bearer")
