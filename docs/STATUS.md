@@ -6,6 +6,10 @@
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
+## macOS 本机 Pi 手动聊天
+
+Mac 执行端已接入共用的 Pi RPC 私聊链路，使用固定的单进程策略、独立时限和子进程回收确认。Apple Silicon 交叉构建通过。macOS 主机监督、完整 Pi CLI 和 Owner API 联测结果待 CI 记录。
+
 ## 桌面启动
 
 运行 `groupbot desktop` 或直接启动二进制文件即可进入本机工作区。`desktop --remote` 可直接打开指定 HTTPS 服务。专项测试在同一个临时目录首次启动和重启内置 Go 服务，读取 Web 及经 Owner 鉴权的状态 API，并检查远端地址校验与残缺目录处理。

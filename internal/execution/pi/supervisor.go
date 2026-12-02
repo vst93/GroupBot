@@ -22,17 +22,23 @@ import (
 // We pin the kernel cgroup.events inode before any prompt and never equate a
 // missing path/unit or waiter exit with evidence of resource release.
 type supervisor struct {
-	unit   string
-	env    []string
-	events *os.File
+	attempted bool
+	unit      string
+	env       []string
+	events    *os.File
 }
 
 func newSupervisor(env []string) *supervisor {
 	return &supervisor{unit: "groupbot-native-" + uuid.NewString() + ".service", env: env}
 }
 
+func (s *supervisor) configure(spec *Spec, seconds int) {
+	spec.Launch = s.launch(spec.CWD, seconds)
+}
+
 func (s *supervisor) launch(cwd string, seconds int) func(string, []string) (string, []string) {
 	return func(binary string, args []string) (string, []string) {
+		s.attempted = true
 		command := []string{"--user", "--quiet", "--pipe", "--wait", "--service-type=exec", "--unit=" + s.unit, "--working-directory=" + cwd, "--property=KillMode=control-group", "--property=TimeoutStopSec=2s", "--property=RuntimeMaxSec=" + strconv.Itoa(seconds) + "s"}
 		// Values (possibly credentials) are inherited by systemd-run from its own
 		// environment; never put them in argv, logs, database or diagnostics.
@@ -117,6 +123,9 @@ func (s *supervisor) empty() (bool, error) {
 }
 
 func (s *supervisor) stop() bool {
+	if !s.attempted {
+		return true
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "systemctl", "--user", "stop", s.unit)

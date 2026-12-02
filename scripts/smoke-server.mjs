@@ -343,7 +343,7 @@ try {
   assert.equal(service.body.native_chat_ready, false);
   assert.equal(
     service.body.native_chat_unavailable_reason,
-    process.platform === "linux"
+    ["linux", "darwin"].includes(process.platform)
       ? "native_chat_unavailable"
       : "native_platform_unsupported",
   );

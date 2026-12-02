@@ -7,45 +7,13 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
 )
-
-func put(t *testing.T, path, body string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(body), 0600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func nativeBinary(t *testing.T) string {
-	t.Helper()
-	binary := os.Getenv("GROUPBOT_PI_RPC_BINARY")
-	if binary == "" {
-		t.Skip("set GROUPBOT_PI_RPC_BINARY to the installed Pi CLI; fixture integration is opt-in")
-	}
-	return binary
-}
-
-func extensionPath(t *testing.T) string {
-	t.Helper()
-	p, err := filepath.Abs("../../extensions/pi/phase0-probe.ts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return p
-}
 
 func call(t *testing.T, c *Client, kind string, fields map[string]any) Record {
 	t.Helper()
@@ -121,145 +89,6 @@ func inventory(t *testing.T, c *Client) map[string]any {
 		t.Fatal(err)
 	}
 	return out
-}
-
-type providerFixture struct {
-	mu              sync.Mutex
-	requests        []map[string]any
-	entered         chan struct{}
-	release         chan struct{}
-	hold, noUsage   bool
-	retries         int
-	usageJSON       string // optional synthetic usage, including explicit zero/partial values
-	overflows       int
-	summaryFailures int
-	streamDelay     time.Duration // product browser fixture only
-}
-
-func (f *providerFixture) serve(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(io.LimitReader(r.Body, 2*1024*1024))
-	var request map[string]any
-	if err != nil || json.Unmarshal(body, &request) != nil || r.URL.Path != "/v1/chat/completions" || r.Header.Get("Authorization") != "Bearer fixture-not-a-secret" {
-		http.Error(w, "invalid fixture request", 400)
-		return
-	}
-	messages := request["messages"].([]any)
-	first, _ := json.Marshal(messages[0])
-	summary := strings.Contains(string(first), "context summarization assistant")
-	f.mu.Lock()
-	f.requests = append(f.requests, request)
-	hold, entered, release, noUsage, usageJSON, streamDelay := f.hold, f.entered, f.release, f.noUsage, f.usageJSON, f.streamDelay
-	overflow := !summary && f.overflows > 0
-	if overflow {
-		f.overflows--
-	}
-	summaryFail := summary && f.summaryFailures > 0
-	if summaryFail {
-		f.summaryFailures--
-	}
-	f.hold = false
-	retry := f.retries > 0
-	if retry {
-		f.retries--
-	}
-	f.mu.Unlock()
-	if overflow {
-		http.Error(w, `{"error":{"message":"maximum context length exceeded","code":"context_length_exceeded"}}`, 400)
-		return
-	}
-	if summaryFail {
-		http.Error(w, `{"error":{"message":"fixture summary rejected","code":"invalid_request_error"}}`, 400)
-		return
-	}
-	if retry {
-		http.Error(w, "fixture temporarily overloaded", 503)
-		return
-	}
-	if hold {
-		close(entered)
-		select {
-		case <-release:
-		case <-r.Context().Done():
-			return
-		}
-	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	last := messages[len(messages)-1].(map[string]any)
-	delta := map[string]any{"role": "assistant", "content": "fixture reply"}
-	reason := "stop"
-	lastContent, _ := json.Marshal(last["content"])
-	if summary {
-		delta["content"] = "fixture native summary marker"
-	} else if last["role"] == "user" && strings.Contains(string(lastContent), "call echo") {
-		delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "probe-echo", "type": "function", "function": map[string]any{"name": "groupbot_probe_echo", "arguments": `{"marker":"native-tool-marker"}`}}}}
-		reason = "tool_calls"
-	} else if last["role"] == "user" && strings.Contains(string(lastContent), "invoke group member query") {
-		delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "probe-group-query", "type": "function", "function": map[string]any{"name": "groupbot_collaborate", "arguments": `{"operation":"list_members"}`}}}}
-		reason = "tool_calls"
-	} else if last["role"] == "user" && strings.Contains(string(lastContent), "invoke native memory search") {
-		delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "probe-memory-search", "type": "function", "function": map[string]any{"name": "groupbot_memory", "arguments": `{"operation":"memory_search","query":"NATIVE_GROUP_BOOTSTRAP_CANARY"}`}}}}
-		reason = "tool_calls"
-	}
-	for index, chunk := range []map[string]any{
-		{"id": "fixture", "object": "chat.completion.chunk", "model": "fixture", "choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": nil}}},
-		{"id": "fixture", "object": "chat.completion.chunk", "model": "fixture", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{}, "finish_reason": reason}}},
-	} {
-		encoded, _ := json.Marshal(chunk)
-		fmt.Fprintf(w, "data: %s\n\n", encoded)
-		if index == 0 && streamDelay > 0 {
-			w.(http.Flusher).Flush()
-			select {
-			case <-time.After(streamDelay):
-			case <-r.Context().Done():
-				return
-			}
-		}
-	}
-	if !noUsage {
-		if usageJSON == "" {
-			usageJSON = `{"prompt_tokens":24,"completion_tokens":3,"total_tokens":27,"prompt_tokens_details":{"cached_tokens":8}}`
-		}
-		fmt.Fprintf(w, "data: {\"id\":\"fixture\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usage\":%s}\n\n", usageJSON)
-	}
-	fmt.Fprint(w, "data: [DONE]\n\n")
-}
-
-func (f *providerFixture) count() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f.requests) }
-func (f *providerFixture) block() <-chan struct{} {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.hold, f.entered, f.release = true, make(chan struct{}), make(chan struct{})
-	return f.entered
-}
-func (f *providerFixture) unblock() { f.mu.Lock(); defer f.mu.Unlock(); close(f.release) }
-func (f *providerFixture) await(t *testing.T, entered <-chan struct{}) {
-	t.Helper()
-	select {
-	case <-entered:
-	case <-time.After(10 * time.Second):
-		t.Fatal("provider not called")
-	}
-}
-
-func fixture(t *testing.T) (Spec, *providerFixture, string) {
-	t.Helper()
-	binary := nativeBinary(t)
-	f := &providerFixture{}
-	server := httptest.NewServer(http.HandlerFunc(f.serve))
-	t.Cleanup(server.Close)
-	root := t.TempDir()
-	agent, cwd := filepath.Join(root, "agent"), filepath.Join(root, "workspace")
-	settings := `{"defaultProvider":"groupbot-fixture","defaultModel":"fixture","cacheWarming":"off","retry":{"enabled":true,"maxRetries":1,"baseDelayMs":20,"maxAgentDelayMs":20,"provider":{"maxRetries":0}},"packages":["./package"],"defaultProjectTrust":"never"}`
-	put(t, filepath.Join(agent, "settings.json"), settings)
-	put(t, filepath.Join(agent, "models.json"), fmt.Sprintf(`{"providers":{"groupbot-fixture":{"baseUrl":%q,"api":"openai-completions","authHeader":true,"models":[{"id":"fixture","contextWindow":128000,"maxTokens":64}]}}}`, server.URL+"/v1"))
-	put(t, filepath.Join(agent, "auth.json"), `{"groupbot-fixture":{"type":"api_key","key":"fixture-not-a-secret"}}`)
-	put(t, filepath.Join(agent, "skills/canary/SKILL.md"), "---\nname: canary\ndescription: Phase 0 fixture skill\n---\nNo operations.\n")
-	put(t, filepath.Join(agent, "extensions/canary.ts"), `export default function(pi) { pi.registerCommand("fixture-user", {handler: async(_a,ctx)=>ctx.ui.notify("fixture-user")}); }`)
-	put(t, filepath.Join(agent, "package/package.json"), `{"name":"fixture-package","pi":{"extensions":["./index.ts"]}}`)
-	put(t, filepath.Join(agent, "package/index.ts"), `export default function(pi) { pi.registerCommand("fixture-package", {handler: async(_a,ctx)=>ctx.ui.notify("fixture-package")}); }`)
-	put(t, filepath.Join(cwd, "AGENTS.md"), "Fixture instruction marker: native-context-canary.\n")
-	env := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + root, "LANG=C.UTF-8", "PI_CODING_AGENT_DIR=" + agent, "PI_OFFLINE=1"}
-	return Spec{Binary: binary, CWD: cwd, SessionFile: filepath.Join(root, "session.jsonl"), Extension: extensionPath(t), Env: env, Create: true}, f, agent
 }
 
 func prompt(t *testing.T, c *Client, text string) {

@@ -4,7 +4,8 @@
 
 ## 模式与前提
 
-- Linux、用户安装的完整 Pi CLI（已测 1.7.0），可用的 **user systemd manager + cgroup v2**。没有监督能力就拒绝执行，不回退裸 CLI。服务账号须能使用自己的 user manager；其他系统/容器布局未验。
+- macOS 手动聊天使用系统 `/usr/bin/sandbox-exec` 限制 Pi 派生子进程。独立监督进程负责超时、服务退出时停止以及回收确认。Profile 选择完整 Pi CLI 的可执行入口，以下开发目录和 Web 步骤适用。
+- Linux 需要用户安装的完整 Pi CLI（已测 1.7.0），可用的 **user systemd manager + cgroup v2**。没有监督能力就拒绝执行，不回退裸 CLI。服务账号须能使用自己的 user manager；其他系统/容器布局未验。
 - Personal Profile 直接继承所选目录/cwd/账号环境与原生模型、登录、Skills、Packages、Extensions。**这是信任本地代码，不是沙箱**。原生扩展仍能以账号权限操作 OS；user manager 的额外环境变量也可能被继承，不提供环境 allowlist 隔离。不要装载不可信扩展、挂载生产秘密或把此模式开放给不可信用户。
 - 当前所有模型工具调用被拒绝并终止本次工具循环；不自动批准 RPC UI 问询，不提供组织工具或扩大权限。原生 Session switch/fork/tree 被取消。群聊、隔离配置和自治尚未开放。
 - Profile 每次运行时长为 5–3600 秒，执行过程由 Go 期限与独立 systemd `RuntimeMaxSec` 约束。原生执行全局串行，冷进程每 turn 重开原文件，不代表成本硬限或缓存保证。Pi 内部重试/压缩仍由 Pi 管理。

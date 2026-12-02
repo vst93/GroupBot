@@ -121,7 +121,7 @@ func TestNativeProfileConversationAndVersionAPIWithoutModelExecution(t *testing.
 	// user message accepted into a queue that cannot execute yet.
 	status, reply = f.request(t, "POST", "/api/v1/conversations/"+c.ID+"/messages", map[string]string{"content": "do not execute"}, "once")
 	wantReason := "native_chat_unavailable"
-	if goruntime.GOOS != "linux" {
+	if goruntime.GOOS != "linux" && goruntime.GOOS != "darwin" {
 		wantReason = "native_platform_unsupported"
 	}
 	if status != 409 || !strings.Contains(string(reply), `"code":"`+wantReason+`"`) {

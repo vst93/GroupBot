@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package pi
 
@@ -32,6 +32,15 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 		result.Stopped = true // Nothing was launched.
 		return
 	}
+	canonicalCWD, err := filepath.EvalSymlinks(spec.CWD)
+	parent, parentErr := filepath.EvalSymlinks(filepath.Dir(spec.SessionFile))
+	if err != nil || parentErr != nil {
+		result.Code = "native_configuration_unavailable"
+		result.Stopped = true
+		return
+	}
+	spec.CWD = canonicalCWD
+	spec.SessionFile = filepath.Join(parent, filepath.Base(spec.SessionFile))
 	env := spec.Env
 	if env == nil {
 		env = p.Env
@@ -40,20 +49,15 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 		env = os.Environ()
 	}
 	supervisor := newSupervisor(env)
-	launched := false
-	launch := supervisor.launch(spec.CWD, spec.MaxSeconds)
-	rpcSpec := Spec{Binary: spec.Binary, CWD: spec.CWD, AgentDir: spec.AgentDir, SessionFile: spec.SessionFile, Extension: p.Extension, Create: spec.Create, ExpectedID: spec.NativeID, Env: env, Launch: func(b string, a []string) (string, []string) { launched = true; return launch(b, a) }}
+	rpcSpec := Spec{Binary: spec.Binary, CWD: spec.CWD, AgentDir: spec.AgentDir, SessionFile: spec.SessionFile, Extension: p.Extension, Create: spec.Create, ExpectedID: spec.NativeID, Env: env}
+	supervisor.configure(&rpcSpec, spec.MaxSeconds)
 	runCtx, cancel := context.WithTimeout(ctx, time.Duration(spec.MaxSeconds)*time.Second)
 	defer cancel()
 	startCtx, startCancel := context.WithTimeout(runCtx, 20*time.Second)
 	c, err := Open(startCtx, rpcSpec)
 	startCancel()
 	defer func() {
-		if launched {
-			result.Stopped = supervisor.stop()
-		} else {
-			result.Stopped = true
-		}
+		result.Stopped = supervisor.stop()
 		if c != nil {
 			c.Close()
 		}

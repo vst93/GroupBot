@@ -243,7 +243,7 @@ it("creates native Agent from Profile without platform model and traps keyboard 
   });
 });
 
-it("explains why a non-Linux server disables native sends and shows the reason in settings", async () => {
+it("explains why a server without native supervision disables native sends and shows the reason in settings", async () => {
   const base = installNativeApi();
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
     String(input).endsWith("/status")

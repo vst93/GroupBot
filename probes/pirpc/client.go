@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 // Package pirpc retains the Phase 0 experiments against the shared CLI transport.
 package pirpc

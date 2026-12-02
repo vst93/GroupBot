@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 // Package pi is the thin native CLI transport. It never builds or replays model context.
 package pi
@@ -29,9 +29,11 @@ type Spec struct {
 	AgentDir                            string
 	ExpectedID                          string
 	// Launch wraps argv for an explicitly selected supervisor; nil is direct CLI.
-	Launch func(binary string, args []string) (string, []string)
-	Env    []string
-	Create bool
+	Launch       func(binary string, args []string) (string, []string)
+	startProcess func(*exec.Cmd) error
+	requestStop  func()
+	Env          []string
+	Create       bool
 }
 
 type Record map[string]json.RawMessage
@@ -49,18 +51,19 @@ func (r Record) Bool(key string) bool {
 }
 
 type Client struct {
-	cmd       *exec.Cmd
-	stdin     io.WriteCloser
-	lock      *os.File
-	mu        sync.Mutex
-	writeMu   sync.Mutex
-	records   []Record
-	bytes     int
-	sequence  int
-	err       error
-	changed   chan struct{}
-	done      chan struct{}
-	closeOnce sync.Once
+	cmd         *exec.Cmd
+	requestStop func()
+	stdin       io.WriteCloser
+	lock        *os.File
+	mu          sync.Mutex
+	writeMu     sync.Mutex
+	records     []Record
+	bytes       int
+	sequence    int
+	err         error
+	changed     chan struct{}
+	done        chan struct{}
+	closeOnce   sync.Once
 }
 
 // Open locks the canonical reference among GroupBot transports, starts Pi,
@@ -153,7 +156,12 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 		lock.Close()
 		return nil, err
 	}
-	if err = cmd.Start(); err != nil {
+	if spec.startProcess != nil {
+		err = spec.startProcess(cmd)
+	} else {
+		err = cmd.Start()
+	}
+	if err != nil {
 		output.Close()
 		stdin.Close()
 		stdout.Close()
@@ -161,7 +169,7 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 		return nil, err
 	}
 	output.Close()
-	c := &Client{cmd: cmd, stdin: stdin, lock: lock, changed: make(chan struct{}), done: make(chan struct{})}
+	c := &Client{cmd: cmd, requestStop: spec.requestStop, stdin: stdin, lock: lock, changed: make(chan struct{}), done: make(chan struct{})}
 	readDone := make(chan error, 1)
 	go func() { readDone <- c.read(stdout) }()
 	go c.reap(stdout, readDone)
@@ -329,11 +337,28 @@ func (c *Client) Cancel(ctx context.Context) error {
 	return err
 }
 
-func (c *Client) Kill() { _ = syscall.Kill(-c.cmd.Process.Pid, syscall.SIGKILL) }
+func (c *Client) Kill() {
+	if c.requestStop != nil {
+		c.requestStop()
+		return
+	}
+	_ = syscall.Kill(-c.cmd.Process.Pid, syscall.SIGKILL)
+}
 
 func (c *Client) Close() {
 	c.closeOnce.Do(func() {
 		_ = c.stdin.Close()
+		if c.requestStop != nil {
+			c.requestStop()
+			select {
+			case <-c.done:
+			case <-time.After(3 * time.Second):
+				_ = c.cmd.Process.Kill()
+				<-c.done
+			}
+			_ = c.lock.Close()
+			return
+		}
 		_ = syscall.Kill(-c.cmd.Process.Pid, syscall.SIGTERM)
 		select {
 		case <-c.done:
