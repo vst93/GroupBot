@@ -392,6 +392,7 @@ export const api = {
       conversation_id?: string;
       required_check?: "utf8-json-syntax/v1";
       required_test?: "go-test/v1";
+      native_agent_id?: string;
       variant?: string;
       workspace_root_id?: string;
       resource_path?: string;

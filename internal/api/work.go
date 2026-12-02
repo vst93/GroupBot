@@ -67,6 +67,7 @@ func (a *API) createTask(w http.ResponseWriter, r *http.Request) {
 		DependsOn       []string `json:"depends_on"`
 		RequiredCheck   string   `json:"required_check"`
 		RequiredTest    string   `json:"required_test"`
+		NativeAgentID   string   `json:"native_agent_id"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -79,7 +80,7 @@ func (a *API) createTask(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_task", "Provide bounded task identity, target and version fields")
 		return
 	}
-	item, err := a.service.Store.CreateTask(r.Context(), owner, r.PathValue("id"), body.ConversationID, storage.TaskSpec{Title: body.Title, WorkType: body.WorkType, Target: body.Target, TargetVersion: body.TargetVersion, Lane: body.Lane, Variant: body.Variant, WorkspaceRootID: body.WorkspaceRootID, ResourcePath: body.ResourcePath, GoalID: body.GoalID, DependsOn: body.DependsOn, RequiredCheck: body.RequiredCheck, RequiredTest: body.RequiredTest})
+	item, err := a.service.Store.CreateTask(r.Context(), owner, r.PathValue("id"), body.ConversationID, storage.TaskSpec{Title: body.Title, WorkType: body.WorkType, Target: body.Target, TargetVersion: body.TargetVersion, Lane: body.Lane, Variant: body.Variant, WorkspaceRootID: body.WorkspaceRootID, ResourcePath: body.ResourcePath, GoalID: body.GoalID, DependsOn: body.DependsOn, RequiredCheck: body.RequiredCheck, RequiredTest: body.RequiredTest, NativeAgentID: body.NativeAgentID})
 	if err != nil {
 		failure(w, err)
 		return

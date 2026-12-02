@@ -44,7 +44,16 @@ func extensionPath(t *testing.T) string {
 	return p
 }
 
+type fixtureTool struct {
+	Operation string
+	Arguments map[string]any
+}
+
 type providerFixture struct {
+	taskTools       []fixtureTool
+	taskIndex       int
+	taskStarted     bool
+	beforeTaskTool  func(int) error
 	mu              sync.Mutex
 	requests        []map[string]any
 	entered         chan struct{}
@@ -119,6 +128,30 @@ func (f *providerFixture) serve(w http.ResponseWriter, r *http.Request) {
 		reason = "tool_calls"
 	} else if last["role"] == "user" && strings.Contains(string(lastContent), "invoke native memory search") {
 		delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "probe-memory-search", "type": "function", "function": map[string]any{"name": "groupbot_memory", "arguments": `{"operation":"memory_search","query":"NATIVE_GROUP_BOOTSTRAP_CANARY"}`}}}}
+		reason = "tool_calls"
+	}
+	f.mu.Lock()
+	if last["role"] == "user" && strings.Contains(string(lastContent), "invoke native task sequence") {
+		f.taskStarted = true
+	}
+	var taskTool *fixtureTool
+	taskIndex := f.taskIndex
+	hook := f.beforeTaskTool
+	if f.taskStarted && f.taskIndex < len(f.taskTools) {
+		item := f.taskTools[f.taskIndex]
+		taskTool = &item
+		f.taskIndex++
+	}
+	f.mu.Unlock()
+	if taskTool != nil {
+		if hook != nil {
+			if err := hook(taskIndex); err != nil {
+				http.Error(w, "fixture task hook failed", 500)
+				return
+			}
+		}
+		arguments, _ := json.Marshal(map[string]any{"operation": taskTool.Operation, "arguments": taskTool.Arguments})
+		delta = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": fmt.Sprintf("native-task-%d", taskIndex), "type": "function", "function": map[string]any{"name": "groupbot_collaborate", "arguments": string(arguments)}}}}
 		reason = "tool_calls"
 	}
 	for index, chunk := range []map[string]any{

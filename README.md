@@ -64,6 +64,12 @@ Linux、macOS 和 Windows 均为桌面服务端目标，共用 Go 后端和内�
 
 响应含 `reason` 与 `candidate`。`ready` 返回 Task ID、标题和会话 ID；`idle` 表示没有候选。`drive_inactive`、`scope_inactive`、`budget`、`backoff` 和 `reconciliation_required` 说明本次查询被哪项条件挡住。查询只读，重复查看同一条建议不会认领、派发或调用模型。
 
+### 原生群聊任务与成果
+
+在 Web「任务」中选择原生小组，按需指定「允许维护此任务的原生成员」。不选择成员时，原生 Agent 只能查询，不能认领或修改。Owner API 创建任务的可选字段为 `native_agent_id`。创建任务不会启动模型；在群聊中向所选成员手动发送工作指令后，其 `groupbot_collaborate` 工具可 `list_tasks`、`claim_task`、`register_artifact` 和 `update_task`（完成或释放）。成果由 Agent 登记索引，不授予文件、shell、审批或后台执行权限。指定原生成员的任务不接受 Workspace 写锁。
+
+操作绑定当前 Run、Session、成员和执行代次。完成需满足任务的 JSON/项目测试要求，Owner 批准另行处理。相同调用 ID 重试返回同一结果；改参数须使用新的调用 ID。执行结束仍未完成的认领进入 Human Inbox 待复核；Owner 只能在执行结果和资源状态允许时重置。需要 Owner 回执的任务，当前须在该 Run 有效期间提交证据，否则保留待复核，不能用新 Run 冒用旧认领。依赖完成可生成后继 Job，但当前手动模式不会派发原生后台 Job；自动接力仍待接入。
+
 ### 核验 JSON 成果
 
 对于验收条件为「文件是合法的 UTF-8 JSON」的 Task，在 Artifact 的 `content_hash` 登记 `sha256:` 加原文件的 64 位小写十六进制摘要。Owner 在显式开发库中向 `PUT /api/v1/artifacts/{id}/checks/json` 提交原始字节，使用 `Content-Type: application/octet-stream`，上限 1 MiB。服务端核对摘要后执行 `utf8.Valid` 和 `json.Valid`，保存 `utf8-json-syntax/v1` 回执。哈希不匹配返回 409。有效回执的 `passed` 字段记录具体文件的语法检查结果。
@@ -74,7 +80,7 @@ Linux、macOS 和 Windows 均为桌面服务端目标，共用 Go 后端和内�
 
 在 Web「任务」页可勾选「要求独立执行者签名确认 Go 项目测试通过」，并将目标版本填写为 `git:<完整的小写提交哈希>`。Owner API 创建任务使用 `required_test: "go-test/v1"` 和同样的 `target_version`。该要求仅在显式开发库启用。普通任务无需添加验收要求。
 
-「目标 → 成果证据」可上传最大 32 KiB 的签名回执 JSON。缺失、失败、版本不匹配或上一轮 Run 的回执不能完成任务；通过回执须对应本次认领 Run、Task、Artifact 和任务指定的 Git 提交。若同时选择 JSON 语法要求，同一 Artifact 须满足两项检查。重复执行各留一条回执，历史失败仍可复核；一条有效的成功回执即可满足该项要求。Owner 批准成果仍需单独操作。原生 Pi 的 Task/Artifact 写工具尚待接入，此切片验证 Owner Web/API 与共用任务存储规则。
+「目标 → 成果证据」可上传最大 32 KiB 的签名回执 JSON。缺失、失败、版本不匹配或上一轮 Run 的回执不能完成任务；通过回执须对应本次认领 Run、Task、Artifact 和任务指定的 Git 提交。若同时选择 JSON 语法要求，同一 Artifact 须满足两项检查。重复执行各留一条回执，历史失败仍可复核；一条有效的成功回执即可满足该项要求。Owner 批准成果仍需单独操作。原生 Pi 可通过 Owner 明确指定的任务授权调用 Task/Artifact 工具，方式见下文。
 
 Owner 可从独立执行者导入固定命令 `go test -count=1 ./...` 的回执。在开发库的 `config.json` 设置 `test_receipt_public_key` 为执行者 32 字节 Ed25519 公钥的标准 Base64 编码。私钥由执行者单独持有。登记项目 Artifact 时将 `version` 设为 `git:<完整提交哈希>`。
 

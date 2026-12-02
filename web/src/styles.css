@@ -3690,7 +3690,8 @@ kbd {
 }
 .review-card .artifact-test-receipt p,
 .review-card .artifact-test-version,
-#task-test-version-hint {
+#task-test-version-hint,
+.native-task-hint {
   color: var(--ink-secondary);
   font-size: 14px;
   line-height: 1.6;

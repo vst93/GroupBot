@@ -19,8 +19,8 @@ export default function (pi: ExtensionAPI) {
       );
     },
   });
-  // A per-run capability permits audited, read-only memory queries, plus
-  // group queries only for a current native-group execution. It is never the
+  // A per-run capability permits audited memory/group queries and Owner-assigned
+  // task metadata operations in a native group. It is never the
   // owner API token.
   const apiURL = process.env.GROUPBOT_NATIVE_API_URL;
   const capability = process.env.GROUPBOT_NATIVE_CAPABILITY;
@@ -42,28 +42,38 @@ export default function (pi: ExtensionAPI) {
       }),
       async execute(toolCallId, params, signal) {
         try {
-          const response = await fetch(new URL("/api/v1/native/memory", apiURL), {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${capability}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              operation: params.operation,
-              operation_id: toolCallId,
-              arguments: {
-                ...(params.query === undefined ? {} : { query: params.query }),
-                ...(params.after === undefined ? {} : { after: params.after }),
-                ...(params.memory_id === undefined
-                  ? {}
-                  : { memory_id: params.memory_id }),
+          const response = await fetch(
+            new URL("/api/v1/native/memory", apiURL),
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${capability}`,
+                "Content-Type": "application/json",
               },
-            }),
-            signal,
-          });
+              body: JSON.stringify({
+                operation: params.operation,
+                operation_id: toolCallId,
+                arguments: {
+                  ...(params.query === undefined
+                    ? {}
+                    : { query: params.query }),
+                  ...(params.after === undefined
+                    ? {}
+                    : { after: params.after }),
+                  ...(params.memory_id === undefined
+                    ? {}
+                    : { memory_id: params.memory_id }),
+                },
+              }),
+              signal,
+            },
+          );
           const result: unknown = await response.json();
-          const refused = !response.ok ||
-            (typeof result === "object" && result !== null && "error" in result);
+          const refused =
+            !response.ok ||
+            (typeof result === "object" &&
+              result !== null &&
+              "error" in result);
           return {
             content: [{ type: "text", text: JSON.stringify(result) }],
             details: {},
@@ -71,7 +81,9 @@ export default function (pi: ExtensionAPI) {
           };
         } catch {
           return {
-            content: [{ type: "text", text: "GroupBot memory query failed closed." }],
+            content: [
+              { type: "text", text: "GroupBot memory query failed closed." },
+            ],
             details: {},
             isError: true,
           };
@@ -82,14 +94,35 @@ export default function (pi: ExtensionAPI) {
   if (apiURL && capability && groupID) {
     pi.registerTool({
       name: "groupbot_collaborate",
-      label: "Group collaboration query",
+      label: "Group tasks and collaboration",
       description:
-        "Read the current native group's members or execution state. This tool cannot message, wake, assign, or modify anything.",
+        "Read members, group state or tasks. On tasks explicitly assigned to you by the Owner, claim work, register artifact metadata and complete/release the current Run claim. Completion requires task evidence. No file access, test execution, approvals or background dispatch is authorized.",
       parameters: Type.Object({
         operation: Type.Union([
           Type.Literal("list_members"),
           Type.Literal("get_group_state"),
+          Type.Literal("list_tasks"),
+          Type.Literal("claim_task"),
+          Type.Literal("update_task"),
+          Type.Literal("register_artifact"),
         ]),
+        arguments: Type.Optional(
+          Type.Object({
+            task_id: Type.Optional(Type.String()),
+            after: Type.Optional(Type.Integer({ minimum: 0 })),
+            status: Type.Optional(Type.String()),
+            action: Type.Optional(
+              Type.Union([Type.Literal("complete"), Type.Literal("release")]),
+            ),
+            note: Type.Optional(Type.String({ maxLength: 2000 })),
+            kind: Type.Optional(Type.String()),
+            title: Type.Optional(Type.String()),
+            summary: Type.Optional(Type.String()),
+            uri: Type.Optional(Type.String()),
+            version: Type.Optional(Type.String()),
+            content_hash: Type.Optional(Type.String()),
+          }),
+        ),
       }),
       async execute(toolCallId, params, signal) {
         try {
@@ -104,6 +137,7 @@ export default function (pi: ExtensionAPI) {
               body: JSON.stringify({
                 operation: params.operation,
                 operation_id: toolCallId,
+                arguments: params.arguments ?? {},
               }),
               signal,
             },
@@ -143,11 +177,14 @@ export default function (pi: ExtensionAPI) {
     });
   }
   // Personal trusted extensions still have account OS privileges; this policy
-  // is not a sandbox. No other model tool or collaboration write is authorized.
+  // is not a sandbox. Other model tools and unassigned task writes remain unauthorized.
   pi.on("tool_call", (event) => {
     if (
-      event.toolName === "groupbot_memory" && apiURL && capability ||
-      event.toolName === "groupbot_collaborate" && apiURL && capability && groupID
+      (event.toolName === "groupbot_memory" && apiURL && capability) ||
+      (event.toolName === "groupbot_collaborate" &&
+        apiURL &&
+        capability &&
+        groupID)
     )
       return;
     return {

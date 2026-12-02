@@ -208,7 +208,9 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 				finalText = text.String()
 			}
 		case "tool_execution_start", "tool_execution_end":
-			if r.String("type") == "tool_execution_end" && r.Bool("isError") {
+			// Organization validation failures are returned to Pi for correction
+			// within this Run. They are not an OS/tool approval denial.
+			if r.String("type") == "tool_execution_end" && r.Bool("isError") && r.String("toolName") != "groupbot_collaborate" {
 				toolBlocked = true
 			}
 			// No tool arguments, results, hidden reasoning or raw notifications in UI.

@@ -156,7 +156,7 @@ func TestNativeFencingMigrationDryRunRollbackAndRecovery(t *testing.T) {
 	if _, err = store.ClaimAvailable(ctx, ClaimLimits{Native: true}); err == nil {
 		t.Fatal("upgraded unknown resource was reused")
 	}
-	for table, want := range map[string]int{"agents": 1, "messages": 2, "runs": 2, "native_profiles": 1, "native_sessions": 1, "native_deliveries": 2, "native_execution_claims": 0, "schema_migrations": 27} {
+	for table, want := range map[string]int{"agents": 1, "messages": 2, "runs": 2, "native_profiles": 1, "native_sessions": 1, "native_deliveries": 2, "native_execution_claims": 0, "schema_migrations": 28} {
 		if err = store.db.QueryRow("SELECT count(*) FROM " + table).Scan(&count); err != nil || count != want {
 			t.Fatalf("%s count=%d want=%d err=%v", table, count, want, err)
 		}

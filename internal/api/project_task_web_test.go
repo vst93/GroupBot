@@ -37,7 +37,19 @@ func TestProjectTaskWeb(t *testing.T) {
 		r.Signature = ed25519.Sign(private, receiptPayload(r))
 		receipts = append(receipts, r)
 	}
-	data, err := json.Marshal(map[string]any{"origin": server.URL, "token": testToken, "group_id": group.ID, "artifact_id": artifact.ID, "commit": commit, "receipts": receipts})
+	profile, e := f.store.SaveNativeProfile(t.Context(), owner, "", 0, storage.NativeProfile{Name: "Browser task worker", BinaryPath: "/usr/bin/pi", CWD: "/work", TrustMode: "personal_trusted_local", MaxRunSeconds: 30})
+	if e != nil {
+		t.Fatal(e)
+	}
+	agent, e := f.store.CreateNativeAgent(t.Context(), owner, "Assigned native worker", "", profile.ID, profile.Generation)
+	if e != nil {
+		t.Fatal(e)
+	}
+	nativeGroup, e := f.store.CreateNativeGroup(t.Context(), owner, "Native task browser", []string{agent.ID})
+	if e != nil {
+		t.Fatal(e)
+	}
+	data, err := json.Marshal(map[string]any{"origin": server.URL, "token": testToken, "group_id": group.ID, "artifact_id": artifact.ID, "commit": commit, "receipts": receipts, "native_group_id": nativeGroup.ID, "native_agent_id": agent.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

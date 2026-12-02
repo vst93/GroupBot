@@ -2,6 +2,8 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
+	"groupbot/internal/storage"
 	"net/http"
 	"strconv"
 	"strings"
@@ -88,17 +90,26 @@ func (a *API) nativeCollaboration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		OperationID string `json:"operation_id"`
-		Operation   string `json:"operation"`
+		OperationID string          `json:"operation_id"`
+		Operation   string          `json:"operation"`
+		Arguments   json.RawMessage `json:"arguments"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
-	result, err := a.service.Store.NativeCollaborationQuery(r.Context(), capability.RunID, capability.SessionID, capability.AgentID, capability.GroupID, capability.Fence, body.Operation, body.OperationID)
+	if len(body.Arguments) == 0 {
+		body.Arguments = json.RawMessage(`{}`)
+	}
+	result, err := a.service.Store.NativeCollaboration(r.Context(), capability.RunID, capability.SessionID, capability.AgentID, capability.GroupID, capability.Fence, body.Operation, body.OperationID, body.Arguments)
+	if errors.Is(err, storage.ErrInactive) {
+		problem(w, 409, "native_execution_inactive", "The native execution no longer holds this capability")
+		return
+	}
 	if err != nil {
 		failure(w, err)
 		return
 	}
+	a.service.Changed()
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(append(result, '\n'))

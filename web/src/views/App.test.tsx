@@ -273,7 +273,7 @@ describe("GroupBot web shell", () => {
     const groupStatus = await screen.findByRole("region", {
       name: "原生小组执行状态",
     });
-    expect(groupStatus).toHaveTextContent("经审计的只读成员/组状态查询");
+    expect(groupStatus).toHaveTextContent("维护 Owner 指定的任务与成果");
     expect(
       await within(groupStatus).findByText("结果未知 · 需核对"),
     ).toBeInTheDocument();

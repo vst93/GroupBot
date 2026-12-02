@@ -27,7 +27,7 @@
 | A15 | 重复事件幂等且不漏相关事件 | T/N：按事件与成员 Session 跟踪 pending 到 settled，未获处理的用户指令留待后续定向投递。[投递证据](evidence/v3-p0-delivery-group-routing.json) | 部分，待真实运行与故障基准 |
 | A16 | 崩溃未知投递不盲重放 | N：SIGKILL 后 unknown，重开不自动请求；T：新 Run 恢复/取消后持久 quarantine，不盲领取 | 部分；产品崩溃/落库失败不重试 N 与 attempt=1/unknown T 通过；旧回调在 Recover 废止、关闭 unknown 不被迟到结果重解释 T 通过；自动资源核对/完整投递待交付 |
 | A17 | 服务重启恢复组织状态 | T：旧恢复回归与新 Profile/ref/待处理消息重开、run.interrupted SSE 通过 | 部分；产品 HTTP/SSE/Web 正常重启同原生引用、刷新恢复流式展示/停止入口 N 通过，意外运行中重启保守 quarantine；自动核对/真实场景待验 |
-| A18 | 唯一认领及执行代次 | T：旧 Task 唯一认领与 Job fence/lease | 部分；原生 Session 单调 execution fence、claim 身份与过期回调拒绝 T/N 已测；资源生存期/任务整合待验 |
+| A18 | 唯一认领及执行代次 | T：旧 Task 唯一认领与 Job fence/lease | 部分；原生 Session 单调 execution fence、claim 身份与过期回调拒绝 T/N 已测；[Owner 指定任务的原生工具链](evidence/v3-p0-native-task-tools.json) 已测；Workspace 资源生存期与完整自治整合待验 |
 | A19 | 旧进程未停不重分配冲突资源 | N：detached shell/连接退出后 cgroup 存活已复现；独立 timeout/显式 stop 清理，bus 不可用拒绝 | **裸进程组方案失败**；产品可信本地模式固定活 cgroup descriptor、停止核对/崩溃后代清理 N 通过，quarantine 全局阻止新原生进程；生产资源/fencing/逃逸边界待验 |
 | A20 | Workspace 锁与真实隔离区别明确 | D/T：旧锁仅约束 Go write_resource；N：父 PID 退出不含子组；离线 namespace 限定挂载/网络 | 离线 bwrap 文件/宿主网络负例局部通过；在线出口/凭证/生产隔离待验 |
 | A21 | 审批绑定身份、资源、参数 | T：提案参数 hash 与 revision 审阅。原生组仅有 scoped 工具白名单。[授权证据](evidence/v3-p0-delivery-scoped-collaboration.json) | 缺少高风险动作到期、执行绑定和拒绝越权验证 |
@@ -35,7 +35,7 @@
 | A23 | 空闲零模型调用 | T：高主动级 Drive 空闲、Watchdog 暂停均经 runtime 计数。N：短时打开/恢复。P：cacheWarming=idle | 部分，24h 真实运行待授权 |
 | A24 | 依赖完成自动推进 | T：前置 Task 完成时，事务为已就绪 successor 插入唯一 Job。入队和租用均检查依赖。[依赖证据](evidence/v3-p0-autonomy-dependencies.json) | 工程切片已验，待安全受控的原生组端到端交接 |
 | A25 | 失败退避、无进展暂停 | T：已知失败触发有界退避或暂停，Watchdog 检查持久状态，Owner 收件箱展示暂停 Goal。[监督证据](evidence/v3-p0-autonomy-loop-supervision.json) | 工程切片已验，待带故障的实际组织运行 |
-| A26 | Artifact 关联实际测试证据 | T：Owner 核验 [JSON 语法](evidence/v3-p0-artifact-json-check.json)，或导入独立执行者对指定项目提交的 [Go 测试回执](evidence/v3-p0-project-test-receipts.json)。退出码与原始日志摘要均可复核 | 开发库已验证 [JSON 文件任务完成条件与依赖唤醒](evidence/v3-p0-task-json-gate.json)。[项目测试完成条件及 Web 回执导入](evidence/v3-p0-task-test-gate.json) 已有工程证据；原生写工具接入及正式验收待完成 |
+| A26 | Artifact 关联实际测试证据 | T：Owner 核验 [JSON 语法](evidence/v3-p0-artifact-json-check.json)，或导入独立执行者对指定项目提交的 [Go 测试回执](evidence/v3-p0-project-test-receipts.json)。退出码与原始日志摘要均可复核 | 开发库已验证 [JSON 文件任务完成条件与依赖唤醒](evidence/v3-p0-task-json-gate.json)。[项目测试完成条件及 Web 回执导入](evidence/v3-p0-task-test-gate.json) 已有工程证据；[Owner 指定任务的原生工具链](evidence/v3-p0-native-task-tools.json) 已测；正式验收待完成 |
 | A27 | 普通聊天不强制 Task | T：旧私聊/群聊不强制 Task | 部分；产品实际 CLI + 合成 Provider 私聊无需 Task 的 N 通过；原生 Web N 工程通过，真实模型待验 |
 | A28 | 未知费用保留 unknown | T：开发库的 Goal 成本上限遇缺失 usage 时阻止租用，日次数包含活动预留。[预算证据](evidence/v3-p0-autonomy-budget.json) | 部分，原生摘要 usage 覆盖、真实账单对照与生产预留待验 |
 | A29 | 无中央推理/每任务总结 | D：未发现强制 Brain；N：harness 只透传新输入 | 部分；产品私聊 bypass Assembler/SDK、只发当前输入 T/N 通过；默认切换/全组织/真实调用追踪待验 |

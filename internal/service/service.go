@@ -104,7 +104,7 @@ func (s *Service) EventSignal() <-chan struct{} {
 }
 func (s *Service) Done() <-chan struct{} { return s.ctx.Done() }
 
-// IssueNativeCapability creates an in-memory, one-run read-only credential. It
+// IssueNativeCapability creates an in-memory, one-run scoped credential. It
 // is discarded when the execution returns and is never the owner API token.
 func (s *Service) IssueNativeCapability(r storage.Run) (string, func(), error) {
 	secret := make([]byte, 32)

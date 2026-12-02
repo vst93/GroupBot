@@ -88,6 +88,10 @@ type Modal = "agent" | "group" | "conversation" | null;
 function nativeCollaborationOperationLabel(operation: string) {
   if (operation === "list_members") return "读取成员列表";
   if (operation === "get_group_state") return "读取小组状态";
+  if (operation === "list_tasks") return "读取任务列表";
+  if (operation === "claim_task") return "认领任务";
+  if (operation === "update_task") return "更新任务";
+  if (operation === "register_artifact") return "登记成果";
   return "未授权操作";
 }
 
@@ -1561,7 +1565,7 @@ export function App() {
                       serviceStatus?.native_chat_unavailable_reason ||
                         "native_chat_unavailable",
                     )
-                  : "可信本地手动模式；Agent 各自使用独立 Session。群聊仅开放经审计的只读成员/组状态查询，其余工具拒绝。费用未知。"}
+                  : "可信本地手动模式；Agent 各自使用独立 Session。群聊可查询成员/任务，并维护 Owner 指定的任务与成果。文件工具未开放，费用未知。"}
             </p>
             {nativeLoadError && <p role="alert">{nativeLoadError}</p>}
             <ul>
@@ -1948,7 +1952,7 @@ export function App() {
               <p className="composer-disclaimer">
                 {nativeConversation
                   ? nativeGroupConversation
-                    ? "仅可信本地手动群聊；只读协作查询受 Run 授权和审计约束，其他工具拒绝。原生扩展不是沙箱。"
+                    ? "仅可信本地手动群聊；协作查询及指定任务的维护受 Run 授权和审计约束。文件工具未开放，原生扩展不是沙箱。"
                     : "仅可信本地手动私聊；模型工具执行拒绝。原生扩展不是沙箱。"
                   : "Agent 的输出可能不准确。运行与工具权限由 GroupBot 服务端控制。"}
               </p>
@@ -3340,7 +3344,9 @@ function SectionOverlay({
                   {serviceStatus.native_chat_ready
                     ? "执行端已接通，运行时仍会校验 Profile、监督及原生引用。"
                     : "执行端未接通，请配置 native_extension 后重启服务。"}{" "}
-                  当前仅可信本地手动聊天；原生进程串行，只有群聊可调用经审计的只读成员/组状态查询，其余工具拒绝；费用未知，不提供自治资格。
+                  当前仅可信本地手动聊天；原生进程串行，群聊可查询成员/任务，并维护
+                  Owner
+                  指定的任务与成果；文件工具未开放，费用未知，不提供自治资格。
                 </p>
               )
             ) : models.length === 0 ? (
@@ -3428,6 +3434,10 @@ function TaskManager({
   onError: (message: string) => void;
 }) {
   const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
+  const [nativeAgentId, setNativeAgentId] = useState("");
+  const [members, setMembers] = useState<Member[]>([]);
+  const nativeGroup =
+    checksEnabled && Boolean(groups.find((g) => g.id === groupId)?.native);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [goalId, setGoalId] = useState("");
@@ -3458,11 +3468,19 @@ function TaskManager({
       return;
     }
     try {
-      const [nextTasks, nextWorkspaces, nextGoals] = await Promise.all([
-        api.tasks(groupId),
-        api.workspaces(groupId),
-        api.goals(groupId),
-      ]);
+      const [nextTasks, nextWorkspaces, nextGoals, nextMembers] =
+        await Promise.all([
+          api.tasks(groupId),
+          api.workspaces(groupId),
+          api.goals(groupId),
+          api.members(groupId),
+        ]);
+      setMembers(nextMembers.filter((m) => !m.archived));
+      setNativeAgentId((current) =>
+        nextMembers.some((m) => !m.archived && m.agent_id === current)
+          ? current
+          : "",
+      );
       setTasks(nextTasks);
       setWorkspaces(nextWorkspaces);
       setGoals(nextGoals);
@@ -3486,6 +3504,9 @@ function TaskManager({
       await api.createTask(groupId, {
         title: title.trim(),
         work_type: workType,
+        ...(nativeGroup && nativeAgentId
+          ? { native_agent_id: nativeAgentId }
+          : {}),
         ...(checksEnabled && requireTest
           ? { required_test: "go-test/v1" as const }
           : {}),
@@ -3504,6 +3525,7 @@ function TaskManager({
             }
           : {}),
       });
+      setNativeAgentId("");
       setTitle("");
       setTarget("");
       setRequireJSON(false);
@@ -3537,7 +3559,11 @@ function TaskManager({
           <select
             aria-label="选择任务小组"
             value={groupId}
-            onChange={(event) => setGroupId(event.target.value)}
+            onChange={(event) => {
+              setGroupId(event.target.value);
+              setNativeAgentId("");
+              setMembers([]);
+            }}
           >
             {groups.map((group) => (
               <option key={group.id} value={group.id}>
@@ -3580,6 +3606,32 @@ function TaskManager({
                   </option>
                 ))}
             </select>
+            {nativeGroup && (
+              <>
+                <label htmlFor="task-native-agent">
+                  允许维护此任务的原生成员（可选）
+                </label>
+                <select
+                  id="task-native-agent"
+                  value={nativeAgentId}
+                  onChange={(event) => {
+                    setNativeAgentId(event.target.value);
+                    setWorkspaceRootId("");
+                    setResourcePath("");
+                  }}
+                >
+                  <option value="">暂不授权</option>
+                  {members.map((m) => (
+                    <option key={m.agent_id} value={m.agent_id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="native-task-hint">
+                  所选成员可认领任务、登记成果并按要求完成。创建后，请在群聊中手动发送指令；此授权不开放文件操作或后台运行。
+                </p>
+              </>
+            )}
             <label htmlFor="task-title">任务标题</label>
             <input
               id="task-title"
@@ -3687,7 +3739,7 @@ function TaskManager({
                 加完整提交哈希。成果须绑定此提交及本次执行；所选检查须在同一成果上全部通过。
               </p>
             )}
-            {workspaces.length > 0 && (
+            {workspaces.length > 0 && !nativeAgentId && (
               <>
                 <label htmlFor="task-workspace">授权 workspace（可选）</label>
                 <select
@@ -3775,6 +3827,14 @@ function TaskManager({
                       <small>
                         {task.target} · {task.target_version}
                       </small>
+                      {task.native_agent_id && (
+                        <small>
+                          授权成员 ·{" "}
+                          {members.find(
+                            (m) => m.agent_id === task.native_agent_id,
+                          )?.name ?? task.native_agent_id}
+                        </small>
+                      )}
                       {task.required_test && (
                         <small>验收要求 · 独立签名的 Go 测试通过</small>
                       )}

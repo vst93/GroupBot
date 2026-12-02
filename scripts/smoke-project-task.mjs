@@ -34,6 +34,10 @@ try {
   await page.goto(fixture.origin + "/?view=tasks");
   await page.getByLabel("Owner token").fill(fixture.token);
   await page.getByRole("button", { name: /进入工作区/ }).click();
+  await page.getByLabel("选择任务小组").selectOption(fixture.native_group_id);
+  await page
+    .getByLabel("允许维护此任务的原生成员（可选）")
+    .selectOption(fixture.native_agent_id);
   await page.getByLabel("任务标题").fill("Web created criterion");
   await page.getByLabel("目标", { exact: true }).fill("browser-created");
   await page.getByLabel(/独立执行者签名确认/).check();
@@ -41,14 +45,23 @@ try {
     .getByLabel("目标版本", { exact: true })
     .fill("git:" + fixture.commit);
   await shot("desktop-create");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByLabel("允许维护此任务的原生成员（可选）")
+    .scrollIntoViewIfNeeded();
+  await shot("mobile-native-assignment");
+  await page.setViewportSize({ width: 1440, height: 1000 });
   const created = page.waitForResponse(
     (r) => r.url().endsWith("/tasks") && r.request().method() === "POST",
   );
   await page.getByRole("button", { name: "创建任务", exact: true }).click();
   const response = await created;
   assert.equal(response.status(), 201);
-  assert.equal((await response.json()).required_test, "go-test/v1");
+  const task = await response.json();
+  assert.equal(task.required_test, "go-test/v1");
+  assert.equal(task.native_agent_id, fixture.native_agent_id);
   await page.goto(fixture.origin + "/?view=goals");
+  await page.locator(".goal-toolbar select").selectOption(fixture.group_id);
   const card = page
     .locator(".review-card")
     .filter({ hasText: "Review candidate" });
@@ -87,13 +100,14 @@ try {
   await approve.click();
   assert.equal((await reviewed).status(), 200);
   await page.reload();
+  await page.locator(".goal-toolbar select").selectOption(fixture.group_id);
   await card.getByText("已批准", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify({
       browser: browser.version(),
       checks: [
-        "Owner form persists required_test and pinned version",
+        "Owner form persists native assignee, required_test and pinned version",
         "absent evidence blocks approval",
         "failed receipt import blocks approval",
         "passing receipt allows approval",

@@ -1,20 +1,26 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-02。**`v3-p0-autonomy` 仍在推进。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板和 Human Inbox 摘要。Owner 可按需查看 Drive 候选 Task，并核验成果文件的 UTF-8 JSON 语法或独立执行者签名的 Go 项目测试记录。已接入 JSON 文件和指定 Git 提交的独立 Go 测试完成条件。Drive 受控触发、原生 Task/Artifact 写工具和 Human Inbox 审核/恢复仍待交付，Phase 0/P0 正式整体验收待完成。**
+更新时间：2026-12-02。**`v3-p0-autonomy` 仍在推进。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板和 Human Inbox 摘要。Owner 可按需查看 Drive 候选 Task，并核验成果文件的 UTF-8 JSON 语法或独立执行者签名的 Go 项目测试记录。已接入 JSON 文件和指定 Git 提交的独立 Go 测试完成条件。原生群聊已可维护 Owner 指定的任务与成果。Drive 受控派发、完整 Human Inbox 审核/恢复仍待交付，Phase 0/P0 正式整体验收待完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
+## 原生群聊任务与成果工具（A18/A26）
+
+开发库迁移 028 增加 Owner 创建任务时可选的原生成员授权，Web 表单可选择该组成员。薄 Extension 经现有 scoped API 查询任务、认领、登记 Artifact、完成/释放；每次核对持久 Run/Session/fence、当前成员、组/Goal 状态与任务授权，结果、效果和审计同事务。未授权/跨组/其他成员/过期执行拒绝；Workspace 任务保持关闭。未完成认领在原生 Run 结束后进入待复核，隔离/运行中/未知执行不能被 Owner reset 解除。
+
+完整 Pi 1.7.0 CLI + 本机合成 Provider 走通五次协作工具调用、六次请求：查询 → 认领 → 成果 → 无回执拒绝完成 → Owner 核验后完成。原生后继 Job 排队但不派发；新增 scheduler 门禁保持手动模式。Go 全量 273 项通过、45 项跳过；专项 race、vet、构建和 Extension 类型检查通过。Web 26 项及桌面/移动 Owner 授权与回执浏览器检查通过。[证据](evidence/v3-p0-native-task-tools.json) · [边界决定](adr/0028-native-owner-assigned-task-tools.md)
+
 ## 按任务要求核验项目测试（A26）
 
-开发库迁移 027 增加可选 Go 测试要求。Owner 在 Web 创建任务时指定 Git 提交，在成果证据页导入独立执行者的签名 JSON 回执。完成条件核对本次认领 Run、Task、Artifact、指定版本和成功退出码；同时要求 JSON 时，两项证据须来自同一成果。失败与成功执行历史均保留，Owner 批准单独进行。原生写工具未开放，不将 fixture 的共用存储调用记作原生工具实测。
+开发库迁移 027 增加可选 Go 测试要求。Owner 在 Web 创建任务时指定 Git 提交，在成果证据页导入独立执行者的签名 JSON 回执。完成条件核对本次认领 Run、Task、Artifact、指定版本和成功退出码；同时要求 JSON 时，两项证据须来自同一成果。失败与成功执行历史均保留，Owner 批准单独进行。本次项目测试条件切片使用共用存储 fixture；后续原生工具实测见上文。
 
 Linux 全量 Go 回归 271 项通过、44 项跳过，专项 race、vet、构建通过。临时项目实际运行出失败和成功，Node 独立校验脚本复核签名和原始日志；Web 26 项通过。Chromium 148 经 Owner 登录、任务表单、回执导入和成果审核完成六项检查，1440px/390px 均无横向溢出。首轮浏览器发现任务/目标直达页面未同步异步加载的小组，已修复；第二轮最后的状态断言文字写错，修正后全部通过。[复验记录](evidence/v3-p0-task-test-gate.json)
 
 ## 按任务要求核验 JSON 成果（A26）
 
-Owner 在 Web 创建任务时可要求文件通过 UTF-8 JSON 语法检查，并在成果证据页上传文件。核验按实际字节匹配 SHA-256。任务完成需要本次认领 Run 的通过回执，Owner 审核通过需要对应成果的通过回执。回归覆盖缺少回执、检查失败、上轮回执、修正后通过和后继任务仅入队一次。测试发现并修复了无 Goal 任务唤醒后继时读取 NULL 的问题。Linux Go 全量 269 项通过、43 项跳过。工作区 Web 群组创建测试两次超时，独立工作树默认时限下 25 项全部通过。原生 Task/Artifact 工具仍待接入；项目测试条件见上文。[复验记录](evidence/v3-p0-task-json-gate.json)
+Owner 在 Web 创建任务时可要求文件通过 UTF-8 JSON 语法检查，并在成果证据页上传文件。核验按实际字节匹配 SHA-256。任务完成需要本次认领 Run 的通过回执，Owner 审核通过需要对应成果的通过回执。回归覆盖缺少回执、检查失败、上轮回执、修正后通过和后继任务仅入队一次。测试发现并修复了无 Goal 任务唤醒后继时读取 NULL 的问题。Linux Go 全量 269 项通过、43 项跳过。工作区 Web 群组创建测试两次超时，独立工作树默认时限下 25 项全部通过。原生 Task/Artifact 工具和项目测试条件的后续接入见上文。[复验记录](evidence/v3-p0-task-json-gate.json)
 
 ## 系统 Pi 配置发现
 
@@ -38,7 +44,7 @@ Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 O
 
 ## 项目测试回执（A26）
 
-开发库迁移 025 按执行 ID 保留独立执行者导入的签名结果。Owner HTTP 接口将测试绑定至项目提交、Artifact、Task 和来源 Run。临时 Git 项目在同一提交上用两个输入实际执行固定测试命令，得到失败和成功两条可分别验证的记录。重复导入复用原记录，Artifact 仍为待审核。默认部署库保留原迁移范围。后续任务验收条件见上文；原生 Task/Artifact 工具链仍待接入。[测试与复验数据](evidence/v3-p0-project-test-receipts.json)
+开发库迁移 025 按执行 ID 保留独立执行者导入的签名结果。Owner HTTP 接口将测试绑定至项目提交、Artifact、Task 和来源 Run。临时 Git 项目在同一提交上用两个输入实际执行固定测试命令，得到失败和成功两条可分别验证的记录。重复导入复用原记录，Artifact 仍为待审核。默认部署库保留原迁移范围。后续任务验收条件和原生 Task/Artifact 工具链见上文。[测试与复验数据](evidence/v3-p0-project-test-receipts.json)
 
 ## macOS 基础服务构建修复
 
@@ -57,7 +63,7 @@ Owner 在显式开发库中用 `GET /api/v1/goals/{goal_id}/drive-candidate/{age
 ## 当前用户可以做什么
 
 - 在**独立原生开发库**中，通过 **Web 设置/Agent/私聊** 或 owner HTTP API 引用已有 Profile、创建原生 Agent/私聊、发送当前输入，查看流式输出、取消并查询 Session 状态。[使用步骤](NATIVE-CHAT-DEVELOPMENT.md)。需要显式 `native_extension` 和可用 user systemd/cgroup v2；未配置执行端时仍返回 `409 native_chat_unavailable`。
-- 当前为可信本地、手动原生聊天，原生执行串行；私聊拒绝模型工具，原生群聊仅开放服务端 Run/fence 绑定、审计的只读成员/组状态查询，其余模型工具拒绝。用户原生扩展仍拥有账号权限，**不是沙箱或自治资格**。Profile 保存/执行端接线不等于登录、模型和常用扩展已验证。
+- 当前为可信本地、手动原生聊天，原生执行串行；私聊可查询授权记忆，原生群聊另可查询成员/组状态/任务及维护 Owner 指定的任务成果。操作受服务端 Run/fence 和审计约束，文件及其他原生工具仍拒绝。用户原生扩展仍拥有账号权限，**不是沙箱或自治资格**。Profile 保存/执行端接线不等于登录、模型和常用扩展已验证。
 - 桌面/移动 Web 主区域展示原生能力与 Session，刷新恢复运行预览/停止入口，断线重连只补展示；显式换 Profile 创建新上下文，不重放旧记录。状态加载失败/全局 quarantine 禁用发送。真实模型/自治资格不由连接点或 ready 字段证明。
 - 旧部署库、默认执行器没有切换；不宣称真实质量/成本/A/B/长时自治已验收。
 

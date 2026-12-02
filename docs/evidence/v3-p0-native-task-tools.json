@@ -1,0 +1,36 @@
+{
+  "baseline": "34c77c7117f8f46438edb014e64e570f83b14ecc",
+  "scope": "Owner-assigned task metadata tools in manual native Pi group runs",
+  "environment": "Linux amd64, Go 1.26.3, Node 26.2.0, locked Pi CLI 1.7.0, systemd user/cgroup supervision, Chromium 148.0.7778.178, isolated development databases and synthetic loopback Provider",
+  "commands": [
+    {"command":"npm run build:worker && go test -json -p 1 -count=1 ./...","passedTestEvents":273,"skippedTestEvents":45,"failed":0},
+    {"command":"go test -race -p 1 -count=1 -run 'TestNative(Task|ScopedCredential|Collaboration|FencingMigration|ModeIsExplicit)' ./internal/storage ./internal/api","note":"Storage completed before the combined tool command timeout; API was rerun independently and passed. Both package results verified."},
+    {"command":"GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=<locked-pi> go test -v -race -count=1 ./probes/pirpc -run '^TestNativeProduct(TaskArtifactEvidence|PortCancelAndToolDenial|GroupAndSubtopicDelivery)$'","exit":0},
+    {"command":"GROUPBOT_TASK_GATE_WEB_TEST=1 go test -v -count=1 ./internal/api -run '^TestProjectTaskWeb$'","browserChecks":6,"pageErrors":0},
+    {"command":"npm run test:web -- --no-file-parallelism","passed":26,"failed":0},
+    {"command":"go vet ./... && go build -o .tmp/groupbot ./cmd/groupbot && npx --no-install tsc -p extensions/pi/tsconfig.json && npm run typecheck:web","exit":0},
+    {"command":"npm run build:web && git diff --check","exit":0}
+  ],
+  "observed": [
+    "Owner Web creates a native-group task with one explicitly selected member; desktop and mobile captures reviewed, no horizontal overflow. No grant is inferred for existing tasks.",
+    "HTTP scoped-capability tests reject owner-token substitution, unassigned work, another member's work, cross-group IDs, blocked dependencies, injected identity fields and stale/revoked executions. Repeated claim/artifact operations return their original result; changed arguments conflict.",
+    "Storage test rejects workspace/foreign-member grants, verifies the current native Session fence, group pause and concurrent idempotent claim, and places unfinished work into Human Inbox. A stopped, settled claim can be reset; unknown/quarantined work cannot.",
+    "The complete Pi CLI runs list_tasks, claim_task, register_artifact, a refused completion before evidence and a successful completion after Owner HTTP checks the matching JSON bytes. Five audit rows and six Provider requests are verified. Artifact remains submitted; one successor Job remains queued without native background dispatch.",
+    "Native group/subtopic, memory query, process cancellation and denied native-tool regressions pass with race detection."
+  ],
+  "failures_and_reruns": [
+    "Initial storage/API scope checks compared a fence omitted by scanRun; fixed by verifying the capability fence against the persisted native claim and Session using verifyNativeExecution.",
+    "First full-CLI run executed all five operations but returned native_tool_approval_required because any tool error permanently failed the Run. Scoped collaboration validation errors are now recoverable within Pi; other native tool denials still fail as before. Product rerun and race regression passed.",
+    "One storage fixture attempted delivery submission before NativeInput prepared per-message delivery. Corrected fixture ordering and reran successfully.",
+    "Browser group-selector assertion used an inaccurate accessible name; scoped it to the existing group selector. Full browser passed including final desktop/mobile assignment captures.",
+    "Web initially expected the old read-only capability description. After updating that assertion, one suite run hit the existing five-second group-creation timeout; the next default-timeout suite passed 26/26.",
+    "Combined full-Go and race shell exceeded the 60-second tool limit after full tests and storage race passed. The unfinished API race check was rerun independently and passed."
+  ],
+  "limits": [
+    "No personal Profile, paid model, quality/cost benchmark or long-duration autonomy was used.",
+    "Task grants authorize metadata only. Workspace operations, arbitrary native tools, self-approval and native background Job dispatch remain unavailable.",
+    "Owner evidence must arrive while the claim Run is active for completion; expired claims require explicit recovery/rework. Automatic evidence-wait wakeup remains open.",
+    "Migration 028 upgrades only native development databases. This is not production migration qualification.",
+    "The mechanical UI check reported one advisory on an unchanged decorative grid elsewhere in styles.css; the scoped task form inherits existing controls and was reviewed at 1440px and 390px."
+  ]
+}

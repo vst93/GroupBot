@@ -278,6 +278,9 @@ func (s *Store) CompleteNative(ctx context.Context, r Run, out NativeOutcome) er
 			}
 		}
 	}
+	if err = markRunTasksNeedsReview(ctx, tx, r.ID, "native_run_finished_with_open_task"); err != nil {
+		return err
+	}
 	// Unknown provenance (including native normalized zero) is never measured zero.
 	if err = writeUsage(ctx, tx, r, runtime.Result{Text: out.Text, Usage: runtime.Usage{Source: "unknown"}}, 0); err != nil {
 		return err
