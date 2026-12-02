@@ -8,11 +8,11 @@
 
 ## 系统 Pi 配置发现
 
-Linux 与 macOS 新桌面工作区使用内置扩展，创建 Agent 默认引用服务账号的 Pi。创建表单支持自定义 Profile、未安装引导和重新检测。Linux 已通过完整 CLI、Chromium、停止后同 Session 续聊及安装引导测试。macOS 上轮浏览器任务在下载 Chromium 时超时，本轮改用 runner 自带 Chrome。[验证记录](evidence/v3-system-pi-profile.json)
+Linux 与 macOS 新桌面工作区使用内置扩展，创建 Agent 默认引用服务账号的 Pi。创建表单支持自定义 Profile、未安装引导和重新检测。Linux 已通过完整 CLI、Chromium、停止后同 Session 续聊及安装引导测试。macOS 15.8.2 arm64 使用自带 Chrome 通过同一套测试。上轮浏览器下载超时，本轮首次排队缺少 runner，重跑通过。[验证记录](evidence/v3-system-pi-profile.json)
 
 ## macOS 本机 Pi 手动聊天
 
-Mac 执行端已接入共用的 Pi RPC 私聊链路，使用固定的单进程策略、独立时限和子进程回收确认。macOS 15.8.2 (24H232) arm64 已通过监督、完整 Pi CLI、Owner API 私聊与服务重启续聊专项。Linux 上的嵌入 Web 浏览器测试已验证停止后仍可在原 Session 收到下一条回复。相同的正式二进制浏览器测试已加入 macOS CI，结果待回填。[实测记录](evidence/v3-macos-native-chat.json)
+Mac 执行端已接入共用的 Pi RPC 私聊链路，使用固定的单进程策略、独立时限和子进程回收确认。macOS 15.8.2 (24H232) arm64 已通过监督、完整 Pi CLI、Owner API 私聊与服务重启续聊专项。Linux 上的嵌入 Web 浏览器测试已验证停止后仍可在原 Session 收到下一条回复。macOS 正式二进制的浏览器联测也已通过，涵盖系统 Profile 选择、首条回复、停止和原 Session 续聊。[实测记录](evidence/v3-macos-native-chat.json)
 
 ## 桌面启动
 

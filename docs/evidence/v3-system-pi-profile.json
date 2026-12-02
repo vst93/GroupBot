@@ -4,7 +4,10 @@
   "web": "24 Web tests passed, including the missing-installation instructions, retry after installation, trust confirmation and zero POST requests during discovery. Type checking passed.",
   "go": "API, config, CLI, native execution, service and storage regressions passed on Linux. Focused API/config/CLI/Web race checks and go vet ./... passed.",
   "browser_linux": "Built server, embedded product extension, Chromium and Pi 1.7.0 with generated Profile on the service PATH. The UI defaulted to the system Pi, permitted a custom selection, saved the inherited config reference and produced a reply. Seven loopback provider requests covered service restart, cancellation and same-Session continuation.",
-  "reruns": "One local browser invocation raced its parallel build and failed before starting the service. Sequential build then browser test passed. The prior Mac workflow 46857147403 reached the browser download and timed out. The replacement uses the hosted Chrome executable.",
-  "browser_macos": "Hosted result pending",
-  "provider": "Local synthetic provider. Personal accounts and remote model cost/quality await authorization."
+  "reruns": "One local browser invocation raced its parallel build and failed before starting the service. Sequential build then browser test passed. The prior Mac workflow 46857147403 reached the browser download and timed out. The replacement uses the hosted Chrome executable. Run 46873779556 attempt 1 lacked a hosted arm64 runner. Attempt 2 acquired a runner and passed.",
+  "browser_macos": "Passed on macOS 15.8.2 (24H232) arm64, Chrome 158.0.8127.37, Node 24.16.0 and Pi 1.7.0. TestNativeProductWebBrowser took 83.45s, passed eleven checks, got replies on the same native ID and reference after restart and confirmed stop, and observed zero page errors.",
+  "provider": "Local synthetic provider. Personal accounts and remote model cost/quality await authorization.",
+  "browser_ci": "https://github.com/vst93/GroupBot/actions/runs/46873779556/job/143443478324",
+  "browser_commit": "5d86c77f85ee2f3339543f7af1c3ea2733def5b6",
+  "full_go_regression": "Linux sequential go test -p 1 -count=1 ./... after building the worker, with native integration opt-ins disabled. 268 passing test events, 43 skipped, zero failures."
 }

@@ -2,9 +2,17 @@
   "implementation": "550846da22f0d6d0e66f25c180d07b833e514427",
   "mac_api_ci": "https://github.com/vst93/GroupBot/actions/runs/46850597835/job/143354004320",
   "mac_host": "macOS 15.8.2 (24H232), arm64, Go 1.26.3, Node 24.16.0, repository-locked Pi CLI 1.7.0",
-  "mac_api_passed": ["TestDarwinGuardReapsOnDeadlineOrControlClose", "TestDarwinGuardPreventsChildProcess", "TestNativeProductPortContinuity", "TestNativeProductPortCancelAndToolDenial", "TestNativeProductAPIStreamingAndRestart"],
+  "mac_api_passed": [
+    "TestDarwinGuardReapsOnDeadlineOrControlClose",
+    "TestDarwinGuardPreventsChildProcess",
+    "TestNativeProductPortContinuity",
+    "TestNativeProductPortCancelAndToolDenial",
+    "TestNativeProductAPIStreamingAndRestart"
+  ],
   "fixture": "Temporary private server data, generated Pi Profile and loopback synthetic provider",
   "browser_linux": "Go 1.26.3, Linux amd64, Chromium 148.0.7778.178. TestNativeProductWebBrowser passed in 26.18 seconds. The built groupbot init/serve binary handled Web login, Profile registration, Agent and private conversation creation, reload and real service restart, offline display, confirmed cancellation and post-stop continuation on the same native ID/reference, missing-reference refusal and explicit Profile change. Seven synthetic provider requests and zero page errors.",
-  "browser_macos": "Pending hosted run of TestNativeProductWebBrowser",
-  "limits": "Personal Profile, paid model, cost/quality and formal Phase 0/P0 acceptance remain pending. macOS supervision tests cover the single-process manual-chat policy."
+  "browser_macos": "Passed on macOS 15.8.2 (24H232) arm64, Chrome 158.0.8127.37, Node 24.16.0 and Pi 1.7.0. TestNativeProductWebBrowser took 83.45s, passed eleven checks, got replies on the same native ID and reference after restart and confirmed stop, and observed zero page errors.",
+  "limits": "Personal Profile, paid model, cost/quality and formal Phase 0/P0 acceptance remain pending. macOS supervision tests cover the single-process manual-chat policy.",
+  "browser_ci": "https://github.com/vst93/GroupBot/actions/runs/46873779556/job/143443478324",
+  "browser_commit": "5d86c77f85ee2f3339543f7af1c3ea2733def5b6"
 }
