@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T08:36:45.995Z",
+  "generatedAt": "2026-12-02T22:43:31.484Z",
   "fixtureVersion": 1,
   "seed": "groupbot-phase0-v1",
   "runtime": "@earendil-works/pi-coding-agent@1.7.0",
@@ -19,8 +19,8 @@
       "samples": 3,
       "acceptedResults": 3,
       "acceptanceRate": 1,
-      "p50Ms": 11.16,
-      "p95Ms": 28.1,
+      "p50Ms": 7.31,
+      "p95Ms": 24.61,
       "totalProviderRequests": 3,
       "totalSerializedContextBytes": 38643,
       "costPerAcceptedResult": "unknown"
@@ -31,8 +31,8 @@
       "samples": 3,
       "acceptedResults": 0,
       "acceptanceRate": 0,
-      "p50Ms": 7.88,
-      "p95Ms": 9.35,
+      "p50Ms": 7.25,
+      "p95Ms": 7.53,
       "totalProviderRequests": 3,
       "totalSerializedContextBytes": 8832,
       "costPerAcceptedResult": "N/A"
@@ -43,8 +43,8 @@
       "samples": 3,
       "acceptedResults": 3,
       "acceptanceRate": 1,
-      "p50Ms": 7.99,
-      "p95Ms": 9.86,
+      "p50Ms": 7.98,
+      "p95Ms": 10.45,
       "totalProviderRequests": 6,
       "totalSerializedContextBytes": 21072,
       "costPerAcceptedResult": "unknown"
@@ -55,8 +55,8 @@
       "samples": 3,
       "acceptedResults": 3,
       "acceptanceRate": 1,
-      "p50Ms": 8.91,
-      "p95Ms": 11.63,
+      "p50Ms": 7.9,
+      "p95Ms": 8.68,
       "totalProviderRequests": 3,
       "totalSerializedContextBytes": 384246,
       "costPerAcceptedResult": "unknown"
@@ -67,8 +67,8 @@
       "samples": 3,
       "acceptedResults": 0,
       "acceptanceRate": 0,
-      "p50Ms": 6.03,
-      "p95Ms": 6.24,
+      "p50Ms": 5.47,
+      "p95Ms": 6.11,
       "totalProviderRequests": 3,
       "totalSerializedContextBytes": 9015,
       "costPerAcceptedResult": "N/A"
@@ -79,8 +79,8 @@
       "samples": 3,
       "acceptedResults": 3,
       "acceptanceRate": 1,
-      "p50Ms": 5.3,
-      "p95Ms": 5.48,
+      "p50Ms": 6.23,
+      "p95Ms": 6.32,
       "totalProviderRequests": 6,
       "totalSerializedContextBytes": 21447,
       "costPerAcceptedResult": "unknown"
@@ -100,7 +100,7 @@
         12881
       ],
       "totalSerializedContextBytes": 12881,
-      "elapsedMs": 28.1,
+      "elapsedMs": 24.61,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -120,7 +120,7 @@
         12881
       ],
       "totalSerializedContextBytes": 12881,
-      "elapsedMs": 9.73,
+      "elapsedMs": 7.31,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -140,7 +140,7 @@
         12881
       ],
       "totalSerializedContextBytes": 12881,
-      "elapsedMs": 11.16,
+      "elapsedMs": 7.08,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -160,7 +160,7 @@
         2944
       ],
       "totalSerializedContextBytes": 2944,
-      "elapsedMs": 9.35,
+      "elapsedMs": 7.25,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -180,7 +180,7 @@
         2944
       ],
       "totalSerializedContextBytes": 2944,
-      "elapsedMs": 7.88,
+      "elapsedMs": 7.53,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -200,7 +200,7 @@
         2944
       ],
       "totalSerializedContextBytes": 2944,
-      "elapsedMs": 6.53,
+      "elapsedMs": 6.22,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -221,7 +221,7 @@
         3859
       ],
       "totalSerializedContextBytes": 7024,
-      "elapsedMs": 9.86,
+      "elapsedMs": 10.45,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -242,7 +242,7 @@
         3859
       ],
       "totalSerializedContextBytes": 7024,
-      "elapsedMs": 6.43,
+      "elapsedMs": 6.71,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -263,7 +263,7 @@
         3859
       ],
       "totalSerializedContextBytes": 7024,
-      "elapsedMs": 7.99,
+      "elapsedMs": 7.98,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -283,7 +283,7 @@
         128082
       ],
       "totalSerializedContextBytes": 128082,
-      "elapsedMs": 8.91,
+      "elapsedMs": 8.68,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -323,7 +323,7 @@
         128082
       ],
       "totalSerializedContextBytes": 128082,
-      "elapsedMs": 11.63,
+      "elapsedMs": 7.9,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -343,7 +343,7 @@
         3005
       ],
       "totalSerializedContextBytes": 3005,
-      "elapsedMs": 6.03,
+      "elapsedMs": 6.11,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -363,7 +363,7 @@
         3005
       ],
       "totalSerializedContextBytes": 3005,
-      "elapsedMs": 6.24,
+      "elapsedMs": 5.47,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -383,7 +383,7 @@
         3005
       ],
       "totalSerializedContextBytes": 3005,
-      "elapsedMs": 4.64,
+      "elapsedMs": 4.55,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -404,7 +404,7 @@
         3923
       ],
       "totalSerializedContextBytes": 7149,
-      "elapsedMs": 5.48,
+      "elapsedMs": 6.23,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -425,7 +425,7 @@
         3923
       ],
       "totalSerializedContextBytes": 7149,
-      "elapsedMs": 5.3,
+      "elapsedMs": 5.61,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,
@@ -446,7 +446,7 @@
         3923
       ],
       "totalSerializedContextBytes": 7149,
-      "elapsedMs": 5.27,
+      "elapsedMs": 6.32,
       "actualInputTokens": null,
       "actualOutputTokens": null,
       "actualCost": null,

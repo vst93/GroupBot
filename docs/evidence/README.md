@@ -19,6 +19,7 @@
 - `v3-p1-acp.json`：能力协商 ACP JSON-RPC client、连续 Session、new/load、prompt/update、取消、权限拒绝、opaque Session reference 恢复和 opt-in runtime 工程切片；记录主机 Codex 0.172.0 无 ACP 入口，明确真实 Codex ACP、混合组和 A33–A35 正式验收仍待完成。
 - `v3-p1-reflection-budget.json`：反思候选去重、Owner 开关、Group 每日预算 lease、source-linked candidate memory、敏感数据负例、原子晋升和 strategy proposal review 工程切片；明确默认不唤醒、不调用模型，完整反思执行器、净收益和 A37–A38 正式验收仍待完成。
 - `v3-p2-organization-network.json`：P2 Charter/Proposal、受控策略 apply/rollback、Group capability discovery、跨组请求/审核/已批准 Artifact 交换、native P2 tools 和条件性 Feishu webhook 入口；明确无真实 Feishu tenant、无 outbound credential、无远程执行和正式 P2/发布验收。
+- `v3-qualification.json`：当前 Phase 0 opt-in 回归、Codex App Server 只读探测、无凭证 Pi probe、离线 context 基准及 A01–A38/24h/72h 正式验收状态；明确真实模型、成本质量、长时运行、混合组、生产切换和第三方协议仍未验证。
 - [v3-p0-drive-selection.json](v3-p0-drive-selection.json)：按需 Drive 工作选择的原生组 HTTP 测试、SQLite 门控和 Go 回归，含旧 Pi Bridge 失败及分包重跑记录。
 - `phase-0-*`、`p0-*`、`p1-*`（包括截图）：**旧 v2 阶段证据**。其 A/E 编号、SDK/Context Engine、Codex App Server 或旧模拟长期门槛不映射成 v3 完成状态。参考 [STATUS-v2.md](../STATUS-v2.md) 和 [ACCEPTANCE-MAP-v2.md](../ACCEPTANCE-MAP-v2.md)。保留历史，不抹去失败，不复用为新版真实质量/成本结论。
 - 新回归可能重跑旧测试；报告必须明确“旧实现复用基础”，不改写其架构含义。旧脚本仍会写旧报告路径，使用时应审查差异而非覆盖原验收结论。

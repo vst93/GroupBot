@@ -1,0 +1,66 @@
+{
+  "generatedAt": "2026-12-02T22:58:32.338Z",
+  "scope": "v3 qualification checkpoint: current engineering regression, host capability probes and available benchmark evidence",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "node": "v26.2.0",
+    "pi": "1.7.0",
+    "codex": "codex-cli 0.172.0",
+    "remote_model_requests": 0,
+    "actual_cost_usd": null
+  },
+  "verification": [
+    {
+      "command": "node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox",
+      "result": "engineering_partial",
+      "observed": "19 checks ran: 18 passed and npm run format:check failed. go test -race ./..., Pi RPC, SQLite/migration, backup/storage, vet, build, Web/Worker and opt-in personal metadata/systemd/offline sandbox checks passed. The report records capability failures and skipped product tests explicitly.",
+      "evidence": "docs/evidence/v3-phase0-local.json"
+    },
+    {
+      "command": "node scripts/probe-codex.mjs",
+      "result": "passed_no_model",
+      "observed": "Codex App Server handshake, read-only/no-network permission profile, scoped temporary workspace, dynamic tool registration and unknown-turn interrupt rejection passed; model requests 0. This is experimental App Server evidence, not ACP evidence.",
+      "evidence": "command output; ACP limits remain in docs/evidence/v3-p1-acp.json"
+    },
+    {
+      "command": "node scripts/probe-pi.mjs --check",
+      "result": "not_configured",
+      "observed": "Refused with missing GROUPBOT_TEST_PROVIDER before any network request. No provider, model or spending authorization was present.",
+      "evidence": "command output"
+    },
+    {
+      "command": "npm run benchmark:context",
+      "result": "fixture_passed",
+      "observed": "18 deterministic samples across 100/1000-message full, windowOnly and windowAndLookup scenarios passed their fixture oracles. Full and lookup variants retrieved the marker; windowOnly remained the intentional 0% negative control.",
+      "evidence": "docs/evidence/phase-0-context.json"
+    },
+    {
+      "command": "go test ./...; go test -race ./internal/storage ./internal/api; go vet ./...; go build -trimpath ./cmd/groupbot",
+      "result": "passed",
+      "observed": "293 Go tests across 17 packages, 183 storage/API race tests, vet and build passed on the current P2 tree."
+    }
+  ],
+  "formal_acceptance": {
+    "A01_A29": "engineering evidence exists; real model continuity, quality and cost portions remain partial or unverified where applicable",
+    "A30": "inconclusive; no authorized real native Pi versus GroupBot single-Pi A/B with comparable quality and usage",
+    "A31": "not_run; three-member 72-hour autonomy and failure injection require explicit long-duration authorization and environment",
+    "A32": "development_qualification_passed; production snapshot, cutover and rollback remain unverified",
+    "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
+    "A36": "engineering MCP transport qualified; no third-party MCP client or real MCP Agent",
+    "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; no real retrieval effect, adaptive heartbeat or cost/quality evidence"
+  },
+  "long_duration": {
+    "24h_idle": "not_run",
+    "72h_three_member_autonomy": "not_run",
+    "reason": "No explicit long-duration/paid model authorization and no qualified real-model fixture was supplied; synthetic short tests cannot substitute for these gates."
+  },
+  "failures_and_limits": [
+    "npm run format:check reports seven Web files with formatting differences, including user-modified files; no automatic rewrite was applied.",
+    "Personal-trusted native execution is not an OS sandbox. The Phase 0 probe retains the detached-shell capability failure and does not grant unattended autonomy.",
+    "Codex App Server read-only probe does not satisfy ACP continuity or real model cancellation/usage.",
+    "Unknown usage and cost remain null/unknown; mock and fixture providers do not qualify real model quality or billing.",
+    "No production migration, real Feishu tenant, third-party ACP/MCP client, mixed Pi/ACP Group, 24-hour idle or 72-hour autonomy run was performed."
+  ],
+  "acceptance_status": "qualification_partial; formal phase/P0/P1/P2 acceptance and release audit remain incomplete"
+}

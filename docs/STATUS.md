@@ -48,6 +48,14 @@ native Run/fence 增加 `get_charter`、`propose_organization_change`、`discove
 
 限制：P2 仍是工程资格，不是正式验收；真实 Feishu tenant、第三方 Agent、Pi/Codex 混合组、策略质量/净收益和跨组长期运行仍待授权与 qualification。OMP/Claude Code、embeddings、远程执行依据当前没有兼容性/净收益/隔离证据暂不接入。
 
+## Qualification 当前检查点（工程回归通过，正式验收未完成）
+
+本轮按 `plan-v3/BENCHMARKS.md` 和 Phase 0 入口执行了 `node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox`：19 项检查中 18 项通过。Go 全量 race、Pi RPC、SQLite/migration、backup/storage、vet/build、Web/Worker、Personal metadata、临时 systemd 和离线 bwrap 探测均通过；唯一失败是 `npm run format:check`，当前报告列出 7 个 Web 文件存在格式差异，其中包含用户修改文件，未自动重写。`localChecksPassed` 因此保持 false，不能把工程回归写成 Phase 0 正式通过。[脱敏报告](evidence/v3-phase0-local.json)
+
+Codex `0.172.0` 的只读 probe 通过 experimental App Server 握手、read-only/no-network policy、临时 workspace、动态工具注册和未知 turn interrupt 拒绝，模型请求为 0；这仍不是 ACP，也没有验证真实 turn、持久 resume、取消或 usage。`node scripts/probe-pi.mjs --check` 因缺少 `GROUPBOT_TEST_PROVIDER` 在发起网络请求前拒绝。`npm run benchmark:context` 的 18 个离线 fixture samples 通过 oracle，真实模型质量、token、费用和生产延迟仍为 unknown。[qualification 汇总](evidence/v3-qualification.json) · [context 证据](evidence/phase-0-context.json)
+
+当前不具备真实 Profile/模型、质量和成本 A/B、三成员 72h 自治、24h 空闲、Pi/Codex 混合组、第三方 ACP/MCP、真实 Feishu tenant 或生产迁移切换的授权和环境；这些仍保留为正式门槛。A33–A38 与正式 P2 只记工程资格，Windows 原生 Pi 监督、检索效果、反思净收益、长时恢复和 release audit 继续待完成。
+
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
 ## 本次切片：工具载体 Agent 与 Profile 模型归属（A01/A03/A29）
