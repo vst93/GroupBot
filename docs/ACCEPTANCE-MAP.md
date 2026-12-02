@@ -35,7 +35,7 @@
 | A23 | 空闲零模型调用 | T：高主动级 Drive 空闲、Watchdog 暂停均经 runtime 计数。N：短时打开/恢复。P：cacheWarming=idle | 部分，24h 真实运行待授权 |
 | A24 | 依赖完成自动推进 | T：前置 Task 完成时，事务为已就绪 successor 插入唯一 Job。入队和租用均检查依赖。[依赖证据](evidence/v3-p0-autonomy-dependencies.json) | 工程切片已验，待安全受控的原生组端到端交接 |
 | A25 | 失败退避、无进展暂停 | T：已知失败触发有界退避或暂停，Watchdog 检查持久状态，Owner 收件箱展示暂停 Goal。[监督证据](evidence/v3-p0-autonomy-loop-supervision.json) | 工程切片已验，待带故障的实际组织运行 |
-| A26 | Artifact 关联实际测试证据 | T：Owner 提交登记哈希匹配的文件，服务端检查 UTF-8 JSON 语法，按 Artifact 和检查器版本保存可复验回执。[检查证据](evidence/v3-p0-artifact-json-check.json) | 部分，项目测试套件的执行证据和验收门控待交付 |
+| A26 | Artifact 关联实际测试证据 | T：Owner 核验 [JSON 语法](evidence/v3-p0-artifact-json-check.json)，或导入独立执行者对指定项目提交的 [Go 测试回执](evidence/v3-p0-project-test-receipts.json)。退出码与原始日志摘要均可复核 | 开发库 API 已验证。原生工具接入、按验收条件门控及正式验收待完成 |
 | A27 | 普通聊天不强制 Task | T：旧私聊/群聊不强制 Task | 部分；产品实际 CLI + 合成 Provider 私聊无需 Task 的 N 通过；原生 Web N 工程通过，真实模型待验 |
 | A28 | 未知费用保留 unknown | T：开发库的 Goal 成本上限遇缺失 usage 时阻止租用，日次数包含活动预留。[预算证据](evidence/v3-p0-autonomy-budget.json) | 部分，原生摘要 usage 覆盖、真实账单对照与生产预留待验 |
 | A29 | 无中央推理/每任务总结 | D：未发现强制 Brain；N：harness 只透传新输入 | 部分；产品私聊 bypass Assembler/SDK、只发当前输入 T/N 通过；默认切换/全组织/真实调用追踪待验 |

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -15,7 +16,8 @@ import (
 )
 
 type Config struct {
-	NativeExtension string `json:"native_extension,omitempty"`
+	TestReceiptPublicKey ed25519.PublicKey `json:"test_receipt_public_key,omitempty"`
+	NativeExtension      string            `json:"native_extension,omitempty"`
 	// Explicit, new-data-directory-only v3 development path. Not deployment cutover.
 	NativeDevelopment bool            `json:"native_development,omitempty"`
 	MaxAgentRuns      int             `json:"max_agent_runs"`
@@ -132,6 +134,9 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 		if value := os.Getenv("GROUPBOT_CODEX_PATH"); value != "" {
 			c.CodexPath = value
 		}
+	}
+	if c.TestReceiptPublicKey != nil && (!c.NativeDevelopment || len(c.TestReceiptPublicKey) != ed25519.PublicKeySize) {
+		return c, errors.New("test_receipt_public_key requires native development mode and a 32-byte Ed25519 public key")
 	}
 	if c.NativeExtension != "" {
 		if !c.NativeDevelopment || !filepath.IsAbs(c.NativeExtension) {

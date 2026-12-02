@@ -14,8 +14,8 @@ import (
 	"groupbot/internal/storage"
 )
 
-func TestOwnerChecksArtifactJSONBytes(t *testing.T) {
-	f := setupNativeReferences(t)
+func claimedArtifactTask(t *testing.T, f *fixture) (storage.Group, storage.Task, storage.Run, func(string, string, map[string]any) json.RawMessage) {
+	t.Helper()
 	f.service.Close() // Seed an active fixture Run without dispatching to a model.
 	ctx := t.Context()
 	agent, _ := f.conversation(t)
@@ -23,7 +23,7 @@ func TestOwnerChecksArtifactJSONBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	task, err := f.store.CreateTask(ctx, owner, group.ID, "", storage.TaskSpec{Title: "Deliver a JSON document", WorkType: "document", Target: "manifest", TargetVersion: "1", Lane: "execute"})
+	task, err := f.store.CreateTask(ctx, owner, group.ID, "", storage.TaskSpec{Title: "Deliver a verified artifact", WorkType: "document", Target: "deliverable", TargetVersion: "1", Lane: "execute"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,6 +48,13 @@ func TestOwnerChecksArtifactJSONBytes(t *testing.T) {
 		return result.Output
 	}
 	tool("claim", "claim_task", map[string]any{"task_id": task.ID})
+	return group, task, run, tool
+}
+
+func TestOwnerChecksArtifactJSONBytes(t *testing.T) {
+	f := setupNativeReferences(t)
+	group, task, run, tool := claimedArtifactTask(t, f)
+	ctx := t.Context()
 	put := func(path string, data []byte, authenticated bool, wantStatus int) []byte {
 		t.Helper()
 		req, err := http.NewRequestWithContext(ctx, "PUT", f.server.URL+path, bytes.NewReader(data))

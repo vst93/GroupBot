@@ -1,0 +1,57 @@
+{
+  "baseline": "e0b6484c55a5f5463b721e7156a5d01805780a52",
+  "environment": "Linux amd64, Go 1.26.3, Node 26.2.0, local Git project, temporary development SQLite database",
+  "scope": "Owner-imported Ed25519 test receipts for one fixed command and artifact revision",
+  "regression": {
+    "command": "go test -p 1 -count=1 ./internal/api ./internal/storage ./internal/config",
+    "passedTestEvents": 170,
+    "race": "12 focused test events passed (receipt import, signer config, migration scope and rollback).",
+    "other": [
+      "go vet ./...",
+      "go build ./cmd/groupbot",
+      "Go 1.27.1 darwin/arm64 cross build"
+    ]
+  },
+  "observations": [
+    "Same committed synthetic project, independent executions with different fixture inputs. Both original combined logs verified against the signed API responses using scripts/verify-test-receipt.mjs. Modified log rejected for both.",
+    "Owner authentication and signer configuration required. Tampering, wrong signer, wrong artifact/task/run/revision, omitted exit code, and reused execution ID with differing content rejected. Duplicate import adds no event. Both results preserved; review stays submitted."
+  ],
+  "fixtureProofs": [
+    {
+      "combined_output": "--- FAIL: TestDelivery (0.00s)\n    project_test.go:3: fixture is not ready\nFAIL\nFAIL\tlocal.test/receipt\t0.003s\nFAIL\n",
+      "receipt": {
+        "execution_id": "6cbc697b-d0d8-4f43-93bd-17d4029ed869",
+        "artifact_id": "2a6c2e67-83be-4ef4-8919-97585df222d1",
+        "task_id": "13c0c442-ef63-49cb-a52b-72a7eeee02b0",
+        "source_run_id": "909036af-f249-46dd-8bb2-a96168d6104b",
+        "commit": "1d9eacff0fbe97c48f0c59b43f4729e95ee96b99",
+        "command": "go test -count=1 ./...",
+        "output_sha256": "3f9f52e8dd91e0185fbfcef76889175767a0e8637a80bc4db3e8d7f02c34eca4",
+        "exit_code": 1,
+        "signature": "Dgv3LsO9XN83KIdIGYT/MLLMiQrdVOjjF3jLBDpH+f1tN5jPbcgWl1xduqn7ZiETS+Mk5R/UqWmOjYHuIhnpAQ==",
+        "public_key": "+yzJWuk/wzlfo4L72jJJtFY29cHQfEAf0pxE9I75YE0=",
+        "recorded_at": "2026-12-02T08:23:47.636472514Z"
+      }
+    },
+    {
+      "combined_output": "ok  \tlocal.test/receipt\t0.004s\n",
+      "receipt": {
+        "execution_id": "f235d051-8165-45cc-b468-5c6ed3f4bba5",
+        "artifact_id": "2a6c2e67-83be-4ef4-8919-97585df222d1",
+        "task_id": "13c0c442-ef63-49cb-a52b-72a7eeee02b0",
+        "source_run_id": "909036af-f249-46dd-8bb2-a96168d6104b",
+        "commit": "1d9eacff0fbe97c48f0c59b43f4729e95ee96b99",
+        "command": "go test -count=1 ./...",
+        "output_sha256": "1e82a7d458e30bc52ba8f048aa1d8636b7ae170a2a88239ae7ec8dd5a55b478c",
+        "exit_code": 0,
+        "signature": "Toa6XAvb/u5cFOSwRK62NJlh5IfPEDleFfeF8dkYBSl8YMw3nJoJXF7VRLQkkj3Z+QdL5nn2/Ga1ZQ53B1CDCQ==",
+        "public_key": "+yzJWuk/wzlfo4L72jJJtFY29cHQfEAf0pxE9I75YE0=",
+        "recorded_at": "2026-12-02T08:23:48.076088513Z"
+      }
+    }
+  ],
+  "limitations": [
+    "Trust in the external runner is required. This fixture uses synthetic identities and a temporary key. No real project source, signing secrets, or deployment data included.",
+    "Native artifact tools, task-specific acceptance gates, long runs and formal v3 qualification remain open."
+  ]
+}

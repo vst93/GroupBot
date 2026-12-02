@@ -11,7 +11,7 @@
 - 已交付：原生 Profile／独立 Session 到私聊、流式 Web、停止及恢复展示；受限原生群聊/子话题与逐事件投递、运行代次、unknown 不自动重放；作用域记忆与撤权。
 - 正推进 P0 Goal/Task 与受门槛保护的 Durable Group Loop：包括同 Goal Task 依赖、就绪任务自动排队、每日运行/成本限制、未知费用 fail-closed、显式配置的失败退避与无进展暂停，以及 Owner 暂停/恢复控制。
 - Goal 预算和 Loop 监督仅在显式启用的原生开发库中可配置；已有普通数据目录不自动应用后续迁移或切换执行器。Web 会明确显示默认无限/未启用状态；不支持的数据库对写入请求返回拒绝。
-- Artifact 仍需 Owner 审阅，尚不能独立证明其中声称的测试确实执行。Drive 已提供按需候选查询，Human Inbox 已提供 owner 摘要。自动触发、审核/恢复工作流、生产安全与迁移资格、真实模型质量与费用和长时自治仍待完成。
+- Artifact 支持关联独立 Go 测试执行者的签名回执，验收仍需 Owner 审阅。Drive 已提供按需候选查询，Human Inbox 已提供 owner 摘要。自动触发、审核/恢复工作流、生产安全与迁移资格、真实模型质量与费用和长时自治仍待完成。
 
 详细进度、限制和验证等级见 [`docs/STATUS.md`](docs/STATUS.md)、[P0 验收映射](docs/ACCEPTANCE-MAP.md) 与 [脱敏工程证据](docs/evidence/README.md)。
 
@@ -51,6 +51,32 @@ go build -o .tmp/groupbot ./cmd/groupbot
 对于验收条件为「文件是合法的 UTF-8 JSON」的 Task，在 Artifact 的 `content_hash` 登记 `sha256:` 加原文件的 64 位小写十六进制摘要。Owner 在显式开发库中向 `PUT /api/v1/artifacts/{id}/checks/json` 提交原始字节，使用 `Content-Type: application/octet-stream`，上限 1 MiB。服务端核对摘要后执行 `utf8.Valid` 和 `json.Valid`，保存 `utf8-json-syntax/v1` 回执。哈希不匹配返回 409。有效回执的 `passed` 字段记录具体文件的语法检查结果。
 
 `GET /api/v1/artifacts/{id}/checks/json` 可读取同一回执。核验者可对原文件运行 `sha256sum` 比对摘要，再用 Go 标准库对同一字节切片复算 `utf8.Valid(b) && json.Valid(b)`。项目测试是否通过仍需对应测试套件的独立执行记录。
+
+### 核验项目测试执行记录
+
+Owner 可从独立执行者导入固定命令 `go test -count=1 ./...` 的回执。在开发库的 `config.json` 设置 `test_receipt_public_key` 为执行者 32 字节 Ed25519 公钥的标准 Base64 编码。私钥由执行者单独持有。登记项目 Artifact 时将 `version` 设为 `git:<完整提交哈希>`。
+
+执行者在该提交的干净工作副本运行命令，保存 stdout 与 stderr 的合并原始字节，记录实际退出码并对日志计算 SHA-256。为每次执行分配独立 UUID。签名输入是以下各行的 UTF-8 字节，行间和最后一行末尾各有一个 LF。四个 ID 使用规范的小写 UUID，提交和摘要使用小写十六进制，退出码是 0–255 的十进制整数。
+
+```text
+groupbot/test-receipt/v1
+<execution_id>
+<artifact_id>
+<task_id>
+<source_run_id>
+<commit>
+go test -count=1 ./...
+<output_sha256>
+<exit_code>
+```
+
+用 Owner API `POST /api/v1/artifacts/{id}/test-receipts` 提交对应字段的 JSON，另含 `command` 和标准 Base64 的 `signature`。用 `GET /api/v1/artifacts/{id}/test-receipts/{execution_id}` 保存回执，再用独立获得的公钥校验原始日志。
+
+```sh
+node scripts/verify-test-receipt.mjs receipt.json combined.log "$RUNNER_PUBLIC_KEY_BASE64"
+```
+
+校验程序退出码 0 表示签名和日志有效且项目命令成功，1 表示签名和日志有效且项目命令失败，2 表示无法验证。重试保留之前的失败记录。Owner 需判断该命令与具体 Task 验收条件是否相符。证明力度取决于对执行者的信任，包括工作副本、测试环境及私钥保管。
 
 ## 开发与验证
 

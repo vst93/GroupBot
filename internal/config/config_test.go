@@ -250,3 +250,33 @@ func TestNativeExtensionIsExplicitAndOfflineRestoreIsPortable(t *testing.T) {
 		t.Fatalf("explicit Extension: %+v %v", cfg, err)
 	}
 }
+
+func TestTestReceiptKeyRequiresExplicitModeAndPublicKeySize(t *testing.T) {
+	root := t.TempDir()
+	if err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadPersisted(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		dev    bool
+		length int
+		valid  bool
+	}{{false, 32, false}, {true, 31, false}, {true, 64, false}, {true, 32, true}} {
+		cfg.NativeDevelopment = tc.dev
+		cfg.TestReceiptPublicKey = make([]byte, tc.length)
+		b, err := json.Marshal(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(filepath.Join(root, "config.json"), b, 0600); err != nil {
+			t.Fatal(err)
+		}
+		_, err = LoadPersisted(root)
+		if (err == nil) != tc.valid {
+			t.Fatalf("dev=%t key length %d: %v", tc.dev, tc.length, err)
+		}
+	}
+}

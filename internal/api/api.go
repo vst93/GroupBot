@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"crypto/ed25519"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -27,10 +28,11 @@ import (
 const owner = "owner"
 
 type Options struct {
-	NativeDevelopment bool
-	Models            []runtime.ModelView
-	PiEnabled         bool
-	CodexEnabled      bool
+	TestReceiptPublicKey ed25519.PublicKey
+	NativeDevelopment    bool
+	Models               []runtime.ModelView
+	PiEnabled            bool
+	CodexEnabled         bool
 }
 type API struct {
 	options Options
@@ -90,6 +92,8 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/jobs/{id}/resolve", a.resolveJob)
 	mux.HandleFunc("GET /api/v1/groups/{id}/artifacts", a.artifacts)
 	mux.HandleFunc("POST /api/v1/artifacts/{id}/review", a.reviewArtifact)
+	mux.HandleFunc("POST /api/v1/artifacts/{id}/test-receipts", a.recordTestReceipt)
+	mux.HandleFunc("GET /api/v1/artifacts/{id}/test-receipts/{execution}", a.testReceipt)
 	mux.HandleFunc("GET /api/v1/artifacts/{id}/checks/json", a.artifactJSONCheck)
 	mux.HandleFunc("PUT /api/v1/artifacts/{id}/checks/json", a.checkArtifactJSON)
 	mux.HandleFunc("GET /api/v1/groups/{id}/approvals", a.approvals)
