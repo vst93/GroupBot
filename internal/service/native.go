@@ -1,5 +1,3 @@
-//go:build linux
-
 package service
 
 import (
@@ -14,7 +12,17 @@ import (
 	"groupbot/internal/storage"
 )
 
-func (s *Service) NativeChatEnabled() bool { return s.native != nil }
+func (s *Service) NativeChatEnabled() bool { return native.PlatformSupported && s.native != nil }
+
+func (s *Service) NativeChatUnavailableReason() string {
+	if !native.PlatformSupported {
+		return "native_platform_unsupported"
+	}
+	if !s.NativeChatEnabled() {
+		return "native_chat_unavailable"
+	}
+	return ""
+}
 func (s *Service) executeNative(ctx context.Context, r storage.Run) {
 	outcome := storage.NativeOutcome{Code: "native_input_unavailable", Stopped: true}
 	defer func() {

@@ -31,6 +31,8 @@ export function nativeError(code?: string | null) {
       "服务重启时发现未完成的运行。状态未知，系统没有自动重跑。",
     cancel_requires_reconciliation:
       "停止请求已记录，正在等待资源核对；尚不能视为进程已停止。",
+    native_platform_unsupported:
+      "这台服务器仅支持基础 Web/API。运行原生 Pi 需要 Linux、用户级 systemd 和 cgroup v2。",
     native_chat_unavailable:
       "服务尚未接通原生执行端。请配置 native_extension 后重启服务。",
   };
@@ -415,6 +417,7 @@ export function NativeSessionStatus({
   loading,
   error,
   ready,
+  unavailableReason,
   globallyBlocked = false,
   profiles,
   onRefresh,
@@ -423,6 +426,7 @@ export function NativeSessionStatus({
   loading: boolean;
   error: string;
   ready: boolean;
+  unavailableReason?: string;
   globallyBlocked?: boolean;
   profiles: NativeProfile[];
   onRefresh: () => void;
@@ -470,7 +474,7 @@ export function NativeSessionStatus({
       )}
       {!ready && (
         <p role="status">
-          原生执行端未接通。请在服务配置中设置 native_extension 后重启。
+          {nativeError(unavailableReason || "native_chat_unavailable")}
         </p>
       )}
       {error ? (

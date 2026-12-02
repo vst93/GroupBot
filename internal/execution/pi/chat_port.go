@@ -1,0 +1,31 @@
+package pi
+
+import "runtime"
+
+const PlatformSupported = runtime.GOOS == "linux"
+const UnsupportedPlatformMessage = "Native Pi execution requires a Linux server with user systemd and cgroup v2"
+
+// ChatPort owns no model history. Every invocation sends one new user message
+// and restores the same native reference; cold processes bound idle/background
+// lifetime until a supervised warm pool is qualified.
+type ChatPort struct {
+	Extension string
+	APIURL    string
+	Env       []string
+}
+type ChatSpec struct {
+	Binary, CWD, AgentDir, SessionFile, NativeID string
+	Create                                       bool
+	MaxSeconds                                   int
+	// Nil inherits the server account environment; explicit env is for tests.
+	Env []string
+}
+type ChatEvent struct {
+	Kind string
+	Text string
+	Name string
+}
+type ChatResult struct {
+	NativeID, Text, Code                             string
+	Submitted, Accepted, Settled, Stopped, Persisted bool
+}

@@ -17,7 +17,7 @@
 
 ## 本地运行
 
-要求 Go 1.26+ 与 Node.js 22.19+。构建并初始化本地服务：
+基础 Web/PWA 与 Owner API 支持 Linux 和 macOS（含 Apple Silicon）。用 Go 1.26.3+ 构建，二进制已内嵌 Web 资源。重新构建前端时需要 Node.js 22.19+。
 
 ```sh
 mkdir -p .tmp
@@ -26,11 +26,11 @@ go build -o .tmp/groupbot ./cmd/groupbot
 .tmp/groupbot serve --data-dir "$HOME/.groupbot"
 ```
 
-首次初始化会生成 Owner 凭证。默认仅本机监听；妥善保管数据目录与凭证，不要提交 token、数据库、原生 Session 或运行数据。默认配置不等于原生 Agent /自治运行授权。
+首次初始化会生成 `$HOME/.groupbot/owner.token`。在浏览器打开 `http://127.0.0.1:8080`，使用文件中的 token 登录。默认仅本机监听。妥善保管数据目录与凭证，不要提交 token、数据库、原生 Session 或运行数据。默认配置不等于原生 Agent /自治运行授权。
 
 ### 原生 Pi 私聊开发模式
 
-原生聊天工程入口需要 Linux、已安装的 Pi CLI 以及可用的 user systemd/cgroup v2。仅在**新的、独立开发数据目录**显式启用 `native_development` 和 `native_extension`，再登记现有 Profile。详细步骤、API、停止/恢复语义及限制见 [`docs/NATIVE-CHAT-DEVELOPMENT.md`](docs/NATIVE-CHAT-DEVELOPMENT.md)。
+原生聊天工程入口需要 Linux、已安装的 Pi CLI 以及可用的 `systemd-run --user`、`systemctl --user` 和 cgroup v2。macOS 上 `GET /api/v1/status` 返回 `native_chat_ready=false` 和 `native_chat_unavailable_reason="native_platform_unsupported"`。在开发库发送原生消息会收到 HTTP 409 和同一原因码。仅在**新的、独立开发数据目录**显式启用 `native_development` 和 `native_extension`，再登记现有 Profile。详细步骤、API、停止/恢复语义及限制见 [`docs/NATIVE-CHAT-DEVELOPMENT.md`](docs/NATIVE-CHAT-DEVELOPMENT.md)。
 
 该模式是可信本地代码：Pi 的用户扩展以当前 OS 账号权限运行，不是沙箱。不得装载不可信扩展、暴露 Owner bearer token，或将此开发库直接用于现有生产数据。发送真实模型请求需使用者明确授权并自行确认额度；自动化回归使用合成 Provider，不调用远程模型。
 

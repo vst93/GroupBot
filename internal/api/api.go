@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	native "groupbot/internal/execution/pi"
 	"groupbot/internal/runtime"
 	"groupbot/internal/service"
 	"groupbot/internal/storage"
@@ -62,7 +63,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 		if a.options.CodexEnabled {
 			runtimes = append(runtimes, "codex")
 		}
-		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single", "native_development": a.options.NativeDevelopment, "native_chat_ready": a.service.NativeChatEnabled(), "native_execution_blocked": blocked})
+		write(w, 200, map[string]any{"version": "0.1.0-dev", "runtimes": runtimes, "event_transport": "sse", "usage": "provider observations or unknown; billing cost unknown", "owner_mode": "single", "native_development": a.options.NativeDevelopment, "native_chat_ready": a.service.NativeChatEnabled(), "native_chat_unavailable_reason": a.service.NativeChatUnavailableReason(), "native_execution_blocked": blocked})
 	})
 	mux.HandleFunc("GET /api/v1/profiles", a.nativeProfiles)
 	mux.HandleFunc("POST /api/v1/profiles", a.createNativeProfile)
@@ -447,6 +448,14 @@ func (a *API) messages(w http.ResponseWriter, r *http.Request) {
 	}
 	write(w, 200, map[string]any{"items": items, "next_cursor": next})
 }
+func (a *API) nativeUnavailable(w http.ResponseWriter) {
+	message := "Native chat execution port is not connected"
+	if !native.PlatformSupported {
+		message = native.UnsupportedPlatformMessage
+	}
+	problem(w, http.StatusConflict, a.service.NativeChatUnavailableReason(), message)
+}
+
 func (a *API) send(w http.ResponseWriter, r *http.Request) {
 	key := r.Header.Get("Idempotency-Key")
 	if strings.TrimSpace(key) == "" || len(key) > 128 {
@@ -477,7 +486,7 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if nativeGroup && !a.service.NativeChatEnabled() {
-				problem(w, 409, "native_chat_unavailable", "Native group execution port is not connected")
+				a.nativeUnavailable(w)
 				return
 			}
 		}
@@ -488,7 +497,7 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if agent.Runtime == "pi-native" {
-				problem(w, 409, "native_chat_unavailable", "Native Profile storage is enabled, but the native chat execution port is not connected")
+				a.nativeUnavailable(w)
 				return
 			}
 		}

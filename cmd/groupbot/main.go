@@ -125,7 +125,7 @@ func serve(root string) error {
 	defer listener.Close()
 	var worker *service.Service
 	limits := service.Limits{PerAgent: cfg.MaxAgentRuns, PerGroup: cfg.MaxGroupRuns}
-	if cfg.NativeDevelopment && cfg.NativeExtension != "" {
+	if cfg.NativeDevelopment && cfg.NativeExtension != "" && native.PlatformSupported {
 		_, port, splitErr := net.SplitHostPort(listener.Addr().String())
 		if splitErr != nil {
 			return splitErr

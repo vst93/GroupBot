@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 
@@ -119,7 +120,11 @@ func TestNativeProfileConversationAndVersionAPIWithoutModelExecution(t *testing.
 	// Honest intermediate capability: no model prompt, no legacy fallback, no
 	// user message accepted into a queue that cannot execute yet.
 	status, reply = f.request(t, "POST", "/api/v1/conversations/"+c.ID+"/messages", map[string]string{"content": "do not execute"}, "once")
-	if status != 409 || !strings.Contains(string(reply), "native_chat_unavailable") {
+	wantReason := "native_chat_unavailable"
+	if goruntime.GOOS != "linux" {
+		wantReason = "native_platform_unsupported"
+	}
+	if status != 409 || !strings.Contains(string(reply), `"code":"`+wantReason+`"`) {
 		t.Fatalf("false chat availability: %d %s", status, reply)
 	}
 	msgs, err := f.store.Messages(context.Background(), owner, c.ID, 0, 100)
@@ -127,7 +132,7 @@ func TestNativeProfileConversationAndVersionAPIWithoutModelExecution(t *testing.
 		t.Fatalf("unavailable message queued: %+v %v", msgs, err)
 	}
 	status, reply = f.request(t, "GET", "/api/v1/status", nil, "")
-	if status != 200 || !strings.Contains(string(reply), `"native_chat_ready":false`) {
+	if status != 200 || !strings.Contains(string(reply), `"native_chat_ready":false`) || !strings.Contains(string(reply), `"native_chat_unavailable_reason":"`+wantReason+`"`) {
 		t.Fatalf("status: %d %s", status, reply)
 	}
 	body["cwd"] = "/next-work"

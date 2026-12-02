@@ -1555,7 +1555,10 @@ export function App() {
               {serviceStatus?.native_execution_blocked
                 ? "原生执行已暂停：存在资源状态未知的会话。"
                 : !serviceStatus?.native_chat_ready
-                  ? "原生执行端未接通，暂不能发送。"
+                  ? nativeError(
+                      serviceStatus?.native_chat_unavailable_reason ||
+                        "native_chat_unavailable",
+                    )
                   : "可信本地手动模式；Agent 各自使用独立 Session。群聊仅开放经审计的只读成员/组状态查询，其余工具拒绝。费用未知。"}
             </p>
             {nativeLoadError && <p role="alert">{nativeLoadError}</p>}
@@ -1753,6 +1756,7 @@ export function App() {
             loading={nativeLoading}
             error={nativeLoadError}
             ready={Boolean(serviceStatus?.native_chat_ready)}
+            unavailableReason={serviceStatus?.native_chat_unavailable_reason}
             globallyBlocked={Boolean(serviceStatus?.native_execution_blocked)}
             profiles={profiles}
             onRefresh={() => {
@@ -3172,13 +3176,22 @@ function SectionOverlay({
                 </p>
               </div>
             </div>
-            {serviceStatus?.native_development ? (
+            {serviceStatus?.native_chat_unavailable_reason ===
+              "native_platform_unsupported" && (
               <p className="native-boundary">
-                {serviceStatus.native_chat_ready
-                  ? "执行端已接通，运行时仍会校验 Profile、监督及原生引用。"
-                  : "执行端未接通，请配置 native_extension 后重启服务。"}{" "}
-                当前仅可信本地手动聊天；原生进程串行，只有群聊可调用经审计的只读成员/组状态查询，其余工具拒绝；费用未知，不提供自治资格。
+                {nativeError(serviceStatus.native_chat_unavailable_reason)}
               </p>
+            )}
+            {serviceStatus?.native_development ? (
+              serviceStatus.native_chat_unavailable_reason !==
+                "native_platform_unsupported" && (
+                <p className="native-boundary">
+                  {serviceStatus.native_chat_ready
+                    ? "执行端已接通，运行时仍会校验 Profile、监督及原生引用。"
+                    : "执行端未接通，请配置 native_extension 后重启服务。"}{" "}
+                  当前仅可信本地手动聊天；原生进程串行，只有群聊可调用经审计的只读成员/组状态查询，其余工具拒绝；费用未知，不提供自治资格。
+                </p>
+              )
             ) : models.length === 0 ? (
               <p className="settings-empty">
                 尚未配置远程模型。可以先使用本地 Mock runtime。

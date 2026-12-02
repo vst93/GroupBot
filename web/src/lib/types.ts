@@ -4,6 +4,7 @@ export type ServiceStatus = {
   event_transport: string;
   native_development?: boolean;
   native_chat_ready?: boolean;
+  native_chat_unavailable_reason?: string;
   native_execution_blocked?: boolean;
 };
 export type NativeProfile = {

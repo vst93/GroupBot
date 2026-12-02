@@ -243,6 +243,33 @@ it("creates native Agent from Profile without platform model and traps keyboard 
   });
 });
 
+it("explains why a non-Linux server disables native sends and shows the reason in settings", async () => {
+  const base = installNativeApi();
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).endsWith("/status")
+      ? Promise.resolve(
+          json({
+            native_development: true,
+            native_chat_ready: false,
+            native_chat_unavailable_reason: "native_platform_unsupported",
+            runtimes: ["mock"],
+          }),
+        )
+      : base(input, init),
+  );
+  render(<App />);
+  expect(await screen.findByText(/运行原生 Pi 需要 Linux/)).toBeInTheDocument();
+  expect(screen.getByLabelText("撰写消息")).toBeDisabled();
+  fireEvent.keyDown(window, { key: "7", ctrlKey: true });
+  const settings = (
+    await screen.findByRole("heading", { name: "原生执行能力" })
+  ).closest("section")!;
+  expect(
+    within(settings).getByText(/运行原生 Pi 需要 Linux/),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/配置 native_extension/)).not.toBeInTheDocument();
+});
+
 it("hydrates running output from snapshot and blocks sending into degraded native history", async () => {
   const fetch = installNativeApi("degraded");
   vi.stubGlobal("fetch", fetch);

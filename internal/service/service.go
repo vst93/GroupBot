@@ -56,6 +56,9 @@ func Start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxConte
 	return start(store, worker, maxConcurrent, maxContextBytes, nil, "", limits...)
 }
 func StartNative(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxContextBytes int, port *native.ChatPort, sessionDir string, limits ...Limits) (*Service, error) {
+	if !native.PlatformSupported {
+		return nil, errors.New(native.UnsupportedPlatformMessage)
+	}
 	return start(store, worker, maxConcurrent, maxContextBytes, port, sessionDir, limits...)
 }
 func start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxContextBytes int, port *native.ChatPort, sessionDir string, limits ...Limits) (*Service, error) {
@@ -173,7 +176,7 @@ func (s *Service) loop() {
 					groups[run.groupID]++
 				}
 			}
-			nativeAvailable := s.native != nil
+			nativeAvailable := s.NativeChatEnabled()
 			for _, active := range s.active {
 				if active.runtime == "pi-native" {
 					nativeAvailable = false

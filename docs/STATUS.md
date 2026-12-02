@@ -6,7 +6,11 @@
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
-## 本次交付：成果文件 JSON 语法回执
+## macOS 基础服务构建修复
+
+Go 1.27.1 在 Linux 上交叉编译生成了 Apple Silicon 服务程序。Linux 实际运行通过首次初始化、Owner 鉴权、Web 资源加载、mock 聊天和重启。非 Linux 的执行端返回 `native_platform_unsupported`，设置和聊天界面说明 Linux 监督要求。Apple Silicon 真机运行待验证。[命令与复跑记录](evidence/v3-macos-base-service.json)
+
+## 成果文件 JSON 语法回执
 
 开发库迁移 024 保存检查器、原文件哈希、字节数、通过或失败和时间。Owner API 将回执关联到具体 Artifact、Task 和来源 Run。相同请求复用同一回执与审计事件。验收条件涉及项目行为时仍需项目测试证据。API 与存储回归 154 项通过，另有专项 race 与迁移检查。[工程证据](evidence/v3-p0-artifact-json-check.json)
 

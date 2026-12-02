@@ -1,0 +1,18 @@
+{
+  "baseline": "fb40c5d47d0d82658042c3cadb09e799e03e5bac",
+  "host": "Linux amd64, Go 1.26.3 and 1.27.1, Node 26.2.0",
+  "cross_build": {
+    "command": "GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 GOTOOLCHAIN=go1.27.1 go build -o .tmp/groupbot-macos ./cmd/groupbot",
+    "before": "build constraints exclude all Go files in internal/execution/pi (Go 1.26.3)",
+    "after": "Mach-O 64-bit arm64 executable with both Go versions. The Darwin API and pi test binaries also compiled with Go 1.27.1."
+  },
+  "host_checks": [
+    "go build -o .tmp/groupbot ./cmd/groupbot && node scripts/smoke-server.mjs .tmp/groupbot passed using an isolated data directory. Eight checks covered token creation, Web shell and asset, authenticated API, mock chat, idempotency, usage and restart. Zero model requests.",
+    "go test -p 1 -count=1 -race ./internal/execution/pi ./internal/service ./internal/api ./internal/webui ./cmd/groupbot passed after npm run build:worker. Initial service run failed two mixed-runtime tests in the fresh worktree without the compiled worker.",
+    "go test -v chat_port.go chat_unsupported.go chat_unsupported_test.go in internal/execution/pi exercised the non-Linux refusal implementation by file on Linux.",
+    "npm run typecheck:web, npm run build:web and go vet ./... passed.",
+    "npm run test:web -- --no-file-parallelism passed 23 tests. Initial run alongside the Go regressions had two 5s timeouts and one ambiguous settings assertion. Scoped that assertion to its settings card and reran the Web suite alone."
+  ],
+  "on_mac": "From the repository root run mkdir -p .tmp && go build -o .tmp/groupbot ./cmd/groupbot && node scripts/smoke-server.mjs .tmp/groupbot, then go test -run TestNativeProfileConversationAndVersionAPIWithoutModelExecution ./internal/api and go test ./internal/execution/pi.",
+  "pending": "Runtime verification on an Apple Silicon host with Node 24.16.0. Only the Darwin cross build and host checks above were performed."
+}

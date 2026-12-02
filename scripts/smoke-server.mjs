@@ -327,6 +327,23 @@ try {
   const server = await start();
   assert.equal((await fetch(server.url + "/healthz")).status, 200);
   assert.equal((await fetch(server.url + "/api/v1/agents")).status, 401);
+  const page = await fetch(server.url + "/");
+  assert.equal(page.status, 200);
+  const asset = (await page.text()).match(/src="(\/assets\/[^"/]+\.js)"/);
+  assert.ok(asset);
+  assert.equal((await fetch(server.url + asset[1])).status, 200);
+  const service = await request(server, "GET", "/api/v1/status");
+  assert.equal(service.status, 200);
+  assert.equal(service.body.native_chat_ready, false);
+  assert.equal(
+    service.body.native_chat_unavailable_reason,
+    process.platform === "linux"
+      ? "native_chat_unavailable"
+      : "native_platform_unsupported",
+  );
+  checks.push(
+    "embedded Web shell and asset, authenticated execution capability",
+  );
   const agent = await request(server, "POST", "/api/v1/agents", {
     name: "Smoke Agent",
     runtime: "mock",
