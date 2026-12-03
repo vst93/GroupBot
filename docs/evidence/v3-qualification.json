@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T13:34:15Z",
+  "generatedAt": "2026-12-03T13:51:06Z",
   "scope": "v3 qualification checkpoint; engineering evidence, authorized gateway and GroupBot private-chat tests, and one excluded earlier prompt event",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "Go serial suite and targeted storage, API and service race tests",
+      "result": "reflection_claim_budget_and_settlement_passed",
+      "observed": "The Group's UTC-day claim limit survives rejection, cancellation, expiry and database reopen. Old backlog uses the claim day's quota. After recovery, the original worker can settle an expired linked lease according to the persisted Run status. The serial suite recorded 312 passes and 45 skips. Targeted race tests recorded 13 passes.",
+      "evidence": "docs/evidence/v3-p1-reflection-claim-budget.json"
+    },
     {
       "command": "node benchmarks/native-group-pause.mjs using the built server, installed Pi and authorized gateway",
       "result": "real_linux_group_pause_passed",
@@ -105,7 +111,7 @@
     "A22": "Linux Owner group pause passed with active Run cancellation and cgroup removal. Windows execution and production supervisor failures still need qualification.",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
     "A36": "engineering MCP transport qualified; no third-party MCP client or real MCP Agent",
-    "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; A38 dispatch lease heartbeat strengthened; no real retrieval effect, adaptive quality, cost or net-benefit evidence"
+    "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; A38 claim budgets and settlement of expired linked leases verified in development tests; no real retrieval effect, adaptive quality, cost or net-benefit evidence"
   },
   "long_duration": {
     "24h_idle": "not_run",

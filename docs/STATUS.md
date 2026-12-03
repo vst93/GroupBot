@@ -50,6 +50,10 @@ Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发
 
 限制：本机 `/home/tar/.local/bin/codex` 版本 0.172.0 的 `codex app-server --help` 只显示 experimental App Server，没有 ACP 原生入口。因此没有把旧 ephemeral Codex App Server adapter 改名为 ACP；真实 Codex ACP bridge、第三方兼容、Pi/ACP 混合组、真实模型和 A33–A35 正式验收仍待完成。A33 的 UI-only GroupBot 历史投影已交付，仍不等于真实 ACP Agent 或正式验收。
 
+## 反思领取配额与重启结算（A38）
+
+迁移 035 按群和 UTC 领取日记录已提交的 lease 次数。失败、取消与过期仍占用当天配额，旧积压在领取当天计数。升级会将当天更新或仍处于领取状态的旧请求按累计尝试数计入升级当日，可能提前用尽当天配额。已绑定 Run 的过期 lease 由原 worker 按持久化的 Run 终态结算。Go 串行全量通过 312 项、跳过 45 项，相关 race 回归通过 13 项。真实反思费用和收益待验。[回归与迁移记录](evidence/v3-p1-reflection-claim-budget.json)
+
 ## 本次切片：反思队列、经验晋升与后台预算门（工程交付，A37–A38 未正式验收）
 
 新增 native 迁移 031、032。Task 完成在同一事务中写入去重的 `reflection_requests` candidate，Owner 通过 Group reflection control 显式开启后才允许后端按 lease 领取；每日 claim 数受 Group 限制，Group 暂停、未启用和预算耗尽都不领取。native Agent 还可通过当前 Run/fence 的 `request_reflection` tool 入队，工具本身不执行模型调用。完成结果可以生成绑定 source Run/message 的 `experience` candidate memory，常见 credential-shaped 内容在 normal sensitivity 下拒绝，之后仍必须走已有 Owner 原子批量 `promote`。反思结果可提出 `strategy_proposals`，审批只记录 candidate → approved/rejected，不自动改变执行策略。

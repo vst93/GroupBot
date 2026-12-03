@@ -255,23 +255,33 @@ func (s *Store) ClaimReflection(ctx context.Context, owner, worker string, lease
 		return ReflectionRequest{}, err
 	}
 	defer tx.Rollback()
-	stamp := now()
+	claimTime := time.Now().UTC()
+	stamp := claimTime.Format(time.RFC3339Nano)
 	if _, err = tx.ExecContext(ctx, "UPDATE reflection_requests SET status='queued',lease_owner='',lease_until='',updated_at=? WHERE status='leased' AND lease_until<=? AND COALESCE(dispatch_run_id,'')=''", stamp, stamp); err != nil {
 		return ReflectionRequest{}, err
 	}
-	start := todayStart()
-	row := tx.QueryRowContext(ctx, `SELECT `+reflectionColumnsR+` FROM reflection_requests r JOIN reflection_controls c ON c.group_id=r.group_id JOIN groups g ON g.id=r.group_id WHERE r.owner_id=? AND r.status='queued' AND c.enabled=1 AND g.execution_state='running' AND (SELECT count(*) FROM reflection_requests used WHERE used.group_id=r.group_id AND used.status IN ('leased','completed') AND used.created_at>=?) < c.daily_run_limit ORDER BY r.created_at,r.id LIMIT 1`, owner, start)
+	day := claimTime.Format(time.DateOnly)
+	row := tx.QueryRowContext(ctx, `SELECT `+reflectionColumnsR+`
+		FROM reflection_requests r JOIN reflection_controls c ON c.group_id=r.group_id JOIN groups g ON g.id=r.group_id
+		LEFT JOIN reflection_daily_claims daily ON daily.group_id=r.group_id AND daily.claim_day=?
+		WHERE r.owner_id=? AND r.status='queued' AND c.enabled=1 AND g.execution_state='running'
+		AND COALESCE(daily.claims,0) < c.daily_run_limit ORDER BY r.created_at,r.id LIMIT 1`, day, owner)
 	item, err := scanReflection(row)
 	if err != nil {
 		return ReflectionRequest{}, err
 	}
-	until := time.Now().UTC().Add(lease).Format(time.RFC3339Nano)
+	until := claimTime.Add(lease).Format(time.RFC3339Nano)
 	result, err := tx.ExecContext(ctx, "UPDATE reflection_requests SET status='leased',attempt=attempt+1,lease_owner=?,lease_until=?,updated_at=? WHERE id=? AND status='queued'", worker, until, stamp, item.ID)
 	if err != nil {
 		return ReflectionRequest{}, err
 	}
 	if affected, _ := result.RowsAffected(); affected != 1 {
 		return ReflectionRequest{}, ErrConflict
+	}
+	// A committed claim consumes a slot even when the attempt fails or expires.
+	if _, err = tx.ExecContext(ctx, `INSERT INTO reflection_daily_claims(group_id,claim_day,claims) VALUES(?,?,1)
+		ON CONFLICT(group_id,claim_day) DO UPDATE SET claims=claims+1`, item.GroupID, day); err != nil {
+		return item, err
 	}
 	item.Status, item.Attempt, item.LeaseOwner, item.LeaseUntil, item.UpdatedAt = "leased", item.Attempt+1, worker, until, stamp
 	if err = tx.Commit(); err != nil {
@@ -358,10 +368,32 @@ func (s *Store) CompleteReflection(ctx context.Context, owner, reflectionID, wor
 	if err != nil {
 		return ReflectionRequest{}, err
 	}
-	if item.Status != "leased" || item.LeaseOwner != worker || item.LeaseUntil <= now() {
+	stamp := now()
+	if item.Status != "leased" || item.LeaseOwner != worker {
 		return item, ErrConflict
 	}
-	stamp := now()
+	if item.DispatchRunID == "" {
+		if item.LeaseUntil <= stamp {
+			return item, ErrConflict
+		}
+	} else {
+		// A bound lease cannot be reclaimed. After a restart, use the durable
+		// Run state to settle it even if its heartbeat expired while offline.
+		var runStatus string
+		if err = tx.QueryRowContext(ctx, "SELECT status FROM runs WHERE id=? AND group_id=?", item.DispatchRunID, item.GroupID).Scan(&runStatus); err != nil {
+			return item, mapped(err)
+		}
+		switch runStatus {
+		case "failed", "interrupted":
+			runStatus = "rejected"
+		case "completed", "cancelled":
+		default:
+			return item, ErrConflict
+		}
+		if runStatus != status {
+			return item, ErrConflict
+		}
+	}
 	if _, err = tx.ExecContext(ctx, "UPDATE reflection_requests SET status=?,lease_owner='',lease_until='',result=?,error_code=?,updated_at=? WHERE id=? AND status='leased' AND lease_owner=?", status, resultText, errorCode, stamp, reflectionID, worker); err != nil {
 		return item, err
 	}
@@ -475,8 +507,4 @@ func nullString(value string) any {
 		return nil
 	}
 	return value
-}
-
-func todayStart() string {
-	return time.Now().UTC().Format("2006-01-02") + "T00:00:00Z"
 }

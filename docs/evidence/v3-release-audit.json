@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T13:34:15Z",
+  "generatedAt": "2026-12-03T13:51:06Z",
   "scope": "plan-v3 release audit checkpoint with authorized GroupBot private chat and three paired terminal Pi samples",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,14 +21,14 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "ee495d0152ca7efaa3750ad1e2377f8a3e230a27",
-    "origin_main": "ee495d0152ca7efaa3750ad1e2377f8a3e230a27",
-    "working_tree": "clean before the initial real group pause test. The benchmark runner was added before the second attempt."
+    "head": "02da0ed8714f32671d6e088265af5673df053d80",
+    "origin_main": "02da0ed8714f32671d6e088265af5673df053d80",
+    "working_tree": "Clean before the change. Go tests included the reflection budget and settlement changes."
   },
   "release_gates": {
     "implementation_regression": {
       "status": "partial",
-      "evidence": "305 Go tests passed serially across 15 reported packages with 45 skipped; 194 storage/API race tests; go vet; Linux build; Web typecheck; Web 30/30 tests with explicit 20-second Vitest timeout; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds. Parallel Go attempts had existing Pi Bridge provider-never-called failures; isolated tests and full serial rerun passed. Two existing async Web tests exceed the default 5-second threshold in this environment, so default-timeout Web execution remains a recorded limitation."
+      "evidence": "Current serial Go suite passed 312 tests with 45 skipped. The targeted race suite passed 13 tests on the reflection budget and settlement change. See docs/evidence/v3-p1-reflection-claim-budget.json. Earlier broader regression recorded 194 storage/API race tests; go vet; Linux build; Web typecheck; Web 30/30 tests with explicit 20-second Vitest timeout; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds. Parallel Go attempts had existing Pi Bridge provider-never-called failures; isolated tests and full serial rerun passed. Two existing async Web tests exceed the default 5-second threshold in this environment, so default-timeout Web execution remains a recorded limitation."
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
@@ -92,7 +92,7 @@
     "A35": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json", "remaining": "Pi/ACP mixed group and third-party compatibility"},
     "A36": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-mcp.json", "remaining": "third-party MCP client and real MCP Agent"},
     "A37": {"status": "partial", "evidence": "docs/evidence/v3-p1-reflection-budget.json; docs/evidence/v3-p1-memory-governance-hardening.json", "remaining": "full governance flow, broader leakage corpus, production revocation retrieval and real effect"},
-    "A38": {"status": "partial", "evidence": "docs/evidence/v3-p1-reflection-budget.json; docs/evidence/v3-p1-reflection-heartbeat.json; docs/evidence/v3-p2-organization-network.json", "remaining": "adaptive quality measurement, real cost/net-benefit and strategy quality"}
+    "A38": {"status": "partial", "evidence": "docs/evidence/v3-p1-reflection-claim-budget.json", "remaining": "Daily claim accounting and linked Run settlement passed development tests. Adaptive behavior, real cost and benefit, and strategy quality remain open."}
   },
   "conditional_decisions": {
     "omp_claude_code": "deferred until compatibility, net-benefit and isolation evidence",

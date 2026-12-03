@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-12-03T13:51:06Z",
+  "scope": "A38 engineering verification of the reflection daily claim limit and post-restart settlement",
+  "baseline": "02da0ed8714f32671d6e088265af5673df053d80",
+  "migration": "internal/storage/migrations/035_reflection_daily_claims.sql",
+  "behavior": [
+    "The claim and the increment of the Group's UTC-day counter commit in one transaction. Failed, cancelled and expired claims consume the attempt budget. An earlier-day reservation leaves the new day's quota available.",
+    "An expired reflection lease with a linked Run can settle under its original worker only when its requested outcome matches the persisted terminal Run state. The reflected status for failed and interrupted Runs is rejected.",
+    "The development-only migration conservatively counts existing attempts for rows updated on the upgrade day and for rows still leased. It preserves request records and their existing relations."
+  ],
+  "regressions": [
+    {"before": "Three leaf tests observed a second claim despite a daily limit of one after rejection, cancellation or claiming old backlog.", "after": "All three cases block the second claim. Reopening the database after terminal settlement preserves the limit."},
+    {"before": "An expired lease linked to an interrupted Run remained leased after recovery.", "after": "The original worker settles the request without a second dispatch. Active Runs, incorrect terminal outcomes and a different worker are rejected."}
+  ],
+  "verification": [
+    {"command": "go test -p 1 -count=1 -json ./...", "passed": 312, "skipped": 45, "result": "passed"},
+    {"command": "go test -count=1 -race ./internal/storage ./internal/api ./internal/service -run '^Test(Reflection|ExpiredReflectionDispatch|P1Reflection|P1ReflectionOwner|ServiceDispatchesOwnerEnabledReflection|NativeModeIsExplicit|NativeFencingMigration)'", "passed": 13, "result": "passed"},
+    {"command": "go vet ./... && go build -trimpath -o /dev/null ./cmd/groupbot && git diff --check", "result": "passed"}
+  ],
+  "limitations": "The budget counts claims. Provider usage, dollars and quality gains require separate evidence. The migration's upgrade-day estimate can consume that day's quota because older rows retain cumulative attempts and lack per-claim timestamps. Tests used development fixtures and made zero remote model requests.",
+  "acceptance": "A38 partial. Adaptive behavior, measured costs and benefits, and strategy quality remain open."
+}
