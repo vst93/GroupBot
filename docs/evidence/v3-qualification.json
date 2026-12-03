@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T16:45:16Z",
+  "generatedAt": "2026-12-03T20:51:05Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,36 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "go test -count=1 ./...; go test -race ./internal/storage -run 'TestNative(ResourceClaimsConflictReleaseAndStaleIsolation|SettlementRollbackRetainsGlobalClaimBarrier|CallbacksRejectMismatchedRunIdentity|FinalOutcomeCannotBeReinterpreted)' -count=1",
+      "result": "engineering_regression_and_a06_fencing_passed",
+      "observed": "The serial Go suite passed 319 tests. The A06 resource/fence race selection passed 52 tests. Durable native resource conflict, release, recovery retention and stale callback boundaries remain covered.",
+      "evidence": "docs/evidence/v3-p0-native-resource-fencing.json"
+    },
+    {
+      "command": "go test ./internal/service -run 'TestMixedPiCodexGroupUsesIndependentRuntimeAndMemberIdentity|TestPiHandsOffToCodexMemberAcrossGroupBoundary' -count=1 -v",
+      "result": "mixed_pi_codex_runtime_passed",
+      "observed": "Both synthetic-provider mixed-runtime tests passed, including independent member Session identity and Pi-to-Codex handoff. This is engineering evidence, not a real Codex/ACP qualification.",
+      "evidence": "internal/service/mixed_runtime_test.go"
+    },
+    {
+      "command": "npm run build:worker; npm test; npm run typecheck:web; npm run test:web",
+      "result": "worker_and_web_regression_passed",
+      "observed": "Worker tests passed 39/39; Web typecheck passed; Web tests passed 30/30.",
+      "evidence": "command output"
+    },
+    {
+      "command": "npm run benchmark:context",
+      "result": "offline_context_fixture_passed",
+      "observed": "18 deterministic fixture samples passed their oracles: full and lookup variants accepted the marker, while windowOnly remained the intentional negative control. Real-model cost and quality remain unmeasured.",
+      "evidence": "docs/evidence/phase-0-context.json"
+    },
+    {
+      "command": "node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox",
+      "result": "incomplete_timeout_after_partial_checks",
+      "observed": "Version, personal metadata, systemd, bwrap, Extension, Worker and Web checks reported; npm run format:check failed and the full script timed out at 240 seconds during the heavyweight phase. The prior complete report remains partial, not accepted.",
+      "evidence": "docs/evidence/v3-phase0-local.json"
+    },
     {
       "command": "Memory retirement queue regression and full serial Go suite",
       "result": "memory_retirement_cancels_unstarted_runs",

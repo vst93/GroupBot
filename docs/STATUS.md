@@ -106,7 +106,9 @@ native Run/fence 增加 `get_charter`、`propose_organization_change`、`discove
 
 ## Qualification 当前检查点（工程回归通过，正式验收未完成）
 
-本轮按 `plan-v3/BENCHMARKS.md` 和 Phase 0 入口执行了 `node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox`：19 项检查中 18 项通过。Go 全量 race、Pi RPC、SQLite/migration、backup/storage、vet/build、Web/Worker、Personal metadata、临时 systemd 和离线 bwrap 探测均通过；唯一失败是 `npm run format:check`，当前报告列出 7 个 Web 文件存在格式差异，其中包含用户修改文件，未自动重写。`localChecksPassed` 因此保持 false，不能把工程回归写成 Phase 0 正式通过。[脱敏报告](evidence/v3-phase0-local.json)
+上一轮完整 Phase 0 报告记录 19 项中 18 项通过，唯一失败是 `npm run format:check`；本轮再次执行 `node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox` 时，在输出基础版本、个人元数据、systemd、bwrap、Extension、Worker 和 Web 检查后，于 240 秒重量级阶段超时，未生成新的完整报告。当前直接格式检查仍报告 6 个既有 Web 文件差异，未自动重写。`localChecksPassed` 继续保持 false，不能把工程回归写成 Phase 0 正式通过。[脱敏报告](evidence/v3-phase0-local.json)
+
+本轮 qualification checkpoint：`go test -count=1 ./...` 319 项通过；混合 Pi/Codex 独立运行时与 Pi→Codex handoff 测试通过；A06 durable resource fencing 定向 race 52 项通过；Worker 39 项、Web typecheck 和 Web 30 项通过；`npm run benchmark:context` 的 18 个离线 fixture samples 通过。以上是工程和合成 Provider 证据，不替代真实模型质量/成本、24h 空闲、72h 三成员自治、生产迁移或正式阶段验收。[资格证据](evidence/v3-qualification.json)
 
 Codex `0.172.0` 的只读 probe 通过 experimental App Server 握手、read-only/no-network policy、临时 workspace、动态工具注册和未知 turn interrupt 拒绝，模型请求为 0；这仍不是 ACP，也没有验证真实 turn、持久 resume、取消或 usage。`node scripts/probe-pi.mjs --check` 因缺少 `GROUPBOT_TEST_PROVIDER` 在发起网络请求前拒绝。`npm run benchmark:context` 的 18 个离线 fixture samples 通过 oracle，真实模型质量、token、费用和生产延迟仍为 unknown。[qualification 汇总](evidence/v3-qualification.json) · [context 证据](evidence/phase-0-context.json)
 
