@@ -1,0 +1,628 @@
+{
+  "generated_at": "2026-12-03T15:14:42Z",
+  "baseline": "6bfb0ee4986b6967e38841480c1282b82e07c413",
+  "built_server_commit": "4cb0e98713c0cbbdf58ab99dbe30487ed9c611df",
+  "scope": "Three-pair authorized A30 pilot with matching tool declarations and Linux process samples",
+  "runner": "benchmarks/native-private-chat.py",
+  "environment": {
+    "platform": "Linux amd64",
+    "pi_cli": "1.7.0",
+    "gateway_model": "group/dsv41",
+    "upstream_model_revision": null,
+    "groupbot_supervision": "user systemd and cgroup v2"
+  },
+  "procedure": [
+    "A uses full Pi terminal UI in a PTY and B uses GroupBot Owner API and Pi RPC. Each pair starts with the same fixture prompts and empty workspace plus separate generated Profiles and native Sessions.",
+    "Both arms load the shipped extension and advertise the same groupbot_memory schema, checked by hashing the ordered tools array with object keys sorted. A points the extension to a local stub with no memory route. B has the normal scoped memory tool. The prompts ask for no tools. No streamed tool calls were observed.",
+    "Per arm cap of two forwarded requests. Pair order alternates AB, BA, AB. Both arms use the same profile settings for retry, cache warming and compaction. Provider cache state remains uncontrolled.",
+    "Poll Linux proc stat during turn waits, sum the last observed CPU ticks per matching PID and start time and retain maximum sampled per-process RSS. A samples the Pi PTY child. B samples GroupBot and the unique Pi RPC process using the temporary Profile argument. Samples omit work after the last observation, other processes and host-level overhead."
+  ],
+  "pairs": [
+    {
+      "pair": 1,
+      "order": "AB",
+      "started_at": "2026-12-03T15:12:08.842380+00:00",
+      "arms": {
+        "A": {
+          "turns": [
+            {
+              "elapsed_ms": 9660,
+              "status": "stop",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 2320,
+              "status": "stop",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 793,
+                "completion_tokens": 7,
+                "total_tokens": 800,
+                "cached_tokens": 384,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 826,
+                "completion_tokens": 9,
+                "total_tokens": 835,
+                "cached_tokens": 768,
+                "cache_write_tokens": null
+              }
+            }
+          ],
+          "resources": {
+            "pi": {
+              "processes": 1,
+              "samples": 121,
+              "observed_cpu_ms": 1040,
+              "max_sampled_rss_bytes": 167751680
+            }
+          }
+        },
+        "B": {
+          "turns": [
+            {
+              "elapsed_ms": 3914,
+              "status": "completed",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 4615,
+              "status": "completed",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 878,
+                "completion_tokens": 7,
+                "total_tokens": 885,
+                "cached_tokens": 384,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 942,
+                "completion_tokens": 37,
+                "total_tokens": 979,
+                "cached_tokens": 0,
+                "cache_write_tokens": null
+              }
+            }
+          ],
+          "resources": {
+            "pi": {
+              "processes": 2,
+              "samples": 81,
+              "observed_cpu_ms": 1680,
+              "max_sampled_rss_bytes": 176869376
+            },
+            "groupbot": {
+              "processes": 1,
+              "samples": 85,
+              "observed_cpu_ms": 230,
+              "max_sampled_rss_bytes": 26198016
+            }
+          }
+        }
+      },
+      "tool_schemas_match": true
+    },
+    {
+      "pair": 2,
+      "order": "BA",
+      "started_at": "2026-12-03T15:12:30.183725+00:00",
+      "arms": {
+        "B": {
+          "turns": [
+            {
+              "elapsed_ms": 10014,
+              "status": "completed",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 8493,
+              "status": "completed",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 910,
+                "completion_tokens": 36,
+                "total_tokens": 946,
+                "cached_tokens": 0,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 946,
+                "completion_tokens": 34,
+                "total_tokens": 980,
+                "cached_tokens": 768,
+                "cache_write_tokens": null
+              }
+            }
+          ],
+          "resources": {
+            "pi": {
+              "processes": 2,
+              "samples": 178,
+              "observed_cpu_ms": 2580,
+              "max_sampled_rss_bytes": 181891072
+            },
+            "groupbot": {
+              "processes": 1,
+              "samples": 182,
+              "observed_cpu_ms": 390,
+              "max_sampled_rss_bytes": 26075136
+            }
+          }
+        },
+        "A": {
+          "turns": [
+            {
+              "elapsed_ms": 9753,
+              "status": "stop",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 5935,
+              "status": "stop",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 824,
+                "completion_tokens": 32,
+                "total_tokens": 856,
+                "cached_tokens": 0,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 860,
+                "completion_tokens": 12,
+                "total_tokens": 872,
+                "cached_tokens": 768,
+                "cache_write_tokens": null
+              }
+            }
+          ],
+          "resources": {
+            "pi": {
+              "processes": 1,
+              "samples": 158,
+              "observed_cpu_ms": 1000,
+              "max_sampled_rss_bytes": 167530496
+            }
+          }
+        }
+      },
+      "tool_schemas_match": true
+    },
+    {
+      "pair": 3,
+      "order": "AB",
+      "started_at": "2026-12-03T15:13:05.713910+00:00",
+      "arms": {
+        "A": {
+          "turns": [
+            {
+              "elapsed_ms": 7238,
+              "status": "stop",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 7740,
+              "status": "stop",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 824,
+                "completion_tokens": 33,
+                "total_tokens": 857,
+                "cached_tokens": 0,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 859,
+                "completion_tokens": 11,
+                "total_tokens": 870,
+                "cached_tokens": 768,
+                "cache_write_tokens": null
+              }
+            }
+          ],
+          "resources": {
+            "pi": {
+              "processes": 1,
+              "samples": 151,
+              "observed_cpu_ms": 930,
+              "max_sampled_rss_bytes": 166985728
+            }
+          }
+        },
+        "B": {
+          "turns": [
+            {
+              "elapsed_ms": 5615,
+              "status": "completed",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 5756,
+              "status": "completed",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 882,
+                "completion_tokens": 7,
+                "total_tokens": 889,
+                "cached_tokens": 384,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 915,
+                "completion_tokens": 9,
+                "total_tokens": 924,
+                "cached_tokens": 768,
+                "cache_write_tokens": null
+              }
+            }
+          ],
+          "resources": {
+            "pi": {
+              "processes": 2,
+              "samples": 109,
+              "observed_cpu_ms": 1000,
+              "max_sampled_rss_bytes": 177291264
+            },
+            "groupbot": {
+              "processes": 1,
+              "samples": 113,
+              "observed_cpu_ms": 200,
+              "max_sampled_rss_bytes": 26312704
+            }
+          }
+        }
+      },
+      "tool_schemas_match": true
+    }
+  ],
+  "summary": {
+    "quality": "12 of 12 exact replies across all 6 arms. Zero observed tool calls. Two forwarded requests per arm.",
+    "per_pair": {
+      "A": [
+        {
+          "turns_passed": 2,
+          "requests": 2,
+          "gateway_total_tokens": 1635,
+          "gateway_cached_tokens": 1152,
+          "gateway_input_minus_reported_cached_tokens": 467,
+          "gateway_output_tokens": 16,
+          "two_turn_elapsed_ms": 11980,
+          "observed_pi_cpu_ms": 1040,
+          "max_sampled_pi_rss_bytes": 167751680
+        },
+        {
+          "turns_passed": 2,
+          "requests": 2,
+          "gateway_total_tokens": 1728,
+          "gateway_cached_tokens": 768,
+          "gateway_input_minus_reported_cached_tokens": 916,
+          "gateway_output_tokens": 44,
+          "two_turn_elapsed_ms": 15688,
+          "observed_pi_cpu_ms": 1000,
+          "max_sampled_pi_rss_bytes": 167530496
+        },
+        {
+          "turns_passed": 2,
+          "requests": 2,
+          "gateway_total_tokens": 1727,
+          "gateway_cached_tokens": 768,
+          "gateway_input_minus_reported_cached_tokens": 915,
+          "gateway_output_tokens": 44,
+          "two_turn_elapsed_ms": 14978,
+          "observed_pi_cpu_ms": 930,
+          "max_sampled_pi_rss_bytes": 166985728
+        }
+      ],
+      "B": [
+        {
+          "turns_passed": 2,
+          "requests": 2,
+          "gateway_total_tokens": 1864,
+          "gateway_cached_tokens": 384,
+          "gateway_input_minus_reported_cached_tokens": 1436,
+          "gateway_output_tokens": 44,
+          "two_turn_elapsed_ms": 8529,
+          "observed_pi_cpu_ms": 1680,
+          "max_sampled_pi_rss_bytes": 176869376
+        },
+        {
+          "turns_passed": 2,
+          "requests": 2,
+          "gateway_total_tokens": 1926,
+          "gateway_cached_tokens": 768,
+          "gateway_input_minus_reported_cached_tokens": 1088,
+          "gateway_output_tokens": 70,
+          "two_turn_elapsed_ms": 18507,
+          "observed_pi_cpu_ms": 2580,
+          "max_sampled_pi_rss_bytes": 181891072
+        },
+        {
+          "turns_passed": 2,
+          "requests": 2,
+          "gateway_total_tokens": 1813,
+          "gateway_cached_tokens": 1152,
+          "gateway_input_minus_reported_cached_tokens": 645,
+          "gateway_output_tokens": 16,
+          "two_turn_elapsed_ms": 11371,
+          "observed_pi_cpu_ms": 1000,
+          "max_sampled_pi_rss_bytes": 177291264
+        }
+      ]
+    },
+    "per_arm": {
+      "A": {
+        "turns_passed": {
+          "median": 2,
+          "min": 2,
+          "max": 2
+        },
+        "requests": {
+          "median": 2,
+          "min": 2,
+          "max": 2
+        },
+        "gateway_total_tokens": {
+          "median": 1727,
+          "min": 1635,
+          "max": 1728
+        },
+        "gateway_cached_tokens": {
+          "median": 768,
+          "min": 768,
+          "max": 1152
+        },
+        "gateway_input_minus_reported_cached_tokens": {
+          "median": 915,
+          "min": 467,
+          "max": 916
+        },
+        "gateway_output_tokens": {
+          "median": 44,
+          "min": 16,
+          "max": 44
+        },
+        "two_turn_elapsed_ms": {
+          "median": 14978,
+          "min": 11980,
+          "max": 15688
+        },
+        "observed_pi_cpu_ms": {
+          "median": 1000,
+          "min": 930,
+          "max": 1040
+        },
+        "max_sampled_pi_rss_bytes": {
+          "median": 167530496,
+          "min": 166985728,
+          "max": 167751680
+        }
+      },
+      "B": {
+        "turns_passed": {
+          "median": 2,
+          "min": 2,
+          "max": 2
+        },
+        "requests": {
+          "median": 2,
+          "min": 2,
+          "max": 2
+        },
+        "gateway_total_tokens": {
+          "median": 1864,
+          "min": 1813,
+          "max": 1926
+        },
+        "gateway_cached_tokens": {
+          "median": 768,
+          "min": 384,
+          "max": 1152
+        },
+        "gateway_input_minus_reported_cached_tokens": {
+          "median": 1088,
+          "min": 645,
+          "max": 1436
+        },
+        "gateway_output_tokens": {
+          "median": 44,
+          "min": 16,
+          "max": 70
+        },
+        "two_turn_elapsed_ms": {
+          "median": 11371,
+          "min": 8529,
+          "max": 18507
+        },
+        "observed_pi_cpu_ms": {
+          "median": 1680,
+          "min": 1000,
+          "max": 2580
+        },
+        "max_sampled_pi_rss_bytes": {
+          "median": 177291264,
+          "min": 176869376,
+          "max": 181891072
+        }
+      }
+    },
+    "B_vs_A_paired_total_token_delta_percent": {
+      "values": [
+        14.01,
+        11.46,
+        4.98
+      ],
+      "median": 11.46,
+      "min": 4.98,
+      "max": 14.01
+    },
+    "terminal_pi_processes_per_arm": 1,
+    "groupbot_pi_processes_per_arm": 2,
+    "gateway_cache_write_tokens": null,
+    "actual_cost_usd": null,
+    "A30": "inconclusive"
+  },
+  "limits": [
+    "This workload checks short recall and revision without tool execution. The tool schema match does not establish parity on tasks using memory or other tools.",
+    "RSS and CPU are sampled process metrics. A uses one interactive Pi process per arm and B starts one supervised Pi process per Run. Startup and polling behavior differ by arm.",
+    "Cache state, upstream model revision, cache writes, billing and quality on representative project tasks remain unverified. The paired token delta cannot establish a billed cost difference.",
+    "The previous pilot with different tool declarations is recorded separately in docs/evidence/v3-native-private-chat-pilot.json."
+  ]
+}

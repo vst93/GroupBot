@@ -6,7 +6,7 @@
 
 **获授权的真实模型私聊**：Linux 上通过正常 GroupBot Owner API 和 systemd 监督运行两轮 `group/dsv41` 私聊。服务重启后原生 Session ID、文件引用和代次不变，第二轮精确取回第一轮的随机值。两轮均结算，执行 fence 为 1、2；第二轮 HTTP 幂等重放未触发额外模型请求。网关报告 3,667 / 3,612 tokens，GroupBot 用量来源和实际费用仍未知。[两轮产品实测](evidence/v3-real-native-chat.json) · [独立 Pi 网关检查](evidence/v3-authorized-gateway.json)。这不是用户个人 Profile、A/B 或正式发布验收。
 
-**终端 Pi / GroupBot 对照试测**：三组两轮任务共 12 次回复，全部精确匹配。每组网关总 token 中位数为终端 1,016、GroupBot 2,058。GroupBot 请求携带 `groupbot_memory`，终端请求工具列表为空。网关缓存命中波动，实际费用未知，A30 仍为 `inconclusive`。[测量记录](evidence/v3-native-private-chat-pilot.json)
+**终端 Pi 与 GroupBot 对照试测**。后一批三组共 12 次回复全部精确匹配，两端工具声明摘要一致，未观察到工具调用。每组网关总 token 中位数为终端 1,727、GroupBot 1,864，逐组相对增量中位数为 11.46%。两端采样了 Pi 进程的 CPU 和 RSS，GroupBot 服务进程单独采样。网关缓存命中仍有波动，实际费用和代表性项目质量待验，A30 保持 `inconclusive`。[工具声明匹配试测](evidence/v3-native-private-chat-matched-tools.json) · [首次试测](evidence/v3-native-private-chat-pilot.json)
 
 真实网关已返回 HTTP 200 时强制结束 Linux 测试服务。重启将 Run 标为 `interrupted` 并隔离 Session。同一请求键返回原 Run，2 秒观测窗内没有新增模型请求。[异常退出实测](evidence/v3-real-native-service-crash.json)
 

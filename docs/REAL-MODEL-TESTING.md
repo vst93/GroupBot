@@ -22,7 +22,7 @@ A 为**原生 Pi 终端**，B 为单 Pi 的 GroupBot 原生接入；相同快照
 
 至少重复 3 次（建议 5），记录每次顺序、时间窗口、冷/热缓存条件与无法控制的变量、质量通过/失败、人工介入、返工、延迟、CPU/RSS、模型调用和原始 usage。工具配置若不一致则不能下同条件成本结论；薄协作工具带来的增量也需单独列明。
 
-已对真实终端 Pi 和 GroupBot Owner API 跑完三组两轮试测。12 个回复通过精确比对，每组网关总 token 中位数为 1,016 和 2,058。A30 暂为 `inconclusive`，两端声明的工具不同，网关缓存未受控，费用未核对。[实测记录](evidence/v3-native-private-chat-pilot.json) · [复测命令](../benchmarks/README.md)
+终端 Pi 和 GroupBot Owner API 跑了两批各三组两轮试测。后一批两端的工具声明摘要一致，12 个回复全部通过精确比对，未观察到工具调用。终端 Pi 和 GroupBot 每组网关总 token 中位数为 1,727 和 1,864，逐组相对增量中位数为 11.46%，范围为 4.98%–14.01%。记录了 Linux 进程 CPU 时间和 RSS 采样。网关缓存条件、实际费用和代表性项目质量仍待核对，A30 保持 `inconclusive`。[工具声明匹配试测](evidence/v3-native-private-chat-matched-tools.json) · [首次试测](evidence/v3-native-private-chat-pilot.json) · [复测命令](../benchmarks/README.md)
 
 场景按 `plan-v3/BENCHMARKS.md` 渐进覆盖连续修改、历史/记忆、交接、返工、限流、审批等待、崩溃/恢复失败及重复投递。P0 另需实际 72h 三成员自治与 24h 空闲；不使用合成 Provider 或时间加速替代。
 

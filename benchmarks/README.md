@@ -2,7 +2,7 @@
 
 ## v3 终端 Pi 与 GroupBot 私聊试测
 
-Linux 主机需要 user systemd、cgroup v2、Python 3 和已安装的完整 Pi CLI。请为已授权的本机 `127.0.0.1:3425` 网关设置 `GROUPBOT_BENCHMARK_GATEWAY_KEY`。运行器使用生成的 Profile 和空工作区。每组按顺序运行两端，每端最多转发两次请求。标准输出只保留脱敏的回复断言和用量字段。
+Linux 主机需要 user systemd、cgroup v2、Python 3 和已安装的完整 Pi CLI。请为已授权的本机 `127.0.0.1:3425` 网关设置 `GROUPBOT_BENCHMARK_GATEWAY_KEY`。运行器使用生成的 Profile 和空工作区。每组按顺序运行两端，每端最多转发两次请求。标准输出记录脱敏的回复断言、工具声明摘要、网关用量和进程采样。
 
 ```sh
 mkdir -p .tmp
@@ -13,7 +13,7 @@ for pair in 1 2 3; do
 done
 ```
 
-首次实测的产品扩展声明了 `groupbot_memory`，终端未声明工具。网关缓存命中随试次波动，A30 结果为 `inconclusive`。[三组结果](../docs/evidence/v3-native-private-chat-pilot.json)
+当前试测让两端加载产品扩展，比较网关收到的完整工具声明，并采样 Linux Pi 和 GroupBot 进程的 CPU 与 RSS。两轮任务只检查原生会话的回忆与修改。终端工具指向无记忆路由的本机观测器，若任务需要使用工具，应另行验证两端的工具执行能力。供应商缓存条件、实际费用和代表性项目质量仍待核对，A30 保持 `inconclusive`。[工具声明匹配试测](../docs/evidence/v3-native-private-chat-matched-tools.json) · [首次工具声明不同的试测](../docs/evidence/v3-native-private-chat-pilot.json)
 
 ## v3 三成员群聊路由
 

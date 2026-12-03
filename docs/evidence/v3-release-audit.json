@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T15:06:03Z",
-  "scope": "plan-v3 release audit checkpoint including the real native task receipt gate",
+  "generatedAt": "2026-12-03T15:14:42Z",
+  "scope": "plan-v3 release audit checkpoint with matched-tool A/B pilot and signed test-receipt evidence",
   "baseline": {
     "spec_directory": "plan-v3",
     "spec_file_count": 15,
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "4cb0e98713c0cbbdf58ab99dbe30487ed9c611df",
-    "origin_main": "4cb0e98713c0cbbdf58ab99dbe30487ed9c611df",
-    "working_tree": "Clean before this qualification slice. The tested server was built from this commit."
+    "head": "6bfb0ee4986b6967e38841480c1282b82e07c413",
+    "origin_main": "6bfb0ee4986b6967e38841480c1282b82e07c413",
+    "working_tree": "Clean before runner changes. The tested binary was built from 4cb0e98713c0cbbdf58ab99dbe30487ed9c611df. Product source was unchanged by the intervening test and documentation commit."
   },
   "release_gates": {
     "implementation_regression": {
@@ -37,7 +37,7 @@
     },
     "real_model_and_cost": {
       "status": "linux_private_chat_passed_cost_unverified",
-      "latest_evidence": "docs/evidence/v3-real-native-chat.json; two exact replies and orderly restart with unchanged native Session through GroupBot. The three-pair terminal pilot is in docs/evidence/v3-native-private-chat-pilot.json. Tool declarations and cache conditions differed. Actual billing is unknown.",
+      "latest_evidence": "docs/evidence/v3-real-native-chat.json; two exact replies and orderly restart with unchanged native Session through GroupBot. Three newer paired samples matched tool declaration digests and sampled process CPU and RSS. See docs/evidence/v3-native-private-chat-matched-tools.json. Cache conditions, broader quality and billing remain open.",
       "prior_incident": "One earlier Pi CLI invocation occurred without explicit prompt authorization and remains excluded. Later user authorization permits subsequent tests only and does not retroactively authorize that event. See docs/evidence/v3-real-model-smoke.json."
     },
     "long_duration": {
@@ -84,7 +84,7 @@
     "A27": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model confirmation"},
     "A28": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-budget.json", "remaining": "real billing reconciliation"},
     "A29": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real call tracing"},
-    "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-native-private-chat-pilot.json", "remaining": "Three paired samples passed the short task. Matched tool and cache conditions, representative task quality, resource metrics and actual cost still need verification."},
+    "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-native-private-chat-matched-tools.json; docs/evidence/v3-native-private-chat-pilot.json", "remaining": "Three paired samples matched tool declarations and passed a short no-tool task with process CPU and RSS samples. Matched cache conditions, representative task quality and actual cost still need verification."},
     "A31": {"status": "not_run", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Short manual three-member routing passed. The 72-hour autonomous run and failure injection are pending."},
     "A32": {"status": "development_pass", "evidence": "docs/evidence/v3-real-native-backup-restore.json", "remaining": "The development restore passed with database, permission and Session continuity checks. Production snapshot, cutover and rollback remain open."},
     "A33": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-p1-acp-ui-history.json", "remaining": "real ACP Agent, real ACP history/recovery and formal acceptance"},

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T15:06:03Z",
+  "generatedAt": "2026-12-03T15:14:42Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "python3 benchmarks/native-private-chat.py for pairs 1, 2 and 3 with installed Pi, built GroupBot and the authorized gateway",
+      "result": "real_ab_matched_tool_declarations_pilot_passed",
+      "observed": "All 12 exact replies passed. Tool declarations matched in each pair with zero observed tool calls. The paired median total token delta B versus A was +11.46%. Linux process CPU and RSS were sampled. Cache state and billing remain unverified.",
+      "evidence": "docs/evidence/v3-native-private-chat-matched-tools.json"
+    },
     {
       "command": "node benchmarks/native-task-receipt.mjs using the built server, installed Pi and authorized gateway",
       "result": "real_native_task_receipt_gate_passed_on_rerun",
@@ -130,7 +136,7 @@
   "formal_acceptance": {
     "A01_A29": "Linux real-model tests cover private chat, orderly restart, group routing, pause, backup and restore, private memory retrieval, project isolation, and membership revocation for synthetic records. The user's Profile, other runtimes, production scenarios and measured quality and costs remain open.",
     "A26": "Development real-model task gate passed with separate signed fail/pass test receipts on a fixture commit. Real project handoff remains open. See docs/evidence/v3-real-native-task-receipt.json.",
-    "A30": "Inconclusive. Three paired two-turn pilot samples passed with different tool declarations and uncontrolled gateway caching. Actual billing is unknown.",
+    "A30": "Inconclusive. Three rerun pairs matched tool declarations and exact replies, with sampled Pi and GroupBot process metrics. Gateway caching remains uncontrolled, billing is unknown, and quality coverage is limited to short no-tool turns. See docs/evidence/v3-native-private-chat-matched-tools.json.",
     "A31": "not_run. The three-member manual routing check passed. The 72-hour autonomous workload and its failure scenarios require an authorized environment.",
     "A32": "Development restore passed with a Session from the real gateway. Production snapshot, cutover and rollback remain open.",
     "A22": "Linux Owner group pause passed with active Run cancellation and cgroup removal. Windows execution and production supervisor failures still need qualification.",
