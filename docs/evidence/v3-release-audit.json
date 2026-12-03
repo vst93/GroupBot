@@ -21,8 +21,8 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "5c5352f",
-    "origin_main": "5c5352f",
+    "head": "9a36ac9",
+    "origin_main": "9a36ac9",
     "working_tree": "Clean after the qualification regression checkpoint; the linked report records the A06 resource identity evidence and current engineering/long-duration limitations."
   },
   "release_gates": {
