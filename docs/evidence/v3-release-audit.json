@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T15:14:42Z",
+  "generatedAt": "2026-12-03T15:17:37Z",
   "scope": "plan-v3 release audit checkpoint with matched-tool A/B pilot and signed test-receipt evidence",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "6bfb0ee4986b6967e38841480c1282b82e07c413",
-    "origin_main": "6bfb0ee4986b6967e38841480c1282b82e07c413",
-    "working_tree": "Clean before runner changes. The tested binary was built from 4cb0e98713c0cbbdf58ab99dbe30487ed9c611df. Product source was unchanged by the intervening test and documentation commit."
+    "head": "63a27dc3b8a7d10351bff581df6fd7ffa202b679",
+    "origin_main": "63a27dc3b8a7d10351bff581df6fd7ffa202b679",
+    "working_tree": "Audit baseline was clean before this evidence-mapping change. Tested versions are recorded in the linked run reports."
   },
   "release_gates": {
     "implementation_regression": {
@@ -81,9 +81,9 @@
     "A24": {"status": "partial", "evidence": "docs/evidence/v3-real-native-task-receipt.json; docs/evidence/v3-p0-drive-dispatch.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "The real-model pilot queued one successor after Owner approval. Native autonomous successor execution and formal autonomy qualification remain open."},
     "A25": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json", "remaining": "formal faulted organization run"},
     "A26": {"status": "partial", "evidence": "docs/evidence/v3-real-native-task-receipt.json; docs/evidence/v3-p0-task-test-gate.json; docs/evidence/v3-p0-artifact-json-check.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "Real-model completion and Owner approval gates passed on a synthetic project using independently verified signed test receipts. Real organization acceptance remains open."},
-    "A27": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model confirmation"},
-    "A28": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-budget.json", "remaining": "real billing reconciliation"},
-    "A29": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real call tracing"},
+    "A27": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json; docs/evidence/v3-real-native-group-routing.json", "remaining": "Real Linux private and manual group chat ran without Task creation. Real-model Web workflow and other platforms remain open."},
+    "A28": {"status": "partial", "evidence": "docs/evidence/v3-p0-autonomy-budget.json; docs/evidence/v3-real-native-chat.json", "remaining": "A cost-capped Goal rejects dispatch with unknown cost in development tests. Real private chat recorded unknown GroupBot usage and null cost. Production accounting and actual bills remain open."},
+    "A29": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json; docs/evidence/v3-real-native-group-routing.json", "remaining": "The observer recorded two requests for two private turns and three requests for three targeted group Runs. Idempotent replays added no request. Production and long-running organization traces remain open."},
     "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-native-private-chat-matched-tools.json; docs/evidence/v3-native-private-chat-pilot.json", "remaining": "Three paired samples matched tool declarations and passed a short no-tool task with process CPU and RSS samples. Matched cache conditions, representative task quality and actual cost still need verification."},
     "A31": {"status": "not_run", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Short manual three-member routing passed. The 72-hour autonomous run and failure injection are pending."},
     "A32": {"status": "development_pass", "evidence": "docs/evidence/v3-real-native-backup-restore.json", "remaining": "The development restore passed with database, permission and Session continuity checks. Production snapshot, cutover and rollback remain open."},
