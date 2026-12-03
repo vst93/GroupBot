@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T22:24:41Z",
+  "generatedAt": "2026-12-03T22:28:43Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,14 +21,14 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "9a36ac9",
-    "origin_main": "9a36ac9",
+    "head": "704f6c8",
+    "origin_main": "704f6c8",
     "working_tree": "Clean after the qualification regression checkpoint; the linked report records the A06 resource identity evidence and current engineering/long-duration limitations."
   },
   "release_gates": {
     "implementation_regression": {
       "status": "partial",
-      "evidence": "Current serial Go suite passed 319 tests with 45 skipped; the expanded Service/storage/API idle, watchdog, budget and evidence-gate selection passed 53 tests under race. Mixed Pi/Codex engineering tests, Pi RPC/SQLite/migration/backup/runtime race checks, Worker/Web checks and deterministic context fixtures passed. The serialized full race suite passed 319 tests; one parallel ACP cancellation timing failure passed isolated race repetitions and is retained as a limitation. Codex experimental App Server probe and Windows/Darwin builds passed without model requests. The opt-in Phase 0 script timed out during its heavyweight phase after reporting the existing format failure. The new long-duration runner passed its 2-second idle engineering self-check and fail-closed autonomy self-check; formal 24h/72h runs were not started because the product gate and benchmark credentials were absent. See docs/evidence/v3-qualification.json and docs/evidence/v3-p0-native-resource-fencing.json."
+      "evidence": "Current serial Go suite passed 319 tests with 45 skipped; the expanded Service/storage/API idle, watchdog, budget and evidence-gate selection passed 53 tests under race. Mixed Pi/Codex engineering tests, Pi RPC/SQLite/migration/backup/runtime race checks, Worker/Web checks and deterministic context fixtures passed. The serialized full race suite passed 319 tests; one parallel ACP cancellation timing failure passed isolated race repetitions and is retained as a limitation. Codex experimental App Server probe and Windows/Darwin builds passed without model requests. The opt-in Phase 0 script timed out during its heavyweight phase after reporting the existing format failure. The long-duration runner's default ten-group 2-second idle self-check passed with zero observer requests and cleanup, while autonomy remains fail-closed; formal 24h/72h runs were not started because the product gate and benchmark credentials were absent. See docs/evidence/v3-qualification.json and docs/evidence/v3-p0-native-resource-fencing.json."
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
@@ -168,7 +168,7 @@
     "A23": {
       "status": "partial",
       "evidence": "docs/evidence/v3-real-native-group-pause.json",
-      "remaining": "Short Drive idle, watchdog and budget no-call/race checks passed with no remote model requests; the deterministic context fixture also passed with its intentional negative control. The long-duration runner's 2-second self-check passed with zero observer requests but was marked ineligible; the formal 24-hour idle run remains open."
+      "remaining": "Short Drive idle, watchdog and budget no-call/race checks passed with no remote model requests; the deterministic context fixture also passed with its intentional negative control. The long-duration runner's default ten-group 2-second self-check passed with zero observer requests and cleanup, but was marked ineligible; the formal 24-hour idle run remains open."
     },
     "A24": {
       "status": "partial",
