@@ -22,6 +22,7 @@ const { values: args, tokens } = parseArgs({
     "duration-seconds": { type: "string" },
     "poll-seconds": { type: "string", default: "60" },
     "allow-short-run": { type: "boolean", default: false },
+    "authorize-long-duration": { type: "boolean", default: false },
     "authorize-real-model": { type: "boolean", default: false },
     report: { type: "string" },
     help: { type: "boolean", short: "h", default: false },
@@ -45,6 +46,8 @@ Options:
   --groups N             Idle groups (default: 10).
   --poll-seconds N       State/request poll interval (default: 60).
   --report PATH          Write the redacted JSON report to PATH.
+  --authorize-long-duration Required acknowledgement before a full 24h idle run;
+                         short self-checks do not need this flag.
   --authorize-real-model Required acknowledgement for a future autonomy run;
                          it does not override the current product gate.
 `;
@@ -163,6 +166,15 @@ if (mode === "autonomy") {
   report.real_model_authorization_flag = Boolean(args["authorize-real-model"]);
   report.missing_benchmark_credentials = missingBenchmarkCredentials();
   report.acceptance_eligible = false;
+  await saveReport();
+  process.exitCode = 2;
+} else if (!shortRun && !args["authorize-long-duration"]) {
+  report.phase = "blocked_before_start";
+  report.capability_gap =
+    "full 24-hour idle observation requires explicit long-duration authorization; short self-checks remain available with --allow-short-run";
+  report.authorization_required = "--authorize-long-duration";
+  report.acceptance_eligible = false;
+  report.missing_benchmark_credentials = missingBenchmarkCredentials();
   await saveReport();
   process.exitCode = 2;
 } else {

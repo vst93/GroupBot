@@ -110,7 +110,7 @@ Provider 按 fixture 标记返回答案或发起查询，验证的是上下文/�
 
 ## v3 长时场景 runner（入口，不是已完成验收）
 
-`native-long-duration.mjs` 提供长期场景的可审查执行入口。它默认使用规范要求的真实时长：`idle` 为 24 小时，`autonomy` 为 72 小时。`idle` 创建十个临时 native Group，启用 Drive 但不创建有效事件；本地 observer 拒绝任何模型请求并按轮询记录 Group 状态。它不需要上游凭证，因为 idle 资格检查的预期是零模型调用。
+`native-long-duration.mjs` 提供长期场景的可审查执行入口。它默认使用规范要求的真实时长：`idle` 为 24 小时，`autonomy` 为 72 小时。完整 24 小时 idle 必须显式传入 `--authorize-long-duration`；没有该标志时 runner 在启动服务前生成 fail-closed 报告。`idle` 创建十个临时 native Group，启用 Drive 但不创建有效事件；本地 observer 拒绝任何模型请求并按轮询记录 Group 状态。idle 观察本身不需要上游凭证，因为预期是零模型调用，但仍需要明确的长期运行授权。
 
 ```sh
 npm run benchmark:long-duration -- \
@@ -118,7 +118,14 @@ npm run benchmark:long-duration -- \
   --report .tmp/native-long-idle.json
 ```
 
-短时自检必须显式传入 `--duration-seconds` 和 `--allow-short-run`，报告会写入 `acceptance_eligible: false`；短时自检用于验证启动、观察、零调用断言和清理，不得作为 24 小时证据。runner 不会自动访问上游网关或读取凭证。
+短时自检必须显式传入 `--duration-seconds` 和 `--allow-short-run`，报告会写入 `acceptance_eligible: false`；短时自检用于验证启动、观察、零调用断言和清理，不得作为 24 小时证据。runner 不会自动访问上游网关或读取凭证。完整 idle 命令示例：
+
+```sh
+npm run benchmark:long-duration -- --mode idle \
+  --authorize-long-duration --pi "$(command -v pi)" \
+  --groupbot .tmp/groupbot-bench --report .tmp/native-long-idle.json
+```
+
 
 `autonomy` 当前只执行 fail-closed 资格报告：native Group 的后台 `CreateJob`/`ClaimJob` 仍受产品门禁，外部脚本自行发消息不能证明产品自治，因此 runner 不绕过该门禁，也不启动模型调用。只有产品后台派发、监督释放、授权真实模型和故障核对边界具备后，才可把该模式接入 72 小时实验。
 
