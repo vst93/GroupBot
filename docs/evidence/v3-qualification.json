@@ -251,24 +251,30 @@
       "result": "long_duration_harness_and_real_benchmark_preflight_incomplete",
       "observed": "benchmarks/README.md and plan-v3/BENCHMARKS.md define the required 24-hour idle and 72-hour three-member/nine-member scenarios, but the repository has no executable 24-hour or 72-hour harness. Existing scripts are short scenarios and explicitly disclaim long-duration qualification. GROUPBOT_BENCHMARK_GATEWAY_KEY, GROUPBOT_GATEWAY_KEY, GROUPBOT_TEST_PROVIDER and GROUPBOT_NATIVE_CHAT_TEST were absent; no model request was started.",
       "evidence": "benchmarks/README.md; plan-v3/BENCHMARKS.md; docs/REAL-MODEL-TESTING.md; command output"
+    },
+    {
+      "command": "node benchmarks/native-long-duration.mjs --mode autonomy --report /tmp/groupbot-long-autonomy.json; go build -trimpath -o .tmp/groupbot-long-duration ./cmd/groupbot; node benchmarks/native-long-duration.mjs --mode idle --duration-seconds 2 --allow-short-run --pi \"$(command -v pi)\" --groupbot .tmp/groupbot-long-duration --groups 2 --poll-seconds 1 --report /tmp/groupbot-long-idle.json",
+      "result": "long_duration_runner_engineering_self_check_passed_and_autonomy_fail_closed",
+      "observed": "The new runner emits a structured 72-hour autonomy report with acceptance_eligible=false and stops before any model call because native Group background CreateJob/ClaimJob remains gated. The 2-second idle self-check created two temporary native Groups with Drive enabled, observed two status checkpoints and zero local observer requests, then cleaned up. It is explicitly marked candidate_evidence_only and cannot qualify the required 24-hour run.",
+      "evidence": "benchmarks/native-long-duration.mjs; benchmarks/README.md; command output"
     }
   ],
   "formal_acceptance": {
     "A01_A29": "Linux real-model tests cover private chat, orderly restart, group routing, pause, backup and restore, private memory retrieval, project isolation, and membership revocation for synthetic records. The user's Profile, other runtimes, production scenarios and measured quality and costs remain open.",
     "A26": "Development real-model task gate passed with separate signed fail/pass test receipts on a fixture commit. Real project handoff remains open. See docs/evidence/v3-real-native-task-receipt.json.",
     "A30": "Inconclusive. Three rerun pairs matched tool declarations and exact replies, with sampled Pi and GroupBot process metrics. Gateway caching remains uncontrolled, billing is unknown, and quality coverage is limited to short no-tool turns. See docs/evidence/v3-native-private-chat-matched-tools.json.",
-    "A31": "not_run. The three-member manual routing check passed. The 72-hour autonomous workload and its failure scenarios require an authorized environment.",
+    "A31": "not_run. The three-member manual routing check passed. The new 72-hour runner fails closed because native Group background CreateJob/ClaimJob remains gated; the autonomous workload and failure scenarios still require a product-authorized, real-model environment.",
     "A32": "Development restore passed with a Session from the real gateway. Production snapshot, cutover and rollback remain open.",
     "A22": "Linux Owner group pause passed with atomic admission stop, active Run cancellation and cgroup removal. Windows and macOS execution and production supervisor faults still need qualification. See docs/evidence/v3-p0-group-pause-atomic.json.",
-    "A23": "partial. Short Drive idle and watchdog no-call checks passed under race, and the deterministic context benchmark passed; the required 24-hour idle run remains not_run because no executable long-duration harness or authorized real benchmark was available.",
+    "A23": "partial. Short Drive idle and watchdog no-call checks passed under race, the deterministic context benchmark passed, and a new runner passed a 2-second startup/zero-request self-check; the required 24-hour idle run remains not_run.",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
     "A36": "engineering MCP transport qualified; no third-party MCP client or real MCP Agent",
     "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; A38 claim budgets, atomic dispatch and settlement of expired linked leases verified in development tests; A38 real native scheduling and one-claim ceiling passed in a short trial. Representative reflection quality, actual cost and net benefit remain open"
   },
   "long_duration": {
-    "24h_idle": "not_run",
-    "72h_three_member_autonomy": "not_run",
-    "reason": "The specifications require real 24-hour idle and 72-hour three-member/nine-member operation. Repository audit found fixture definitions and short scenario scripts but no executable long-duration harness; the current benchmark credential preflight was absent, so no real run was scheduled. Short real or synthetic tests cannot substitute for these gates."
+    "24h_idle": "not_run; executable idle runner available, formal duration not started",
+    "72h_three_member_autonomy": "not_run; runner intentionally fail-closed at current product gate",
+    "reason": "The specifications require real 24-hour idle and 72-hour three-member/nine-member operation. The idle runner now exists and passed only a 2-second engineering self-check; the autonomy runner refuses to bypass native Group background CreateJob/ClaimJob gating. The current benchmark credential preflight was absent, so no real run was scheduled. Short real or synthetic tests cannot substitute for these gates."
   },
   "failures_and_limits": [
     "One earlier prompt was sent without explicit model-call authorization. It remains excluded from qualification; later user authorization permits subsequent tests only and does not retroactively authorize that event. Actual route/request count, usage, and cost for that earlier event remain unknown.",
@@ -278,7 +284,7 @@
     "Codex App Server read-only probe does not satisfy ACP continuity or real model cancellation/usage.",
     "Unknown usage and cost remain null/unknown; mock and fixture providers do not qualify real model quality or billing.",
     "No production migration, real Feishu tenant, third-party ACP/MCP client, mixed Pi/ACP Group, 24-hour idle or 72-hour autonomy run was performed.",
-    "The repository audit found no executable 24-hour idle or 72-hour autonomy harness; benchmarks/README.md records these as future scenarios and explicitly says the short experiments do not qualify them.",
+    "The repository now contains an executable 24-hour idle runner and a fail-closed 72-hour autonomy entry; only the idle runner's 2-second engineering self-check ran, and benchmarks/README.md explicitly says short experiments do not qualify the long-duration gates.",
     "The latest benchmark credential preflight found GROUPBOT_BENCHMARK_GATEWAY_KEY, GROUPBOT_GATEWAY_KEY, GROUPBOT_TEST_PROVIDER and GROUPBOT_NATIVE_CHAT_TEST absent; no remote model request was started."
   ],
   "acceptance_status": "qualification_partial; authorized gateway and Linux two-turn GroupBot private-chat tests passed; formal phase/P0/P1/P2 acceptance and release audit remain incomplete"

@@ -18,6 +18,7 @@
     "format": "prettier --write \"workers/pi/*.mjs\" \"workers/pi/src/*.ts\" \"workers/pi/tsconfig.json\" \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" \"web/**/*.{ts,tsx,css,json,html}\" package.json",
     "format:check": "prettier --check \"workers/pi/*.mjs\" \"workers/pi/src/*.ts\" \"workers/pi/tsconfig.json\" \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" \"web/**/*.{ts,tsx,css,json,html}\" package.json",
     "benchmark:context": "node benchmarks/context.mjs",
+    "benchmark:long-duration": "node benchmarks/native-long-duration.mjs",
     "verify:phase0": "node scripts/verify-phase0.mjs",
     "probe:pi": "node scripts/probe-pi.mjs",
     "verify:p0": "node scripts/verify-p0.mjs",

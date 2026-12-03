@@ -114,7 +114,7 @@ native Run/fence 增加 `get_charter`、`propose_organization_change`、`discove
 
 本次补充的短时门禁回归在 race 下通过 53 项：Service 覆盖启用 Drive 空闲零调用、watchdog 在派发前暂停和 Owner 暂停保护；storage/API 覆盖失败退避、Job lease fencing、未知费用与日运行预算、证据审核后 successor 选择、Drive 快照重检及相关 Owner 入口。测试使用 fixture 或计数 runtime，没有远程模型请求。`npm run benchmark:context` 另以 18 个确定性 fixture samples 通过，windowOnly 负对照保持 0/3。它们加强 A23/A25/A28 的工程证据，但不能替代 24 小时 idle、72 小时三成员自治或正式故障组织运行。[资格证据](evidence/v3-qualification.json) · [context 证据](evidence/phase-0-context.json)
 
-本轮审计确认 `benchmarks/README.md` 与 `plan-v3/BENCHMARKS.md` 定义了 24 小时 idle 和 72 小时三成员/九成员场景，但当前仓库没有可执行的长期 harness；已有脚本明确短时实验不能替代长期验收。四个 benchmark 凭证变量均缺失，因此未启动新的真实模型或长期运行。该缺口已记录为未执行条件，不把 fixture、短 race 或短时真实试验升级为 A23/A31 正式通过。
+本轮审计确认 `benchmarks/README.md` 与 `plan-v3/BENCHMARKS.md` 定义了 24 小时 idle 和 72 小时三成员/九成员场景。新增 `benchmarks/native-long-duration.mjs` 提供 24h idle 执行入口；2 秒工程自检创建两个临时 native Group、启用 Drive、完成两个状态 checkpoint 且本地 observer 观察到零请求，报告明确 `acceptance_eligible=false`。72h autonomy 入口当前 fail closed，因为 native Group 的后台 `CreateJob`/`ClaimJob` 仍受产品门禁，外部脚本不能绕过它证明自治。四个 benchmark 凭证变量均缺失，因此未启动新的真实模型或长期运行。该边界已记录为未执行条件，不把短 runner、fixture 或 race 结果升级为 A23/A31 正式通过。
 
 Codex `0.172.0` 的只读 probe 通过 experimental App Server 握手、read-only/no-network policy、临时 workspace、动态工具注册和未知 turn interrupt 拒绝，模型请求为 0；这仍不是 ACP，也没有验证真实 turn、持久 resume、取消或 usage。当前环境缺少 `GROUPBOT_BENCHMARK_GATEWAY_KEY`、`GROUPBOT_GATEWAY_KEY`、`GROUPBOT_TEST_PROVIDER` 和 `GROUPBOT_NATIVE_CHAT_TEST`，所以本轮没有发起新的真实模型请求；`node scripts/probe-pi.mjs --check` 仍在发起网络请求前拒绝。`npm run benchmark:context` 的 18 个离线 fixture samples 通过 oracle，真实模型质量、token、费用和生产延迟仍为 unknown。[qualification 汇总](evidence/v3-qualification.json) · [context 证据](evidence/phase-0-context.json)
 
@@ -134,7 +134,7 @@ A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的
 
 已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本轮 qualification checkpoint 由 `c3395c66f68e` 记录，release audit 已同步该 checkpoint；正式验收仍保持 blocked。
 
-审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、24h 空闲、真实用户 Profile 连续性、成本质量对照、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有正式验收证据。获授权的独立 Pi 检查和两轮产品私聊提供了连通、结算与正常重启续聊证据，不能替代 A01/A30；费用未知。
+审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、A23 24h 空闲、真实用户 Profile 连续性、成本质量对照、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有正式验收证据。获授权的独立 Pi 检查和两轮产品私聊提供了连通、结算与正常重启续聊证据，不能替代 A01/A30；费用未知。
 
 ## 本次切片：工具载体 Agent 与 Profile 模型归属（A01/A03/A29）
 
