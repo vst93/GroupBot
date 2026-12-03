@@ -1,0 +1,221 @@
+{
+  "scope": "Real-model memory retrieval and private Session isolation through Linux GroupBot",
+  "tested_commit": "7ab40992e49e166f1d5f318a0f9d52280e96370a",
+  "runner": "benchmarks/native-private-memory.py",
+  "environment": {
+    "host": "Linux amd64",
+    "pi_cli": "1.7.0",
+    "model": "group/dsv41",
+    "supervision": "systemd user service and cgroup v2"
+  },
+  "procedure": [
+    "Create two native Agents in a temporary development root. Send a synthetic marker to the first Agent to establish a private Session.",
+    "Create three active records with the same lookup term after the Session starts. Use one Agent-scoped normal record for each Agent and a restricted record for the first Agent. Ask the first Agent to retrieve the authorized value with memory_search in the existing Session.",
+    "Create a record scoped to the original Session. Start a second private conversation with the first Agent and ask for the authorized value from its initial memory context. Check the new native Session ID and the absence of markers from the original conversation, its Session memory, the other Agent and the restricted record.",
+    "Observe only synthetic marker presence and gateway usage fields. After service shutdown, use read-only SQLite to verify the memory_search audit for the lookup Run."
+  ],
+  "attempts": [
+    {
+      "runner": "initial local check",
+      "started_at": "2026-12-03T14:17:55.178225+00:00",
+      "phase": "passed",
+      "turns": [
+        {
+          "scenario": "seed",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "tool_lookup",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 2,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "new_conversation",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        }
+      ],
+      "requests": [
+        {
+          "visible_markers": [
+            "prior_chat"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 498,
+            "completion_tokens": 40,
+            "total_tokens": 538
+          }
+        },
+        {
+          "visible_markers": [
+            "prior_chat"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 952,
+            "completion_tokens": 63,
+            "total_tokens": 1015
+          }
+        },
+        {
+          "visible_markers": [
+            "prior_chat",
+            "allowed"
+          ],
+          "tool_result_markers": [
+            "allowed"
+          ],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1130,
+            "completion_tokens": 12,
+            "total_tokens": 1142
+          }
+        },
+        {
+          "visible_markers": [
+            "allowed"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1001,
+            "completion_tokens": 88,
+            "total_tokens": 1089
+          }
+        }
+      ],
+      "actual_cost_usd": null,
+      "different_native_session": true,
+      "lookup_audit": [
+        [
+          "memory_search",
+          "succeeded"
+        ]
+      ]
+    },
+    {
+      "runner": "repository runner",
+      "started_at": "2026-12-03T14:22:25.283084+00:00",
+      "phase": "passed",
+      "turns": [
+        {
+          "scenario": "seed",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "tool_lookup",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 2,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "new_conversation",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        }
+      ],
+      "requests": [
+        {
+          "visible_markers": [
+            "prior_chat"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 893,
+            "completion_tokens": 95,
+            "total_tokens": 988
+          }
+        },
+        {
+          "visible_markers": [
+            "prior_chat"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 938,
+            "completion_tokens": 62,
+            "total_tokens": 1000
+          }
+        },
+        {
+          "visible_markers": [
+            "prior_chat",
+            "allowed"
+          ],
+          "tool_result_markers": [
+            "allowed"
+          ],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1113,
+            "completion_tokens": 69,
+            "total_tokens": 1182
+          }
+        },
+        {
+          "visible_markers": [
+            "allowed"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 999,
+            "completion_tokens": 137,
+            "total_tokens": 1136
+          }
+        }
+      ],
+      "actual_cost_usd": null,
+      "different_native_session": true,
+      "lookup_audit": [
+        [
+          "memory_search",
+          "succeeded"
+        ]
+      ]
+    }
+  ],
+  "result": "Both attempts passed. The existing Session retrieved the new value through memory_search. A separate Session used the same Agent-scoped value from initial memory context.",
+  "limitations": "The fixture measures exact retrieval for one synthetic lookup term and selected scope boundaries. Membership removal, a broader retrieval corpus, and actual billing require separate evidence."
+}

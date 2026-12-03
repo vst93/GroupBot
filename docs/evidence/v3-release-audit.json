@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T14:10:08Z",
+  "generatedAt": "2026-12-03T14:27:25Z",
   "scope": "plan-v3 release audit checkpoint with authorized GroupBot private chat and three paired terminal Pi samples",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "8fcdc6855744ac203977c683c7fd03c8d2421582",
-    "origin_main": "8fcdc6855744ac203977c683c7fd03c8d2421582",
-    "working_tree": "Clean before the change. Go tests included the reflection dispatch and recovery changes."
+    "head": "7ab40992e49e166f1d5f318a0f9d52280e96370a",
+    "origin_main": "7ab40992e49e166f1d5f318a0f9d52280e96370a",
+    "working_tree": "Clean before the private memory test. The benchmark runner was added before the second attempt."
   },
   "release_gates": {
     "implementation_regression": {
@@ -61,8 +61,8 @@
     "A04": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-web.json; docs/evidence/v3-real-native-chat.json", "remaining": "Orderly restart and native recall passed. Deployment restore remains open."},
     "A05": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "native product does FIFO queueing; steer remains unavailable"},
     "A06": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "full cross-session production fencing and native terminal interaction"},
-    "A07": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "real project/production scenario"},
-    "A08": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "real retrieval effectiveness and cost"},
+    "A07": {"status": "partial", "evidence": "docs/evidence/v3-real-native-private-memory.json", "remaining": "Real private Sessions stayed isolated. Private and project conversation boundaries still need broader testing."},
+    "A08": {"status": "partial", "evidence": "docs/evidence/v3-real-native-private-memory.json", "remaining": "Real Agent memory retrieval and cross-session use passed twice with a synthetic fixture. Broader retrieval quality and actual cost remain open."},
     "A09": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Authorized shared memory reached the real gateway. Retrieval effectiveness remains open."},
     "A10": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "real model use and OS trust boundary"},
     "A11": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "real user data and model verification"},

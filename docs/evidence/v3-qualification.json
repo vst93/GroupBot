@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T14:10:08Z",
+  "generatedAt": "2026-12-03T14:27:25Z",
   "scope": "v3 qualification checkpoint; engineering evidence, authorized gateway and GroupBot private-chat tests, and one excluded earlier prompt event",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "python3 benchmarks/native-private-memory.py with the installed Pi, built GroupBot and authorized gateway",
+      "result": "real_private_memory_retrieval_and_isolation_passed",
+      "observed": "Both attempts retrieved a newly saved Agent memory via memory_search in an existing Session. A fresh Session used the same Agent memory from its initial context. The observer saw four requests per attempt and the database recorded one successful lookup per attempt.",
+      "evidence": "docs/evidence/v3-real-native-private-memory.json"
+    },
     {
       "command": "Serial Go suite and targeted reflection, group control and native group race tests",
       "result": "reflection_dispatch_atomicity_passed",
@@ -110,7 +116,7 @@
     }
   ],
   "formal_acceptance": {
-    "A01_A29": "Engineering evidence plus two authorized real-model turns through the Linux GroupBot private-chat path, with completion and orderly restart continuity. This does not qualify the actual user's Profile, every runtime or failure path, or model quality and cost.",
+    "A01_A29": "Linux real-model tests cover private chat, orderly restart, group routing, pause, backup and restore, and private memory retrieval. The user's Profile, other runtimes, production scenarios and measured quality and costs remain open.",
     "A30": "Inconclusive. Three paired two-turn pilot samples passed with different tool declarations and uncontrolled gateway caching. Actual billing is unknown.",
     "A31": "not_run. The three-member manual routing check passed. The 72-hour autonomous workload and its failure scenarios require an authorized environment.",
     "A32": "Development restore passed with a Session from the real gateway. Production snapshot, cutover and rollback remain open.",

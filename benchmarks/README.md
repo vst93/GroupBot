@@ -39,6 +39,17 @@ node benchmarks/native-group-pause.mjs --pi "$(command -v pi)" --groupbot .tmp/g
 
 [实测记录](../docs/evidence/v3-real-native-group-pause.json)
 
+## v3 私聊记忆检索和会话隔离
+
+使用同一 Linux 测试环境、已构建的 GroupBot 和 `GROUPBOT_BENCHMARK_GATEWAY_KEY`。每次运行在独立开发库中验证已有会话的 `memory_search`、新会话的 Agent 记忆和作用域隔离，最多转发四个网关请求。
+
+```sh
+python3 benchmarks/native-private-memory.py --pi "$(command -v pi)" \
+  --groupbot .tmp/groupbot-bench
+```
+
+[实测记录](../docs/evidence/v3-real-native-private-memory.json)
+
 # 阶段 0 基准与后续产品场景
 
 `fixtures.json` 固定十类场景的输入规模、事件和预期约束，对应 plan/BENCHMARKS.md。它是后续真实产品运行器的测试数据，不表示十类场景均已实现。产品缺少对应能力时不得把 fixture 本身视为验收证据。
