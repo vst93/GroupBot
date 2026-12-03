@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T16:15:13Z",
-  "scope": "plan-v3 release audit checkpoint after native settlement failure fencing",
+  "generatedAt": "2026-12-03T16:29:15Z",
+  "scope": "plan-v3 release audit checkpoint with real native memory revision and deletion evidence",
   "baseline": {
     "spec_directory": "plan-v3",
     "spec_file_count": 15,
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "1cada744706f30e1463659d31988620958a5c55b",
-    "origin_main": "1cada744706f30e1463659d31988620958a5c55b",
-    "working_tree": "Clean before the settlement fix. The linked test report covers the new durable claim barrier."
+    "head": "0fbfe65d9da7807bd777a2eecad4fa93c96481c7",
+    "origin_main": "0fbfe65d9da7807bd777a2eecad4fa93c96481c7",
+    "working_tree": "Clean before changes to the benchmark and evidence. The rerun used a server built from the baseline commit."
   },
   "release_gates": {
     "implementation_regression": {
@@ -66,7 +66,7 @@
     "A09": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Shared memory reached a second member's fresh project Session and the first member's search. Broader retrieval quality remains open."},
     "A10": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Observed requests respected both members' scope boundaries. Production and OS isolation remain open."},
     "A11": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Removal retired the project Session and later private search excluded project memories. Concurrent and production revocation remain open."},
-    "A12": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "formal real-use qualification"},
+    "A12": {"status": "partial", "evidence": "docs/evidence/v3-real-native-memory-audit.json; docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "Two Linux Owner API trials passed with synthetic Agent memory read by a real model. Production and user Profile qualification remain open."},
     "A13": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Manual group routing and precise mentions passed. Sustained operation remains open."},
     "A14": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "The delivery ledger excluded the author of each reply. Long conversations remain open."},
     "A15": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Pending events reached the next targeted member once each. Same-key replay preserved the Run. Group failure cases remain open."},

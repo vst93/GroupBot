@@ -52,6 +52,8 @@ python3 benchmarks/native-private-memory.py --pi "$(command -v pi)" \
 
 [私聊实测](../docs/evidence/v3-real-native-private-memory.json) · [成员与撤权实测](../docs/evidence/v3-real-native-membership-memory.json)
 
+同一脚本的 `--scenario audit` 场景覆盖来源引用、修订冲突、删除、受影响 Session 退休及删除后的审计。使用临时开发库和合成记忆，每次最多转发四个网关请求。[实测记录](../docs/evidence/v3-real-native-memory-audit.json)
+
 ## v3 原生任务与独立测试回执
 
 使用同一 Linux 测试环境、已构建的 GroupBot、Git、Go 和 `GROUPBOT_BENCHMARK_GATEWAY_KEY`。脚本在同一提交上运行两次 Go 测试，分别产生失败和通过回执。模型先认领任务并登记成果。Owner 在两次完成请求被拒后依次导入回执，核对完成、审批和后继 Job。每次运行最多转发九个网关请求，单个 Run 上限 150 秒。

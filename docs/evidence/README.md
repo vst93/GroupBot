@@ -33,6 +33,7 @@
 - `v3-real-native-reflection.json` 记录真实原生反思关闭时排队、启用后单次领取和结算，以及审批后空策略应用历史。保留未发送模型请求的首次脚本失败。
 - `v3-native-private-chat-matched-tools.json` 记录三组工具声明一致的终端 Pi 与 GroupBot 对照、网关用量及 Linux 进程 CPU 和 RSS 采样。三组回复均通过，A30 保持 `inconclusive`。
 - `v3-real-native-task-receipt.json` 记录真实模型在无回执及只有失败回执时两次无法完成任务，导入通过回执后原 Run 完成，Owner 审批触发一条后继 Job。附独立验签的公开回执与合成项目日志，保留 HTTP 200 后 `native_model_failed` 的试次。
+- `v3-real-native-memory-audit.json` 记录真实模型读取原始和修订记忆、来源保留、过期写入拒绝、会话退休和删除后的审计。
 - `v3-real-native-membership-memory.json` 记录真实模型请求中的私聊与项目隔离、成员记忆范围及离组后的 Session 退休和私聊检索。包含 60 秒超时与 90 秒复跑。
 - `v3-real-native-private-memory.json` 记录真实模型通过 `memory_search` 取回后录入的记忆，并在独立新会话使用同一 Agent 的记忆。记录 SQLite 审计、网关用量和作用域标记结果。
 - `v3-real-native-chat.json`：获授权的 Linux GroupBot Owner API 实测，两轮 `group/dsv41` 私聊、正常重启后沿用原生 Session、精确取回随机值、HTTP 重放不新增请求；网关报告用量，实际费用未知。不代替个人 Profile 或 A/B 验收。

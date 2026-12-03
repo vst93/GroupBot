@@ -1,0 +1,292 @@
+{
+  "recorded_at": "2026-12-03T16:29:15Z",
+  "tested_commit": "0fbfe65d9da7807bd777a2eecad4fa93c96481c7",
+  "scope": "A12 Agent memory source, revision, conflict and deletion audit through GroupBot Owner API and installed Pi CLI",
+  "environment": {
+    "platform": "Linux amd64",
+    "pi": "1.7.0",
+    "model": "group/dsv41",
+    "supervision": "user systemd and cgroup v2",
+    "profile": "generated temporary Profile",
+    "data": "disposable development SQLite database"
+  },
+  "runner": "python3 benchmarks/native-private-memory.py --scenario audit",
+  "procedure": [
+    "Save revision 1 of a synthetic Agent fact with a source reference to a persisted real-model assistant message. Check the reference and retrieve the fixture value from a separate native Session.",
+    "Revise the record through the Owner API. Verify revision 2 preserves the source reference and has a new digest. A stale revision 1 patch returns HTTP 409. The Session exposed to revision 1 retires and rejects a fresh submission. A new conversation receives only revision 2.",
+    "A delete using revision 1 returns HTTP 409. Delete using revision 2, verify HTTP 404 on lookup, retirement of the Session exposed to revision 2, and absence of both memory values in a fresh Session.",
+    "Fetch the deleted record audit. Verify created, updated and deleted actions, the revision chain and both recorded content digests. The report retains assertions and synthetic marker labels."
+  ],
+  "observed": "Two Linux trials verified that a revision retains its source message, stale edits and deletes return HTTP 409, and deletion retains the audit chain. Sessions exposed to old revisions retired, and requests from fresh Sessions contained only the intended fixture marker.",
+  "trial_versions": [
+    "The first executable was built during the settlement barrier slice from the same shipped Go source.",
+    "The rerun used a fresh build from tested_commit."
+  ],
+  "trials": [
+    {
+      "started_at": "2026-12-03T16:23:50.656944+00:00",
+      "phase": "passed",
+      "turns": [
+        {
+          "scenario": "source",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "original",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "revised",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "deleted",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        }
+      ],
+      "requests": [
+        {
+          "visible_markers": [
+            "source"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 892,
+            "completion_tokens": 12,
+            "total_tokens": 904
+          }
+        },
+        {
+          "visible_markers": [
+            "original"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1022,
+            "completion_tokens": 43,
+            "total_tokens": 1065
+          }
+        },
+        {
+          "visible_markers": [
+            "revised"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1021,
+            "completion_tokens": 47,
+            "total_tokens": 1068
+          }
+        },
+        {
+          "visible_markers": [
+            "deleted"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 913,
+            "completion_tokens": 97,
+            "total_tokens": 1010
+          }
+        }
+      ],
+      "actual_cost_usd": null,
+      "stale_patch_http": 409,
+      "source_reference_preserved": true,
+      "retired_contexts": [
+        {
+          "state": "retired",
+          "submission_http": 409
+        },
+        {
+          "state": "retired",
+          "submission_http": 409
+        }
+      ],
+      "stale_delete_http": 409,
+      "deleted_record_http": 404,
+      "audit": [
+        [
+          "created",
+          null,
+          1
+        ],
+        [
+          "updated",
+          1,
+          2
+        ],
+        [
+          "deleted",
+          2,
+          null
+        ]
+      ]
+    },
+    {
+      "started_at": "2026-12-03T16:26:07.816109+00:00",
+      "phase": "passed",
+      "turns": [
+        {
+          "scenario": "source",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "original",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "revised",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "deleted",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        }
+      ],
+      "requests": [
+        {
+          "visible_markers": [
+            "source"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 825,
+            "completion_tokens": 65,
+            "total_tokens": 890
+          }
+        },
+        {
+          "visible_markers": [
+            "original"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1006,
+            "completion_tokens": 11,
+            "total_tokens": 1017
+          }
+        },
+        {
+          "visible_markers": [
+            "revised"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1008,
+            "completion_tokens": 12,
+            "total_tokens": 1020
+          }
+        },
+        {
+          "visible_markers": [
+            "deleted"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 925,
+            "completion_tokens": 137,
+            "total_tokens": 1062
+          }
+        }
+      ],
+      "actual_cost_usd": null,
+      "stale_patch_http": 409,
+      "source_reference_preserved": true,
+      "retired_contexts": [
+        {
+          "state": "retired",
+          "submission_http": 409
+        },
+        {
+          "state": "retired",
+          "submission_http": 409
+        }
+      ],
+      "stale_delete_http": 409,
+      "deleted_record_http": 404,
+      "audit": [
+        [
+          "created",
+          null,
+          1
+        ],
+        [
+          "updated",
+          1,
+          2
+        ],
+        [
+          "deleted",
+          2,
+          null
+        ]
+      ]
+    }
+  ],
+  "regression": {
+    "command": "go test -count=1 ./internal/api ./internal/storage -run 'Test(MemoryCRUDRevisionAuditAndMarkdownAPI|ConcurrentMemoryRevisionHasOneWinnerAndAuditedHistory|MemorySourcesDeleteAndMarkdownExportStayScoped)$'",
+    "passed_test_events": 3
+  },
+  "remaining": [
+    "Production and user Profile qualification",
+    "The retired native transcripts retain their original data under native storage and retention."
+  ],
+  "actual_cost_usd": null
+}

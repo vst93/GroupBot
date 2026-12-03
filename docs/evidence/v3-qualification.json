@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T16:15:13Z",
+  "generatedAt": "2026-12-03T16:29:15Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "python3 benchmarks/native-private-memory.py --scenario audit with the installed Pi, built GroupBot and authorized gateway",
+      "result": "real_memory_revision_and_deletion_audit_passed_twice",
+      "observed": "Two Linux trials verified that a revision retains its source message, stale edits and deletes return HTTP 409, and deletion retains the audit chain. Sessions exposed to old revisions retired, and requests from fresh Sessions contained only the intended fixture marker.",
+      "evidence": "docs/evidence/v3-real-native-memory-audit.json"
+    },
     {
       "command": "Storage fault injection and installed Pi Owner API regression",
       "result": "native_settlement_barrier_passed",
