@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T12:35:34Z",
+  "generatedAt": "2026-12-03T12:59:36.315604+00:00",
   "scope": "v3 qualification checkpoint; engineering evidence, authorized gateway and GroupBot private-chat tests, and one excluded earlier prompt event",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "python3 benchmarks/native-private-chat.py --pair 1/2/3 with the installed Pi and built GroupBot binary",
+      "result": "three_paired_pilot_samples",
+      "observed": "Both arms passed all six exact replies. Gateway total tokens per pair had median 1016 for terminal Pi and 2058 for GroupBot. GroupBot advertised groupbot_memory, and cache conditions varied. Billing and CPU/RSS were unavailable.",
+      "evidence": "docs/evidence/v3-native-private-chat-pilot.json"
+    },
     {
       "command": "go build -trimpath; GroupBot init/serve and two owner-API turns with an orderly service restart",
       "result": "linux_native_private_chat_passed",
@@ -69,7 +75,7 @@
   ],
   "formal_acceptance": {
     "A01_A29": "Engineering evidence plus two authorized real-model turns through the Linux GroupBot private-chat path, with completion and orderly restart continuity. This does not qualify the actual user's Profile, every runtime or failure path, or model quality and cost.",
-    "A30": "inconclusive; no matched native terminal versus GroupBot single-Pi A/B; the gateway smoke and product private-chat run were conducted under different conditions.",
+    "A30": "Inconclusive. Three paired two-turn pilot samples passed with different tool declarations and uncontrolled gateway caching. Actual billing is unknown.",
     "A31": "not_run; three-member 72-hour autonomy and failure injection require explicit long-duration authorization and environment",
     "A32": "development_qualification_passed; production snapshot, cutover and rollback remain unverified",
     "A22": "engineering supervision now has Linux systemd/cgroup, macOS guard and Windows Job Object paths; Windows host cancellation/descendant evidence remains pending",

@@ -1,0 +1,386 @@
+{
+  "generated_at": "2026-12-03T12:59:36.315604+00:00",
+  "scope": "Authorized three-pair terminal Pi versus GroupBot private-chat pilot with a two-turn recall and revision task",
+  "tested_commit": "ded891d6d98555fe0089731ee293ff8c2cf0e127",
+  "runner": "benchmarks/native-private-chat.py",
+  "environment": {
+    "os": "Linux amd64",
+    "pi_cli": "1.7.0",
+    "groupbot_supervision": "user systemd / cgroup v2",
+    "gateway_model": "group/dsv41",
+    "upstream_model_revision": null
+  },
+  "procedure": [
+    "Use identical prompts and expected outputs within each pair. Both arms share the same empty workspace within a pair and use separate generated Pi profiles with no default built-in tools. Use a new random marker for each pair.",
+    "A uses the full Pi terminal UI in a pseudo-terminal and checks Pi-owned persisted assistant messages. B uses the standard GroupBot owner API and checks completed Runs and stored assistant replies.",
+    "Read the usage fields from the gateway response at the client boundary. Offer each arm up to two forwarded requests. The first turn starts with a fresh native Session. The second turn reuses that arm\u2019s native history."
+  ],
+  "pairs": [
+    {
+      "pair": 1,
+      "order": "AB",
+      "started_at": "2026-12-03T12:55:08.540703+00:00",
+      "arms": {
+        "A": {
+          "turns": [
+            {
+              "elapsed_ms": 9148,
+              "status": "stop",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 12473,
+              "status": "stop",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [],
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 459,
+                "completion_tokens": 10,
+                "total_tokens": 469,
+                "cached_tokens": 0,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [],
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 490,
+                "completion_tokens": 12,
+                "total_tokens": 502,
+                "cached_tokens": 384,
+                "cache_write_tokens": null
+              }
+            }
+          ]
+        },
+        "B": {
+          "turns": [
+            {
+              "elapsed_ms": 6721,
+              "status": "completed",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 9697,
+              "status": "completed",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 912,
+                "completion_tokens": 98,
+                "total_tokens": 1010,
+                "cached_tokens": 0,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 944,
+                "completion_tokens": 104,
+                "total_tokens": 1048,
+                "cached_tokens": 896,
+                "cache_write_tokens": null
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "pair": 2,
+      "order": "BA",
+      "started_at": "2026-12-03T12:57:15.811514+00:00",
+      "arms": {
+        "B": {
+          "turns": [
+            {
+              "elapsed_ms": 20432,
+              "status": "completed",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 3144,
+              "status": "completed",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 909,
+                "completion_tokens": 115,
+                "total_tokens": 1024,
+                "cached_tokens": 0,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 941,
+                "completion_tokens": 101,
+                "total_tokens": 1042,
+                "cached_tokens": 0,
+                "cache_write_tokens": null
+              }
+            }
+          ]
+        },
+        "A": {
+          "turns": [
+            {
+              "elapsed_ms": 4113,
+              "status": "stop",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 7925,
+              "status": "stop",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [],
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 481,
+                "completion_tokens": 11,
+                "total_tokens": 492,
+                "cached_tokens": 384,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [],
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 511,
+                "completion_tokens": 13,
+                "total_tokens": 524,
+                "cached_tokens": 384,
+                "cache_write_tokens": null
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "pair": 3,
+      "order": "AB",
+      "started_at": "2026-12-03T12:58:08.611758+00:00",
+      "arms": {
+        "A": {
+          "turns": [
+            {
+              "elapsed_ms": 4114,
+              "status": "stop",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 4615,
+              "status": "stop",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [],
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 483,
+                "completion_tokens": 10,
+                "total_tokens": 493,
+                "cached_tokens": 0,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [],
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 513,
+                "completion_tokens": 13,
+                "total_tokens": 526,
+                "cached_tokens": 0,
+                "cache_write_tokens": null
+              }
+            }
+          ]
+        },
+        "B": {
+          "turns": [
+            {
+              "elapsed_ms": 8266,
+              "status": "completed",
+              "exact": true
+            },
+            {
+              "elapsed_ms": 11955,
+              "status": "completed",
+              "exact": true
+            }
+          ],
+          "requests": [
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "user_message_count": 1,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 910,
+                "completion_tokens": 84,
+                "total_tokens": 994,
+                "cached_tokens": 384,
+                "cache_write_tokens": null
+              }
+            },
+            {
+              "model": "group/dsv41",
+              "tools": [
+                "groupbot_memory"
+              ],
+              "user_message_count": 2,
+              "forwarded": true,
+              "http_status": 200,
+              "response_model": "group/dsv41",
+              "finish_reason_received": true,
+              "usage": {
+                "prompt_tokens": 941,
+                "completion_tokens": 44,
+                "total_tokens": 985,
+                "cached_tokens": 896,
+                "cache_write_tokens": null
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "summary": {
+    "exact_reply_turns": {
+      "A": 6,
+      "B": 6
+    },
+    "completed_two_turn_pairs": {
+      "A": 3,
+      "B": 3
+    },
+    "gateway_request_count": 12,
+    "per_arm_pair_total_tokens": {
+      "A": {
+        "median": 1016,
+        "min": 971,
+        "max": 1019
+      },
+      "B": {
+        "median": 2058,
+        "min": 1979,
+        "max": 2066
+      }
+    },
+    "per_arm_sum_of_turn_latencies_ms": {
+      "A": {
+        "median": 12038,
+        "min": 8729,
+        "max": 21621
+      },
+      "B": {
+        "median": 20221,
+        "min": 16418,
+        "max": 23576
+      }
+    },
+    "median_paired_relative_total_token_delta_percent": 103.35,
+    "actual_cost_usd": null,
+    "cpu_rss": null
+  },
+  "limitations": [
+    "A advertised no tools. B advertised groupbot_memory on each request through its shipped Extension. The comparison captures an observed difference in normal execution with this test profile, with different tools and native startup modes. It cannot attribute the token difference to one cause.",
+    "Gateway prefix cache was not flushed or controlled between arms or pairs. Reported cache hits varied even on first turns, and cache-write usage and billing were unavailable.",
+    "Latencies use separate completion boundaries. A starts at terminal process launch for turn 1, then key submission for turn 2, and ends after Pi persists its assistant message. B starts at HTTP submission and includes each supervised Pi launch and GroupBot settlement.",
+    "The small exact-response task measures only the fixture behavior. Resource usage, broader task quality, and costs were not measured."
+  ],
+  "A30": "inconclusive"
+}

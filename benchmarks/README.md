@@ -1,5 +1,20 @@
 > **历史 v2 fixture 说明**：本文 SDK/上下文装配实验仅作迁移回归，不是新版基准。v3 唯一标准是 [plan-v3/BENCHMARKS.md](../plan-v3/BENCHMARKS.md)，当前实测与缺口见 [docs/V3-PHASE0.md](../docs/V3-PHASE0.md)。
 
+## v3 终端 Pi 与 GroupBot 私聊试测
+
+Linux 主机需要 user systemd、cgroup v2、Python 3 和已安装的完整 Pi CLI。请为已授权的本机 `127.0.0.1:3425` 网关设置 `GROUPBOT_BENCHMARK_GATEWAY_KEY`。运行器使用生成的 Profile 和空工作区。每组按顺序运行两端，每端最多转发两次请求。标准输出只保留脱敏的回复断言和用量字段。
+
+```sh
+mkdir -p .tmp
+go build -trimpath -o .tmp/groupbot-bench ./cmd/groupbot
+for pair in 1 2 3; do
+  python3 benchmarks/native-private-chat.py --pi "$(command -v pi)" \
+    --groupbot .tmp/groupbot-bench --pair "$pair"
+done
+```
+
+首次实测的产品扩展声明了 `groupbot_memory`，终端未声明工具。网关缓存命中随试次波动，A30 结果为 `inconclusive`。[三组结果](../docs/evidence/v3-native-private-chat-pilot.json)
+
 # 阶段 0 基准与后续产品场景
 
 `fixtures.json` 固定十类场景的输入规模、事件和预期约束，对应 plan/BENCHMARKS.md。它是后续真实产品运行器的测试数据，不表示十类场景均已实现。产品缺少对应能力时不得把 fixture 本身视为验收证据。

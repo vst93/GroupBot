@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T12:35:34Z",
-  "scope": "plan-v3 release audit checkpoint with authorized real-model GroupBot private-chat evidence",
+  "generatedAt": "2026-12-03T12:59:36.315604+00:00",
+  "scope": "plan-v3 release audit checkpoint with authorized GroupBot private chat and three paired terminal Pi samples",
   "baseline": {
     "spec_directory": "plan-v3",
     "spec_file_count": 15,
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "9df1abb47f0e4acb452845e137a207f758c416d0",
-    "origin_main": "9df1abb47f0e4acb452845e137a207f758c416d0",
-    "working_tree": "clean at the start of the authorized Linux private-chat test"
+    "head": "ded891d6d98555fe0089731ee293ff8c2cf0e127",
+    "origin_main": "ded891d6d98555fe0089731ee293ff8c2cf0e127",
+    "working_tree": "pilot runner added in the working tree for this comparison"
   },
   "release_gates": {
     "implementation_regression": {
@@ -37,7 +37,7 @@
     },
     "real_model_and_cost": {
       "status": "linux_private_chat_passed_cost_unverified",
-      "latest_evidence": "docs/evidence/v3-real-native-chat.json; two exact replies and orderly restart with unchanged native Session through GroupBot. Gateway-reported usage only; no matched A/B or billing qualification.",
+      "latest_evidence": "docs/evidence/v3-real-native-chat.json; two exact replies and orderly restart with unchanged native Session through GroupBot. The three-pair terminal pilot is in docs/evidence/v3-native-private-chat-pilot.json. Tool declarations and cache conditions differed. Actual billing is unknown.",
       "prior_incident": "One earlier Pi CLI invocation occurred without explicit prompt authorization and remains excluded. Later user authorization permits subsequent tests only and does not retroactively authorize that event. See docs/evidence/v3-real-model-smoke.json."
     },
     "long_duration": {
@@ -84,7 +84,7 @@
     "A27": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model confirmation"},
     "A28": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-budget.json", "remaining": "real billing reconciliation"},
     "A29": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real call tracing"},
-    "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-qualification.json; docs/evidence/v3-authorized-gateway.json; prior unauthorized event excluded", "remaining": "A/B native terminal versus GroupBot Pi, at least 3 matched repeated real runs through both product paths with quality, measured usage and cost"},
+    "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-native-private-chat-pilot.json", "remaining": "Three paired samples passed the short task. Matched tool and cache conditions, representative task quality, resource metrics and actual cost still need verification."},
     "A31": {"status": "not_run", "evidence": "docs/evidence/v3-qualification.json", "remaining": "authorized 72h three-member run and failure injection"},
     "A32": {"status": "development_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "production snapshot/cutover/rollback"},
     "A33": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-p1-acp-ui-history.json", "remaining": "real ACP Agent, real ACP history/recovery and formal acceptance"},
