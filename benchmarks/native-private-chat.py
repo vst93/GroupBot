@@ -98,7 +98,7 @@ def child_process(command, **kwargs):
 
 
 @contextlib.contextmanager
-def observe_gateway(gateway_key):
+def observe_gateway(gateway_key, request_limit=2):
     requests = []
     lock = threading.Lock()
 
@@ -121,7 +121,7 @@ def observe_gateway(gateway_key):
             }
             with lock:
                 requests.append(row)
-                if len(requests) > 2 or not row["model"] or not payload.get("stream"):
+                if len(requests) > request_limit or not row["model"] or not payload.get("stream"):
                     row["forwarded"] = False
                     self.send_error(409)
                     return

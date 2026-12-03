@@ -1,0 +1,190 @@
+{
+  "recorded_at": "2026-12-03T15:25:06Z",
+  "baseline": "7258315e13c68d407c46bd0ebaee3b1f8dfce8b4",
+  "built_server_commit": "4cb0e98713c0cbbdf58ab99dbe30487ed9c611df",
+  "scope": "A38 short Linux reflection and strategy review trial through the real model, Owner API and shipped Pi Extension",
+  "environment": {
+    "platform": "Linux amd64",
+    "pi": "1.7.0",
+    "model": "group/dsv41",
+    "supervision": "user systemd and cgroup v2",
+    "profile": "generated temporary Profile",
+    "data": "disposable SQLite development root"
+  },
+  "observed": "Two native enqueue requests produced no reflection dispatch while disabled. Owner enabled one daily claim and the scheduler settled one linked native Run. A second item stayed queued with attempt zero. Owner approval of a proposal created no strategy application history.",
+  "setup_attempt": {
+    "started_at": "2026-12-03T15:22:03.137515+00:00",
+    "phase": "setup",
+    "source_runs": [],
+    "idle_observation_seconds_per_window": 4,
+    "actual_cost_usd": null,
+    "requests": [],
+    "failure": "HTTPError"
+  },
+  "setup_correction": "A new group has no applied policy, so GET strategy returns HTTP 404. The rerun checked strategy history to distinguish review from application.",
+  "rerun": {
+    "started_at": "2026-12-03T15:22:55.394775+00:00",
+    "phase": "passed",
+    "source_runs": [
+      {
+        "status": "completed",
+        "error_code": null
+      },
+      {
+        "status": "completed",
+        "error_code": null
+      }
+    ],
+    "idle_observation_seconds_per_window": 4,
+    "actual_cost_usd": null,
+    "requests": [
+      {
+        "model": "group/dsv41",
+        "tools": [
+          "groupbot_collaborate",
+          "groupbot_memory"
+        ],
+        "tool_schema_sha256": "b7735c5edb0f6087387f8ec381326ca8c6f8ff3ecf2d3fac8eff046e9550a97f",
+        "user_message_count": 1,
+        "forwarded": true,
+        "http_status": 200,
+        "response_model": "group/dsv41",
+        "tool_call_observed": true,
+        "finish_reason_received": true,
+        "usage": {
+          "prompt_tokens": 1726,
+          "completion_tokens": 103,
+          "total_tokens": 1829,
+          "cached_tokens": 0,
+          "cache_write_tokens": null
+        }
+      },
+      {
+        "model": "group/dsv41",
+        "tools": [
+          "groupbot_collaborate",
+          "groupbot_memory"
+        ],
+        "tool_schema_sha256": "b7735c5edb0f6087387f8ec381326ca8c6f8ff3ecf2d3fac8eff046e9550a97f",
+        "user_message_count": 1,
+        "forwarded": true,
+        "http_status": 200,
+        "response_model": "group/dsv41",
+        "finish_reason_received": true,
+        "usage": {
+          "prompt_tokens": 2024,
+          "completion_tokens": 5,
+          "total_tokens": 2029,
+          "cached_tokens": 1664,
+          "cache_write_tokens": null
+        }
+      },
+      {
+        "model": "group/dsv41",
+        "tools": [
+          "groupbot_collaborate",
+          "groupbot_memory"
+        ],
+        "tool_schema_sha256": "b7735c5edb0f6087387f8ec381326ca8c6f8ff3ecf2d3fac8eff046e9550a97f",
+        "user_message_count": 2,
+        "forwarded": true,
+        "http_status": 200,
+        "response_model": "group/dsv41",
+        "tool_call_observed": true,
+        "finish_reason_received": true,
+        "usage": {
+          "prompt_tokens": 2221,
+          "completion_tokens": 60,
+          "total_tokens": 2281,
+          "cached_tokens": 1920,
+          "cache_write_tokens": null
+        }
+      },
+      {
+        "model": "group/dsv41",
+        "tools": [
+          "groupbot_collaborate",
+          "groupbot_memory"
+        ],
+        "tool_schema_sha256": "b7735c5edb0f6087387f8ec381326ca8c6f8ff3ecf2d3fac8eff046e9550a97f",
+        "user_message_count": 2,
+        "forwarded": true,
+        "http_status": 200,
+        "response_model": "group/dsv41",
+        "finish_reason_received": true,
+        "usage": {
+          "prompt_tokens": 2509,
+          "completion_tokens": 5,
+          "total_tokens": 2514,
+          "cached_tokens": 2176,
+          "cache_write_tokens": null
+        }
+      },
+      {
+        "model": "group/dsv41",
+        "tools": [
+          "groupbot_collaborate",
+          "groupbot_memory"
+        ],
+        "tool_schema_sha256": "b7735c5edb0f6087387f8ec381326ca8c6f8ff3ecf2d3fac8eff046e9550a97f",
+        "user_message_count": 3,
+        "forwarded": true,
+        "http_status": 200,
+        "response_model": "group/dsv41",
+        "finish_reason_received": true,
+        "usage": {
+          "prompt_tokens": 2733,
+          "completion_tokens": 83,
+          "total_tokens": 2816,
+          "cached_tokens": 2432,
+          "cache_write_tokens": null
+        }
+      }
+    ],
+    "native_enqueue_count": 2,
+    "disabled_queue": [
+      {
+        "status": "queued",
+        "attempt": 0,
+        "bound": false
+      },
+      {
+        "status": "queued",
+        "attempt": 0,
+        "bound": false
+      }
+    ],
+    "reflection_status": "completed",
+    "reflection_error": "",
+    "linked_result_bytes": 343,
+    "strategy_review": {
+      "status": "approved",
+      "applied_policy_unchanged": true
+    },
+    "enabled_queue": [
+      {
+        "status": "completed",
+        "attempt": 1,
+        "bound": true
+      },
+      {
+        "status": "queued",
+        "attempt": 0,
+        "bound": false
+      }
+    ],
+    "durable_claim_count": 1
+  },
+  "gateway_reported_tokens": {
+    "foreground": 8653,
+    "background": 2816
+  },
+  "regression": {
+    "command": "go test -count=1 ./internal/storage ./internal/api ./internal/service -run 'Test.*(Reflection|Strategy)'",
+    "passed_test_events": 14
+  },
+  "remaining": [
+    "Representative reflection quality and measured net benefit",
+    "Actual billing, sustained adaptive behavior and formal P1 acceptance"
+  ]
+}

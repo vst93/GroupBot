@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T15:14:42Z",
+  "generatedAt": "2026-12-03T15:25:06Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "python3 benchmarks/native-reflection.py using installed Pi, built GroupBot and the authorized gateway",
+      "result": "real_native_reflection_daily_claim_passed",
+      "observed": "Two native enqueue requests produced no reflection dispatch while disabled. Owner enabled one daily claim and the scheduler settled one linked native Run. A second item stayed queued with attempt zero. Owner approval of a proposal created no strategy application history.",
+      "evidence": "docs/evidence/v3-real-native-reflection.json"
+    },
     {
       "command": "python3 benchmarks/native-private-chat.py for pairs 1, 2 and 3 with installed Pi, built GroupBot and the authorized gateway",
       "result": "real_ab_matched_tool_declarations_pilot_passed",
@@ -142,7 +148,7 @@
     "A22": "Linux Owner group pause passed with active Run cancellation and cgroup removal. Windows execution and production supervisor failures still need qualification.",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
     "A36": "engineering MCP transport qualified; no third-party MCP client or real MCP Agent",
-    "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; A38 claim budgets, atomic dispatch and settlement of expired linked leases verified in development tests; no real retrieval effect, adaptive quality, cost or net-benefit evidence"
+    "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; A38 claim budgets, atomic dispatch and settlement of expired linked leases verified in development tests; A38 real native scheduling and one-claim ceiling passed in a short trial. Representative reflection quality, actual cost and net benefit remain open"
   },
   "long_duration": {
     "24h_idle": "not_run",

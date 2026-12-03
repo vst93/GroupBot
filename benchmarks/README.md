@@ -64,6 +64,16 @@ node benchmarks/native-task-receipt.mjs --pi "$(command -v pi)" --groupbot .tmp/
 
 [实测记录](../docs/evidence/v3-real-native-task-receipt.json)
 
+## v3 原生反思的日配额
+
+在相同的 Linux 测试环境使用已构建的 GroupBot 和 `GROUPBOT_BENCHMARK_GATEWAY_KEY`。先在关闭反思的群组通过原生工具排队两项请求，再从 Owner API 开启反思并设定日配额 1。脚本核对关联 Run、持久领取计数、第二项请求和策略审批历史。每轮最多转发六个网关请求。
+
+```sh
+python3 benchmarks/native-reflection.py --pi "$(command -v pi)" --groupbot .tmp/groupbot-bench
+```
+
+[实测记录](../docs/evidence/v3-real-native-reflection.json)
+
 # 阶段 0 基准与后续产品场景
 
 `fixtures.json` 固定十类场景的输入规模、事件和预期约束，对应 plan/BENCHMARKS.md。它是后续真实产品运行器的测试数据，不表示十类场景均已实现。产品缺少对应能力时不得把 fixture 本身视为验收证据。

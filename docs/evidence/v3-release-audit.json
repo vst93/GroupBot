@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T15:17:37Z",
+  "generatedAt": "2026-12-03T15:25:06Z",
   "scope": "plan-v3 release audit checkpoint with matched-tool A/B pilot and signed test-receipt evidence",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,8 +21,8 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "63a27dc3b8a7d10351bff581df6fd7ffa202b679",
-    "origin_main": "63a27dc3b8a7d10351bff581df6fd7ffa202b679",
+    "head": "7258315e13c68d407c46bd0ebaee3b1f8dfce8b4",
+    "origin_main": "7258315e13c68d407c46bd0ebaee3b1f8dfce8b4",
     "working_tree": "Audit baseline was clean before this evidence-mapping change. Tested versions are recorded in the linked run reports."
   },
   "release_gates": {
@@ -92,7 +92,7 @@
     "A35": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json", "remaining": "Pi/ACP mixed group and third-party compatibility"},
     "A36": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-mcp.json", "remaining": "third-party MCP client and real MCP Agent"},
     "A37": {"status": "partial", "evidence": "docs/evidence/v3-p1-reflection-budget.json; docs/evidence/v3-p1-memory-governance-hardening.json", "remaining": "full governance flow, broader leakage corpus, production revocation retrieval and real effect"},
-    "A38": {"status": "partial", "evidence": "docs/evidence/v3-p1-reflection-claim-budget.json and docs/evidence/v3-p1-reflection-dispatch-atomicity.json", "remaining": "Daily claim accounting, atomic dispatch and recovery passed development tests. Adaptive behavior, real cost and benefit, and strategy quality remain open."}
+    "A38": {"status": "partial", "evidence": "docs/evidence/v3-real-native-reflection.json; docs/evidence/v3-p1-reflection-claim-budget.json; docs/evidence/v3-p1-reflection-dispatch-atomicity.json", "remaining": "The real-model short trial settled one linked native Run at the daily claim limit. Adaptive behavior, representative quality, real cost and net benefit remain open."}
   },
   "conditional_decisions": {
     "omp_claude_code": "deferred until compatibility, net-benefit and isolation evidence",
