@@ -112,7 +112,9 @@ native Run/fence 增加 `get_charter`、`propose_organization_change`、`discove
 
 本轮追加 Codex experimental App Server 只读 probe：握手、临时线程、read-only/no-network policy、workspace root、动态工具注册和未知线程 interrupt 拒绝通过，模型请求为 0；这不是 ACP 或真实模型验收。并行 `go test -race ./...` 出现一次 ACP cancellation timing failure，定向 race 5/5、ACP 包 race 3/3、`go test -race -p 1 ./...` 319 项均通过；该时序限制保留在 qualification evidence。Windows amd64 / Darwin arm64 build 与 `go vet` 通过，未在对应主机执行 native supervisor。[资格证据](evidence/v3-qualification.json)
 
-本次补充的短时门禁回归在 race 下通过 17 项：Service 覆盖启用 Drive 空闲零调用、watchdog 在派发前暂停和 Owner 暂停保护；storage/API 覆盖失败退避、Job lease fencing、未知费用与日运行预算、证据审核后 successor 选择、Drive 快照重检及相关 Owner 入口。测试使用 fixture 或计数 runtime，没有远程模型请求。它们加强 A23/A25/A28 的工程证据，但不能替代 24 小时 idle、72 小时三成员自治或正式故障组织运行。[资格证据](evidence/v3-qualification.json)
+本次补充的短时门禁回归在 race 下通过 53 项：Service 覆盖启用 Drive 空闲零调用、watchdog 在派发前暂停和 Owner 暂停保护；storage/API 覆盖失败退避、Job lease fencing、未知费用与日运行预算、证据审核后 successor 选择、Drive 快照重检及相关 Owner 入口。测试使用 fixture 或计数 runtime，没有远程模型请求。`npm run benchmark:context` 另以 18 个确定性 fixture samples 通过，windowOnly 负对照保持 0/3。它们加强 A23/A25/A28 的工程证据，但不能替代 24 小时 idle、72 小时三成员自治或正式故障组织运行。[资格证据](evidence/v3-qualification.json) · [context 证据](evidence/phase-0-context.json)
+
+本轮审计确认 `benchmarks/README.md` 与 `plan-v3/BENCHMARKS.md` 定义了 24 小时 idle 和 72 小时三成员/九成员场景，但当前仓库没有可执行的长期 harness；已有脚本明确短时实验不能替代长期验收。四个 benchmark 凭证变量均缺失，因此未启动新的真实模型或长期运行。该缺口已记录为未执行条件，不把 fixture、短 race 或短时真实试验升级为 A23/A31 正式通过。
 
 Codex `0.172.0` 的只读 probe 通过 experimental App Server 握手、read-only/no-network policy、临时 workspace、动态工具注册和未知 turn interrupt 拒绝，模型请求为 0；这仍不是 ACP，也没有验证真实 turn、持久 resume、取消或 usage。当前环境缺少 `GROUPBOT_BENCHMARK_GATEWAY_KEY`、`GROUPBOT_GATEWAY_KEY`、`GROUPBOT_TEST_PROVIDER` 和 `GROUPBOT_NATIVE_CHAT_TEST`，所以本轮没有发起新的真实模型请求；`node scripts/probe-pi.mjs --check` 仍在发起网络请求前拒绝。`npm run benchmark:context` 的 18 个离线 fixture samples 通过 oracle，真实模型质量、token、费用和生产延迟仍为 unknown。[qualification 汇总](evidence/v3-qualification.json) · [context 证据](evidence/phase-0-context.json)
 
