@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T21:01:29Z",
+  "generatedAt": "2026-12-03T21:16:06Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,24 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "node scripts/probe-codex.mjs",
+      "result": "experimental_app_server_read_only_probe_passed_no_model",
+      "observed": "Codex CLI 0.172.0 handshake, ephemeral thread start, read-only/no-network policy, scoped workspace root, dynamic tool registration and unknown-thread interrupt rejection passed; model requests were 0. This does not qualify ACP continuity, real turns, cancellation or usage.",
+      "evidence": "command output"
+    },
+    {
+      "command": "go test -race -count=1 ./...; go test -race -p 1 -count=1 ./...",
+      "result": "parallel_race_flake_isolated_serial_race_passed",
+      "observed": "The parallel full race run recorded 318 passes, 45 skips and one ACP cancellation timing failure (context deadline exceeded). The failing ACP test passed 5/5 under targeted race, the ACP package passed 3/3 under race, and the serialized full race run passed 319 tests across 17 packages. The original failure is retained as an environment/timing limitation, not erased.",
+      "evidence": "command output"
+    },
+    {
+      "command": "GOOS=windows GOARCH=amd64 go build -trimpath ./...; GOOS=darwin GOARCH=arm64 go build -trimpath ./...; go vet ./...",
+      "result": "cross_platform_build_and_vet_passed",
+      "observed": "Windows amd64 and Darwin arm64 builds and go vet passed. Cross-builds do not qualify native Pi execution or supervisor behavior on those hosts.",
+      "evidence": "command output"
+    },
     {
       "command": "go test -race -count=1 ./probes/pirpc; go test -race -count=1 ./probes/sqlite ./probes/migration ./internal/backup; go test -race -count=1 ./internal/runtime ./internal/execution/pi",
       "result": "synthetic_native_recovery_and_runtime_regression_passed",
