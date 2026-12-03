@@ -17,7 +17,7 @@
   "authorization": {
     "status": "not_authorized",
     "detail": "The user supplied gateway/model configuration, but the active conversation/goal context explicitly required separate authorization before sending any potentially billable prompt. No explicit prompt authorization was present before this request.",
-    "handling": "Do not repeat, retry, or send a verification request. This run is an execution-boundary violation and is excluded from all acceptance evidence."
+    "handling": "At the time of this incident report, do not repeat or retry this request. A later separate user authorization permitted subsequent tests only; it does not retroactively authorize this run. The incident remains excluded from acceptance; see v3-authorized-gateway.json for later results."
   },
   "observed_execution": {
     "entrypoint": "installed native Pi CLI; not GroupBot product API",

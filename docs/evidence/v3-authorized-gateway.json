@@ -1,6 +1,6 @@
 {
   "scope": "Authorized connectivity and exact-response checks, not a terminal A/B or a GroupBot product test",
-  "baseline": "834f8ef",
+  "baseline": "c665b41",
   "date_utc": "2026-12-03",
   "authorization": "The user explicitly permitted testing the previously supplied AI endpoint without a limit on test count. This does not change the earlier incident.",
   "gateway": "loopback OpenAI-compatible v1; GET /models listed group/dsv41",
@@ -8,10 +8,12 @@
   "attempts": [
     {"at_utc": "10:54:40", "client": "Pi CLI JSON, temporary Profile", "result": "timeout", "elapsed_ms": 40114, "assistant_completions_observed": 0, "gateway_request_count": null, "usage": null},
     {"at_utc": "10:56:16", "client": "direct POST /chat/completions, non-streaming", "result": "exact_match_failed", "elapsed_ms": 4000, "http_status": 200, "response_model": "group/dsv41", "finish_reason": "stop", "gateway_reported_tokens": {"prompt": 0, "completion": 233, "total": 233}},
-    {"at_utc": "10:58:36", "client": "Pi CLI JSON, temporary Profile, streaming via a one-request loopback observer", "result": "exact_match_passed", "elapsed_ms": 7458, "exit_code": 0, "http_status": 200, "gateway_request_count": 1, "request_model": "group/dsv41", "response_model": "group/dsv41", "finish_reason": "stop", "settled_event_observed": true, "gateway_reported_tokens": {"prompt": 71, "completion": 31, "total": 102}}
+    {"at_utc": "10:58:36", "client": "Pi CLI JSON, temporary Profile, streaming via a one-request loopback observer", "result": "exact_match_passed", "elapsed_ms": 7458, "exit_code": 0, "http_status": 200, "gateway_request_count": 1, "request_model": "group/dsv41", "response_model": "group/dsv41", "finish_reason": "stop", "settled_event_observed": true, "gateway_reported_tokens": {"prompt": 71, "completion": 31, "total": 102}},
+    {"at_utc": "11:30:29", "client": "Pi CLI JSON, fresh temporary Profile, streaming via one-request observer", "result": "exact_match_passed", "elapsed_ms": 5542, "exit_code": 0, "http_status": 200, "gateway_request_count": 1, "request_model": "group/dsv41", "response_model": "group/dsv41", "finish_reason": "stop", "settled_event_observed": true, "gateway_reported_tokens": {"prompt": 71, "completion": 11, "total": 82}},
+    {"at_utc": "11:30:34", "client": "Pi CLI JSON, fresh temporary Profile, streaming via one-request observer", "result": "exact_match_passed", "elapsed_ms": 14375, "exit_code": 0, "http_status": 200, "gateway_request_count": 1, "request_model": "group/dsv41", "response_model": "group/dsv41", "finish_reason": "stop", "settled_event_observed": true, "gateway_reported_tokens": {"prompt": 69, "completion": 9, "total": 78}}
   ],
-  "successful_setup": "Pi 1.7.0; catalog provider local-qa with model id group/dsv41; CLI --model local-qa/group/dsv41. Temporary HOME and empty cwd; stdin ignored; no tools, extensions, MCP, Skills, context files, persistent Session, compaction, cache warming, or retries.",
-  "limits": "The relay observed the client-to-gateway boundary, not upstream provider internals. The first timeout was not traced; its cause and billing are unknown. Usage values are gateway-reported, not independent counts; the reported zero prompt tokens on attempt 2 do not prove zero consumption. No total usage or billing can be established. No raw replies, session files, or credentials retained in evidence.",
+  "successful_setup": "Pi 1.7.0; catalog provider local-qa with model id group/dsv41; CLI --model local-qa/group/dsv41. Each exact-match trial used a fresh temporary HOME and empty cwd; stdin ignored; no tools, extensions, MCP, Skills, context files, persistent Session, compaction, cache warming, or retries.",
+  "limits": "Each observer constrained its Pi CLI to at most one client-to-gateway request and recorded request/response model id. Relay observed the client-to-gateway boundary, not upstream provider internals. First timeout was not traced; its cause and billing are unknown. Usage is gateway-reported; the reported zero prompt tokens on attempt 2 do not prove zero consumption. Actual costs and independently measured token usage remain unknown. No raw replies, session files, or credentials retained in evidence.",
   "actual_cost_usd": null,
-  "formal_acceptance": "unchanged; no user Profile, GroupBot product path, quality comparison, or duration qualification"
+  "formal_acceptance": "unchanged; no user Profile, GroupBot product path, quality comparison, A/B, or duration qualification"
 }

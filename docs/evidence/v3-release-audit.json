@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T18:17:07+08:00",
-  "scope": "plan-v3 release audit checkpoint after documenting an unauthorized, excluded Pi prompt event",
+  "generatedAt": "2026-12-03T11:47:19Z",
+  "scope": "plan-v3 release audit checkpoint with excluded prior incident and subsequent authorized gateway checks",
   "baseline": {
     "spec_directory": "plan-v3",
     "spec_file_count": 15,
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "46b162d940d1168ee1436229ece2bb42790935c6",
-    "origin_main": "46b162d940d1168ee1436229ece2bb42790935c6",
-    "working_tree": "clean at baseline before this incident-documentation update"
+    "head": "c665b415a154c6eae6a8559517da7b746765e7a3",
+    "origin_main": "c665b415a154c6eae6a8559517da7b746765e7a3",
+    "working_tree": "clean at baseline before this audit documentation update"
   },
   "release_gates": {
     "implementation_regression": {
@@ -37,8 +37,8 @@
     },
     "real_model_and_cost": {
       "status": "authorized_gateway_connectivity_passed_cost_unverified",
-      "latest_evidence": "docs/evidence/v3-authorized-gateway.json; temporary Profile and real gateway only. No A/B or billing qualification.",
-      "prior_incident": "One later Pi CLI invocation occurred without explicit prompt authorization after configuration was supplied. It is excluded from acceptance. The CLI selector was group/dsv41 using a temporary catalog entry with provider group and model id dsv41; no gateway trace verifies route/model resolution, and the output assertion checked only a suffix, not the complete response. Actual HTTP request count, usage, and cost are unverified. No repeat request is authorized. See docs/evidence/v3-real-model-smoke.json and v3-qualification.json."
+      "latest_evidence": "docs/evidence/v3-authorized-gateway.json; after one timeout and one non-exact response, three isolated one-turn native Pi requests matched exact random-response oracles. Temporary Profiles and real gateway only; no A/B or billing qualification.",
+      "prior_incident": "One earlier Pi CLI invocation occurred without explicit prompt authorization and remains excluded. Later user authorization permits subsequent tests only and does not retroactively authorize that event. See docs/evidence/v3-real-model-smoke.json."
     },
     "long_duration": {
       "status": "not_run",
@@ -52,11 +52,11 @@
       "status": "conditional_or_not_run",
       "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. No real ACP bridge or third-party MCP client."
     },
-    "release_decision": "blocked; mandatory formal evidence remains incomplete; engineering checkpoint includes the stale-Run Task ownership guard, rejected-evidence successor gate and origin/main workflow pause at 46b162d; this audit synchronization documents the unauthorized prompt event and its exclusion"
+    "release_decision": "blocked; three authorized single-turn gateway responses matched exact oracles and returned gateway-reported usage, but user Profile continuity, GroupBot product-path A/B, quality/cost measurement, long-duration autonomy, production migration and remaining protocol/platform gates are unqualified. Earlier unauthorized request remains excluded."
   },
   "acceptance": {
-    "A01": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json; docs/evidence/v3-real-model-smoke.json", "remaining": "real Profile login, model turn, Skills/extensions qualification; unauthorized smoke is excluded"},
-    "A02": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-native-execution.json", "remaining": "real model completion semantics"},
+    "A01": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json; docs/evidence/v3-authorized-gateway.json", "remaining": "actual user Profile login/continuity, Skills/extensions qualification, GroupBot product-path real completion; three smoke turns used only temporary Profiles"},
+    "A02": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-authorized-gateway.json", "remaining": "real GroupBot RPC lifecycle and completion-path qualification"},
     "A03": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model/deployment recovery"},
     "A04": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-p0-native-web.json", "remaining": "real model and deployment recovery"},
     "A05": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "native product does FIFO queueing; steer remains unavailable"},
@@ -84,7 +84,7 @@
     "A27": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model confirmation"},
     "A28": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-budget.json", "remaining": "real billing reconciliation"},
     "A29": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real call tracing"},
-    "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-qualification.json; unauthorized prompt incident excluded", "remaining": "A/B native terminal versus GroupBot Pi, at least 3 repeated authorized real runs with quality and usage"},
+    "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-qualification.json; docs/evidence/v3-authorized-gateway.json; prior unauthorized event excluded", "remaining": "A/B native terminal versus GroupBot Pi, at least 3 matched repeated real runs through both product paths with quality, measured usage and cost"},
     "A31": {"status": "not_run", "evidence": "docs/evidence/v3-qualification.json", "remaining": "authorized 72h three-member run and failure injection"},
     "A32": {"status": "development_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "production snapshot/cutover/rollback"},
     "A33": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-p1-acp-ui-history.json", "remaining": "real ACP Agent, real ACP history/recovery and formal acceptance"},
@@ -104,11 +104,11 @@
   "known_limits": [
     "Personal-trusted native Profiles inherit local account/configuration/extensions and are not OS sandboxes.",
     "Unknown usage and cost remain unknown/null; fixture and mock results do not qualify billing or quality.",
-    "One prompt was sent without explicit authorization; no gateway trace verified route/model resolution, and the output check was suffix-only. It is excluded from acceptance evidence. No retry is authorized.",
+    "One earlier prompt was sent without explicit authorization; that event remains excluded. Later authorized testing observed one exact native Pi response, but no A/B, GroupBot product path, or billing verification was done.",
     "Native background Job dispatch remains gated; evidence-wait wakeup is rule-only and does not authorize native background execution.",
     "Docker image build was not verified because Docker Hub registry access was unavailable.",
     "No production data snapshot, migration cutover or rollback rehearsal was performed.",
     "No real ACP endpoint, third-party MCP interoperability, real Feishu tenant, 24h idle or 72h autonomy run was performed."
   ],
-  "final_status": "release_blocked; the unauthorized prompt execution is documented but excluded from qualification; mandatory formal acceptance remains incomplete"
+  "final_status": "release_blocked; later authorized exact-response gateway checks do not satisfy A01/A30 or formal phase acceptance; remaining required evidence is incomplete"
 }

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T18:17:07+08:00",
-  "scope": "v3 qualification checkpoint; records prior engineering evidence and an unauthorized prompt execution excluded from acceptance",
+  "generatedAt": "2026-12-03T11:47:19Z",
+  "scope": "v3 qualification checkpoint; records engineering evidence, one excluded unauthorized prompt event and subsequent user-authorized gateway tests",
   "environment": {
     "platform": "linux/amd64",
     "go": "go1.26.3",
@@ -8,7 +8,8 @@
     "pi": "1.7.0",
     "codex": "codex-cli 0.172.0",
     "remote_model_requests": null,
-    "latest_authorized_gateway_check": "docs/evidence/v3-authorized-gateway.json; one CLI timeout with unknown request count, one direct HTTP response without exact match, one traced native Pi exact match. Earlier incident remains excluded.",
+    "authorized_gateway_trials": "5 attempts recorded: 3 traced native Pi exact-match responses, 1 direct HTTP response without exact-match, 1 CLI timeout with unknown request count",
+    "latest_authorized_gateway_check": "docs/evidence/v3-authorized-gateway.json; after one timeout and one non-exact direct response, three separate single-request native Pi trials exactly matched unique response oracles. Gateway usage reported; billing unknown. Earlier incident remains excluded.",
     "actual_cost_usd": null
   },
   "verification": [
@@ -61,8 +62,8 @@
     }
   ],
   "formal_acceptance": {
-    "A01_A29": "engineering evidence exists; real model continuity, quality and cost portions remain partial or unverified. The later unauthorized prompt event is excluded and does not satisfy any acceptance item.",
-    "A30": "inconclusive; no authorized real native Pi versus GroupBot single-Pi A/B with comparable quality and usage. One unauthorized CLI turn is excluded.",
+    "A01_A29": "engineering evidence exists; real model continuity, quality and cost portions remain partial or unverified. Three later authorized temporary-Profile native Pi turns matched exact responses, but they do not demonstrate the user Profile or GroupBot product path. The earlier unauthorized event is excluded.",
+    "A30": "inconclusive; no matched native terminal versus GroupBot single-Pi A/B. The authorized gateway smoke is not an A/B; an earlier unauthorized CLI event is excluded.",
     "A31": "not_run; three-member 72-hour autonomy and failure injection require explicit long-duration authorization and environment",
     "A32": "development_qualification_passed; production snapshot, cutover and rollback remain unverified",
     "A22": "engineering supervision now has Linux systemd/cgroup, macOS guard and Windows Job Object paths; Windows host cancellation/descendant evidence remains pending",
@@ -76,12 +77,13 @@
     "reason": "No explicit long-duration/paid model authorization and no qualified real-model fixture was supplied; synthetic short tests cannot substitute for these gates."
   },
   "failures_and_limits": [
-    "One prompt was sent without explicit model-call authorization. No gateway trace verified route/model resolution; the output assertion only checked a suffix and did not establish the complete response. The event is excluded from qualification; actual model identity, HTTP request count, usage, and cost are unknown. No repeat request is authorized.",
+    "One earlier prompt was sent without explicit model-call authorization. It remains excluded from qualification; later user authorization permits subsequent tests only and does not retroactively authorize that event. Actual route/request count, usage, and cost for that earlier event remain unknown.",
+    "Authorized native Pi gateway checks: one CLI attempt timed out, a direct response did not exactly match, and three later isolated single-request streaming Pi turns exactly matched unique random-token oracles. The gateway reported 71/31, 71/11, and 69/9 input/output tokens. This is not GroupBot/A/B qualification; billing remains unknown.",
     "npm run format:check reports seven Web files with formatting differences, including user-modified files; no automatic rewrite was applied.",
     "Personal-trusted native execution is not an OS sandbox. The Phase 0 probe retains the detached-shell capability failure and does not grant unattended autonomy.",
     "Codex App Server read-only probe does not satisfy ACP continuity or real model cancellation/usage.",
     "Unknown usage and cost remain null/unknown; mock and fixture providers do not qualify real model quality or billing.",
     "No production migration, real Feishu tenant, third-party ACP/MCP client, mixed Pi/ACP Group, 24-hour idle or 72-hour autonomy run was performed."
   ],
-  "acceptance_status": "qualification_partial; an unauthorized prompt execution is recorded but excluded; formal phase/P0/P1/P2 acceptance and release audit remain incomplete"
+  "acceptance_status": "qualification_partial; one unauthorized prompt event excluded, three later authorized native Pi gateway exact-response checks passed after one timeout and one non-exact HTTP response; formal phase/P0/P1/P2 acceptance and release audit remain incomplete"
 }
