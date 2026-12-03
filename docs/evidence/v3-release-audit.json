@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T11:50:00+08:00",
-  "scope": "plan-v3 final release audit checkpoint",
+  "generatedAt": "2026-12-03T18:17:07+08:00",
+  "scope": "plan-v3 release audit checkpoint after documenting an unauthorized, excluded Pi prompt event",
   "baseline": {
     "spec_directory": "plan-v3",
     "spec_file_count": 15,
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "c5f9336",
-    "origin_main": "c5f9336",
-    "working_tree": "clean-after-push"
+    "head": "46b162d940d1168ee1436229ece2bb42790935c6",
+    "origin_main": "46b162d940d1168ee1436229ece2bb42790935c6",
+    "working_tree": "clean at baseline before this incident-documentation update"
   },
   "release_gates": {
     "implementation_regression": {
@@ -36,8 +36,8 @@
       "detail": "19 checks ran, 18 passed and npm run format:check failed on seven Web files. The report retains detached-shell and skipped product capability limits; phase0Accepted is false."
     },
     "real_model_and_cost": {
-      "status": "not_run",
-      "detail": "Pi check rejected missing GROUPBOT_TEST_PROVIDER before network activity; remote model requests 0 and actual cost null."
+      "status": "unauthorized_excluded",
+      "detail": "One later Pi CLI invocation occurred without explicit prompt authorization after configuration was supplied. It is excluded from acceptance. The CLI selector was group/dsv41 using a temporary catalog entry with provider group and model id dsv41; no gateway trace verifies route/model resolution, and the output assertion checked only a suffix, not the complete response. Actual HTTP request count, usage, and cost are unverified. No repeat request is authorized. See docs/evidence/v3-real-model-smoke.json and v3-qualification.json."
     },
     "long_duration": {
       "status": "not_run",
@@ -51,10 +51,10 @@
       "status": "conditional_or_not_run",
       "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. No real ACP bridge or third-party MCP client."
     },
-    "release_decision": "blocked; mandatory formal evidence remains incomplete; engineering checkpoint includes the stale-Run Task ownership guard, rejected-evidence successor gate and origin/main workflow pause c5f9336; this audit synchronization is the following documentation commit"
+    "release_decision": "blocked; mandatory formal evidence remains incomplete; engineering checkpoint includes the stale-Run Task ownership guard, rejected-evidence successor gate and origin/main workflow pause at 46b162d; this audit synchronization documents the unauthorized prompt event and its exclusion"
   },
   "acceptance": {
-    "A01": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json", "remaining": "real Profile login, model turn, Skills/extensions qualification"},
+    "A01": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json; docs/evidence/v3-real-model-smoke.json", "remaining": "real Profile login, model turn, Skills/extensions qualification; unauthorized smoke is excluded"},
     "A02": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-native-execution.json", "remaining": "real model completion semantics"},
     "A03": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model/deployment recovery"},
     "A04": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-p0-native-web.json", "remaining": "real model and deployment recovery"},
@@ -83,7 +83,7 @@
     "A27": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model confirmation"},
     "A28": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-budget.json", "remaining": "real billing reconciliation"},
     "A29": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real call tracing"},
-    "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-qualification.json", "remaining": "A/B native terminal versus GroupBot Pi, at least 3 repeated real runs with quality and usage"},
+    "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-qualification.json; unauthorized prompt incident excluded", "remaining": "A/B native terminal versus GroupBot Pi, at least 3 repeated authorized real runs with quality and usage"},
     "A31": {"status": "not_run", "evidence": "docs/evidence/v3-qualification.json", "remaining": "authorized 72h three-member run and failure injection"},
     "A32": {"status": "development_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "production snapshot/cutover/rollback"},
     "A33": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-p1-acp-ui-history.json", "remaining": "real ACP Agent, real ACP history/recovery and formal acceptance"},
@@ -103,10 +103,11 @@
   "known_limits": [
     "Personal-trusted native Profiles inherit local account/configuration/extensions and are not OS sandboxes.",
     "Unknown usage and cost remain unknown/null; fixture and mock results do not qualify billing or quality.",
+    "One prompt was sent without explicit authorization; no gateway trace verified route/model resolution, and the output check was suffix-only. It is excluded from acceptance evidence. No retry is authorized.",
     "Native background Job dispatch remains gated; evidence-wait wakeup is rule-only and does not authorize native background execution.",
     "Docker image build was not verified because Docker Hub registry access was unavailable.",
     "No production data snapshot, migration cutover or rollback rehearsal was performed.",
     "No real ACP endpoint, third-party MCP interoperability, real Feishu tenant, 24h idle or 72h autonomy run was performed."
   ],
-  "final_status": "release_blocked; qualification and release audit evidence are complete as a truthful checkpoint, but mandatory formal acceptance is not complete"
+  "final_status": "release_blocked; the unauthorized prompt execution is documented but excluded from qualification; mandatory formal acceptance remains incomplete"
 }

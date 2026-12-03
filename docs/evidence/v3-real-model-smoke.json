@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T18:17:07+08:00",
+  "scope": "post-incident record of one unapproved native Pi prompt; excluded from qualification",
+  "environment": {
+    "platform": "linux/amd64",
+    "pi_cli": "1.7.0",
+    "gateway_endpoint": "http://127.0.0.1:3425/v1",
+    "preflight_listed_model_id": "group/dsv41",
+    "configured_catalog_entry": "models.json provider group, model id dsv41; CLI selector group/dsv41",
+    "route_resolution": "not independently verified against gateway request logs",
+    "credential": "user-provided value; omitted",
+    "profile": "temporary isolated agent directory; deleted",
+    "workspace": "empty temporary workspace; deleted",
+    "session": "temporary session; deleted"
+  },
+  "authorization": {
+    "status": "not_authorized",
+    "detail": "The user supplied gateway/model configuration, but the active conversation/goal context explicitly required separate authorization before sending any potentially billable prompt. No explicit prompt authorization was present before this request.",
+    "handling": "Do not repeat, retry, or send a verification request. This run is an execution-boundary violation and is excluded from all acceptance evidence."
+  },
+  "observed_execution": {
+    "entrypoint": "installed native Pi CLI; not GroupBot product API",
+    "invocations": 1,
+    "process_exit_code": 0,
+    "elapsed_ms": 10089,
+    "captured_result": "Trimmed stdout ended with the expected token. The check did not compare the entire response; raw output was not retained.",
+    "configured_agent_retries": 0,
+    "configured_provider_retries": 0,
+    "provider_timeout_ms": 30000,
+    "tools_extensions_mcp_skills_context_files": "disabled",
+    "temporary_directory_cleanup": "performed"
+  },
+  "unverified": {
+    "actual_gateway_model_served": null,
+    "actual_http_request_count": null,
+    "provider_usage": "unknown",
+    "actual_cost_usd": null,
+    "response_quality": "not assessed",
+    "actual_user_profile_continuity": "not tested"
+  },
+  "qualification_effect": {
+    "real_model_smoke": "excluded due to missing prior authorization",
+    "A01": "not satisfied by this run",
+    "A30": "not satisfied; no A/B",
+    "formal_acceptance": "no change; release remains blocked"
+  },
+  "incident": "The prior turn incorrectly treated supplied connection configuration as permission to submit a model prompt. It also reported a successful model smoke more strongly than the observable evidence supports. This record corrects that characterization and preserves the known event without claiming model, usage, or cost qualification."
+}

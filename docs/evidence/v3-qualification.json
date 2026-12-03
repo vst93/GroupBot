@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-02T22:58:32.338Z",
-  "scope": "v3 qualification checkpoint: current engineering regression, host capability probes and available benchmark evidence",
+  "generatedAt": "2026-12-03T18:17:07+08:00",
+  "scope": "v3 qualification checkpoint; records prior engineering evidence and an unauthorized prompt execution excluded from acceptance",
   "environment": {
     "platform": "linux/amd64",
     "go": "go1.26.3",
     "node": "v26.2.0",
     "pi": "1.7.0",
     "codex": "codex-cli 0.172.0",
-    "remote_model_requests": 0,
+    "remote_model_requests": "historical_checkpoint_zero; one later unauthorized Pi CLI turn is recorded separately and excluded from qualification",
     "actual_cost_usd": null
   },
   "verification": [
@@ -28,6 +28,12 @@
       "result": "not_configured",
       "observed": "Refused with missing GROUPBOT_TEST_PROVIDER before any network request. No provider, model or spending authorization was present.",
       "evidence": "command output"
+    },
+    {
+      "command": "one native Pi CLI print invocation against the supplied loopback gateway (details in v3-real-model-smoke.json)",
+      "result": "unauthorized_excluded",
+      "observed": "The prior turn treated gateway configuration as prompt authorization; this was incorrect. A Pi CLI process exited 0 after about 10.1 seconds and trimmed stdout ended with a fixed token, but the check did not compare the full response. The CLI selector was group/dsv41, backed by a temporary catalog entry with provider group and model id dsv41; no gateway trace verifies model resolution. Transport request count, usage, cost, and quality also remain unverified. This event is documented as an execution-boundary violation, not model-smoke acceptance. Do not retry.",
+      "evidence": "docs/evidence/v3-real-model-smoke.json"
     },
     {
       "command": "npm run benchmark:context",
@@ -54,8 +60,8 @@
     }
   ],
   "formal_acceptance": {
-    "A01_A29": "engineering evidence exists; real model continuity, quality and cost portions remain partial or unverified where applicable",
-    "A30": "inconclusive; no authorized real native Pi versus GroupBot single-Pi A/B with comparable quality and usage",
+    "A01_A29": "engineering evidence exists; real model continuity, quality and cost portions remain partial or unverified. The later unauthorized prompt event is excluded and does not satisfy any acceptance item.",
+    "A30": "inconclusive; no authorized real native Pi versus GroupBot single-Pi A/B with comparable quality and usage. One unauthorized CLI turn is excluded.",
     "A31": "not_run; three-member 72-hour autonomy and failure injection require explicit long-duration authorization and environment",
     "A32": "development_qualification_passed; production snapshot, cutover and rollback remain unverified",
     "A22": "engineering supervision now has Linux systemd/cgroup, macOS guard and Windows Job Object paths; Windows host cancellation/descendant evidence remains pending",
@@ -69,11 +75,12 @@
     "reason": "No explicit long-duration/paid model authorization and no qualified real-model fixture was supplied; synthetic short tests cannot substitute for these gates."
   },
   "failures_and_limits": [
+    "One prompt was sent without explicit model-call authorization. No gateway trace verified route/model resolution; the output assertion only checked a suffix and did not establish the complete response. The event is excluded from qualification; actual model identity, HTTP request count, usage, and cost are unknown. No repeat request is authorized.",
     "npm run format:check reports seven Web files with formatting differences, including user-modified files; no automatic rewrite was applied.",
     "Personal-trusted native execution is not an OS sandbox. The Phase 0 probe retains the detached-shell capability failure and does not grant unattended autonomy.",
     "Codex App Server read-only probe does not satisfy ACP continuity or real model cancellation/usage.",
     "Unknown usage and cost remain null/unknown; mock and fixture providers do not qualify real model quality or billing.",
     "No production migration, real Feishu tenant, third-party ACP/MCP client, mixed Pi/ACP Group, 24-hour idle or 72-hour autonomy run was performed."
   ],
-  "acceptance_status": "qualification_partial; formal phase/P0/P1/P2 acceptance and release audit remain incomplete"
+  "acceptance_status": "qualification_partial; an unauthorized prompt execution is recorded but excluded; formal phase/P0/P1/P2 acceptance and release audit remain incomplete"
 }

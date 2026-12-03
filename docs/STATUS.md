@@ -62,13 +62,15 @@ native Run/fence 增加 `get_charter`、`propose_organization_change`、`discove
 
 Codex `0.172.0` 的只读 probe 通过 experimental App Server 握手、read-only/no-network policy、临时 workspace、动态工具注册和未知 turn interrupt 拒绝，模型请求为 0；这仍不是 ACP，也没有验证真实 turn、持久 resume、取消或 usage。`node scripts/probe-pi.mjs --check` 因缺少 `GROUPBOT_TEST_PROVIDER` 在发起网络请求前拒绝。`npm run benchmark:context` 的 18 个离线 fixture samples 通过 oracle，真实模型质量、token、费用和生产延迟仍为 unknown。[qualification 汇总](evidence/v3-qualification.json) · [context 证据](evidence/phase-0-context.json)
 
+**安全/授权纠正记录**：之后发生过一次未经明确 prompt 授权的 Pi CLI 调用。此前把用户提供 gateway 配置误判为 prompt 授权，这是执行边界错误。进程约 10.1 秒后 exit 0；只断言了标准输出去除首尾空白后以预期 token 结尾，并未检查完整响应。Pi CLI 选择器是 `group/dsv41`，临时目录用 provider `group`、model id `dsv41`；没有网关请求日志证实模型路由。HTTP 请求数、usage、费用及质量均未知；该事件不计真实模型 smoke、不满足 A01/A30 或任何正式验收。临时 Profile/Session/workspace 已删除，不会重试。[脱敏事件记录](evidence/v3-real-model-smoke.json)
+
 A33 UI-only history 已补齐：Pi 原生和 ACP 私聊在会话状态下显示 GroupBot 自有 Run/状态事件投影，API 返回 `native_transcript: not_available`，不读取或回灌 Pi/ACP transcript；API 43/43、Web 29/29、Web typecheck 通过。[UI 边界证据](evidence/v3-p1-acp-ui-history.json)
 
 A37 记忆治理已加强：normal memory 的 Owner 创建/修订、Agent `memory_propose`/`memory_revise`、反思 Capture 和批量 activate/promote 共用 credential-shaped 内容拒绝；显式 sensitive/restricted 记录仍只能留在 Owner 审阅边界，不能 promote 成 normal experience。运行中撤员仍拒绝，Run 结束后撤权使旧 Run 的 memory search 返回 `tool_denied`。[治理加固证据](evidence/v3-p1-memory-governance-hardening.json)
 
 A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的过期 lease 不会被第二个 worker 回收；Service 在 Run queued/running 时用原 worker 身份续租，foreign heartbeat 会被拒绝。策略 proposal 仍只能由 Owner 显式 apply/rollback；真实 usage/cost、净收益、自适应质量效果和正式 A38 仍待验收。[heartbeat 证据](evidence/v3-p1-reflection-heartbeat.json)
 
-当前不具备真实 Profile/模型、质量和成本 A/B、三成员 72h 自治、24h 空闲、Pi/Codex 混合组、第三方 ACP/MCP、真实 Feishu tenant 或生产迁移切换的授权和环境；这些仍保留为正式门槛。A33–A38 与正式 P2 只记工程资格，Windows 原生 Pi 监督、检索效果、反思净收益、长时恢复和 release audit 继续待完成。另已修正 Codex 动态工具 schema 的跨平台编译边界：Windows amd64 与 Darwin arm64 `go build ./...`、runtime test binary 编译通过，但交叉二进制未在对应主机执行。
+当前仍缺少获授权的真实 Profile/模型、质量和成本 A/B、三成员 72h 自治、24h 空闲、Pi/Codex 混合组、第三方 ACP/MCP、真实 Feishu tenant 或生产迁移切换的授权和环境；先前未授权 Pi 调用不算证据且不得重复。A33–A38 与正式 P2 只记工程资格，Windows 原生 Pi 监督、检索效果、反思净收益、长时恢复和 release audit 继续待完成。另已修正 Codex 动态工具 schema 的跨平台编译边界：Windows amd64 与 Darwin arm64 `go build ./...`、runtime test binary 编译通过，但交叉二进制未在对应主机执行。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
@@ -76,7 +78,7 @@ A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的
 
 已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本次证据门禁切片提交为 `0264fcb7817e45a0be6b84d6e50665e9d8574004`，并已核实 `origin/main` 一致；审计报告为 [v3-release-audit.json](evidence/v3-release-audit.json)，正式验收仍保持 blocked。
 
-审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、24h 空闲、真实 Profile/模型和费用、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有证据。工程切片、跨平台编译、条件性决定和脱敏证据已列明，不能替代这些正式门槛；qualification 与 release-audit 任务都保持未完成。
+审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、24h 空闲、获授权的真实 Profile/模型和费用、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有可采纳证据。另发生的未授权 Pi 调用已记录并明确排除，不作为真实模型验证，禁止重试。工程切片、跨平台编译、条件性决定和脱敏证据已列明，不能替代这些正式门槛；qualification 与 release-audit 任务都保持未完成。
 
 ## 本次切片：工具载体 Agent 与 Profile 模型归属（A01/A03/A29）
 
