@@ -21,6 +21,11 @@
       "command": "npm run test:web -- --no-file-parallelism",
       "result": "passed",
       "observed": "29 Web tests passed, including NativeHistoryPanel rendering and no-transcript-replay boundary copy for the read-only panel."
+    },
+    {
+      "command": "npm run format:check",
+      "result": "failed_existing_user_files",
+      "observed": "After formatting only the new NativeHistoryPanel, five pre-existing/user-preserved Web files still fail Prettier: App.test.tsx, App.tsx, GoalsManager.tsx, HumanInbox.test.tsx and HumanInbox.tsx. No user file was rewritten."
     }
   ],
   "formal_status": "A33 engineering boundary delivered; real ACP Agent/history and A33 formal acceptance remain pending"
