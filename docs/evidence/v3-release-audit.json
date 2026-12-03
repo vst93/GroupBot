@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "pending-publication",
-    "origin_main": "pending-publication",
-    "working_tree": "dirty-during-slice"
+    "head": "33a204b1688ec64e81b9b46d95042c404aed101f",
+    "origin_main": "33a204b1688ec64e81b9b46d95042c404aed101f",
+    "working_tree": "clean-before-audit-update"
   },
   "release_gates": {
     "implementation_regression": {
