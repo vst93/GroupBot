@@ -15,6 +15,18 @@ done
 
 首次实测的产品扩展声明了 `groupbot_memory`，终端未声明工具。网关缓存命中随试次波动，A30 结果为 `inconclusive`。[三组结果](../docs/evidence/v3-native-private-chat-pilot.json)
 
+## v3 三成员群聊路由
+
+在配置了 `GROUPBOT_BENCHMARK_GATEWAY_KEY` 的同一 Linux 测试环境运行下列命令。脚本使用独立开发库和临时 Profile，最多转发三个模型请求。它通过 Owner API 核对投递台账、子话题 Session 以及模型请求中的合成记忆标记。
+
+```sh
+mkdir -p .tmp
+go build -trimpath -o .tmp/groupbot-bench ./cmd/groupbot
+node benchmarks/native-group-routing.mjs --pi "$(command -v pi)" --groupbot .tmp/groupbot-bench
+```
+
+[实测记录](../docs/evidence/v3-real-native-group-routing.json)
+
 # 阶段 0 基准与后续产品场景
 
 `fixtures.json` 固定十类场景的输入规模、事件和预期约束，对应 plan/BENCHMARKS.md。它是后续真实产品运行器的测试数据，不表示十类场景均已实现。产品缺少对应能力时不得把 fixture 本身视为验收证据。

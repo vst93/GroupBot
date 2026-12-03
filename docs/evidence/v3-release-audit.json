@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T13:06:00Z",
+  "generatedAt": "2026-12-03T13:15:29Z",
   "scope": "plan-v3 release audit checkpoint with authorized GroupBot private chat and three paired terminal Pi samples",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "3b8dd193f201994549f33c351c86b01244308cf8",
-    "origin_main": "3b8dd193f201994549f33c351c86b01244308cf8",
-    "working_tree": "clean at the start of the real service-crash test"
+    "head": "6f45476f6390f4971c11e1c1627d3760981ec40f",
+    "origin_main": "6f45476f6390f4971c11e1c1627d3760981ec40f",
+    "working_tree": "qualification runner added to the working tree on the tested baseline"
   },
   "release_gates": {
     "implementation_regression": {
@@ -63,13 +63,13 @@
     "A06": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "full cross-session production fencing and native terminal interaction"},
     "A07": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "real project/production scenario"},
     "A08": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "real retrieval effectiveness and cost"},
-    "A09": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "real member effectiveness"},
+    "A09": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Authorized shared memory reached the real gateway. Retrieval effectiveness remains open."},
     "A10": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "real model use and OS trust boundary"},
     "A11": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "real user data and model verification"},
     "A12": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "formal real-use qualification"},
-    "A13": {"status": "partial", "evidence": "docs/evidence/v3-p0-delivery-group-routing.json", "remaining": "real organization validation"},
-    "A14": {"status": "partial", "evidence": "docs/evidence/v3-p0-delivery-group-routing.json", "remaining": "real long conversation"},
-    "A15": {"status": "partial", "evidence": "docs/evidence/v3-p0-delivery-group-routing.json", "remaining": "real failure benchmark"},
+    "A13": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Manual group routing and precise mentions passed. Sustained operation remains open."},
+    "A14": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "The delivery ledger excluded the author of each reply. Long conversations remain open."},
+    "A15": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Pending events reached the next targeted member once each. Same-key replay preserved the Run. Group failure cases remain open."},
     "A16": {"status": "partial", "evidence": "docs/evidence/v3-real-native-service-crash.json", "remaining": "Linux service crash preserved the original Run. Resource reconciliation and group failure cases remain."},
     "A17": {"status": "partial", "evidence": "docs/evidence/v3-real-native-service-crash.json", "remaining": "Linux private chat recovered the interrupted Run and blocked new native work. Automatic reconciliation and production recovery remain."},
     "A18": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-task-tools.json", "remaining": "workspace/resource lifetime in autonomy"},
@@ -85,7 +85,7 @@
     "A28": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-budget.json", "remaining": "real billing reconciliation"},
     "A29": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real call tracing"},
     "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-native-private-chat-pilot.json", "remaining": "Three paired samples passed the short task. Matched tool and cache conditions, representative task quality, resource metrics and actual cost still need verification."},
-    "A31": {"status": "not_run", "evidence": "docs/evidence/v3-qualification.json", "remaining": "authorized 72h three-member run and failure injection"},
+    "A31": {"status": "not_run", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Short manual three-member routing passed. The 72-hour autonomous run and failure injection are pending."},
     "A32": {"status": "development_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "production snapshot/cutover/rollback"},
     "A33": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-p1-acp-ui-history.json", "remaining": "real ACP Agent, real ACP history/recovery and formal acceptance"},
     "A34": {"status": "not_available", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-qualification.json", "remaining": "real Codex ACP bridge, native configuration and recovery"},

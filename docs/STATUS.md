@@ -10,6 +10,8 @@
 
 真实网关已返回 HTTP 200 时强制结束 Linux 测试服务。重启将 Run 标为 `interrupted` 并隔离 Session。同一请求键返回原 Run，2 秒观测窗内没有新增模型请求。[异常退出实测](evidence/v3-real-native-service-crash.json)
 
+**三成员原生群聊实测**。Owner 在主会话发送普通消息和定向消息，再在子话题定向第三名成员。三个 Run 各发起一次网关请求，全部精确回复。投递台账保留未选中成员的待处理事件，并排除回复作者。角色和事件 ID 核验通过，子话题使用独立 Session。授权群记忆进入三次请求，其他群与 restricted 标记均未出现。A31 的 72 小时自治仍待实测。[群聊实测记录](evidence/v3-real-native-group-routing.json)
+
 ## 本次切片：P0 证据审核后的依赖唤醒（工程交付，A24/A26 与 P0 正式验收未完成）
 
 依赖 Task 现在把当前完成 Run 的 Owner-approved Artifact 作为 Goal/evidence-gated predecessor 的就绪条件。Agent 完成 Task 时只记录提交的 Artifact，不提前唤醒 successor；Owner 审核通过在同一事务中按 `task-dependency/{task_id}` 稳定键补发 Job。Service 每轮还执行 `WakeEvidenceWaitingJobs`，只重检持久 Task/Artifact/Group/Goal、预算和退避状态，在审核时门禁关闭、随后恢复时补发唯一 Job；该过程不 Claim、不创建 Run、不调用模型。`ClaimJob` 和 Owner Drive 候选预览重复证据条件，blocked successor 不会被显示为 ready；native Group 仍拒绝通用后台 Claim。

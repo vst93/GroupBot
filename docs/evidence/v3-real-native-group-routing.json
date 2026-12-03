@@ -1,0 +1,377 @@
+{
+  "scope": "Real-model native Pi group routing and memory scope in an isolated Linux development workspace",
+  "tested_commit": "6f45476f6390f4971c11e1c1627d3760981ec40f",
+  "runner": "benchmarks/native-group-routing.mjs",
+  "environment": {
+    "os": "Linux amd64",
+    "pi_cli": "1.7.0",
+    "node": "26.2.0",
+    "gateway_model": "group/dsv41",
+    "supervision": "systemd user service and cgroup v2"
+  },
+  "expected": [
+    "Owner sends one unmentioned message in the main conversation and one with an explicit reviewer mention. Owner explicitly mentions the third member in a separate subtopic.",
+    "Each message starts one run. The other members retain pending deliveries at attempt zero. The reply excludes its author in the delivery ledger.",
+    "The reviewer receives the earlier user event and assistant reply once each. The subtopic starts a separate Pi Session and receives only the subtopic event. All three requests carry allowed shared memory and omit restricted and other-group fixture markers.",
+    "Reusing the second message idempotency key returns the same run and leaves the gateway request count unchanged."
+  ],
+  "assertion_correction": "The second attempt counted markers in outer model user messages, where one GroupBot batch carries both user and assistant events. The first user event and its assistant reply shared a marker because the requested output was an exact echo. The final runner parses the structured batch and checks each nested role and event ID. The second attempt remains recorded as a failed assertion.",
+  "attempts": [
+    {
+      "started_at": "2026-12-03T13:10:23.632Z",
+      "stage": "passed",
+      "requests": [
+        {
+          "marker_counts": {
+            "first": 1,
+            "second": 0,
+            "topic": 0,
+            "allowed": 1,
+            "foreign": 0,
+            "restricted": 0
+          },
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1769,
+            "completion_tokens": 47,
+            "total_tokens": 1816
+          }
+        },
+        {
+          "marker_counts": {
+            "first": 2,
+            "second": 1,
+            "topic": 0,
+            "allowed": 1,
+            "foreign": 0,
+            "restricted": 0
+          },
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2031,
+            "completion_tokens": 13,
+            "total_tokens": 2044
+          }
+        },
+        {
+          "marker_counts": {
+            "first": 0,
+            "second": 0,
+            "topic": 1,
+            "allowed": 1,
+            "foreign": 0,
+            "restricted": 0
+          },
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1773,
+            "completion_tokens": 12,
+            "total_tokens": 1785
+          }
+        }
+      ],
+      "turns": [
+        {
+          "route": "leader",
+          "route_exact": true,
+          "status": "completed",
+          "error_code": null,
+          "elapsed_ms": 8806,
+          "exact_reply": true,
+          "request_delta": 1,
+          "targeted_settled_once": true,
+          "untargeted_pending_zero_attempt": 2,
+          "self_excluded": true
+        },
+        {
+          "route": "reviewer",
+          "route_exact": true,
+          "status": "completed",
+          "error_code": null,
+          "elapsed_ms": 6753,
+          "exact_reply": true,
+          "request_delta": 1,
+          "targeted_settled_once": true,
+          "untargeted_pending_zero_attempt": 2,
+          "self_excluded": true
+        },
+        {
+          "route": "verifier",
+          "route_exact": true,
+          "status": "completed",
+          "error_code": null,
+          "elapsed_ms": 4719,
+          "exact_reply": true,
+          "request_delta": 1,
+          "targeted_settled_once": true,
+          "untargeted_pending_zero_attempt": 2,
+          "self_excluded": true
+        }
+      ],
+      "unique_session_bindings": 6,
+      "idempotent_original_run": true,
+      "later_target_received_earlier_event": true,
+      "topic_isolated": true,
+      "memory_scope_observed": true,
+      "check_version": "initial check"
+    },
+    {
+      "started_at": "2026-12-03T13:12:25.994Z",
+      "stage": "final_checks",
+      "requests": [
+        {
+          "marker_counts": {
+            "first": 1,
+            "second": 0,
+            "topic": 0,
+            "allowed": 1,
+            "foreign": 0,
+            "restricted": 0
+          },
+          "user_event_counts": {
+            "first": 1,
+            "second": 0,
+            "topic": 0
+          },
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1771,
+            "completion_tokens": 12,
+            "total_tokens": 1783
+          }
+        },
+        {
+          "marker_counts": {
+            "first": 2,
+            "second": 1,
+            "topic": 0,
+            "allowed": 1,
+            "foreign": 0,
+            "restricted": 0
+          },
+          "user_event_counts": {
+            "first": 2,
+            "second": 1,
+            "topic": 0
+          },
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2031,
+            "completion_tokens": 31,
+            "total_tokens": 2062
+          }
+        },
+        {
+          "marker_counts": {
+            "first": 0,
+            "second": 0,
+            "topic": 1,
+            "allowed": 1,
+            "foreign": 0,
+            "restricted": 0
+          },
+          "user_event_counts": {
+            "first": 0,
+            "second": 0,
+            "topic": 1
+          },
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1759,
+            "completion_tokens": 61,
+            "total_tokens": 1820
+          }
+        }
+      ],
+      "turns": [
+        {
+          "route": "leader",
+          "route_exact": true,
+          "status": "completed",
+          "error_code": null,
+          "elapsed_ms": 10988,
+          "exact_reply": true,
+          "request_delta": 1,
+          "targeted_settled_once": true,
+          "untargeted_pending_zero_attempt": 2,
+          "self_excluded": true
+        },
+        {
+          "route": "reviewer",
+          "route_exact": true,
+          "status": "completed",
+          "error_code": null,
+          "elapsed_ms": 6706,
+          "exact_reply": true,
+          "request_delta": 1,
+          "targeted_settled_once": true,
+          "untargeted_pending_zero_attempt": 2,
+          "self_excluded": true
+        },
+        {
+          "route": "verifier",
+          "route_exact": true,
+          "status": "completed",
+          "error_code": null,
+          "elapsed_ms": 11091,
+          "exact_reply": true,
+          "request_delta": 1,
+          "targeted_settled_once": true,
+          "untargeted_pending_zero_attempt": 2,
+          "self_excluded": true
+        }
+      ],
+      "unique_session_bindings": 6,
+      "ready_native_sessions": 3,
+      "idempotent_original_run": true,
+      "failure": {
+        "kind": "AssertionError",
+        "check": "Expected values to be strictly deep-equal:"
+      },
+      "check_version": "outer-message marker count"
+    },
+    {
+      "started_at": "2026-12-03T13:14:34.941Z",
+      "stage": "passed",
+      "requests": [
+        {
+          "event_roles": [
+            "user"
+          ],
+          "unique_event_ids": true,
+          "marker_counts": {
+            "first": 1,
+            "second": 0,
+            "topic": 0,
+            "allowed": 1,
+            "foreign": 0,
+            "restricted": 0
+          },
+          "user_event_counts": {
+            "first": 1,
+            "second": 0,
+            "topic": 0
+          },
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1777,
+            "completion_tokens": 14,
+            "total_tokens": 1791
+          }
+        },
+        {
+          "event_roles": [
+            "user",
+            "assistant",
+            "user"
+          ],
+          "unique_event_ids": true,
+          "marker_counts": {
+            "first": 2,
+            "second": 1,
+            "topic": 0,
+            "allowed": 1,
+            "foreign": 0,
+            "restricted": 0
+          },
+          "user_event_counts": {
+            "first": 1,
+            "second": 1,
+            "topic": 0
+          },
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2037,
+            "completion_tokens": 11,
+            "total_tokens": 2048
+          }
+        },
+        {
+          "event_roles": [
+            "user"
+          ],
+          "unique_event_ids": true,
+          "marker_counts": {
+            "first": 0,
+            "second": 0,
+            "topic": 1,
+            "allowed": 1,
+            "foreign": 0,
+            "restricted": 0
+          },
+          "user_event_counts": {
+            "first": 0,
+            "second": 0,
+            "topic": 1
+          },
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1775,
+            "completion_tokens": 44,
+            "total_tokens": 1819
+          }
+        }
+      ],
+      "turns": [
+        {
+          "route": "leader",
+          "route_exact": true,
+          "status": "completed",
+          "error_code": null,
+          "elapsed_ms": 18945,
+          "exact_reply": true,
+          "request_delta": 1,
+          "targeted_settled_once": true,
+          "untargeted_pending_zero_attempt": 2,
+          "self_excluded": true
+        },
+        {
+          "route": "reviewer",
+          "route_exact": true,
+          "status": "completed",
+          "error_code": null,
+          "elapsed_ms": 6585,
+          "exact_reply": true,
+          "request_delta": 1,
+          "targeted_settled_once": true,
+          "untargeted_pending_zero_attempt": 2,
+          "self_excluded": true
+        },
+        {
+          "route": "verifier",
+          "route_exact": true,
+          "status": "completed",
+          "error_code": null,
+          "elapsed_ms": 15408,
+          "exact_reply": true,
+          "request_delta": 1,
+          "targeted_settled_once": true,
+          "untargeted_pending_zero_attempt": 2,
+          "self_excluded": true
+        }
+      ],
+      "unique_session_bindings": 6,
+      "ready_native_sessions": 3,
+      "idempotent_original_run": true,
+      "later_target_received_earlier_event": true,
+      "topic_isolated": true,
+      "memory_scope_observed": true,
+      "check_version": "structured event check"
+    }
+  ],
+  "limits": [
+    "Group and memory fixtures contained synthetic canaries. GroupBot used normal owner routes with a temporary Profile and empty workspace.",
+    "This scenario covers short manual group runs, group memory bootstrap and initial Session separation. A23 24-hour idle, A31 72-hour autonomy, mixed runtimes, long histories and actual billing remain open."
+  ],
+  "actual_cost_usd": null,
+  "result": "Passed on final run. Three explicit owner messages produced three exact replies and three observed gateway requests."
+}

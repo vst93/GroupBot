@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T13:06:00Z",
+  "generatedAt": "2026-12-03T13:15:29Z",
   "scope": "v3 qualification checkpoint; engineering evidence, authorized gateway and GroupBot private-chat tests, and one excluded earlier prompt event",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "node benchmarks/native-group-routing.mjs with the installed Pi, built GroupBot and authorized gateway",
+      "result": "real_three_member_manual_group_passed",
+      "observed": "Three owner messages produced three exact replies and three gateway requests. The reviewer received the pending user event and its assistant reply with distinct event IDs. Subtopic state and memory scope met the checks. The report retains a failed outer-message counting assertion and the corrected run.",
+      "evidence": "docs/evidence/v3-real-native-group-routing.json"
+    },
     {
       "command": "Linux GroupBot Owner API with one real request, SIGKILL of the disposable service, and restart on the same development data",
       "result": "linux_service_crash_no_replay_passed",
@@ -82,7 +88,7 @@
   "formal_acceptance": {
     "A01_A29": "Engineering evidence plus two authorized real-model turns through the Linux GroupBot private-chat path, with completion and orderly restart continuity. This does not qualify the actual user's Profile, every runtime or failure path, or model quality and cost.",
     "A30": "Inconclusive. Three paired two-turn pilot samples passed with different tool declarations and uncontrolled gateway caching. Actual billing is unknown.",
-    "A31": "not_run; three-member 72-hour autonomy and failure injection require explicit long-duration authorization and environment",
+    "A31": "not_run. The three-member manual routing check passed. The 72-hour autonomous workload and its failure scenarios require an authorized environment.",
     "A32": "development_qualification_passed; production snapshot, cutover and rollback remain unverified",
     "A22": "engineering supervision now has Linux systemd/cgroup, macOS guard and Windows Job Object paths; Windows host cancellation/descendant evidence remains pending",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",

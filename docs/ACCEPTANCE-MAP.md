@@ -18,13 +18,13 @@
 | A06 | 同 Session 单写者、跨组并行 | T/N：harness 路径锁；两个 cwd/ref 独立进展 | 部分；终端/旧 Worker 不守该锁；当前 Service 原生全局串行，跨会话并行/完整 fencing 待交付 |
 | A07 | 私聊/项目会话隔离 | N：两个临时 Session 不串 marker；T：旧 service 隔离回归 | 部分；新私聊 mapping 隔离 T、产品当前输入/原生连续性 N 通过；项目/真实场景待验 |
 | A08 | 个人助手记忆跨会话有效 | T：SQLite Agent scope、来源/revision/乐观并发；新 native Session 限额 bootstrap 与已有 Session 不重放；私聊 context 查询按 Global/Agent/Session scope 检索 | 部分；synthetic Provider 实际 CLI 工程路径已测，真实跨会话效果及成本待验 |
-| A09 | 新成员读取项目共享记忆 | T/N：native group 新 Session 仅装载当前 Group/成员授权 active normal memory；Pi Extension memory_search 经短期 Run/Session/Agent/fence capability 检索，并由 synthetic Provider 实际调用 | 部分；合成 CLI/Provider 工程验证通过，真实成员实际有效性待验 |
+| A09 | 新成员读取项目共享记忆 | T/N：native group 新 Session 仅装载当前 Group/成员授权 active normal memory；Pi Extension memory_search 经短期 Run/Session/Agent/fence capability 检索，并由 synthetic Provider 实际调用 | 部分。真实请求中仅出现授权的群共享记忆标记。检索效果待验。[实测](evidence/v3-real-native-group-routing.json) |
 | A10 | Membership 记忆权限正确 | T：五作用域私聊/组/不同成员/Session 非继承测试；Native `memory_search/read` 在服务端先过滤作用域，foreign memory_read 为 not-found；每次调用写入去内容审计 | 部分；Run capability 不替代 OS sandbox，真实模型待验 |
 | A11 | 离组撤权、不泄漏私聊 | T：当前 run 无权读取 foreign Group/Membership/Agent 与 restricted 内容；撤权阻止 busy/quarantined 状态，既有 native session retire，不以重新加入恢复旧 session；native private bootstrap 和 search 不含项目 scope | 部分；合成数据/API/实际 CLI边界已验证，真实模型及真实用户数据待验 |
 | A12 | 记忆版本/来源/冲突/删除可审计 | T：来源引用、revision 乐观冲突、依赖阻止删除、FTS/source 事务与触发器、CRUD audit 在删除后保留；Web owner create/archive DOM/API 路径 | 部分；工程通过，真实使用/正式 P0 验收待验 |
-| A13 | @ 精确唤醒、普通消息不全员调用 | T/N：原生组主会话与子话题均经现有路由，显式 mention 定向投递，普通消息只选择一个成员。[群聊证据](evidence/v3-p0-delivery-group-routing.json) | 部分，待真实组织验证 |
-| A14 | 自身回复不重复注入 | T/N：自身回复的逐成员 delivery 记录 native_self_origin，已交付事件按会话核对。[群聊证据](evidence/v3-p0-delivery-group-routing.json) | 部分，待真实长对话验证 |
-| A15 | 重复事件幂等且不漏相关事件 | T/N：按事件与成员 Session 跟踪 pending 到 settled，未获处理的用户指令留待后续定向投递。[投递证据](evidence/v3-p0-delivery-group-routing.json) | 部分，待真实运行与故障基准 |
+| A13 | @ 精确唤醒、普通消息不全员调用 | T/N：原生组主会话与子话题均经现有路由，显式 mention 定向投递，普通消息只选择一个成员。[群聊证据](evidence/v3-p0-delivery-group-routing.json) | 三成员手动群的默认路由和定向投递通过。持续运行待验。[实测](evidence/v3-real-native-group-routing.json) |
+| A14 | 自身回复不重复注入 | T/N：自身回复的逐成员 delivery 记录 native_self_origin，已交付事件按会话核对。[群聊证据](evidence/v3-p0-delivery-group-routing.json) | 部分。真实回复的台账排除了作者。长对话待验。[实测](evidence/v3-real-native-group-routing.json) |
+| A15 | 重复事件幂等且不漏相关事件 | T/N：按事件与成员 Session 跟踪 pending 到 settled，未获处理的用户指令留待后续定向投递。[投递证据](evidence/v3-p0-delivery-group-routing.json) | 部分。真实请求中的事件 ID 唯一，先前未投递事件在定向唤醒后补送。同键重发复用原 Run。故障基准待验。[实测](evidence/v3-real-native-group-routing.json) |
 | A16 | 崩溃未知投递不盲重放 | N：SIGKILL 后 unknown，重开不自动请求；T：新 Run 恢复/取消后持久 quarantine，不盲领取 | 部分；产品崩溃/落库失败不重试 N 与 attempt=1/unknown T 通过；旧回调在 Recover 废止、关闭 unknown 不被迟到结果重解释 T 通过；真实网关响应被暂扣时服务异常退出，同一请求键复用原 Run。自动资源核对及完整投递待交付。[实测](evidence/v3-real-native-service-crash.json) |
 | A17 | 服务重启恢复组织状态 | T：旧恢复回归与新 Profile/ref/待处理消息重开、run.interrupted SSE 通过 | 部分；产品 HTTP/SSE/Web 正常重启同原生引用、刷新恢复流式展示/停止入口 N 通过，真实私聊中断重启后进入 quarantine。自动核对和多成员场景待验。[实测](evidence/v3-real-native-service-crash.json) |
 | A18 | 唯一认领及执行代次 | T：旧 Task 唯一认领与 Job fence/lease | 部分；原生 Session 单调 execution fence、claim 身份与过期回调拒绝 T/N 已测；[Owner 指定任务的原生工具链](evidence/v3-p0-native-task-tools.json) 已测；Workspace 资源生存期与完整自治整合待验 |
@@ -40,7 +40,7 @@
 | A28 | 未知费用保留 unknown | T：开发库的 Goal 成本上限遇缺失 usage 时阻止租用，日次数包含活动预留。[预算证据](evidence/v3-p0-autonomy-budget.json) | 部分，原生摘要 usage 覆盖、真实账单对照与生产预留待验 |
 | A29 | 无中央推理/每任务总结 | D：未发现强制 Brain；N：harness 只透传新输入 | 部分；产品私聊 bypass Assembler/SDK、只发当前输入 T/N 通过；默认切换/全组织/真实调用追踪待验 |
 | A30 | 单成员原生对照成本/质量 | R：三组终端 Pi 与 GroupBot 两轮对照共 12 次精确回复。每组网关总 token 中位数 A 1,016、B 2,058。[试测](evidence/v3-native-private-chat-pilot.json) | inconclusive。两端工具声明不一致，缓存条件未控制，实际费用未知，仍需同条件测量 |
-| A31 | 72h 自治及故障注入报告 | 仅短时 N 故障实验 | 待 P0 72h 三成员真实运行，不能以模拟替代 |
+| A31 | 72h 自治及故障注入报告 | 短时故障实验与[三成员手动群聊实测](evidence/v3-real-native-group-routing.json) | 待 P0 72h 三成员真实运行，不能以模拟替代 |
 | A32 | 备份恢复及迁移回滚 | T：停机备份/锁定 WAL checkpoint/integrity_check、manifest hash、外部 Workspace 排除、恢复覆盖/穿越/符号链接/校验和/坏库负例；native busy/quarantined 阻止一致备份；014→015 开发库 dry run、外键/数量/权限/rollback 与 unknown Recover 通过。[P0 安全证据](evidence/v3-p0-safety.json) | 开发库资格通过；真实用户数据、生产快照授权、部署切换和回滚演练仍待验 |
 | A33 | ACP 历史仅 UI、不回灌（P1） | ACP adapter 只发送当前用户 turn，opaque Session reference 可持久化恢复，不序列化或回灌 GroupBot transcript、checkpoint/blackboard 或 Pi/Codex 历史；Pi 原生和 ACP 私聊的 UI 通过 `native-history` 只显示 GroupBot Run/状态投影，并明确 transcript 不可用。[ACP 工程证据](evidence/v3-p1-acp.json) · [UI 边界证据](evidence/v3-p1-acp-ui-history.json) | 真实 ACP Agent、恢复和正式验收待完成 |
 | A34 | Codex ACP 原生配置/恢复（P1） | 可选 `acp_path`、能力协商、session/new/load、prompt/update、cancel、permission fail-closed 和 transport restart fixture 已交付；主机 Codex 0.172.0 实测无 ACP 入口，旧 App Server 不改称 ACP。[ACP 工程证据](evidence/v3-p1-acp.json) | 待真实 Codex ACP bridge、原生配置和混合组恢复 |
