@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T20:51:05Z",
+  "generatedAt": "2026-12-03T21:01:29Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,14 +21,14 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "eef8bdf",
-    "origin_main": "eef8bdf",
+    "head": "2835f60",
+    "origin_main": "2835f60",
     "working_tree": "Clean after the qualification regression checkpoint; the linked report records the A06 resource identity evidence and current engineering/long-duration limitations."
   },
   "release_gates": {
     "implementation_regression": {
       "status": "partial",
-      "evidence": "Current serial Go suite passed 319 tests with 45 skipped; A06 resource race checks, mixed Pi/Codex engineering tests, Worker/Web checks and context fixtures passed. The opt-in Phase 0 script timed out during its heavyweight phase after reporting the existing format failure. See docs/evidence/v3-qualification.json and docs/evidence/v3-p0-native-resource-fencing.json."
+      "evidence": "Current serial Go suite passed 319 tests with 45 skipped; A06 resource race checks, mixed Pi/Codex engineering tests, Pi RPC/SQLite/migration/backup/runtime race checks, Worker/Web checks and context fixtures passed. The opt-in Phase 0 script timed out during its heavyweight phase after reporting the existing format failure. No new real-model request was started because benchmark credentials were absent. See docs/evidence/v3-qualification.json and docs/evidence/v3-p0-native-resource-fencing.json."
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
