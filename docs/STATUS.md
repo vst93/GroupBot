@@ -60,7 +60,7 @@ Codex `0.172.0` 的只读 probe 通过 experimental App Server 握手、read-onl
 
 ## Release audit 当前结论：blocked
 
-已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本次审计报告为 [v3-release-audit.json](evidence/v3-release-audit.json)。工作区干净，`HEAD` 与 `origin/main` 均为 `9a24e3b85546e015c428e8447b21da15b207e829`。
+已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。审计快照核对时 `HEAD` 与 `origin/main` 均为 `9a24e3b85546e015c428e8447b21da15b207e829`；报告随后随 `f5093cd9b8ea44683ecc17fccff82d54d34a1778` 发布，当前远端以该发布提交为准。本次审计报告为 [v3-release-audit.json](evidence/v3-release-audit.json)，工作区发布后保持干净。
 
 审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、24h 空闲、真实 Profile/模型和费用、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有证据。工程切片、跨平台编译、条件性决定和脱敏证据已列明，不能替代这些正式门槛；qualification 与 release-audit 任务都保持未完成。
 
