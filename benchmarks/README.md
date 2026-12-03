@@ -52,6 +52,18 @@ python3 benchmarks/native-private-memory.py --pi "$(command -v pi)" \
 
 [私聊实测](../docs/evidence/v3-real-native-private-memory.json) · [成员与撤权实测](../docs/evidence/v3-real-native-membership-memory.json)
 
+## v3 原生任务与独立测试回执
+
+使用同一 Linux 测试环境、已构建的 GroupBot、Git、Go 和 `GROUPBOT_BENCHMARK_GATEWAY_KEY`。脚本在同一提交上运行两次 Go 测试，分别产生失败和通过回执。模型先认领任务并登记成果。Owner 在两次完成请求被拒后依次导入回执，核对完成、审批和后继 Job。每次运行最多转发九个网关请求，单个 Run 上限 150 秒。
+
+```sh
+node benchmarks/native-task-receipt.mjs --pi "$(command -v pi)" --groupbot .tmp/groupbot-bench
+```
+
+成功报告中的 `attempts[-1].receipt_evidence` 位于已存档报告。逐项将 `receipt` 写入 JSON 文件，将 `combined_output` 的 UTF-8 字节原样写入日志，再运行 `node scripts/verify-test-receipt.mjs RECEIPT.json OUTPUT.log TRUSTED_PUBLIC_KEY_BASE64`，使用同一试次记录的 `pinned_test_runner_public_key`。有效失败回执退出 1，有效通过回执退出 0。
+
+[实测记录](../docs/evidence/v3-real-native-task-receipt.json)
+
 # 阶段 0 基准与后续产品场景
 
 `fixtures.json` 固定十类场景的输入规模、事件和预期约束，对应 plan/BENCHMARKS.md。它是后续真实产品运行器的测试数据，不表示十类场景均已实现。产品缺少对应能力时不得把 fixture 本身视为验收证据。

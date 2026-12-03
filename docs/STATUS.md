@@ -20,6 +20,8 @@ Linux 私聊记忆实测两次通过。模型在原有会话中通过一次有�
 
 Linux 项目记忆与离组撤权实测通过。两名成员各自收到共享记忆和自己的成员记忆，项目请求未携带私聊标记。移除首名成员后，原项目 Session 进入 `retired`，再次定向发送返回 404，新私聊仅收到个人记忆。首轮在撤权后私聊的最后一次请求达到 60 秒 Run 上限，调到 90 秒后五轮均精确匹配。两轮试测各转发七次请求，实际费用未知。[实测记录](evidence/v3-real-native-membership-memory.json)
 
+**原生任务与独立测试回执实测通过**。真实模型认领 Owner 分配的任务并登记指定 Git 提交。无回执和只有失败回执时，模型的完成请求均被拒绝，Owner 审批均返回 409。独立执行器在同一提交产生的两份回执均通过验签与日志摘要校验。导入通过回执后，原 Run 完成任务。Owner 审批后生成一条待领取的后继 Job，尝试数为零。三轮分别转发 5、4 和 6 个请求。第二轮在第四个请求收到 HTTP 200 后以 `native_model_failed` 结束，第三轮通过。实际费用未知，真实项目交接及正式 P0 验收待完成。[实测记录](evidence/v3-real-native-task-receipt.json)
+
 ## 本次切片：P0 证据审核后的依赖唤醒（工程交付，A24/A26 与 P0 正式验收未完成）
 
 依赖 Task 现在把当前完成 Run 的 Owner-approved Artifact 作为 Goal/evidence-gated predecessor 的就绪条件。Agent 完成 Task 时只记录提交的 Artifact，不提前唤醒 successor；Owner 审核通过在同一事务中按 `task-dependency/{task_id}` 稳定键补发 Job。Service 每轮还执行 `WakeEvidenceWaitingJobs`，只重检持久 Task/Artifact/Group/Goal、预算和退避状态，在审核时门禁关闭、随后恢复时补发唯一 Job；该过程不 Claim、不创建 Run、不调用模型。`ClaimJob` 和 Owner Drive 候选预览重复证据条件，blocked successor 不会被显示为 ready；native Group 仍拒绝通用后台 Claim。

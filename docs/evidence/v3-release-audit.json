@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T14:43:38Z",
-  "scope": "plan-v3 release audit checkpoint with authorized GroupBot private chat and three paired terminal Pi samples",
+  "generatedAt": "2026-12-03T15:06:03Z",
+  "scope": "plan-v3 release audit checkpoint including the real native task receipt gate",
   "baseline": {
     "spec_directory": "plan-v3",
     "spec_file_count": 15,
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "344a94c7197ad9249f9a58686545259ea9d26c2f",
-    "origin_main": "344a94c7197ad9249f9a58686545259ea9d26c2f",
-    "working_tree": "Clean before the membership memory runner changes. The fixture binary used unchanged product source from 7ab4099."
+    "head": "4cb0e98713c0cbbdf58ab99dbe30487ed9c611df",
+    "origin_main": "4cb0e98713c0cbbdf58ab99dbe30487ed9c611df",
+    "working_tree": "Clean before this qualification slice. The tested server was built from this commit."
   },
   "release_gates": {
     "implementation_regression": {
@@ -78,9 +78,9 @@
     "A21": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "real external executor and production authorization"},
     "A22": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-pause.json", "remaining": "Linux group pause cancelled both Runs and removed the active cgroup. Windows host execution and production supervisor failure injection remain open."},
     "A23": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-pause.json", "remaining": "A short manual Drive observation recorded zero requests. The 24-hour idle run remains open."},
-    "A24": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-drive-dispatch.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "formal autonomy qualification"},
+    "A24": {"status": "partial", "evidence": "docs/evidence/v3-real-native-task-receipt.json; docs/evidence/v3-p0-drive-dispatch.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "The real-model pilot queued one successor after Owner approval. Native autonomous successor execution and formal autonomy qualification remain open."},
     "A25": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json", "remaining": "formal faulted organization run"},
-    "A26": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-task-test-gate.json; docs/evidence/v3-p0-artifact-json-check.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "real organization acceptance"},
+    "A26": {"status": "partial", "evidence": "docs/evidence/v3-real-native-task-receipt.json; docs/evidence/v3-p0-task-test-gate.json; docs/evidence/v3-p0-artifact-json-check.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "Real-model completion and Owner approval gates passed on a synthetic project using independently verified signed test receipts. Real organization acceptance remains open."},
     "A27": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model confirmation"},
     "A28": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-budget.json", "remaining": "real billing reconciliation"},
     "A29": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real call tracing"},
@@ -110,5 +110,5 @@
     "No production data snapshot, migration cutover or rollback rehearsal was performed.",
     "No real ACP endpoint, third-party MCP interoperability, real Feishu tenant, 24h idle or 72h autonomy run was performed."
   ],
-  "final_status": "release_blocked; authorized private-chat and orderly restart tests passed, but mandatory formal qualification remains incomplete"
+  "final_status": "release_blocked. Mandatory formal qualification remains incomplete."
 }

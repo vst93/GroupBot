@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T14:43:38Z",
-  "scope": "v3 qualification checkpoint; engineering evidence, authorized gateway and GroupBot private-chat tests, and one excluded earlier prompt event",
+  "generatedAt": "2026-12-03T15:06:03Z",
+  "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
     "go": "go1.26.3",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "node benchmarks/native-task-receipt.mjs using the built server, installed Pi and authorized gateway",
+      "result": "real_native_task_receipt_gate_passed_on_rerun",
+      "observed": "The staged rerun denied completion and Owner approval with no receipt and with only the exit-1 receipt. The exit-0 receipt allowed the same Run to complete, then Owner approval produced one queued successor at attempt zero. Both receipts verified. One prior staged attempt ended native_model_failed after HTTP 200.",
+      "evidence": "docs/evidence/v3-real-native-task-receipt.json"
+    },
     {
       "command": "python3 benchmarks/native-private-memory.py --scenario membership with the installed Pi, built server and authorized gateway",
       "result": "real_membership_memory_and_revocation_passed_on_rerun",
@@ -123,6 +129,7 @@
   ],
   "formal_acceptance": {
     "A01_A29": "Linux real-model tests cover private chat, orderly restart, group routing, pause, backup and restore, private memory retrieval, project isolation, and membership revocation for synthetic records. The user's Profile, other runtimes, production scenarios and measured quality and costs remain open.",
+    "A26": "Development real-model task gate passed with separate signed fail/pass test receipts on a fixture commit. Real project handoff remains open. See docs/evidence/v3-real-native-task-receipt.json.",
     "A30": "Inconclusive. Three paired two-turn pilot samples passed with different tool declarations and uncontrolled gateway caching. Actual billing is unknown.",
     "A31": "not_run. The three-member manual routing check passed. The 72-hour autonomous workload and its failure scenarios require an authorized environment.",
     "A32": "Development restore passed with a Session from the real gateway. Production snapshot, cutover and rollback remain open.",

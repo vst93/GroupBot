@@ -1,0 +1,351 @@
+{
+  "recorded_at": "2026-12-03T15:06:03Z",
+  "baseline": "4cb0e98713c0cbbdf58ab99dbe30487ed9c611df",
+  "scope": "A26 and A24 development qualification using a real model, a local Go fixture, the GroupBot Owner API and the shipped Pi RPC Extension",
+  "environment": {
+    "platform": "Linux amd64",
+    "go": "1.26.3",
+    "node": "26.2.0",
+    "pi": "1.7.0",
+    "model": "group/dsv41",
+    "supervision": "user systemd and cgroup v2",
+    "profile": "generated temporary Profile",
+    "data": "disposable SQLite development root"
+  },
+  "procedure": {
+    "project": "Runner executed go test -count=1 ./... twice before the model turn, on the same clean fixture commit with FIXTURE_READY=no and yes. The model did not write the fixture or run the tests.",
+    "receipt_import": "The observer counted evidence denials in tool messages and gated only forwarding of the next request. It used the Owner API to import signed receipts in response to denials. The native prompt, tool implementation and results followed the normal Pi RPC path.",
+    "verification": "scripts/verify-test-receipt.mjs checked each stored response against the separately pinned runner public key and exact combined output. The signing key existed only in the harness process.",
+    "dependency": "After completion, the Owner approved the artifact and exactly one dependency Job became queued at attempt zero."
+  },
+  "attempts": [
+    {
+      "scenario": "Both receipts imported after the first evidence denial. The Owner approval gate was checked between imports.",
+      "started_at": "2026-12-03T14:56:28.363Z",
+      "stage": "passed",
+      "requests": [
+        {
+          "evidence_denial": false,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1843,
+            "completion_tokens": 97,
+            "total_tokens": 1940
+          }
+        },
+        {
+          "evidence_denial": false,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2312,
+            "completion_tokens": 145,
+            "total_tokens": 2457
+          }
+        },
+        {
+          "evidence_denial": false,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2700,
+            "completion_tokens": 107,
+            "total_tokens": 2807
+          }
+        },
+        {
+          "evidence_denial": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2830,
+            "completion_tokens": 121,
+            "total_tokens": 2951
+          }
+        },
+        {
+          "evidence_denial": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 3338,
+            "completion_tokens": 3,
+            "total_tokens": 3341
+          }
+        }
+      ],
+      "receipts": [
+        {
+          "exit_code": 1,
+          "independently_verified": true
+        },
+        {
+          "exit_code": 0,
+          "independently_verified": true
+        }
+      ],
+      "approval_without_receipt": 409,
+      "approval_after_failed_receipt": 409,
+      "run_status": "completed",
+      "run_error": null,
+      "tool_audit": [
+        {
+          "operation": "claim_task",
+          "outcome": "succeeded"
+        },
+        {
+          "operation": "register_artifact",
+          "outcome": "succeeded"
+        },
+        {
+          "operation": "update_task",
+          "outcome": "refused"
+        },
+        {
+          "operation": "update_task",
+          "outcome": "succeeded"
+        }
+      ],
+      "task_status": "completed",
+      "artifact_status": "approved",
+      "successor": {
+        "status": "queued",
+        "attempt": 0
+      },
+      "actual_cost_usd": null
+    },
+    {
+      "scenario": "Staged receipt import. The fourth model stream returned HTTP 200 without observed usage and the Run ended native_model_failed after the first evidence denial. Only the failed receipt was imported. The stream failure cause is undetermined.",
+      "started_at": "2026-12-03T14:59:12.666Z",
+      "stage": "await_completion",
+      "requests": [
+        {
+          "evidence_denials": 0,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1840,
+            "completion_tokens": 122,
+            "total_tokens": 1962
+          }
+        },
+        {
+          "evidence_denials": 0,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2287,
+            "completion_tokens": 142,
+            "total_tokens": 2429
+          }
+        },
+        {
+          "evidence_denials": 0,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2670,
+            "completion_tokens": 102,
+            "total_tokens": 2772
+          }
+        },
+        {
+          "evidence_denials": 1,
+          "http_status": 200,
+          "response_model": "group/dsv41"
+        }
+      ],
+      "actual_cost_usd": null,
+      "receipts": [
+        {
+          "exit_code": 1,
+          "independently_verified": true
+        }
+      ],
+      "approval_without_receipt": 409,
+      "run_status": "failed",
+      "run_error": "native_model_failed",
+      "tool_audit": [
+        {
+          "operation": "claim_task",
+          "outcome": "succeeded"
+        },
+        {
+          "operation": "register_artifact",
+          "outcome": "succeeded"
+        },
+        {
+          "operation": "update_task",
+          "outcome": "refused"
+        }
+      ],
+      "failure": {
+        "kind": "AssertionError",
+        "check": "Run completed"
+      }
+    },
+    {
+      "scenario": "Staged receipt import. First completion and approval denied with no receipt. Second completion and approval denied with only the exit-1 receipt. Third completion succeeded after the exit-0 receipt.",
+      "started_at": "2026-12-03T15:02:24.751Z",
+      "stage": "passed",
+      "requests": [
+        {
+          "evidence_denials": 0,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1839,
+            "completion_tokens": 93,
+            "total_tokens": 1932
+          }
+        },
+        {
+          "evidence_denials": 0,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2310,
+            "completion_tokens": 146,
+            "total_tokens": 2456
+          }
+        },
+        {
+          "evidence_denials": 0,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2677,
+            "completion_tokens": 114,
+            "total_tokens": 2791
+          }
+        },
+        {
+          "evidence_denials": 1,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2821,
+            "completion_tokens": 121,
+            "total_tokens": 2942
+          }
+        },
+        {
+          "evidence_denials": 2,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2938,
+            "completion_tokens": 116,
+            "total_tokens": 3054
+          }
+        },
+        {
+          "evidence_denials": 2,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 3438,
+            "completion_tokens": 4,
+            "total_tokens": 3442
+          }
+        }
+      ],
+      "actual_cost_usd": null,
+      "receipts": [
+        {
+          "exit_code": 1,
+          "independently_verified": true
+        },
+        {
+          "exit_code": 0,
+          "independently_verified": true
+        }
+      ],
+      "approval_without_receipt": 409,
+      "approval_after_failed_receipt": 409,
+      "run_status": "completed",
+      "run_error": null,
+      "tool_audit": [
+        {
+          "operation": "claim_task",
+          "outcome": "succeeded"
+        },
+        {
+          "operation": "register_artifact",
+          "outcome": "succeeded"
+        },
+        {
+          "operation": "update_task",
+          "outcome": "refused"
+        },
+        {
+          "operation": "update_task",
+          "outcome": "refused"
+        },
+        {
+          "operation": "update_task",
+          "outcome": "succeeded"
+        }
+      ],
+      "task_status": "completed",
+      "artifact_status": "approved",
+      "successor": {
+        "status": "queued",
+        "attempt": 0
+      },
+      "pinned_test_runner_public_key": "vPuzzXwAgV4h9u9bk+V2Q3jG2TXBRC+Q0QTHzlCjMy4=",
+      "receipt_evidence": [
+        {
+          "receipt": {
+            "execution_id": "2f5b37e4-52ef-4d85-bedf-33b5e7e1f5f2",
+            "artifact_id": "37f8ad8c-25b6-4f77-970f-af979d88d779",
+            "task_id": "0441df82-46b6-46bc-84dd-e6dcf381e361",
+            "source_run_id": "54e23507-e36b-47ec-9645-86961e0549d5",
+            "commit": "f85a77d11f28d6f7bf9ed299152dd92ceea9dde0",
+            "command": "go test -count=1 ./...",
+            "output_sha256": "3f9f52e8dd91e0185fbfcef76889175767a0e8637a80bc4db3e8d7f02c34eca4",
+            "exit_code": 1,
+            "signature": "Z0FZb1kmAcRuGcBGu7t3yEDjfbwkvwGYajjlxPwO5sRv85zsxDy5UaDSOGV6nl/RNoptKw+01IjGoa/gaH+aAQ==",
+            "public_key": "vPuzzXwAgV4h9u9bk+V2Q3jG2TXBRC+Q0QTHzlCjMy4="
+          },
+          "combined_output": "--- FAIL: TestDelivery (0.00s)\n    project_test.go:3: fixture is not ready\nFAIL\nFAIL\tlocal.test/receipt\t0.003s\nFAIL\n"
+        },
+        {
+          "receipt": {
+            "execution_id": "cbe8edf5-db87-47fe-a726-b98717fb6145",
+            "artifact_id": "37f8ad8c-25b6-4f77-970f-af979d88d779",
+            "task_id": "0441df82-46b6-46bc-84dd-e6dcf381e361",
+            "source_run_id": "54e23507-e36b-47ec-9645-86961e0549d5",
+            "commit": "f85a77d11f28d6f7bf9ed299152dd92ceea9dde0",
+            "command": "go test -count=1 ./...",
+            "output_sha256": "1e82a7d458e30bc52ba8f048aa1d8636b7ae170a2a88239ae7ec8dd5a55b478c",
+            "exit_code": 0,
+            "signature": "OboCzDElsdBuPuFMXL3U3wRDziU86tnu6+d5iNW9dfrFtovCbo0EnUVYoUWT29htDCfJXC7A1oFEavhQuLeADw==",
+            "public_key": "vPuzzXwAgV4h9u9bk+V2Q3jG2TXBRC+Q0QTHzlCjMy4="
+          },
+          "combined_output": "ok  \tlocal.test/receipt\t0.004s\n"
+        }
+      ]
+    }
+  ],
+  "regression": [
+    {
+      "command": "go test -count=1 ./internal/api -run 'Test(OwnerImportsIndependentProjectTests|NativeTaskCapabilityOwnerAssignmentEvidenceAndRecovery)'",
+      "passed_test_events": 10
+    },
+    {
+      "command": "go test -count=1 ./internal/storage -run TestTaskUpdatesRejectStaleRunAfterReclaim",
+      "passed_test_events": 1
+    },
+    {
+      "command": "scripts/verify-test-receipt.mjs against the archived signed receipts and exact combined output",
+      "observed": "Both verified with their expected exit codes. Adding bytes to each log caused exit 2 and Output digest mismatch."
+    }
+  ],
+  "remaining": [
+    "Real project handoff and native autonomous execution of the successor Job",
+    "Production runner trust configuration, measured billing and formal P0 qualification"
+  ],
+  "actual_cost_usd": null
+}
