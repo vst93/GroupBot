@@ -388,7 +388,7 @@ func cancelRunTx(ctx context.Context, tx *sql.Tx, r *Run) error {
 	finished := now()
 	r.Status = "cancelled"
 	r.FinishedAt = &finished
-	if _, err := tx.ExecContext(ctx, "UPDATE runs SET status='cancelled',finished_at=? WHERE id=?", finished, r.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, "UPDATE runs SET status='cancelled',finished_at=?,error_code=? WHERE id=?", finished, r.ErrorCode, r.ID); err != nil {
 		return err
 	}
 	if err := event(ctx, tx, r.ConversationID, "run.cancelled", r); err != nil {
@@ -397,7 +397,8 @@ func cancelRunTx(ctx context.Context, tx *sql.Tx, r *Run) error {
 	return markRunTasksNeedsReview(ctx, tx, r.ID, "run_cancelled")
 }
 
-// Recover never replays an execution with an unknown outcome. Queued work is untouched.
+// Recover never replays an execution with an unknown outcome. Queued instructions
+// stay queued unless their Session has already been retired by a memory change.
 // Store's OS lock ensures another live server cannot have its runs interrupted here.
 func (s *Store) Recover(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -410,6 +411,9 @@ func (s *Store) Recover(ctx context.Context) error {
 			return err
 		}
 		if err = recoverReflectionDispatches(ctx, tx); err != nil {
+			return err
+		}
+		if err = cancelMemoryRetiredRuns(ctx, tx); err != nil {
 			return err
 		}
 	}

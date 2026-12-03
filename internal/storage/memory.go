@@ -308,8 +308,42 @@ func invalidateNativeMemorySessions(ctx context.Context, tx *sql.Tx, memoryID st
 	if busy != 0 {
 		return ErrConflict
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE native_sessions SET state='retired',error_code='memory_context_invalidated' WHERE session_id IN(SELECT session_id FROM native_session_memories WHERE memory_id=?) AND state!='retired'`, memoryID)
-	return err
+	if _, err := tx.ExecContext(ctx, `UPDATE native_sessions SET state='retired',error_code='memory_context_invalidated' WHERE session_id IN(SELECT session_id FROM native_session_memories WHERE memory_id=?) AND state!='retired'`, memoryID); err != nil {
+		return err
+	}
+	return cancelMemoryRetiredRuns(ctx, tx)
+}
+
+// Queued Runs are bound to the old Session generation. Preserve their messages
+// and record cancellation without moving them to a fresh context.
+func cancelMemoryRetiredRuns(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, `SELECT `+runColumns+` FROM runs r JOIN native_sessions n ON n.session_id=r.session_id
+		WHERE r.status='queued' AND r.runtime='pi-native' AND n.state='retired' AND n.error_code='memory_context_invalidated'
+		ORDER BY r.created_at,r.id`)
+	if err != nil {
+		return err
+	}
+	var pending []Run
+	for rows.Next() {
+		run, err := scanRun(rows)
+		if err != nil {
+			rows.Close()
+			return err
+		}
+		pending = append(pending, run)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	code := "memory_context_invalidated"
+	for i := range pending {
+		pending[i].ErrorCode = &code
+		if err := cancelRunTx(ctx, tx, &pending[i]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Store) UpdateMemory(ctx context.Context, owner, id string, patch MemoryPatch) (Memory, error) {

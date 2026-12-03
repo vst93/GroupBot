@@ -1,0 +1,42 @@
+{
+  "recorded_at": "2026-12-03T16:45:16Z",
+  "baseline": "564a4e351a65409c906b95d05a73bf24651e6625",
+  "scope": "A12 queued native work after a memory revision, archive or deletion retires its Session",
+  "reproduction": {
+    "command": "go test -count=1 ./internal/storage -run '^TestNativeSessionGetsOnlyBoundedAuthorizedMemoryAtBootstrap$'",
+    "observed_before_fix": "The retired Session kept its queued Run with no execution fence, so the scheduler could never claim it.",
+    "result": "reproduced"
+  },
+  "observed": "Retiring a native Session after an exposed memory changes now cancels its queued Runs in the same transaction. The cancellation retains the message and records why the Run cannot proceed. Unexposed Sessions keep their work. Recovery cancels existing stranded rows once.",
+  "verification": [
+    {
+      "command": "go test -count=1 ./internal/storage ./internal/api -run 'Test(NativeSessionGetsOnlyBoundedAuthorizedMemoryAtBootstrap|RecoverCancelsPreviouslyQueuedRunOnMemoryRetiredSession|NativeSettlementRollbackRetainsGlobalClaimBarrier|GroupPauseRollsBackRunCancellationWhenControlEventFails|MemoryCRUDRevisionAuditAndMarkdownAPI)$'",
+      "passed_test_events": 5
+    },
+    {
+      "command": "go test -race -count=1 ./internal/storage ./internal/api -run 'Test(NativeSessionGetsOnlyBoundedAuthorizedMemoryAtBootstrap|RecoverCancelsPreviouslyQueuedRunOnMemoryRetiredSession|NativeSettlementRollbackRetainsGlobalClaimBarrier|GroupPauseRollsBackRunCancellationWhenControlEventFails|MemoryCRUDRevisionAuditAndMarkdownAPI)$'",
+      "passed_test_events": 5,
+      "observations": [
+        "Aborting the cancellation event write rolls back the revision, retirement and cancellation.",
+        "An unexposed Session keeps its queued Run and can claim it.",
+        "Replaying the original key after two recoveries returns the same cancelled Run. Recovery emits one cancellation event and creates zero claims."
+      ]
+    },
+    {
+      "command": "go test -p 1 -count=1 -json ./... with native opt-in probes disabled",
+      "passed_test_events": 318,
+      "skipped_test_events": 45,
+      "json_log_sha256": "0b428b141b85e30f4a6fe656c0bb1af3ff42217b3a296d495001c3e3533eec1a"
+    },
+    {
+      "command": "go vet ./... and Linux amd64 build",
+      "result": "passed"
+    }
+  ],
+  "real_model_requests": 0,
+  "related_real_model_evidence": "docs/evidence/v3-real-native-memory-audit.json",
+  "remaining": [
+    "Production and personal Profile qualification",
+    "Production recovery and native transcript retention"
+  ]
+}

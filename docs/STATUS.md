@@ -22,6 +22,8 @@ Linux 项目记忆与离组撤权实测通过。两名成员各自收到共享�
 
 Linux 原生 Agent 记忆审计两次实测通过。修订保留原始消息引用，过期修订和删除均返回 409。删除后记录返回 404，审计保留创建、修订和删除及对应版本与摘要。两个读取过旧版本的 Session 均退休，拒绝新提交。每次试测四条模型回复精确匹配，网关收到四次请求，实际费用未知。[实测记录](evidence/v3-real-native-memory-audit.json)
 
+记忆变更导致 Session 退休时，绑定该 Session 的排队 Run 在同一事务中取消，并记录 `memory_context_invalidated`。其他 Session 的排队工作可以继续。重启会收尾旧版本遗留的排队记录。完整 Go 串行回归通过 318 项，跳过 45 项，race 专项通过 5 项。[回归记录](evidence/v3-p0-memory-retirement-queue.json)
+
 **原生任务与独立测试回执实测通过**。真实模型认领 Owner 分配的任务并登记指定 Git 提交。无回执和只有失败回执时，模型的完成请求均被拒绝，Owner 审批均返回 409。独立执行器在同一提交产生的两份回执均通过验签与日志摘要校验。导入通过回执后，原 Run 完成任务。Owner 审批后生成一条待领取的后继 Job，尝试数为零。三轮分别转发 5、4 和 6 个请求。第二轮在第四个请求收到 HTTP 200 后以 `native_model_failed` 结束，第三轮通过。实际费用未知，真实项目交接及正式 P0 验收待完成。[实测记录](evidence/v3-real-native-task-receipt.json)
 
 验收表已关联 A27–A29 的真实前台运行。新建开发库的私聊和手动群聊无需创建 Task。私聊两轮与群聊三次目标成员执行分别对应两次和三次网关请求，幂等重放没有增加请求。GroupBot 仍将私聊用量和费用记为未知，费用上限的拒绝路径见工程测试。[验收表](ACCEPTANCE-MAP.md) · [发布审计](evidence/v3-release-audit.json)

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T16:29:15Z",
+  "generatedAt": "2026-12-03T16:45:16Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "Memory retirement queue regression and full serial Go suite",
+      "result": "memory_retirement_cancels_unstarted_runs",
+      "observed": "Retiring a native Session after an exposed memory changes now cancels its queued Runs in the same transaction. The cancellation retains the message and records why the Run cannot proceed. Unexposed Sessions keep their work. Recovery cancels existing stranded rows once.",
+      "evidence": "docs/evidence/v3-p0-memory-retirement-queue.json"
+    },
     {
       "command": "python3 benchmarks/native-private-memory.py --scenario audit with the installed Pi, built GroupBot and authorized gateway",
       "result": "real_memory_revision_and_deletion_audit_passed_twice",

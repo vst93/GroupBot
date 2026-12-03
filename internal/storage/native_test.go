@@ -106,14 +106,71 @@ func TestNativeSessionGetsOnlyBoundedAuthorizedMemoryAtBootstrap(t *testing.T) {
 	if err = s.CompleteNative(ctx, second, NativeOutcome{Text: "done", Settled: true, Stopped: true, Persisted: true}); err != nil {
 		t.Fatal(err)
 	}
+	queued := send(t, s, c, "queued-before-retirement", "pending instruction on old context")
+	independent, err := s.CreateConversation(ctx, "owner", a.ID, "Unexposed context")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := send(t, s, independent, "independent", "pending instruction on unexposed context")
+	if _, err = s.db.ExecContext(ctx, `CREATE TRIGGER fail_memory_cancel_event BEFORE INSERT ON events
+		WHEN NEW.type='run.cancelled' BEGIN SELECT RAISE(ABORT,'injected memory retirement failure'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.UpdateMemory(ctx, "owner", global.ID, MemoryPatch{ExpectedRevision: 1, Status: &archived}); err == nil || !strings.Contains(err.Error(), "injected memory retirement failure") {
+		t.Fatalf("expected cancellation event persistence failure: %v", err)
+	}
+	if got, err := s.Memory(ctx, "owner", global.ID); err != nil || got.Revision != 1 || got.Status != "active" {
+		t.Fatalf("memory change escaped rollback: %+v %v", got, err)
+	}
+	if got := nativeSession(t, s, c); got.State != "ready" {
+		t.Fatalf("Session retirement escaped rollback: %+v", got)
+	}
+	if got, err := s.Run(ctx, "owner", queued.ID); err != nil || got.Status != "queued" {
+		t.Fatalf("Run cancellation escaped rollback: %+v %v", got, err)
+	}
+	if _, err = s.db.ExecContext(ctx, `DROP TRIGGER fail_memory_cancel_event`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = s.UpdateMemory(ctx, "owner", global.ID, MemoryPatch{ExpectedRevision: 1, Status: &archived}); err != nil {
 		t.Fatalf("archive after settled native context failed: %v", err)
+	}
+	if got, err := s.Run(ctx, "owner", queued.ID); err != nil || got.Status != "cancelled" || got.ErrorCode == nil || *got.ErrorCode != "memory_context_invalidated" || got.NativeFence != 0 {
+		t.Fatalf("queued Run survived Session retirement: %+v %v", got, err)
+	}
+	if got, err := s.Run(ctx, "owner", pending.ID); err != nil || got.Status != "queued" {
+		t.Fatalf("unexposed Session lost its queued Run: %+v %v", got, err)
+	}
+	if next := claimNative(t, s); next.ID != pending.ID {
+		t.Fatalf("wrong Run claimed after retirement: %+v", next)
 	}
 	if got := nativeSession(t, s, c); got.State != "retired" || got.ErrorCode != "memory_context_invalidated" {
 		t.Fatalf("memory revocation left old native context usable: %+v", got)
 	}
 	if _, _, _, err = s.SendMessage(ctx, "owner", c.ID, "old-context-reuse", "must not reuse invalidated context", nil); !errors.Is(err, ErrConflict) {
 		t.Fatalf("message reused memory-invalidated native Session: %v", err)
+	}
+}
+
+func TestRecoverCancelsPreviouslyQueuedRunOnMemoryRetiredSession(t *testing.T) {
+	s, _, _, chat := nativeFixture(t)
+	ctx := t.Context()
+	run := send(t, s, chat, "previously-queued", "instruction on retired context")
+	if _, err := s.db.ExecContext(ctx, `UPDATE native_sessions SET state='retired',error_code='memory_context_invalidated' WHERE session_id=?`, run.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := s.Recover(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, replay, replayed, err := s.Send(ctx, "owner", chat.ID, "previously-queued", "instruction on retired context")
+	if err != nil || !replayed || replay.ID != run.ID || replay.Status != "cancelled" || replay.ErrorCode == nil || *replay.ErrorCode != "memory_context_invalidated" {
+		t.Fatalf("replay after recovery: %+v %v %v", replay, replayed, err)
+	}
+	var events, claims int
+	if err := s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM events WHERE conversation_id=? AND type='run.cancelled'),
+		(SELECT count(*) FROM native_execution_claims WHERE run_id=?)`, chat.ID, run.ID).Scan(&events, &claims); err != nil || events != 1 || claims != 0 {
+		t.Fatalf("recovery events=%d claims=%d: %v", events, claims, err)
 	}
 }
 

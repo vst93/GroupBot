@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T16:29:15Z",
-  "scope": "plan-v3 release audit checkpoint with real native memory revision and deletion evidence",
+  "generatedAt": "2026-12-03T16:45:16Z",
+  "scope": "plan-v3 release audit with real native memory audit and queued Run retirement evidence",
   "baseline": {
     "spec_directory": "plan-v3",
     "spec_file_count": 15,
@@ -21,14 +21,14 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "0fbfe65d9da7807bd777a2eecad4fa93c96481c7",
-    "origin_main": "0fbfe65d9da7807bd777a2eecad4fa93c96481c7",
-    "working_tree": "Clean before changes to the benchmark and evidence. The rerun used a server built from the baseline commit."
+    "head": "564a4e351a65409c906b95d05a73bf24651e6625",
+    "origin_main": "564a4e351a65409c906b95d05a73bf24651e6625",
+    "working_tree": "Clean before the queue retirement change. The linked report verifies the new transaction and restart behavior."
   },
   "release_gates": {
     "implementation_regression": {
       "status": "partial",
-      "evidence": "Current serial Go suite passed 317 tests with 45 skipped. Four targeted storage race tests, the installed Pi Owner API race test, Go vet and the Linux build passed. See docs/evidence/v3-p0-native-settlement-barrier.json. The prior pause slice had 316 passes and 45 skips. Seven targeted race checks, two installed-Pi synthetic group tests, go vet, Linux build, and Windows amd64 and Darwin arm64 cross-builds passed. See docs/evidence/v3-p0-group-pause-atomic.json. The earlier targeted race suite passed 18 tests after the reflection dispatch and recovery change. See docs/evidence/v3-p1-reflection-dispatch-atomicity.json. Earlier broader regression recorded 194 storage/API race tests; go vet; Linux build; Web typecheck; Web 30/30 tests with explicit 20-second Vitest timeout; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds. Parallel Go attempts had existing Pi Bridge provider-never-called failures; isolated tests and full serial rerun passed. Two existing async Web tests exceed the default 5-second threshold in this environment, so default-timeout Web execution remains a recorded limitation."
+      "evidence": "Current serial Go suite passed 318 tests with 45 skipped. Five targeted race checks, vet and the Linux build passed. See docs/evidence/v3-p0-memory-retirement-queue.json. The prior settlement slice passed 317 tests with 45 skipped. Four targeted storage race tests, the installed Pi Owner API race test, Go vet and the Linux build passed. See docs/evidence/v3-p0-native-settlement-barrier.json. The prior pause slice had 316 passes and 45 skips. Seven targeted race checks, two installed-Pi synthetic group tests, go vet, Linux build, and Windows amd64 and Darwin arm64 cross-builds passed. See docs/evidence/v3-p0-group-pause-atomic.json. The earlier targeted race suite passed 18 tests after the reflection dispatch and recovery change. See docs/evidence/v3-p1-reflection-dispatch-atomicity.json. Earlier broader regression recorded 194 storage/API race tests; go vet; Linux build; Web typecheck; Web 30/30 tests with explicit 20-second Vitest timeout; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds. Parallel Go attempts had existing Pi Bridge provider-never-called failures; isolated tests and full serial rerun passed. Two existing async Web tests exceed the default 5-second threshold in this environment, so default-timeout Web execution remains a recorded limitation."
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
@@ -66,7 +66,7 @@
     "A09": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Shared memory reached a second member's fresh project Session and the first member's search. Broader retrieval quality remains open."},
     "A10": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Observed requests respected both members' scope boundaries. Production and OS isolation remain open."},
     "A11": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Removal retired the project Session and later private search excluded project memories. Concurrent and production revocation remain open."},
-    "A12": {"status": "partial", "evidence": "docs/evidence/v3-real-native-memory-audit.json; docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "Two Linux Owner API trials passed with synthetic Agent memory read by a real model. Production and user Profile qualification remain open."},
+    "A12": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-retirement-queue.json; docs/evidence/v3-real-native-memory-audit.json; docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "Two real-model development trials passed. Engineering regression verifies cancellation of queued Runs on memory retirement and recovery of stranded records. Production and personal Profile qualification remain open."},
     "A13": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Manual group routing and precise mentions passed. Sustained operation remains open."},
     "A14": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "The delivery ledger excluded the author of each reply. Long conversations remain open."},
     "A15": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Pending events reached the next targeted member once each. Same-key replay preserved the Run. Group failure cases remain open."},
