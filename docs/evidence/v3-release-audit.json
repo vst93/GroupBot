@@ -21,8 +21,8 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "07bff19",
-    "origin_main": "07bff19",
+    "head": "a836995",
+    "origin_main": "a836995",
     "working_tree": "Clean after the A06 durable native resource fencing slice; the linked report records the resource identity, transaction, release and cross-platform compile evidence."
   },
   "release_gates": {

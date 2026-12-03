@@ -21,7 +21,7 @@
       "Workspace root device/inode when the CWD overlaps a persisted root",
       "native:global fallback for unknown or unsupported identities"
     ],
-    "release": "Only a stopped, non-quarantined native outcome releases open resource rows. Degraded Sessions remain unusable for the old native context, while their confirmed-stopped external resources are released; failed settlement, recovery, unknown process state and quarantined outcomes retain ownership."
+    "release": "Only a stopped, non-quarantined native outcome releases open resource rows. Degraded Sessions remain unusable for the old native context, while their confirmed-stopped external resources are released; failed settlement, recovery, unknown process state and quarantined outcomes retain ownership.",
     "callback_fencing": "A stale Run/fence cannot settle or release another Run's resource rows."
   },
   "verification": [
