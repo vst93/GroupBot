@@ -132,7 +132,7 @@ A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的
 
 ## Release audit 当前结论：blocked
 
-已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本轮 qualification checkpoint 由 `c3395c66f68e` 记录，release audit 已同步该 checkpoint；正式验收仍保持 blocked。
+已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本轮 qualification 证据与 runner 边界已记录并将同步至 release audit；正式验收仍保持 blocked。
 
 审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、A23 24h 空闲、真实用户 Profile 连续性、成本质量对照、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有正式验收证据。获授权的独立 Pi 检查和两轮产品私聊提供了连通、结算与正常重启续聊证据，不能替代 A01/A30；费用未知。
 

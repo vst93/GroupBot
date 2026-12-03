@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T22:28:43Z",
+  "generatedAt": "2026-12-03T22:39:43Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -249,7 +249,7 @@
     {
       "command": "find benchmarks -maxdepth 1 -type f; rg -n '24h|72h|idle|autonom|fault|SIGKILL|three' benchmarks scripts docs/REAL-MODEL-TESTING.md; benchmark credential preflight",
       "result": "long_duration_harness_and_real_benchmark_preflight_incomplete",
-      "observed": "benchmarks/README.md and plan-v3/BENCHMARKS.md define the required 24-hour idle and 72-hour three-member/nine-member scenarios, but the repository has no executable 24-hour or 72-hour harness. Existing scripts are short scenarios and explicitly disclaim long-duration qualification. GROUPBOT_BENCHMARK_GATEWAY_KEY, GROUPBOT_GATEWAY_KEY, GROUPBOT_TEST_PROVIDER and GROUPBOT_NATIVE_CHAT_TEST were absent; no model request was started.",
+      "observed": "At this pre-run checkpoint, benchmarks/README.md and plan-v3/BENCHMARKS.md defined the required 24-hour idle and 72-hour three-member/nine-member scenarios, while the repository had no executable long-duration harness. Existing scripts were short scenarios and explicitly disclaimed long-duration qualification. GROUPBOT_BENCHMARK_GATEWAY_KEY, GROUPBOT_GATEWAY_KEY, GROUPBOT_TEST_PROVIDER and GROUPBOT_NATIVE_CHAT_TEST were absent; no model request was started. The subsequent runner slice is recorded in the following entries.",
       "evidence": "benchmarks/README.md; plan-v3/BENCHMARKS.md; docs/REAL-MODEL-TESTING.md; command output"
     },
     {
