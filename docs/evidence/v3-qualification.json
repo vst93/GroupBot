@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T23:12:25Z",
+  "generatedAt": "2026-12-03T23:19:29Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -275,6 +275,12 @@
       "result": "native_group_background_admission_review",
       "observed": "The native Group rejection is an intentional bounded manual-mode gate: CreateJob rejects native Groups and ClaimJob excludes them, while ADR 0029 explicitly says evidence approval does not expand native authority. Existing Goal budgets, failure backoff, no-progress watchdog, Group pause/stop, durable native fencing and settlement barriers are reusable safety primitives, but no persisted native-autonomy admission policy currently authorizes background ClaimJob. Drive can produce a queued native Job only through an Owner-selected path, yet ClaimJob still refuses it, so this is a product capability gap for normal supervised autonomy rather than a runner-only limitation. No permission was widened and no model request was started.",
       "evidence": "docs/adr/0029-evidence-gated-successor-wakeup.md; internal/storage/jobs.go; internal/storage/drive_selection.go; internal/storage/goal_loop.go; internal/storage/runs.go; internal/storage/native_runs.go; plan-v3/PRODUCT.md; plan-v3/AGENTS.md"
+    },
+    {
+      "command": "go test -race -count=1 ./internal/storage ./internal/api ./internal/service -run 'Test(NativeTask|Drive|Goal|GroupControl|.*Job|.*Budget|.*Watchdog)'",
+      "result": "native_group_background_gate_regression_race_passed",
+      "observed": "39 selected tests passed across storage, API and Service. The native manual Group test rejected CreateJob and rejected ClaimJob even for a directly inserted queued scheduler row. Drive dispatch remained idempotent and rechecked Group pause, Goal budget, dependency evidence and revisions; Goal backoff, no-progress watchdog, pause and unknown-cost gates remained enforced. No model request was made and no permission was widened.",
+      "evidence": "internal/storage/jobs_test.go; internal/storage/drive_selection_test.go; internal/storage/goal_loop_test.go; internal/service/drive_idle_test.go; command output"
     }
   ],
   "formal_acceptance": {
