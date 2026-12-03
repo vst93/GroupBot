@@ -231,10 +231,14 @@ func TestOwnerImportsIndependentProjectTests(t *testing.T) {
 		}
 	}
 	jobs, err := f.store.Jobs(ctx, owner, group.ID)
-	if err != nil || len(jobs) != 1 || jobs[0].TaskID != next.ID {
-		t.Fatalf("successor %+v %v", jobs, err)
+	if err != nil || len(jobs) != 0 {
+		t.Fatalf("unreviewed tested evidence woke successor %+v %v", jobs, err)
 	}
 	if status, body := client.request(t, "POST", "/api/v1/artifacts/"+artifact.ID+"/review", map[string]any{"decision": "approve", "expected_revision": 1}, ""); status != 200 {
 		t.Fatalf("approval %d %s", status, body)
+	}
+	jobs, err = f.store.Jobs(ctx, owner, group.ID)
+	if err != nil || len(jobs) != 1 || jobs[0].TaskID != next.ID {
+		t.Fatalf("approved evidence did not wake successor %+v %v", jobs, err)
 	}
 }

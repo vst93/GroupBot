@@ -297,15 +297,23 @@ func TestTaskDependenciesGateClaimsAndAutoQueueSuccessors(t *testing.T) {
 	if result := callTool(s, run, "claim-first", "claim_task", map[string]any{"task_id": first.ID}); result.Error != "" {
 		t.Fatalf("claim first: %+v", result)
 	}
-	if result := callTool(s, run, "artifact-first", "register_artifact", map[string]any{"task_id": first.ID, "kind": "test", "title": "Test evidence", "summary": "A real test command completed for the first task."}); result.Error != "" {
-		t.Fatalf("register first artifact: %+v", result)
-	}
+	artifact := object(t, callTool(s, run, "artifact-first", "register_artifact", map[string]any{"task_id": first.ID, "kind": "test", "title": "Test evidence", "summary": "A real test command completed for the first task."}))
 	if result := callTool(s, run, "complete-first", "update_task", map[string]any{"task_id": first.ID, "action": "complete", "note": "Tests passed."}); result.Error != "" {
 		t.Fatalf("complete first: %+v", result)
 	}
 	jobs, err := s.Jobs(ctx, "owner", group.ID)
+	if err != nil || len(jobs) != 0 {
+		t.Fatalf("unreviewed evidence woke successor: %+v %v", jobs, err)
+	}
+	if _, err = s.ReviewArtifact(ctx, "owner", artifact["id"].(string), "approve", "Owner verified evidence", 1); err != nil {
+		t.Fatalf("approve evidence and wake successor: %v", err)
+	}
+	if _, err = s.ReviewArtifact(ctx, "owner", artifact["id"].(string), "approve", "stale duplicate", 1); !errors.Is(err, ErrConflict) {
+		t.Fatalf("duplicate approval accepted: %v", err)
+	}
+	jobs, err = s.Jobs(ctx, "owner", group.ID)
 	if err != nil || len(jobs) != 1 || jobs[0].TaskID != next.ID || jobs[0].Status != "queued" {
-		t.Fatalf("dependency completion did not queue exactly one successor: %+v %v", jobs, err)
+		t.Fatalf("approved evidence did not queue exactly one successor: %+v %v", jobs, err)
 	}
 	claimedJob, err := s.ClaimJob(ctx, "scheduler", time.Minute)
 	if err != nil || claimedJob.TaskID != next.ID {
@@ -313,6 +321,70 @@ func TestTaskDependenciesGateClaimsAndAutoQueueSuccessors(t *testing.T) {
 	}
 	if _, err = s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "cycle attempt", WorkType: "test", Target: "dependency", TargetVersion: "3", Lane: "execute", GoalID: goal.ID, DependsOn: []string{next.ID, next.ID}}); !errors.Is(err, ErrConflict) {
 		t.Fatalf("duplicate dependency accepted: %v", err)
+	}
+}
+
+func TestApprovedEvidenceWakeRechecksClosedBudget(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenNativeDevelopment(t.TempDir() + "/evidence-budget.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	agent, err := s.CreateAgent(ctx, "owner", "evidence budget agent", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := s.CreateGroup(ctx, "owner", "evidence budget group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := s.CreateGoal(ctx, "owner", group.ID, GoalSpec{Title: "evidence budget goal", Objective: "wait for budget before successor wake", AcceptanceCriteria: []string{"approved evidence"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "evidence predecessor", WorkType: "test", Target: "budget", TargetVersion: "1", Lane: "execute", GoalID: goal.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "evidence successor", WorkType: "test", Target: "budget", TargetVersion: "2", Lane: "execute", GoalID: goal.ID, DependsOn: []string{first.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := groupSend(t, s, group.MainConversationID, "evidence-budget-run", "Work on predecessor", agent.ID)[0]
+	run = claimed(t, s)
+	if result := callTool(s, run, "claim-evidence-budget", "claim_task", map[string]any{"task_id": first.ID}); result.Error != "" {
+		t.Fatal(result.Error)
+	}
+	artifact := object(t, callTool(s, run, "submit-evidence-budget", "register_artifact", map[string]any{"task_id": first.ID, "kind": "test", "title": "Budget evidence", "summary": "Owner review is required."}))
+	if result := callTool(s, run, "complete-evidence-budget", "update_task", map[string]any{"task_id": first.ID, "action": "complete", "note": "Evidence submitted."}); result.Error != "" {
+		t.Fatal(result.Error)
+	}
+	limit := 1
+	budget, err := s.SetGoalBudget(ctx, "owner", goal.ID, 0, &limit, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ReviewArtifact(ctx, "owner", artifact["id"].(string), "approve", "Owner reviewed evidence", 1); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err := s.Jobs(ctx, "owner", group.ID)
+	if err != nil || len(jobs) != 0 {
+		t.Fatalf("budget-closed approval woke successor: %+v %v", jobs, err)
+	}
+	if _, err = s.SetGoalBudget(ctx, "owner", goal.ID, budget.Revision, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.WakeEvidenceWaitingJobs(ctx); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err = s.Jobs(ctx, "owner", group.ID)
+	if err != nil || len(jobs) != 1 || jobs[0].TaskID != next.ID {
+		t.Fatalf("budget reopen did not wake successor: %+v %v", jobs, err)
 	}
 }
 

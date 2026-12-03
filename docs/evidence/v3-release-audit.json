@@ -28,7 +28,7 @@
   "release_gates": {
     "implementation_regression": {
       "status": "passed",
-      "evidence": "298 Go tests across 17 packages; go vet; Linux build; Web typecheck and 29 Web tests with --no-file-parallelism; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds"
+      "evidence": "299 Go tests across 17 packages; 189 storage/API race tests; go vet; Linux build; Web typecheck and 29 Web tests with --no-file-parallelism; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds"
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
@@ -77,9 +77,9 @@
     "A21": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "real external executor and production authorization"},
     "A22": {"status": "partial", "evidence": "docs/evidence/v3-qualification.json; commit 08714a5", "remaining": "Windows host execution and production supervisor failure injection"},
     "A23": {"status": "partial", "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json", "remaining": "24h real idle"},
-    "A24": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-drive-dispatch.json", "remaining": "formal autonomy qualification"},
+    "A24": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-drive-dispatch.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "formal autonomy qualification"},
     "A25": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json", "remaining": "formal faulted organization run"},
-    "A26": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-task-test-gate.json; docs/evidence/v3-p0-artifact-json-check.json", "remaining": "real organization acceptance"},
+    "A26": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-task-test-gate.json; docs/evidence/v3-p0-artifact-json-check.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "real organization acceptance"},
     "A27": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model confirmation"},
     "A28": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-budget.json", "remaining": "real billing reconciliation"},
     "A29": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real call tracing"},
@@ -103,7 +103,7 @@
   "known_limits": [
     "Personal-trusted native Profiles inherit local account/configuration/extensions and are not OS sandboxes.",
     "Unknown usage and cost remain unknown/null; fixture and mock results do not qualify billing or quality.",
-    "Native background Job dispatch remains gated and automatic evidence-wait wakeup is absent.",
+    "Native background Job dispatch remains gated; evidence-wait wakeup is rule-only and does not authorize native background execution.",
     "Docker image build was not verified because Docker Hub registry access was unavailable.",
     "No production data snapshot, migration cutover or rollback rehearsal was performed.",
     "No real ACP endpoint, third-party MCP interoperability, real Feishu tenant, 24h idle or 72h autonomy run was performed."

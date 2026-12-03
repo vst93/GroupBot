@@ -333,7 +333,7 @@ func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration
 		return SchedulerJob{}, err
 	}
 	if dependenciesEnabled > 0 {
-		query += " AND (j.task_id IS NULL OR NOT EXISTS(SELECT 1 FROM task_dependencies d JOIN tasks predecessor ON predecessor.id=d.depends_on_task_id WHERE d.task_id=j.task_id AND predecessor.status!='completed'))"
+		query += " AND (j.task_id IS NULL OR NOT EXISTS(SELECT 1 FROM task_dependencies d JOIN tasks predecessor ON predecessor.id=d.depends_on_task_id WHERE d.task_id=j.task_id AND (predecessor.status!='completed' OR ((COALESCE(predecessor.goal_id,'')!='' OR predecessor.required_check!='' OR predecessor.required_test!='') AND NOT EXISTS(SELECT 1 FROM artifacts evidence WHERE evidence.task_id=predecessor.id AND evidence.source_run_id=predecessor.completion_run_id AND evidence.status='approved')))))"
 	}
 	query += " ORDER BY j.created_at,j.id"
 	rows, err := tx.QueryContext(ctx, query)

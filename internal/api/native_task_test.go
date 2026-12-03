@@ -122,8 +122,15 @@ func TestNativeTaskCapabilityOwnerAssignmentEvidenceAndRecovery(t *testing.T) {
 		t.Fatalf("completion %+v", got)
 	}
 	jobs, err := f.store.Jobs(ctx, owner, g.ID)
+	if err != nil || len(jobs) != 0 {
+		t.Fatalf("unreviewed artifact woke successor %+v %v", jobs, err)
+	}
+	if _, err = f.store.ReviewArtifact(ctx, owner, a.ID, "approve", "Owner verified JSON evidence", 1); err != nil {
+		t.Fatalf("approve artifact: %v", err)
+	}
+	jobs, err = f.store.Jobs(ctx, owner, g.ID)
 	if err != nil || len(jobs) != 1 || jobs[0].TaskID != next.ID {
-		t.Fatalf("queued successor %+v %v", jobs, err)
+		t.Fatalf("approved artifact did not queue successor %+v %v", jobs, err)
 	}
 	if _, err = f.store.ClaimJob(ctx, "fixture", time.Minute); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("unauthorized native dispatch %v", err)

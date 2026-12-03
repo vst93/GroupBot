@@ -221,6 +221,12 @@ func (s *Service) loop() {
 func (s *Service) processSchedulerJobs() {
 	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Second)
 	defer cancel()
+	if err := s.Store.WakeEvidenceWaitingJobs(ctx); err != nil {
+		if s.ctx.Err() == nil {
+			slog.Error("evidence wakeup reconciliation failed", "error", err)
+		}
+		return
+	}
 	if _, err := s.Store.ReapExpiredJobs(ctx); err != nil {
 		if s.ctx.Err() == nil {
 			slog.Error("scheduler watchdog failed", "error", err)

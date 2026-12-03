@@ -1,8 +1,16 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-02。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
+更新时间：2026-12-03。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
+
+## 本次切片：P0 证据审核后的依赖唤醒（工程交付，A24/A26 与 P0 正式验收未完成）
+
+依赖 Task 现在把当前完成 Run 的 Owner-approved Artifact 作为 Goal/evidence-gated predecessor 的就绪条件。Agent 完成 Task 时只记录提交的 Artifact，不提前唤醒 successor；Owner 审核通过在同一事务中按 `task-dependency/{task_id}` 稳定键补发 Job。Service 每轮还执行 `WakeEvidenceWaitingJobs`，只重检持久 Task/Artifact/Group/Goal、预算和退避状态，在审核时门禁关闭、随后恢复时补发唯一 Job；该过程不 Claim、不创建 Run、不调用模型。`ClaimJob` 重复证据条件，native Group 仍拒绝通用后台 Claim。
+
+**T**：213 项 storage/service/API 专项通过；Go 全量 299 项、storage/API race 189 项、vet、build、diff check 通过。测试覆盖未审核证据不唤醒、当前 Artifact 审核后精确唤醒、旧尝试证据不能释放 successor、重复审核拒绝，以及预算关闭后由规则重检恢复派发。[脱敏证据](evidence/v3-p0-evidence-successor-wakeup.json) · [ADR 0029](adr/0029-evidence-gated-successor-wakeup.md)
+
+这条切片完善了 Durable Group Loop 的证据等待边界，但不证明真实模型质量、实际外部测试执行、native 后台自治、24h/72h 运行或正式 A24/A26/P0 验收。真实成本、生产迁移和发布门槛仍保持未完成。
 
 ## 本次切片：P1 共享检查点、黑板与批量记忆治理（工程交付，P1 未完成）
 
@@ -172,7 +180,7 @@ Owner 在显式开发库中用 `GET /api/v1/goals/{goal_id}/drive-candidate/{age
 - 新增 opt-in Goal 监督策略与 migration 023：Owner revisioned 配置失败阈值、指数 backoff 上限、可选无进展期限。已结算的确定失败会延迟后续派发，不重放失败/unknown Job；连续失败到阈值则自动暂停 Goal。成功完成 Task 清零失败计数并更新 last_progress。每秒规则 Watchdog 仅对已配置且存在待办工作、没有 active/interrupted Run/leased Job 的 stale Goal 自动暂停；不制造任务、不发模型请求。Owner 显式 resume 才清退失败/冷却。
 - 监督证据见 [loop supervision report](evidence/v3-p0-autonomy-loop-supervision.json) 与 [ADR 0027](adr/0027-opt-in-goal-loop-supervision.md)。这仅是 SQLite 组织状态规则，不是 OS 进程监督或语义进展判断；interrupted/unknown Run 阻止 watchdog 将其误判为空闲。Artifact 仍是 Agent 声明，实际测试执行证据缺失；Drive 触发和 Human Inbox 尚未完成；另以高主动级 Drive+无事件 fixture 等待 1.2 秒证明 idle 不制造模型调用；Service 集成测试验证 stale queued Goal 在 claim 前被 watchdog 暂停且 runtime call=0，也验证失败 Job 触发有界 backoff 后新 Job 保持 queued、无立即再次 provider call（不代表已实现主动探索）。
 - Goal Owner Web 面板现提供 UTC 每日调度运行/成本上限与失败阈值、指数退避和无进展自动暂停配置；显示每日运行使用/租约预留及未知费用状态，按 revision 写入。未配置策略显示“默认不限运行次数且不启动监督”，避免误读为默认自治。单测、TypeScript、格式、生产构建和 Chromium Mock-runtime browser smoke 通过；桌面/移动策略面板截图及命令见 [UI engineering evidence](evidence/v3-p0-autonomy-policy-ui.json)。UI 工程测试不证明已迁移生产数据库中的策略写入、真实模型成本或自治资格。
-- 依赖切片及预算切片证据分别见 [依赖证据](evidence/v3-p0-autonomy-dependencies.json)、[预算证据](evidence/v3-p0-autonomy-budget.json)，设计见 [ADR 0025](adr/0025-task-dependency-gating-and-successor-wakeup.md) / [ADR 0026](adr/0026-opt-in-goal-run-and-cost-budgets.md)。Artifact 仍是声明，未验证实际测试命令执行；Drive loop 与 Human Inbox 尚未完成。P0 整体验收未通过。
+- 依赖切片及预算切片证据分别见 [依赖证据](evidence/v3-p0-autonomy-dependencies.json)、[预算证据](evidence/v3-p0-autonomy-budget.json)，设计见 [ADR 0025](adr/0025-task-dependency-gating-and-successor-wakeup.md) / [ADR 0026](adr/0026-opt-in-goal-run-and-cost-budgets.md)。Artifact 的 URI/摘要仍是声明，实际测试命令执行仍需独立回执；当前证据审核后 successor 唤醒见 [ADR 0029](adr/0029-evidence-gated-successor-wakeup.md)。Drive loop 与 Human Inbox 尚未完成。P0 整体验收未通过。
 - 预算切片完整 `go test -p 1 -count=1 ./...` 与 `go test -p 1 -count=1 -race ./...` 各 238 tests/14 packages 通过；追加预算 lease-reservation 并发负例后全套 Go 与 race 各 246 tests/14 packages 通过；前一轮 idle Drive/watchdog 集成回归时各 244；`go vet ./...`、Go build、diff check 通过。无远程模型请求。
 - Git：依赖工程子切片 `6cdd610d34a794b63419628844a38474582164df`、预算子切片 `c4e08fd8e3848f9c2bd467cb6d80a746c839ce27` 和统计补正 `f9b2acd0c30ca220724ee7ab66d8e78e635622da` 均已推送 `origin/main`；loop supervision 子切片 `3515cc681f9094da38c06e83865e76d1e8e22ada` 已推送；随后 idle Drive 零调用负例及证据补充 `914ead10650af9c3b4fc3ff01355a01c94da3ef5`、watchdog-before-dispatch Service 集成回归 `d873144dd70fbe2b22789ec154c08846629467a8`、scheduler failure-backoff 集成回归 `7e9f0106b2b9f8121ca830f305df503139e27602`、预算并发租约 reservation 负例 `acf91cc1e2b850c50cbea7fd46b2fcb090b88023` 均已推送 `origin/main`。Goal Owner Web 策略面板与 README/状态/证据索引同步：**`c2a9602973ba985483a4fba29819e051618e291c`** 已推送 `origin/main`，远端 SHA 一致。
 

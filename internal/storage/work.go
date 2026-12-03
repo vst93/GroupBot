@@ -602,10 +602,59 @@ func taskDependenciesReady(ctx context.Context, tx *sql.Tx, taskID string) bool 
 	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='task_dependencies'").Scan(&exists); err != nil || exists == 0 {
 		return true
 	}
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM task_dependencies d JOIN tasks predecessor ON predecessor.id=d.depends_on_task_id WHERE d.task_id=? AND predecessor.status!='completed'`, taskID).Scan(&blocked); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM task_dependencies d JOIN tasks predecessor ON predecessor.id=d.depends_on_task_id WHERE d.task_id=? AND (predecessor.status!='completed' OR ((COALESCE(predecessor.goal_id,'')!='' OR predecessor.required_check!='' OR predecessor.required_test!='') AND NOT EXISTS(SELECT 1 FROM artifacts evidence WHERE evidence.task_id=predecessor.id AND evidence.source_run_id=predecessor.completion_run_id AND evidence.status='approved')))`, taskID).Scan(&blocked); err != nil {
 		return false
 	}
 	return blocked == 0
+}
+
+// WakeEvidenceWaitingJobs is a deterministic reconciliation pass for evidence
+// approvals that arrived while a scheduler gate was closed. It never claims a
+// Job or starts a Run; it only re-evaluates durable state and may enqueue the
+// same idempotent successor Job as the completion path.
+func (s *Store) WakeEvidenceWaitingJobs(ctx context.Context) error {
+	var enabled int
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='task_dependencies'").Scan(&enabled); err != nil || enabled == 0 {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT predecessor.id,predecessor.completion_run_id,predecessor.group_id,completion_run.agent_id
+		FROM tasks predecessor
+		JOIN runs completion_run ON completion_run.id=predecessor.completion_run_id
+		JOIN artifacts evidence ON evidence.task_id=predecessor.id AND evidence.source_run_id=predecessor.completion_run_id AND evidence.status='approved'
+		JOIN task_dependencies dependency ON dependency.depends_on_task_id=predecessor.id
+		JOIN tasks successor ON successor.id=dependency.task_id AND successor.status='pending'
+		WHERE predecessor.status='completed' AND predecessor.completion_run_id!=''`)
+	if err != nil {
+		return err
+	}
+	type predecessor struct{ id, runID, groupID, agentID string }
+	items := []predecessor{}
+	for rows.Next() {
+		var item predecessor
+		if err = rows.Scan(&item.id, &item.runID, &item.groupID, &item.agentID); err != nil {
+			rows.Close()
+			return err
+		}
+		items = append(items, item)
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	if err = rows.Close(); err != nil {
+		return err
+	}
+	for _, item := range items {
+		if err = enqueueReadyDependentJobs(ctx, tx, Run{ID: item.runID, GroupID: item.groupID, AgentID: item.agentID}, item.id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func enqueueReadyDependentJobs(ctx context.Context, tx *sql.Tx, r Run, completedTaskID string) error {
@@ -620,7 +669,7 @@ func enqueueReadyDependentJobs(ctx context.Context, tx *sql.Tx, r Run, completed
 	if executionState != "running" {
 		return nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT t.id,COALESCE(t.goal_id,''),t.conversation_id FROM task_dependencies d JOIN tasks t ON t.id=d.task_id WHERE d.depends_on_task_id=? AND t.status='pending' AND NOT EXISTS(SELECT 1 FROM task_dependencies all_deps JOIN tasks predecessor ON predecessor.id=all_deps.depends_on_task_id WHERE all_deps.task_id=t.id AND predecessor.status!='completed') ORDER BY t.created_at,t.id`, completedTaskID)
+	rows, err := tx.QueryContext(ctx, `SELECT t.id,COALESCE(t.goal_id,''),t.conversation_id FROM task_dependencies d JOIN tasks t ON t.id=d.task_id WHERE d.depends_on_task_id=? AND t.status='pending' AND NOT EXISTS(SELECT 1 FROM task_dependencies all_deps JOIN tasks predecessor ON predecessor.id=all_deps.depends_on_task_id WHERE all_deps.task_id=t.id AND (predecessor.status!='completed' OR ((COALESCE(predecessor.goal_id,'')!='' OR predecessor.required_check!='' OR predecessor.required_test!='') AND NOT EXISTS(SELECT 1 FROM artifacts evidence WHERE evidence.task_id=predecessor.id AND evidence.source_run_id=predecessor.completion_run_id AND evidence.status='approved')))) ORDER BY t.created_at,t.id`, completedTaskID)
 	if err != nil {
 		return err
 	}
@@ -642,6 +691,22 @@ func enqueueReadyDependentJobs(ctx context.Context, tx *sql.Tx, r Run, completed
 		return err
 	}
 	for _, item := range ready {
+		if item.goalID != "" {
+			allowed, e := goalBudgetAllows(ctx, tx, item.goalID)
+			if e != nil {
+				return e
+			}
+			if !allowed {
+				continue
+			}
+			allowed, e = goalLoopAllows(ctx, tx, item.goalID)
+			if e != nil {
+				return e
+			}
+			if !allowed {
+				continue
+			}
+		}
 		key := "task-dependency/" + item.id
 		stamp := now()
 		var goalValue any
@@ -671,6 +736,27 @@ func enqueueReadyDependentJobs(ctx context.Context, tx *sql.Tx, r Run, completed
 		}
 	}
 	return nil
+}
+
+// enqueueApprovedArtifactDependents releases successor Jobs after an Owner has
+// independently approved the evidence belonging to the predecessor's latest
+// completion Run. It is deliberately idempotent through the stable event key.
+func (s *Store) enqueueApprovedArtifactDependents(ctx context.Context, tx *sql.Tx, artifact Artifact) error {
+	if artifact.TaskID == "" || artifact.Status != "approved" {
+		return nil
+	}
+	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+s.taskColumns()+" FROM tasks t WHERE t.id=?", artifact.TaskID))
+	if err != nil {
+		return err
+	}
+	if task.Status != "completed" || task.CompletionRunID == "" || task.CompletionRunID != artifact.SourceRunID {
+		return nil
+	}
+	run, err := scanRun(tx.QueryRowContext(ctx, "SELECT "+runColumns+" FROM runs r WHERE r.id=?", task.CompletionRunID))
+	if err != nil {
+		return err
+	}
+	return enqueueReadyDependentJobs(ctx, tx, run, task.ID)
 }
 
 func markRunTasksNeedsReview(ctx context.Context, tx *sql.Tx, runID, reason string) error {

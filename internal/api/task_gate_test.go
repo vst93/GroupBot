@@ -148,7 +148,12 @@ func TestJSONTaskRequiresPassingArtifactFromClaimBeforeSuccessor(t *testing.T) {
 		}
 	}
 	jobs, err := f.store.Jobs(ctx, owner, group.ID)
+	if err != nil || len(jobs) != 0 {
+		t.Fatalf("unreviewed current evidence woke successor: %+v %v", jobs, err)
+	}
+	review(second, "approve", 200)
+	jobs, err = f.store.Jobs(ctx, owner, group.ID)
 	if err != nil || len(jobs) != 1 || jobs[0].TaskID != next.ID || jobs[0].Status != "queued" {
-		t.Fatalf("successor: %+v %v", jobs, err)
+		t.Fatalf("approved current evidence did not wake successor: %+v %v", jobs, err)
 	}
 }

@@ -1,0 +1,51 @@
+{
+  "generatedAt": "2026-12-03",
+  "scope": "P0 evidence-gated successor wakeup and durable evidence-wait reconciliation",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3",
+    "database": "isolated SQLite native-development fixtures through migration 034",
+    "remote_model_requests": 0,
+    "actual_cost_usd": null
+  },
+  "implementation": [
+    "A dependency Task is not ready when its predecessor is completed but its latest completion Run has no Owner-approved Artifact.",
+    "Task completion records submitted evidence without enqueueing a dependent Job before independent review.",
+    "Owner Artifact approval invokes the transactional, stable-key successor enqueue path.",
+    "WakeEvidenceWaitingJobs rechecks completed Tasks with approved current evidence and pending dependents on each scheduler pass; it is rule-only and never claims a Job or starts a Run.",
+    "Job creation/claim retains Group, Goal/Mission, budget and failure-backoff gates; native Groups remain excluded from generic background Job dispatch."
+  ],
+  "verification": [
+    {
+      "command": "go test -count=1 ./internal/storage ./internal/service ./internal/api",
+      "result": "passed; 213 tests across 3 packages",
+      "coverage": "unreviewed evidence does not wake a successor; Owner approval wakes exactly one successor; duplicate approval is rejected; budget-closed approval waits; reopening budget plus rule reconciliation wakes the successor"
+    },
+    {
+      "command": "go test -count=1 ./...",
+      "result": "passed; 299 tests across 17 packages; 45 skipped"
+    },
+    {
+      "command": "go test -count=1 -race ./internal/storage ./internal/api",
+      "result": "passed; 189 tests across 2 packages"
+    },
+    {
+      "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",
+      "result": "passed"
+    }
+  ],
+  "behaviors_tested": [
+    "A Goal dependency remains blocked after the Agent completes the predecessor and submits an Artifact.",
+    "Approval of the Artifact from the predecessor's current completion Run queues the successor and preserves the existing idempotency key.",
+    "A stale Artifact from an earlier Task attempt cannot release a successor.",
+    "A closed Goal run budget prevents approval-time enqueue; after the budget is removed, the scheduler's deterministic reconciliation pass releases the queued successor without a model call.",
+    "Scheduler ClaimJob repeats the evidence predicate as a defensive gate."
+  ],
+  "limits": [
+    "Fixtures use synthetic or mock execution and do not qualify real model quality, cost, 24-hour idle or 72-hour autonomy.",
+    "Owner approval is a review record; it is not external test execution or a high-risk action executor.",
+    "Native background Job dispatch remains deliberately gated, so this does not qualify unattended native operation.",
+    "Formal A24/A26, P0 and release acceptance remain incomplete pending real organization and production evidence."
+  ],
+  "acceptance_status": "engineering_pass; formal P0 acceptance remains incomplete"
+}

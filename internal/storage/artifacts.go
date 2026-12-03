@@ -301,6 +301,11 @@ func (s *Store) ReviewArtifact(ctx context.Context, owner, id, decision, note st
 	if n != 1 {
 		return item, ErrConflict
 	}
+	if item.Status == "approved" {
+		if err = s.enqueueApprovedArtifactDependents(ctx, tx, item); err != nil {
+			return item, err
+		}
+	}
 	var conversation string
 	if err = tx.QueryRowContext(ctx, "SELECT main_conversation_id FROM groups WHERE id=?", item.GroupID).Scan(&conversation); err != nil {
 		return item, err
