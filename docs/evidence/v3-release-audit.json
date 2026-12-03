@@ -21,14 +21,14 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "0264fcb7817e45a0be6b84d6e50665e9d8574004",
-    "origin_main": "0264fcb7817e45a0be6b84d6e50665e9d8574004",
-    "working_tree": "clean-after-push"
+    "head": "pending-local-commit",
+    "origin_main": "2904b01b1f1a38d3addf573dcf0fd3c3222306c3",
+    "working_tree": "diagnostic-and-state-machine-changes-pending"
   },
   "release_gates": {
     "implementation_regression": {
-      "status": "passed",
-      "evidence": "300 Go tests across 17 packages; 190 storage/API race tests; go vet; Linux build; Web typecheck and 29 Web tests with --no-file-parallelism; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds"
+      "status": "partial",
+      "evidence": "303 Go tests across 17 packages; 192 storage/API race tests; go vet; Linux build; Web typecheck; Web 30/30 tests with explicit 20-second Vitest timeout; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds. Two existing async Web tests exceed the default 5-second threshold in this environment, so default-timeout Web execution remains a recorded limitation."
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
@@ -51,7 +51,7 @@
       "status": "conditional_or_not_run",
       "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. No real ACP bridge or third-party MCP client."
     },
-    "release_decision": "blocked; mandatory formal evidence remains incomplete; engineering audit checkpoint synchronized to origin/main 0264fcb7817e45a0be6b84d6e50665e9d8574004"
+    "release_decision": "blocked; mandatory formal evidence remains incomplete; this audit is pending the local diagnostic/state-machine commit and final origin/main synchronization"
   },
   "acceptance": {
     "A01": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json", "remaining": "real Profile login, model turn, Skills/extensions qualification"},

@@ -90,5 +90,12 @@ func (s *Service) executeNative(ctx context.Context, r storage.Run) {
 		}
 		return err
 	})
-	outcome = storage.NativeOutcome{Text: result.Text, Code: result.Code, Settled: result.Settled && result.Accepted, Stopped: result.Stopped, Persisted: result.Persisted}
+	code := result.Code
+	if result.Diagnostic != "" {
+		slog.Warn("native execution diagnostic", "run_id", r.ID, "code", result.Code, "stage", result.Diagnostic)
+		// Keep the public error code stable while retaining a bounded, secret-free
+		// startup stage in the durable Run record for local diagnosis.
+		code += ":" + result.Diagnostic
+	}
+	outcome = storage.NativeOutcome{Text: result.Text, Code: code, Settled: result.Settled && result.Accepted, Stopped: result.Stopped, Persisted: result.Persisted}
 }

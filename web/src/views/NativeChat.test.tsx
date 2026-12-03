@@ -129,10 +129,35 @@ it("renders GroupBot run history without native transcript replay", () => {
       onMore={() => undefined}
     />,
   );
-  expect(screen.getByRole("region", { name: "原生运行历史" })).toBeInTheDocument();
-  expect(screen.getByText("仅显示 GroupBot 的运行与状态投影")).toBeInTheDocument();
+  expect(
+    screen.getByRole("region", { name: "原生运行历史" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("仅显示 GroupBot 的运行与状态投影"),
+  ).toBeInTheDocument();
   expect(screen.getByText(/不读取、不重放/)).toBeInTheDocument();
   expect(screen.getByText("已中断 · 需核对")).toBeInTheDocument();
+});
+
+it("shows a safe native startup diagnostic stage without exposing raw paths", () => {
+  render(
+    <NativeSessionStatus
+      sessions={[
+        {
+          ...session,
+          state: "degraded",
+          error_code: "native_open_failed:open_rpc_state",
+        },
+      ]}
+      loading={false}
+      error=""
+      ready
+      profiles={[profile]}
+      onRefresh={() => {}}
+    />,
+  );
+  expect(screen.getByText(/诊断阶段：open_rpc_state/)).toBeInTheDocument();
+  expect(screen.queryByText(/usr\/bin\/pi/)).not.toBeInTheDocument();
 });
 
 it("distinguishes unknown resources from a cancelled or resumable session", () => {
@@ -546,9 +571,7 @@ it("offers native Pi in a legacy workspace and explains the detected CLI without
   const user = userEvent.setup();
   render(<App />);
   await user.click(
-    (
-      await screen.findAllByRole("button", { name: /^创建 Agent$/ })
-    )[0],
+    (await screen.findAllByRole("button", { name: /^创建 Agent$/ }))[0],
   );
   await user.type(screen.getByLabelText("Agent 名称"), "Installed Pi");
   await user.selectOptions(screen.getByLabelText("工具载体"), "pi-native");

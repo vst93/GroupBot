@@ -26,6 +26,6 @@ type ChatEvent struct {
 	Name string
 }
 type ChatResult struct {
-	NativeID, Text, Code                             string
+	NativeID, Text, Code, Diagnostic                 string
 	Submitted, Accepted, Settled, Stopped, Persisted bool
 }

@@ -36,9 +36,11 @@ export function nativeError(code?: string | null) {
     native_chat_unavailable:
       "服务尚未接通原生执行端。请配置 native_extension 后重启服务。",
   };
-  return code
-    ? (explanations[code] ?? `原生执行异常（${code}）。请检查服务与会话状态。`)
-    : "";
+  if (!code) return "";
+  const [base, diagnostic] = code.split(":", 2);
+  const explanation =
+    explanations[base] ?? `原生执行异常（${base}）。请检查服务与会话状态。`;
+  return diagnostic ? `${explanation}（诊断阶段：${diagnostic}）` : explanation;
 }
 
 export function nativeRequestError(error: unknown) {

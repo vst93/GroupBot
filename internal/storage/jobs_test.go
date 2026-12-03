@@ -388,6 +388,110 @@ func TestApprovedEvidenceWakeRechecksClosedBudget(t *testing.T) {
 	}
 }
 
+func TestApprovedEvidenceWakeRespectsPausedAndStoppedGroup(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenNativeDevelopment(t.TempDir() + "/evidence-group-control.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	agent, err := s.CreateAgent(ctx, "owner", "evidence group agent", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := s.CreateGroup(ctx, "owner", "evidence group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := s.CreateGoal(ctx, "owner", group.ID, GoalSpec{Title: "evidence group goal", Objective: "respect group control", AcceptanceCriteria: []string{"approved evidence"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	predecessor, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "controlled predecessor", WorkType: "test", Target: "group-control", TargetVersion: "1", Lane: "execute", GoalID: goal.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	successor, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "controlled successor", WorkType: "test", Target: "group-control", TargetVersion: "2", Lane: "execute", GoalID: goal.ID, DependsOn: []string{predecessor.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := groupSend(t, s, group.MainConversationID, "evidence-group-control", "Complete the controlled predecessor", agent.ID)[0]
+	run = claimed(t, s)
+	if result := callTool(s, run, "claim-controlled", "claim_task", map[string]any{"task_id": predecessor.ID}); result.Error != "" {
+		t.Fatal(result.Error)
+	}
+	artifact := object(t, callTool(s, run, "submit-controlled", "register_artifact", map[string]any{
+		"task_id": predecessor.ID,
+		"kind":    "test",
+		"title":   "Controlled evidence",
+		"summary": "Owner review is required.",
+	}))
+	if result := callTool(s, run, "complete-controlled", "update_task", map[string]any{"task_id": predecessor.ID, "action": "complete", "note": "Evidence submitted."}); result.Error != "" {
+		t.Fatal(result.Error)
+	}
+	setGroupState := func(state string) {
+		t.Helper()
+		if _, err := s.db.ExecContext(ctx, "UPDATE groups SET execution_state=?,control_revision=control_revision+1 WHERE id=?", state, group.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setGroupState("paused")
+	if _, err = s.ReviewArtifact(ctx, "owner", artifact["id"].(string), "approve", "Owner verified evidence", 1); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err := s.Jobs(ctx, "owner", group.ID)
+	if err != nil || len(jobs) != 0 {
+		t.Fatalf("paused group approval queued successor: %+v %v", jobs, err)
+	}
+	setGroupState("stopped")
+	if err = s.WakeEvidenceWaitingJobs(ctx); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err = s.Jobs(ctx, "owner", group.ID)
+	if err != nil || len(jobs) != 0 {
+		t.Fatalf("stopped group reconciliation queued successor: %+v %v", jobs, err)
+	}
+	setGroupState("running")
+	if err = s.WakeEvidenceWaitingJobs(ctx); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err = s.Jobs(ctx, "owner", group.ID)
+	if err != nil || len(jobs) != 1 || jobs[0].TaskID != successor.ID {
+		t.Fatalf("running group did not release approved successor: %+v %v", jobs, err)
+	}
+}
+
+func TestNativeManualGroupRejectsBackgroundJobs(t *testing.T) {
+	s, _, agent, _ := nativeFixture(t)
+	ctx := context.Background()
+	group, err := s.CreateNativeGroup(ctx, "owner", "manual native group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.CreateJob(ctx, "owner", JobSpec{GroupID: group.ID, AgentID: agent.ID, EventKey: "native-background"}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("native manual group accepted background CreateJob: %v", err)
+	}
+	goal, err := s.CreateGoal(ctx, "owner", group.ID, GoalSpec{Title: "manual native goal", Objective: "test claim exclusion", AcceptanceCriteria: []string{"no background claim"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stamp := now()
+	if _, err = s.db.ExecContext(ctx, `INSERT INTO scheduler_jobs(id,owner_id,group_id,goal_id,agent_id,event_key,payload,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?, 'queued',?,?)`, id(), "owner", group.ID, goal.ID, agent.ID, "native-manual-insert", `{}`, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ClaimJob(ctx, "manual-worker", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("native manual group accepted background ClaimJob: %v", err)
+	}
+}
+
 func TestGoalBudgetBlocksDailyLimitAndUnknownCost(t *testing.T) {
 	ctx := context.Background()
 	s, err := OpenNativeDevelopment(t.TempDir() + "/budget.db")

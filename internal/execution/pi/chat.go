@@ -71,10 +71,12 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 	}()
 	if err != nil {
 		result.Code = "native_open_failed"
+		result.Diagnostic = openDiagnosticStage(err)
 		return
 	}
 	if err = supervisor.pin(runCtx); err != nil {
 		result.Code = "native_supervision_unavailable"
+		result.Diagnostic = "supervision_pin"
 		return
 	}
 	// Cancel unsupported UI interactions while consuming startup records; never
@@ -118,6 +120,7 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 	result.NativeID = current.SessionID
 	if err = verifyExtension(runCtx, c, p.Extension, current.SessionID, spec.SessionFile); err != nil {
 		result.Code = "native_extension_unavailable"
+		result.Diagnostic = "extension_verify"
 		return
 	}
 	if spec.ModelID != "" {
@@ -128,12 +131,14 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 		}
 		if _, err = c.Call(runCtx, "set_model", map[string]any{"provider": provider, "modelId": modelID}); err != nil {
 			result.Code = "native_model_unavailable"
+			result.Diagnostic = "model_select"
 			return
 		}
 	}
 	// The durable outbox transition MUST happen before the only write attempt.
 	if err = emit(ChatEvent{Kind: "submitted", Text: result.NativeID}); err != nil {
 		result.Code = "native_persistence_failed"
+		result.Diagnostic = "delivery_submit"
 		return
 	}
 	result.Submitted = true

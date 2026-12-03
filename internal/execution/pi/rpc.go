@@ -38,6 +38,32 @@ type Spec struct {
 
 type Record map[string]json.RawMessage
 
+type openDiagnostic struct {
+	stage string
+	err   error
+}
+
+func (e *openDiagnostic) Error() string {
+	if e.err == nil {
+		return e.stage
+	}
+	return e.stage + ": " + e.err.Error()
+}
+
+func (e *openDiagnostic) Unwrap() error { return e.err }
+
+func withOpenDiagnostic(stage string, err error) error {
+	return &openDiagnostic{stage: stage, err: err}
+}
+
+func openDiagnosticStage(err error) string {
+	var diagnostic *openDiagnostic
+	if errors.As(err, &diagnostic) && diagnostic.stage != "" {
+		return diagnostic.stage
+	}
+	return "unknown"
+}
+
 func (r Record) String(key string) string {
 	var s string
 	_ = json.Unmarshal(r[key], &s)
@@ -72,20 +98,20 @@ type Client struct {
 // Sessions. The lock name is retained for compatibility with the original probes.
 func Open(ctx context.Context, spec Spec) (*Client, error) {
 	if !filepath.IsAbs(spec.SessionFile) || !filepath.IsAbs(spec.CWD) || !filepath.IsAbs(spec.Extension) {
-		return nil, errors.New("absolute cwd, session and extension required")
+		return nil, withOpenDiagnostic("open_paths", errors.New("absolute cwd, session and extension required"))
 	}
 	parent, err := filepath.EvalSymlinks(filepath.Dir(spec.SessionFile))
 	if err != nil {
-		return nil, err
+		return nil, withOpenDiagnostic("open_session_parent", err)
 	}
 	spec.SessionFile = filepath.Join(parent, filepath.Base(spec.SessionFile))
 	lock, err := os.OpenFile(spec.SessionFile+".groupbot-probe.lock", os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
-		return nil, err
+		return nil, withOpenDiagnostic("open_session_lock", err)
 	}
 	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		lock.Close()
-		return nil, errors.New("session already owned by another harness")
+		return nil, withOpenDiagnostic("open_session_lock_busy", errors.New("session already owned by another harness"))
 	}
 	var header struct {
 		Type    string `json:"type"`
@@ -97,17 +123,17 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 	if spec.Create {
 		if !errors.Is(statErr, os.ErrNotExist) {
 			lock.Close()
-			return nil, errors.New("new session requires an absent reference")
+			return nil, withOpenDiagnostic("open_session_reference", errors.New("new session requires an absent reference"))
 		}
 	} else {
 		if statErr != nil || !info.Mode().IsRegular() {
 			lock.Close()
-			return nil, errors.New("session degraded: missing or non-regular reference")
+			return nil, withOpenDiagnostic("open_session_reference", errors.New("session degraded: missing or non-regular reference"))
 		}
 		f, e := os.Open(spec.SessionFile)
 		if e != nil {
 			lock.Close()
-			return nil, e
+			return nil, withOpenDiagnostic("open_session_reference", e)
 		}
 		scanner := bufio.NewScanner(f)
 		scanner.Buffer(make([]byte, 4096), MaxFrame)
@@ -123,7 +149,7 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 		f.Close()
 		if !valid {
 			lock.Close()
-			return nil, errors.New("session degraded: invalid format or cwd; no automatic rebuild")
+			return nil, withOpenDiagnostic("open_session_reference", errors.New("session degraded: invalid format or cwd; no automatic rebuild"))
 		}
 	}
 	args := []string{"--mode", "rpc", "-e", spec.Extension, "--session", spec.SessionFile}
@@ -146,7 +172,7 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 	stdout, output, err := os.Pipe()
 	if err != nil {
 		lock.Close()
-		return nil, err
+		return nil, withOpenDiagnostic("open_io", err)
 	}
 	cmd.Stdout = output
 	stdin, err := cmd.StdinPipe()
@@ -154,7 +180,7 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 		output.Close()
 		stdout.Close()
 		lock.Close()
-		return nil, err
+		return nil, withOpenDiagnostic("open_io", err)
 	}
 	if spec.startProcess != nil {
 		err = spec.startProcess(cmd)
@@ -166,7 +192,11 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 		stdin.Close()
 		stdout.Close()
 		lock.Close()
-		return nil, err
+		stage := "open_process_start"
+		if spec.startProcess != nil {
+			stage = "open_supervisor_start"
+		}
+		return nil, withOpenDiagnostic(stage, err)
 	}
 	output.Close()
 	c := &Client{cmd: cmd, requestStop: spec.requestStop, stdin: stdin, lock: lock, changed: make(chan struct{}), done: make(chan struct{})}
@@ -186,7 +216,7 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 	}
 	if err != nil {
 		c.Close()
-		return nil, err
+		return nil, withOpenDiagnostic("open_rpc_state", err)
 	}
 	return c, nil
 }
