@@ -21,8 +21,8 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "a4e1766",
-    "origin_main": "a4e1766",
+    "head": "a4c33c2",
+    "origin_main": "a4c33c2",
     "working_tree": "clean-after-push"
   },
   "release_gates": {
@@ -51,7 +51,7 @@
       "status": "conditional_or_not_run",
       "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. No real ACP bridge or third-party MCP client."
     },
-    "release_decision": "blocked; mandatory formal evidence remains incomplete; engineering checkpoint synchronized to origin/main a4e1766"
+    "release_decision": "blocked; mandatory formal evidence remains incomplete; engineering checkpoint synchronized to origin/main a4c33c2"
   },
   "acceptance": {
     "A01": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json", "remaining": "real Profile login, model turn, Skills/extensions qualification"},
