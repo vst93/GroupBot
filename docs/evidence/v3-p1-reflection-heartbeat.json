@@ -1,0 +1,36 @@
+{
+  "generatedAt": "2026-12-03T01:57:47Z",
+  "scope": "A38 reflection dispatch lease heartbeat and duplicate-claim boundary",
+  "implementation": {
+    "claim_recovery": "Expired reflection leases are requeued only when no dispatch Run is bound. A bound dispatch Run remains owned by its original worker until settlement.",
+    "heartbeat": "Service settlement checks queued/running dispatch Runs and renews the original reflection lease with the same worker identity and bounded two-minute lease.",
+    "strategy_boundary": "Strategy proposals remain candidate/approved records; explicit revisioned apply and rollback remain separate Owner operations."
+  },
+  "verification": [
+    {
+      "command": "go test -count=1 ./internal/storage -run TestReflectionDispatchLeaseHeartbeatPreventsDuplicateClaim",
+      "result": "passed",
+      "observed": "A real Group Run was bound to an artificially expired reflection lease; a second worker could not reclaim it, the original worker renewed it, and a foreign worker heartbeat was rejected."
+    },
+    {
+      "command": "go test -count=1 ./internal/service -run TestServiceDispatchesOwnerEnabledReflectionWithinBudget",
+      "result": "passed",
+      "observed": "Owner-enabled reflection dispatch and settlement still complete within the daily budget."
+    },
+    {
+      "command": "go test -count=1 ./...",
+      "result": "passed",
+      "observed": "298 tests across 17 packages; 45 skipped tests remain explicitly reported by the repository suite."
+    },
+    {
+      "command": "go test -count=1 -race ./internal/storage ./internal/api",
+      "result": "passed",
+      "observed": "188 storage/API race tests."
+    },
+    {
+      "command": "go vet ./... && git diff --check",
+      "result": "passed"
+    }
+  ],
+  "formal_status": "A38 engineering dispatch boundary strengthened; adaptive quality measurement, real usage/cost, net benefit, strategy quality and formal A38 acceptance remain pending"
+}

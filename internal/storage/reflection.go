@@ -256,7 +256,7 @@ func (s *Store) ClaimReflection(ctx context.Context, owner, worker string, lease
 	}
 	defer tx.Rollback()
 	stamp := now()
-	if _, err = tx.ExecContext(ctx, "UPDATE reflection_requests SET status='queued',lease_owner='',lease_until='',updated_at=? WHERE status='leased' AND lease_until<=?", stamp, stamp); err != nil {
+	if _, err = tx.ExecContext(ctx, "UPDATE reflection_requests SET status='queued',lease_owner='',lease_until='',updated_at=? WHERE status='leased' AND lease_until<=? AND COALESCE(dispatch_run_id,'')=''", stamp, stamp); err != nil {
 		return ReflectionRequest{}, err
 	}
 	start := todayStart()
@@ -277,6 +277,29 @@ func (s *Store) ClaimReflection(ctx context.Context, owner, worker string, lease
 	if err = tx.Commit(); err != nil {
 		return ReflectionRequest{}, err
 	}
+	return item, nil
+}
+
+func (s *Store) RenewReflectionLease(ctx context.Context, owner, reflectionID, worker string, lease time.Duration) (ReflectionRequest, error) {
+	if strings.TrimSpace(worker) == "" || lease < time.Second || lease > time.Hour {
+		return ReflectionRequest{}, ErrConflict
+	}
+	item, err := scanReflection(s.db.QueryRowContext(ctx, "SELECT "+reflectionColumns+" FROM reflection_requests WHERE id=? AND owner_id=?", reflectionID, owner))
+	if err != nil {
+		return item, err
+	}
+	if item.Status != "leased" || item.LeaseOwner != worker || item.DispatchRunID == "" {
+		return item, ErrConflict
+	}
+	until := time.Now().UTC().Add(lease).Format(time.RFC3339Nano)
+	result, err := s.db.ExecContext(ctx, "UPDATE reflection_requests SET lease_until=?,updated_at=? WHERE id=? AND owner_id=? AND status='leased' AND lease_owner=? AND COALESCE(dispatch_run_id,'')!=''", until, now(), reflectionID, owner, worker)
+	if err != nil {
+		return item, err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return item, ErrConflict
+	}
+	item.LeaseUntil, item.UpdatedAt = until, now()
 	return item, nil
 }
 

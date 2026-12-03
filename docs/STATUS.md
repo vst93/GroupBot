@@ -58,6 +58,8 @@ A33 UI-only history 已补齐：Pi 原生和 ACP 私聊在会话状态下显示 
 
 A37 记忆治理已加强：normal memory 的 Owner 创建/修订、Agent `memory_propose`/`memory_revise`、反思 Capture 和批量 activate/promote 共用 credential-shaped 内容拒绝；显式 sensitive/restricted 记录仍只能留在 Owner 审阅边界，不能 promote 成 normal experience。运行中撤员仍拒绝，Run 结束后撤权使旧 Run 的 memory search 返回 `tool_denied`。[治理加固证据](evidence/v3-p1-memory-governance-hardening.json)
 
+A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的过期 lease 不会被第二个 worker 回收；Service 在 Run queued/running 时用原 worker 身份续租，foreign heartbeat 会被拒绝。策略 proposal 仍只能由 Owner 显式 apply/rollback；真实 usage/cost、净收益、自适应质量效果和正式 A38 仍待验收。[heartbeat 证据](evidence/v3-p1-reflection-heartbeat.json)
+
 当前不具备真实 Profile/模型、质量和成本 A/B、三成员 72h 自治、24h 空闲、Pi/Codex 混合组、第三方 ACP/MCP、真实 Feishu tenant 或生产迁移切换的授权和环境；这些仍保留为正式门槛。A33–A38 与正式 P2 只记工程资格，Windows 原生 Pi 监督、检索效果、反思净收益、长时恢复和 release audit 继续待完成。另已修正 Codex 动态工具 schema 的跨平台编译边界：Windows amd64 与 Darwin arm64 `go build ./...`、runtime test binary 编译通过，但交叉二进制未在对应主机执行。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)

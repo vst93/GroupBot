@@ -339,6 +339,12 @@ func (s *Service) settleReflectionDispatches() {
 		if runErr != nil {
 			continue
 		}
+		if run.Status == "queued" || run.Status == "running" {
+			if _, heartbeatErr := s.Store.RenewReflectionLease(ctx, "owner", item.ID, item.LeaseOwner, 2*time.Minute); heartbeatErr != nil && s.ctx.Err() == nil {
+				slog.Error("reflection heartbeat failed", "reflection_id", item.ID, "error", heartbeatErr)
+			}
+			continue
+		}
 		status, result, code := "", "", ""
 		switch run.Status {
 		case "completed":

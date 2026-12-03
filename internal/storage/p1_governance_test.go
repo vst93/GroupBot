@@ -88,6 +88,46 @@ func TestP1CheckpointBlackboardAndMemoryGovernance(t *testing.T) {
 	}
 }
 
+func TestReflectionDispatchLeaseHeartbeatPreventsDuplicateClaim(t *testing.T) {
+	s, _, leader, _ := nativeFixture(t)
+	ctx := context.Background()
+	group, err := s.CreateNativeGroup(ctx, "owner", "Heartbeat group", []string{leader.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.SetReflectionControl(ctx, "owner", group.ID, 0, true, 2); err != nil {
+		t.Fatal(err)
+	}
+	reflection, err := s.EnqueueReflection(ctx, "owner", group.ID, "", "", "owner.requested", "heartbeat-reflection")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leased, err := s.ClaimReflection(ctx, "owner", "heartbeat-worker", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err = s.SendMessage(ctx, "owner", group.MainConversationID, "heartbeat-dispatch", "Run reflection", []string{leader.ID}); err != nil {
+		t.Fatal(err)
+	}
+	dispatchRun := claimNative(t, s)
+	if _, err = s.SetReflectionDispatch(ctx, "owner", leased.ID, leased.LeaseOwner, dispatchRun.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.ExecContext(ctx, "UPDATE reflection_requests SET lease_until=? WHERE id=?", "2000-01-01T00:00:00Z", reflection.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ClaimReflection(ctx, "owner", "other-worker", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("dispatched expired reflection was reclaimed: %v", err)
+	}
+	heartbeat, err := s.RenewReflectionLease(ctx, "owner", reflection.ID, "heartbeat-worker", time.Minute)
+	if err != nil || heartbeat.LeaseUntil == "" {
+		t.Fatalf("reflection heartbeat: %+v %v", heartbeat, err)
+	}
+	if _, err = s.RenewReflectionLease(ctx, "owner", reflection.ID, "other-worker", time.Minute); !errors.Is(err, ErrConflict) {
+		t.Fatalf("foreign reflection heartbeat accepted: %v", err)
+	}
+}
+
 func TestP1NativeCheckpointToolsAreScopedAndAudited(t *testing.T) {
 	s, _, leader, _ := nativeFixture(t)
 	ctx := context.Background()

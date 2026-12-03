@@ -149,7 +149,7 @@ func TestNativeProfileModelCatalogAndAgentToolBinding(t *testing.T) {
 }
 
 func TestNativeHistoryIsGroupBotProjectionOnly(t *testing.T) {
-	f := setupNativeReferences(t)
+	f := setup(t, runtime.Mock{})
 	agent, err := f.store.CreateAgent(t.Context(), owner, "History native", "", "mock")
 	if err != nil {
 		t.Fatal(err)
