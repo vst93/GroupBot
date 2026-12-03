@@ -74,7 +74,7 @@ A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的
 
 ## Release audit 当前结论：blocked
 
-已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。实现切片提交为 `33a204b1688ec64e81b9b46d95042c404aed101f`，随后格式清理提交为 `2e5ce4ae017f1ec2adcf08750ee2139480aeb157`；本次审计报告为 [v3-release-audit.json](evidence/v3-release-audit.json)，文档审计更新后再次核对远端。
+已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本次证据门禁切片提交为 `0264fcb7817e45a0be6b84d6e50665e9d8574004`，并已核实 `origin/main` 一致；审计报告为 [v3-release-audit.json](evidence/v3-release-audit.json)，正式验收仍保持 blocked。
 
 审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、24h 空闲、真实 Profile/模型和费用、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有证据。工程切片、跨平台编译、条件性决定和脱敏证据已列明，不能替代这些正式门槛；qualification 与 release-audit 任务都保持未完成。
 
