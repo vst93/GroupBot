@@ -38,7 +38,7 @@
     {
       "command": "go test ./...; go test -race ./internal/storage ./internal/api; go vet ./...; go build -trimpath ./cmd/groupbot",
       "result": "passed",
-      "observed": "295 Go tests across 17 packages, 183 storage/API race tests, vet and build passed on the current P2 tree; Web 29 tests and Worker/Extension checks also passed."
+      "observed": "297 Go tests across 17 packages, 187 storage/API race tests, vet and build passed on the current P2 tree; Web 29 tests and Worker/Extension checks also passed."
     },
     {
       "command": "GOOS=windows GOARCH=amd64 go build ./...; GOOS=windows GOARCH=amd64 go test -c ./internal/runtime; GOOS=darwin GOARCH=arm64 go build ./...; GOOS=darwin GOARCH=arm64 go test -c ./internal/runtime",
@@ -61,7 +61,7 @@
     "A22": "engineering supervision now has Linux systemd/cgroup, macOS guard and Windows Job Object paths; Windows host cancellation/descendant evidence remains pending",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
     "A36": "engineering MCP transport qualified; no third-party MCP client or real MCP Agent",
-    "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; no real retrieval effect, adaptive heartbeat or cost/quality evidence"
+    "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; no real retrieval effect, adaptive heartbeat or cost/quality evidence"
   },
   "long_duration": {
     "24h_idle": "not_run",

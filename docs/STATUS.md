@@ -56,6 +56,8 @@ Codex `0.172.0` 的只读 probe 通过 experimental App Server 握手、read-onl
 
 A33 UI-only history 已补齐：Pi 原生和 ACP 私聊在会话状态下显示 GroupBot 自有 Run/状态事件投影，API 返回 `native_transcript: not_available`，不读取或回灌 Pi/ACP transcript；API 43/43、Web 29/29、Web typecheck 通过。[UI 边界证据](evidence/v3-p1-acp-ui-history.json)
 
+A37 记忆治理已加强：normal memory 的 Owner 创建/修订、Agent `memory_propose`/`memory_revise`、反思 Capture 和批量 activate/promote 共用 credential-shaped 内容拒绝；显式 sensitive/restricted 记录仍只能留在 Owner 审阅边界，不能 promote 成 normal experience。运行中撤员仍拒绝，Run 结束后撤权使旧 Run 的 memory search 返回 `tool_denied`。[治理加固证据](evidence/v3-p1-memory-governance-hardening.json)
+
 当前不具备真实 Profile/模型、质量和成本 A/B、三成员 72h 自治、24h 空闲、Pi/Codex 混合组、第三方 ACP/MCP、真实 Feishu tenant 或生产迁移切换的授权和环境；这些仍保留为正式门槛。A33–A38 与正式 P2 只记工程资格，Windows 原生 Pi 监督、检索效果、反思净收益、长时恢复和 release audit 继续待完成。另已修正 Codex 动态工具 schema 的跨平台编译边界：Windows amd64 与 Darwin arm64 `go build ./...`、runtime test binary 编译通过，但交叉二进制未在对应主机执行。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)

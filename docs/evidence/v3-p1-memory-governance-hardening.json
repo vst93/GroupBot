@@ -1,0 +1,37 @@
+{
+  "generatedAt": "2026-12-03T01:41:19Z",
+  "scope": "A37 memory governance hardening: shared sensitive-content guard and post-revocation search boundary",
+  "implementation": {
+    "guard": "normalMemoryContentSafe is applied by Owner CreateMemory, Owner UpdateMemory, Agent memory_propose, Agent memory_revise, reflection CaptureReflectionMemory and Owner ReviewMemoryBatch activation/promotion.",
+    "patterns": ["credential-shaped key/value fields", "Bearer token-shaped values", "AWS access key-shaped values", "GitHub token-shaped values", "private-key PEM marker"],
+    "boundary": "normal memories reject common credential-shaped content; explicitly labeled sensitive/restricted storage remains Owner-controlled, but sensitive records cannot be promoted to normal experience. This bounded guard is not a complete secret scanner.",
+    "revocation": "An active native Run cannot outlive membership revocation; after Run termination and membership removal, the old Run's memory_search returns tool_denied. Scope authorization is evaluated by the Go storage layer on every query."
+  },
+  "verification": [
+    {
+      "command": "go test -count=1 ./internal/storage -run TestNormalMemoryRejectsCredentialShapedContentAcrossGovernanceEntrypoints",
+      "result": "passed",
+      "observed": "Owner creation, explicit sensitive storage, rejected sensitive promotion and rejected Owner revision passed."
+    },
+    {
+      "command": "go test -count=1 ./internal/storage -run TestAgentMemoryToolsRejectSensitiveContentAndRespectRevocation",
+      "result": "passed",
+      "observed": "Agent propose/revise return memory_sensitive_content; active membership revocation is rejected; post-termination revocation succeeds; old Run search is denied."
+    },
+    {
+      "command": "go test -count=1 ./...",
+      "result": "passed",
+      "observed": "297 tests across 17 packages."
+    },
+    {
+      "command": "go test -count=1 -race ./internal/storage ./internal/api",
+      "result": "passed",
+      "observed": "187 storage/API race tests."
+    },
+    {
+      "command": "go vet ./... && git diff --check",
+      "result": "passed"
+    }
+  ],
+  "formal_status": "A37 engineering boundary strengthened; real retrieval-effect measurement, broader leakage corpus, production data and formal A37 acceptance remain pending"
+}

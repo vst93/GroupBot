@@ -353,8 +353,7 @@ func (s *Store) CaptureReflectionMemory(ctx context.Context, owner, reflectionID
 	if strings.TrimSpace(content) == "" || len(content) > 16000 || !validSensitivity(sensitivity) {
 		return Memory{}, ErrConflict
 	}
-	lower := strings.ToLower(content)
-	if sensitivity == "normal" && (strings.Contains(lower, "-----begin ") || strings.Contains(lower, "api_key=") || strings.Contains(lower, "password=") || strings.Contains(lower, "token=")) {
+	if sensitivity == "normal" && !normalMemoryContentSafe(content) {
 		return Memory{}, ErrConflict
 	}
 	tx, err := s.db.BeginTx(ctx, nil)

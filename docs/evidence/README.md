@@ -19,6 +19,7 @@
 - `v3-p1-acp.json`：能力协商 ACP JSON-RPC client、连续 Session、new/load、prompt/update、取消、权限拒绝、opaque Session reference 恢复和 opt-in runtime 工程切片；记录主机 Codex 0.172.0 无 ACP 入口，明确真实 Codex ACP、混合组和 A33–A35 正式验收仍待完成。
 - `v3-p1-acp-ui-history.json`：A33 的 dedicated UI-only GroupBot Run/状态投影；接口与 Web 仅展示 cursor、事件类型、状态、错误码和时间，明确不读取或回灌 Pi/ACP transcript；记录 API 42/42、Web 29/29 和 typecheck 通过，真实 ACP Agent 仍待验收。
 - `v3-p1-reflection-budget.json`：反思候选去重、Owner 开关、Group 每日预算 lease、source-linked candidate memory、敏感数据负例、原子晋升和 strategy proposal review 工程切片；明确默认不唤醒、不调用模型，完整反思执行器、净收益和 A37–A38 正式验收仍待完成。
+- `v3-p1-memory-governance-hardening.json`：A37 共享 normal-memory credential-shaped 内容守门、Agent propose/revise 入口拒绝、敏感记录不可 promote，以及 Run 结束后的 membership revoke/search deny 证据；记录 Go 297/297、storage/API race 187/187 和 vet/diff check 通过，真实检索效果和正式 A37 仍待验收。
 - `v3-p2-organization-network.json`：P2 Charter/Proposal、受控策略 apply/rollback、Group capability discovery、跨组请求/审核/已批准 Artifact 交换、native P2 tools 和条件性 Feishu webhook 入口；明确无真实 Feishu tenant、无 outbound credential、无远程执行和正式 P2/发布验收。
 - `v3-qualification.json`：当前 Phase 0 opt-in 回归、Codex App Server 只读探测、无凭证 Pi probe、离线 context 基准、跨平台编译及 A01–A38/24h/72h 正式验收状态；明确真实模型、成本质量、长时运行、混合组、生产切换和第三方协议仍未验证。
 - `v3-release-audit.json`：完整 15 份 plan-v3 规范、A01–A38、基准、条件性决定、迁移与发布门槛的逐项审计；记录 origin/main、工作区、每项剩余缺口及 release_blocked 结论。

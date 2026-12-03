@@ -28,7 +28,7 @@
   "release_gates": {
     "implementation_regression": {
       "status": "passed",
-      "evidence": "295 Go tests across 17 packages; go vet; Linux build; Web typecheck and 29 Web tests with --no-file-parallelism; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds"
+      "evidence": "297 Go tests across 17 packages; go vet; Linux build; Web typecheck and 29 Web tests with --no-file-parallelism; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds"
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
@@ -90,7 +90,7 @@
     "A34": {"status": "not_available", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-qualification.json", "remaining": "real Codex ACP bridge, native configuration and recovery"},
     "A35": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json", "remaining": "Pi/ACP mixed group and third-party compatibility"},
     "A36": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-mcp.json", "remaining": "third-party MCP client and real MCP Agent"},
-    "A37": {"status": "partial", "evidence": "docs/evidence/v3-p1-reflection-budget.json", "remaining": "full governance flow, more leakage negatives, revocation retrieval and real effect"},
+    "A37": {"status": "partial", "evidence": "docs/evidence/v3-p1-reflection-budget.json; docs/evidence/v3-p1-memory-governance-hardening.json", "remaining": "full governance flow, broader leakage corpus, production revocation retrieval and real effect"},
     "A38": {"status": "partial", "evidence": "docs/evidence/v3-p1-reflection-budget.json; docs/evidence/v3-p2-organization-network.json", "remaining": "adaptive heartbeat, real cost/net-benefit and strategy quality"}
   },
   "conditional_decisions": {

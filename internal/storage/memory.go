@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -79,6 +80,29 @@ func validMemoryStatus(value string) bool {
 func validSensitivity(value string) bool {
 	return value == "normal" || value == "sensitive" || value == "restricted"
 }
+
+var credentialShapedMemoryPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)(^|[^a-z])(api[_-]?key|access[_-]?(key|token)|refresh[_-]?token|client[_-]?secret|password|authorization|cookie)\s*[:=]\s*\S+`),
+	regexp.MustCompile(`(?i)(^|[^a-z])bearer\s+[a-z0-9._~+/=-]{16,}`),
+	regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`),
+	regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9_]{20,}\b`),
+}
+
+// normalMemoryContentSafe is a bounded defense in depth check. Sensitive or
+// restricted memories remain available for explicit Owner-controlled storage,
+// while normal memories must not carry common credential-shaped values into
+// searchable or promotable content.
+func normalMemoryContentSafe(content string) bool {
+	if strings.Contains(strings.ToUpper(content), "-----BEGIN ") && strings.Contains(strings.ToUpper(content), "PRIVATE KEY-----") {
+		return false
+	}
+	for _, pattern := range credentialShapedMemoryPatterns {
+		if pattern.MatchString(content) {
+			return false
+		}
+	}
+	return true
+}
 func normalizeStrings(values []string, limit, itemLimit int) ([]string, bool) {
 	if len(values) > limit {
 		return nil, false
@@ -100,6 +124,9 @@ func normalizeStrings(values []string, limit, itemLimit int) ([]string, bool) {
 }
 func validateMemorySpec(spec *MemorySpec) bool {
 	if !validMemoryKind(spec.Kind) || !validMemoryStatus(spec.Status) || !validSensitivity(spec.Sensitivity) || strings.TrimSpace(spec.Content) == "" || len(spec.Content) > 16*1024 || !utf8.ValidString(spec.Content) {
+		return false
+	}
+	if spec.Sensitivity == "normal" && !normalMemoryContentSafe(spec.Content) {
 		return false
 	}
 	var ok bool
@@ -336,6 +363,9 @@ func (s *Store) UpdateMemory(ctx context.Context, owner, id string, patch Memory
 			return m, ErrConflict
 		}
 		m.Tags = tags
+	}
+	if m.Sensitivity == "normal" && !normalMemoryContentSafe(m.Content) {
+		return m, ErrConflict
 	}
 	if wasInjectable && (m.Status != "active" || m.Sensitivity != "normal") {
 		var running int
@@ -576,7 +606,13 @@ func memoryProposeTool(ctx context.Context, tx *sql.Tx, r Run, raw json.RawMessa
 	default:
 		return toolError("memory_scope_denied")
 	}
-	if args.Sensitivity == "restricted" || !validateMemorySpec(&spec) {
+	if args.Sensitivity == "restricted" {
+		return toolError("invalid_tool_arguments")
+	}
+	if args.Sensitivity == "normal" && !normalMemoryContentSafe(args.Content) {
+		return toolError("memory_sensitive_content")
+	}
+	if !validateMemorySpec(&spec) {
 		return toolError("invalid_tool_arguments")
 	}
 	if args.Supersedes != "" {
@@ -622,6 +658,9 @@ func memoryReviseTool(ctx context.Context, tx *sql.Tx, r Run, raw json.RawMessag
 	}
 	if m.Status != "candidate" || m.AuthorAgentID != r.AgentID {
 		return toolError("memory_revision_denied")
+	}
+	if m.Sensitivity == "normal" && !normalMemoryContentSafe(args.Content) {
+		return toolError("memory_sensitive_content")
 	}
 	if m.Revision != args.Revision {
 		return toolError("memory_revision_conflict")

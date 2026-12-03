@@ -380,6 +380,9 @@ func (s *Store) ReviewMemoryBatch(ctx context.Context, owner string, decisions [
 		}
 		status, action := "archived", "batch_archived"
 		if decision.Decision == "activate" || decision.Decision == "promote" {
+			if item.Sensitivity == "normal" && !normalMemoryContentSafe(item.Content) {
+				return MemoryBatchResult{}, ErrConflict
+			}
 			if decision.Decision == "promote" && (item.Kind != "experience" || item.Sensitivity != "normal" || len(item.SourceRefs) == 0) {
 				return MemoryBatchResult{}, ErrConflict
 			}

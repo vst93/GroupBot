@@ -273,6 +273,81 @@ func TestMemoryContextBatchPinsRevision(t *testing.T) {
 	}
 }
 
+func TestNormalMemoryRejectsCredentialShapedContentAcrossGovernanceEntrypoints(t *testing.T) {
+	s, _, agent, _ := nativeFixture(t)
+	ctx := context.Background()
+	g, err := s.CreateNativeGroup(ctx, "owner", "Memory governance", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, content := range []string{
+		"api_key=secret-value",
+		"Authorization: Bearer abcdefghijklmnop",
+		"-----BEGIN PRIVATE KEY-----",
+		"AWS access_key=secret-value",
+		"github token ghp_fixture12345678901234567890",
+	} {
+		_, err = s.CreateMemory(ctx, "owner", MemorySpec{ScopeType: "group", GroupID: g.ID, Kind: "experience", Content: content, Status: "candidate", Sensitivity: "normal"})
+		if !errors.Is(err, ErrConflict) {
+			t.Fatalf("credential-shaped normal memory accepted: %q: %v", content, err)
+		}
+	}
+	allowed, err := s.CreateMemory(ctx, "owner", MemorySpec{ScopeType: "group", GroupID: g.ID, Kind: "experience", Content: "api_key=secret-value", Status: "candidate", Sensitivity: "sensitive"})
+	if err != nil {
+		t.Fatalf("explicit sensitive memory rejected: %v", err)
+	}
+	if _, err = s.ReviewMemoryBatch(ctx, "owner", []MemoryBatchDecision{{MemoryID: allowed.ID, ExpectedRevision: allowed.Revision, Decision: "promote"}}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("sensitive memory promoted: %v", err)
+	}
+	plain := createMemory(t, s, MemorySpec{ScopeType: "group", GroupID: g.ID, Kind: "experience", Content: "bounded experience", Status: "candidate", Sensitivity: "normal"})
+	if _, err = s.UpdateMemory(ctx, "owner", plain.ID, MemoryPatch{ExpectedRevision: plain.Revision, Content: func() *string { value := "password=secret-value"; return &value }()}); !errors.Is(err, ErrConflict) {
+		t.Fatal("credential-shaped content entered through revision")
+	}
+	if _, err = s.CreateMemory(ctx, "owner", MemorySpec{ScopeType: "membership", AgentID: agent.ID, GroupID: g.ID, Kind: "experience", Content: "safe scoped experience", Status: "candidate", Sensitivity: "normal"}); err != nil {
+		t.Fatalf("safe normal memory rejected: %v", err)
+	}
+}
+
+func TestAgentMemoryToolsRejectSensitiveContentAndRespectRevocation(t *testing.T) {
+	s, group, agents := groupFixture(t)
+	ctx := context.Background()
+	agent := agents[0]
+	message, _, _, err := s.SendMessage(ctx, "owner", group.MainConversationID, "memory-tools", "Review the scoped memory", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := claimed(t, s)
+	source := "message:" + message.ID
+	secret := callTool(s, run, "propose-secret", "memory_propose", map[string]any{
+		"scope": "group", "kind": "experience", "content": "password=secret-value", "source_refs": []string{source},
+	})
+	if secret.Error != "memory_sensitive_content" {
+		t.Fatalf("memory_propose sensitive result: %+v", secret)
+	}
+	candidate := object(t, callTool(s, run, "propose-safe", "memory_propose", map[string]any{
+		"scope": "membership", "kind": "experience", "content": "scoped review evidence", "source_refs": []string{source},
+	}))
+	memoryID := candidate["id"].(string)
+	revised := callTool(s, run, "revise-secret", "memory_revise", map[string]any{
+		"memory_id": memoryID, "expected_revision": 1, "content": "Authorization: Bearer abcdefghijklmnop", "source_refs": []string{source},
+	})
+	if revised.Error != "memory_sensitive_content" {
+		t.Fatalf("memory_revise sensitive result: %+v", revised)
+	}
+	if err = s.SetMember(ctx, "owner", group.ID, agent.ID, false); !errors.Is(err, ErrConflict) {
+		t.Fatalf("busy member revocation result: %v", err)
+	}
+	if err = s.Fail(ctx, run, "test_complete"); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.SetMember(ctx, "owner", group.ID, agent.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := callTool(s, run, "search-after-revoke", "memory_search", map[string]any{"query": "scoped review evidence"}); got.Error != "tool_denied" {
+		t.Fatalf("revoked run searched memory: %+v", got)
+	}
+}
+
 func TestLiveMemoryDeduplicationIsScopeAndOriginAware(t *testing.T) {
 	s, g, agents := groupFixture(t)
 	spec := MemorySpec{ScopeType: "group", GroupID: g.ID, Kind: "fact", Content: "same", Status: "active", Sensitivity: "normal"}
