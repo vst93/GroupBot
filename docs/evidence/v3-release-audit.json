@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T22:39:43Z",
+  "generatedAt": "2026-12-03T22:48:30Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,14 +21,14 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "e050d4c",
-    "origin_main": "e050d4c",
+    "head": "d1f06d7",
+    "origin_main": "d1f06d7",
     "working_tree": "Clean after the qualification regression checkpoint; the linked report records the A06 resource identity evidence and current engineering/long-duration limitations."
   },
   "release_gates": {
     "implementation_regression": {
       "status": "partial",
-      "evidence": "Current serial Go suite passed 319 tests with 45 skipped; the expanded Service/storage/API idle, watchdog, budget and evidence-gate selection passed 53 tests under race. Mixed Pi/Codex engineering tests, Pi RPC/SQLite/migration/backup/runtime race checks, Worker/Web checks and deterministic context fixtures passed. The serialized full race suite passed 319 tests; one parallel ACP cancellation timing failure passed isolated race repetitions and is retained as a limitation. Codex experimental App Server probe and Windows/Darwin builds passed without model requests. The opt-in Phase 0 script timed out during its heavyweight phase after reporting the existing format failure. The long-duration runner's default ten-group 2-second idle self-check passed with zero observer requests and cleanup, while autonomy remains fail-closed; formal 24h/72h runs were not started because the product gate and benchmark credentials were absent. See docs/evidence/v3-qualification.json and docs/evidence/v3-p0-native-resource-fencing.json."
+      "evidence": "Current serial Go suite passed 319 tests with 45 skipped; the expanded Service/storage/API idle, watchdog, budget and evidence-gate selection passed 53 tests under race. Mixed Pi/Codex engineering tests, Pi RPC/SQLite/migration/backup/runtime race checks, Worker/Web checks and deterministic context fixtures passed. The serialized full race suite passed 319 tests; one parallel ACP cancellation timing failure passed isolated race repetitions and is retained as a limitation. Codex experimental App Server probe and Windows/Darwin builds passed without model requests. The opt-in Phase 0 script timed out during its heavyweight phase after reporting the existing format failure. The long-duration runner's default ten-group 2-second idle self-check passed with zero observer requests and cleanup, while full idle now requires explicit --authorize-long-duration and autonomy remains fail-closed; formal 24h/72h runs were not started because the product gate and benchmark credentials were absent. See docs/evidence/v3-qualification.json and docs/evidence/v3-p0-native-resource-fencing.json."
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
@@ -168,7 +168,7 @@
     "A23": {
       "status": "partial",
       "evidence": "docs/evidence/v3-real-native-group-pause.json; docs/evidence/v3-qualification.json",
-      "remaining": "Short Drive idle, watchdog and budget no-call/race checks passed with no remote model requests; the deterministic context fixture also passed with its intentional negative control. The long-duration runner's default ten-group 2-second self-check passed with zero observer requests and cleanup, but was marked ineligible; the formal 24-hour idle run remains open."
+      "remaining": "Short Drive idle, watchdog and budget no-call/race checks passed with no remote model requests; the deterministic context fixture also passed with its intentional negative control. The long-duration runner's default ten-group 2-second self-check passed with zero observer requests and cleanup, but was marked ineligible; full 24-hour idle requires explicit --authorize-long-duration and remains open."
     },
     "A24": {
       "status": "partial",
@@ -208,7 +208,7 @@
     "A31": {
       "status": "not_run",
       "evidence": "docs/evidence/v3-real-native-group-routing.json; docs/evidence/v3-qualification.json",
-      "remaining": "Short manual three-member routing passed. The 72-hour runner fails closed while native Group background CreateJob/ClaimJob is gated; the autonomous run and failure injection are pending."
+      "remaining": "Short manual three-member routing passed. The 72-hour runner fails closed while native Group background CreateJob/ClaimJob is gated, even with the real-model authorization flag; the autonomous run and failure injection are pending."
     },
     "A32": {
       "status": "development_pass",
