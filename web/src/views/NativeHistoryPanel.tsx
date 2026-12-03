@@ -45,7 +45,8 @@ export function NativeHistoryPanel({
         </button>
       </div>
       <p className="native-history-boundary">
-        Pi/ACP 的模型 transcript 由原生 Agent 持有；此处不读取、不重放，也不把历史回灌给模型。
+        Pi/ACP 的模型 transcript 由原生 Agent
+        持有；此处不读取、不重放，也不把历史回灌给模型。
       </p>
       {error ? (
         <p className="native-error" role="alert">
@@ -72,7 +73,11 @@ export function NativeHistoryPanel({
         </ol>
       )}
       {hasMore && (
-        <button className="text-button native-history-more" onClick={onMore} disabled={loading}>
+        <button
+          className="text-button native-history-more"
+          onClick={onMore}
+          disabled={loading}
+        >
           {loading ? "正在读取…" : "读取更早记录"}
         </button>
       )}
