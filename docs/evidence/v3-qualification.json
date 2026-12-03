@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T20:51:05Z",
+  "generatedAt": "2026-12-03T21:01:29Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,24 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "go test -race -count=1 ./probes/pirpc; go test -race -count=1 ./probes/sqlite ./probes/migration ./internal/backup; go test -race -count=1 ./internal/runtime ./internal/execution/pi",
+      "result": "synthetic_native_recovery_and_runtime_regression_passed",
+      "observed": "Pi RPC synthetic probes passed 19 tests; SQLite/migration/backup probes passed 12 tests; runtime and Pi execution packages passed 30 tests under race. No remote model request was made.",
+      "evidence": "command output"
+    },
+    {
+      "command": "go test -race ./internal/storage ./internal/api ./internal/service -run 'Test(Native|Group|Mixed|Pi).*' -count=1",
+      "result": "targeted_fault_and_mixed_runtime_regression_passed",
+      "observed": "Storage, API and Service targeted native/group/mixed/Pi selection passed 108 tests under race, including recovery, cancellation, settlement and mixed runtime boundaries.",
+      "evidence": "command output"
+    },
+    {
+      "command": "credential and authorization preflight for new real benchmark",
+      "result": "not_run_no_gateway_credential",
+      "observed": "GROUPBOT_BENCHMARK_GATEWAY_KEY, GROUPBOT_GATEWAY_KEY, GROUPBOT_TEST_PROVIDER and GROUPBOT_NATIVE_CHAT_TEST were absent. No new real-model request was started; actual cost remains unknown.",
+      "evidence": "command output"
+    },
     {
       "command": "go test -count=1 ./...; go test -race ./internal/storage -run 'TestNative(ResourceClaimsConflictReleaseAndStaleIsolation|SettlementRollbackRetainsGlobalClaimBarrier|CallbacksRejectMismatchedRunIdentity|FinalOutcomeCannotBeReinterpreted)' -count=1",
       "result": "engineering_regression_and_a06_fencing_passed",
