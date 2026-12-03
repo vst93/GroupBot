@@ -13,7 +13,7 @@ A dependency completion could enqueue a successor as soon as the executing Agent
 - Completing a Task records the Task and submitted Artifact but does not wake a dependent Job while the Artifact is still awaiting Owner review.
 - Owner approval calls the same transactional successor enqueue path. The stable `task-dependency/{task_id}` event key keeps the operation idempotent.
 - The Service runs `WakeEvidenceWaitingJobs` as a deterministic reconciliation pass. It only reads durable Task/Artifact/Group/Goal state and may insert a queued Job; it never claims a Job, starts a Run, or invokes a model. Group running state, Goal/Mission state, budget, failure backoff and native background dispatch gates remain enforced.
-- Scheduler claim repeats the evidence gate defensively, so a stale or manually inserted Job cannot bypass independent review.
+- Scheduler claim and the Owner Drive candidate preview repeat the evidence gate defensively, so a stale or manually inserted Job cannot bypass independent review and the Owner does not see a blocked successor as `ready`.
 - Native Groups remain excluded from generic background Job claiming. Evidence approval does not expand native authority or authorize filesystem, shell, test runner or unattended execution.
 
 ## Consequences and limits

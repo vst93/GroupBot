@@ -89,6 +89,9 @@ func TestHumanInboxSurfacesInterruptedACPGroupRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// This test creates and interrupts the Run directly. Keep the background
+	// executor from claiming it before the explicit ClaimAvailable call.
+	f.service.Close()
 	if _, _, _, err = f.store.SendMessage(t.Context(), "owner", group.MainConversationID, "acp-inbox", "run then recover", []string{acpAgent.ID}); err != nil {
 		t.Fatal(err)
 	}

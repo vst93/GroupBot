@@ -28,7 +28,7 @@
   "release_gates": {
     "implementation_regression": {
       "status": "passed",
-      "evidence": "299 Go tests across 17 packages; 189 storage/API race tests; go vet; Linux build; Web typecheck and 29 Web tests with --no-file-parallelism; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds"
+      "evidence": "300 Go tests across 17 packages; 190 storage/API race tests; go vet; Linux build; Web typecheck and 29 Web tests with --no-file-parallelism; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds"
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",

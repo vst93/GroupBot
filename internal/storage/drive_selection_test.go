@@ -93,6 +93,58 @@ func TestDriveDispatchRechecksOwnerSnapshotAndGates(t *testing.T) {
 	_ = drive
 }
 
+func TestDriveSelectionWaitsForApprovedDependencyEvidence(t *testing.T) {
+	s, group, member, goal := goalLoopFixture(t)
+	ctx := t.Context()
+	if _, err := s.UpdateDrive(ctx, "owner", member.ID, DrivePatch{Enabled: true, InitiativeLevel: 2}); err != nil {
+		t.Fatal(err)
+	}
+	predecessor, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "verified predecessor", WorkType: "test", Target: "evidence", TargetVersion: "1", Lane: "execute", GoalID: goal.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	successor, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "waiting successor", WorkType: "test", Target: "evidence", TargetVersion: "2", Lane: "execute", GoalID: goal.ID, DependsOn: []string{predecessor.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := groupSend(t, s, group.MainConversationID, "evidence-selection", "Complete the predecessor", member.ID)[0]
+	run = claimed(t, s)
+	if result := callTool(s, run, "claim-predecessor", "claim_task", map[string]any{"task_id": predecessor.ID}); result.Error != "" {
+		t.Fatal(result.Error)
+	}
+	artifact := object(t, callTool(s, run, "submit-predecessor", "register_artifact", map[string]any{
+		"task_id": predecessor.ID,
+		"kind":    "test",
+		"title":   "Independent evidence",
+		"summary": "Awaiting Owner review.",
+	}))
+	if result := callTool(s, run, "complete-predecessor", "update_task", map[string]any{"task_id": predecessor.ID, "action": "complete", "note": "Evidence submitted."}); result.Error != "" {
+		t.Fatal(result.Error)
+	}
+	selection, err := s.SelectDriveTask(ctx, "owner", goal.ID, member.ID)
+	if err != nil || selection.Reason != "idle" || selection.Candidate != nil {
+		t.Fatalf("unapproved evidence exposed successor: %+v %v", selection, err)
+	}
+	limit := 1
+	budget, err := s.SetGoalBudget(ctx, "owner", goal.ID, 0, &limit, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ReviewArtifact(ctx, "owner", artifact["id"].(string), "approve", "Owner verified evidence", 1); err != nil {
+		t.Fatal(err)
+	}
+	if jobs, err := s.Jobs(ctx, "owner", group.ID); err != nil || len(jobs) != 0 {
+		t.Fatalf("budget-closed approval queued successor: %+v %v", jobs, err)
+	}
+	if _, err = s.SetGoalBudget(ctx, "owner", goal.ID, budget.Revision, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	selection, err = s.SelectDriveTask(ctx, "owner", goal.ID, member.ID)
+	if err != nil || selection.Reason != "ready" || selection.Candidate == nil || selection.Candidate.TaskID != successor.ID {
+		t.Fatalf("approved evidence did not expose successor: %+v %v", selection, err)
+	}
+}
+
 func TestDriveSelectionGates(t *testing.T) {
 	s, group, member, goal := goalLoopFixture(t)
 	ctx := t.Context()

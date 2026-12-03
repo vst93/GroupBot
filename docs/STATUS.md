@@ -6,9 +6,9 @@
 
 ## 本次切片：P0 证据审核后的依赖唤醒（工程交付，A24/A26 与 P0 正式验收未完成）
 
-依赖 Task 现在把当前完成 Run 的 Owner-approved Artifact 作为 Goal/evidence-gated predecessor 的就绪条件。Agent 完成 Task 时只记录提交的 Artifact，不提前唤醒 successor；Owner 审核通过在同一事务中按 `task-dependency/{task_id}` 稳定键补发 Job。Service 每轮还执行 `WakeEvidenceWaitingJobs`，只重检持久 Task/Artifact/Group/Goal、预算和退避状态，在审核时门禁关闭、随后恢复时补发唯一 Job；该过程不 Claim、不创建 Run、不调用模型。`ClaimJob` 重复证据条件，native Group 仍拒绝通用后台 Claim。
+依赖 Task 现在把当前完成 Run 的 Owner-approved Artifact 作为 Goal/evidence-gated predecessor 的就绪条件。Agent 完成 Task 时只记录提交的 Artifact，不提前唤醒 successor；Owner 审核通过在同一事务中按 `task-dependency/{task_id}` 稳定键补发 Job。Service 每轮还执行 `WakeEvidenceWaitingJobs`，只重检持久 Task/Artifact/Group/Goal、预算和退避状态，在审核时门禁关闭、随后恢复时补发唯一 Job；该过程不 Claim、不创建 Run、不调用模型。`ClaimJob` 和 Owner Drive 候选预览重复证据条件，blocked successor 不会被显示为 ready；native Group 仍拒绝通用后台 Claim。
 
-**T**：213 项 storage/service/API 专项通过；Go 全量 299 项、storage/API race 189 项、vet、build、diff check 通过。测试覆盖未审核证据不唤醒、当前 Artifact 审核后精确唤醒、旧尝试证据不能释放 successor、重复审核拒绝，以及预算关闭后由规则重检恢复派发。[脱敏证据](evidence/v3-p0-evidence-successor-wakeup.json) · [ADR 0029](adr/0029-evidence-gated-successor-wakeup.md)
+**T**：214 项 storage/service/API 专项通过；Go 全量 300 项、storage/API race 190 项、vet、build、diff check 通过。测试覆盖未审核证据不唤醒、当前 Artifact 审核后精确唤醒、旧尝试证据不能释放 successor、重复审核拒绝、预算关闭后由规则重检恢复派发，以及 Owner Drive 预览在证据批准和预算恢复前隐藏 successor。[脱敏证据](evidence/v3-p0-evidence-successor-wakeup.json) · [ADR 0029](adr/0029-evidence-gated-successor-wakeup.md)
 
 这条切片完善了 Durable Group Loop 的证据等待边界，但不证明真实模型质量、实际外部测试执行、native 后台自治、24h/72h 运行或正式 A24/A26/P0 验收。真实成本、生产迁移和发布门槛仍保持未完成。
 

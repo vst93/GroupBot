@@ -95,7 +95,10 @@ func (s *Store) SelectDriveTask(ctx context.Context, owner, goalID, agentID stri
 		FROM tasks t
 		WHERE t.goal_id=? AND t.group_id=? AND t.status='pending'
 		AND NOT EXISTS(SELECT 1 FROM task_dependencies d JOIN tasks p ON p.id=d.depends_on_task_id
-			WHERE d.task_id=t.id AND p.status!='completed')
+			WHERE d.task_id=t.id AND (p.status!='completed' OR ((COALESCE(p.goal_id,'')!='' OR p.required_check!='' OR p.required_test!='') AND NOT EXISTS(
+				SELECT 1 FROM artifacts evidence
+				WHERE evidence.task_id=p.id AND evidence.source_run_id=p.completion_run_id AND evidence.status='approved'
+			))))
 		AND t.id NOT IN (SELECT j.task_id FROM scheduler_jobs j WHERE j.group_id=? AND j.task_id IS NOT NULL)
 		ORDER BY (instr(lower(t.title),lower(?))>0 OR instr(lower(t.work_type),lower(?))>0) DESC,
 			t.created_at,t.id LIMIT 1`, goalID, groupID, groupID, focus, focus).Scan(&candidate.TaskID, &candidate.Title, &candidate.ConversationID, &candidate.TaskUpdatedAt)

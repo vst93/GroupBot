@@ -13,21 +13,21 @@
     "Task completion records submitted evidence without enqueueing a dependent Job before independent review.",
     "Owner Artifact approval invokes the transactional, stable-key successor enqueue path.",
     "WakeEvidenceWaitingJobs rechecks completed Tasks with approved current evidence and pending dependents on each scheduler pass; it is rule-only and never claims a Job or starts a Run.",
-    "Job creation/claim retains Group, Goal/Mission, budget and failure-backoff gates; native Groups remain excluded from generic background Job dispatch."
+    "Job creation/claim and Owner Drive candidate preview retain the same Group, Goal/Mission, evidence, budget and failure-backoff gates; native Groups remain excluded from generic background Job dispatch."
   ],
   "verification": [
     {
       "command": "go test -count=1 ./internal/storage ./internal/service ./internal/api",
-      "result": "passed; 213 tests across 3 packages",
-      "coverage": "unreviewed evidence does not wake a successor; Owner approval wakes exactly one successor; duplicate approval is rejected; budget-closed approval waits; reopening budget plus rule reconciliation wakes the successor"
+      "result": "passed; 214 tests across 3 packages",
+      "coverage": "unreviewed evidence does not wake a successor; Owner approval wakes exactly one successor; duplicate approval is rejected; budget-closed approval waits; reopening budget plus rule reconciliation wakes the successor; Drive preview hides the successor until approval and budget reopening"
     },
     {
       "command": "go test -count=1 ./...",
-      "result": "passed; 299 tests across 17 packages; 45 skipped"
+      "result": "passed; 300 tests across 17 packages; 45 skipped"
     },
     {
       "command": "go test -count=1 -race ./internal/storage ./internal/api",
-      "result": "passed; 189 tests across 2 packages"
+      "result": "passed; 190 tests across 2 packages"
     },
     {
       "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",
@@ -39,7 +39,7 @@
     "Approval of the Artifact from the predecessor's current completion Run queues the successor and preserves the existing idempotency key.",
     "A stale Artifact from an earlier Task attempt cannot release a successor.",
     "A closed Goal run budget prevents approval-time enqueue; after the budget is removed, the scheduler's deterministic reconciliation pass releases the queued successor without a model call.",
-    "Scheduler ClaimJob repeats the evidence predicate as a defensive gate."
+    "Scheduler ClaimJob and SelectDriveTask repeat the evidence predicate as defensive gates."
   ],
   "limits": [
     "Fixtures use synthetic or mock execution and do not qualify real model quality, cost, 24-hour idle or 72-hour autonomy.",

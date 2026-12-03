@@ -88,6 +88,10 @@ func TestP1ReflectionOwnerAPIsKeepQueueDisabledUntilConfigured(t *testing.T) {
 	if status != 200 || !bytes.Contains(body, []byte(`"enabled":false`)) {
 		t.Fatalf("default reflection control: %d %s", status, body)
 	}
+	// This test exercises Owner queue/control APIs. Stop the scheduler before
+	// enabling reflection so it cannot consume and reject the fixture request
+	// while the test is checking ClaimReflection.
+	f.service.Close()
 	queued, err := f.store.EnqueueReflection(ctx, owner, group.ID, "", "", "owner.requested", "api-reflection")
 	if err != nil {
 		t.Fatal(err)

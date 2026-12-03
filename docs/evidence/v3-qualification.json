@@ -38,7 +38,7 @@
     {
       "command": "go test ./...; go test -race ./internal/storage ./internal/api; go vet ./...; go build -trimpath ./cmd/groupbot",
       "result": "passed",
-      "observed": "299 Go tests across 17 packages, 189 storage/API race tests, vet and build passed on the current P0 evidence-wakeup tree; Web 29 tests and Worker/Extension checks also passed. The evidence-gated successor wakeup slice is separately recorded in docs/evidence/v3-p0-evidence-successor-wakeup.json."
+      "observed": "300 Go tests across 17 packages, 190 storage/API race tests, vet and build passed on the current P0 evidence-wakeup tree; Web 29 tests and Worker/Extension checks also passed. The evidence-gated successor wakeup slice is separately recorded in docs/evidence/v3-p0-evidence-successor-wakeup.json."
     },
     {
       "command": "GOOS=windows GOARCH=amd64 go build ./...; GOOS=windows GOARCH=amd64 go test -c ./internal/runtime; GOOS=darwin GOARCH=arm64 go build ./...; GOOS=darwin GOARCH=arm64 go test -c ./internal/runtime",
