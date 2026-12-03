@@ -1,0 +1,423 @@
+{
+  "scope": "Linux native private and project conversation isolation, Membership memory, and revocation with the authorized model gateway",
+  "tested_commit": "344a94c7197ad9249f9a58686545259ea9d26c2f",
+  "binary_note": "The existing fixture binary was built at 7ab4099. Product source under cmd, internal and extensions is identical at the tested checkout.",
+  "runner": "benchmarks/native-private-memory.py --scenario membership",
+  "environment": {
+    "host": "Linux amd64",
+    "pi_cli": "1.7.0",
+    "model": "group/dsv41",
+    "supervision": "systemd user service and cgroup v2",
+    "workspace": "temporary development database and generated Pi Profile"
+  },
+  "procedure": [
+    "Establish a private Session and a separate native project group Session. Use distinct synthetic values to identify each conversation and add Session, Group and per-Membership records through the Owner API.",
+    "Ask the first member to search the project memory. Ask a second member with a fresh project Session to return its own membership value from the supplied context. Check the exact replies and inspect which synthetic markers reached the observed gateway requests.",
+    "Remove the first member through the Owner API. Check that its project Session is retired and a new mention returns 404. Start a private Session for the former member and ask for a fresh authorized Agent value through memory_search. Verify the private search result and four distinct native Session IDs.",
+    "Read the temporary database after shutdown to verify one successful search audit per lookup Run. Store marker labels and gateway-reported usage without recording fixture strings, transcripts or credentials."
+  ],
+  "attempts": [
+    {
+      "max_run_seconds": 60,
+      "started_at": "2026-12-03T14:34:13.622465+00:00",
+      "phase": "private_after_removal",
+      "turns": [
+        {
+          "scenario": "private_seed",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "project_seed",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "project_lookup",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 2,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "new_member",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "private_after_removal",
+          "status": "failed",
+          "error_code": "native_deadline",
+          "exact": false,
+          "requests": 2,
+          "session_state": "ready"
+        }
+      ],
+      "requests": [
+        {
+          "visible_markers": [
+            "prior_chat"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 892,
+            "completion_tokens": 89,
+            "total_tokens": 981
+          }
+        },
+        {
+          "visible_markers": [
+            "project_chat"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1681,
+            "completion_tokens": 44,
+            "total_tokens": 1725
+          }
+        },
+        {
+          "visible_markers": [
+            "project_chat"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1841,
+            "completion_tokens": 64,
+            "total_tokens": 1905
+          }
+        },
+        {
+          "visible_markers": [
+            "project_chat",
+            "shared",
+            "first_member"
+          ],
+          "tool_result_markers": [
+            "shared",
+            "first_member"
+          ],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2120,
+            "completion_tokens": 4,
+            "total_tokens": 2124
+          }
+        },
+        {
+          "visible_markers": [
+            "project_chat",
+            "shared",
+            "second_member"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2375,
+            "completion_tokens": 70,
+            "total_tokens": 2445
+          }
+        },
+        {
+          "visible_markers": [
+            "personal"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1005,
+            "completion_tokens": 116,
+            "total_tokens": 1121
+          }
+        },
+        {
+          "visible_markers": [
+            "personal"
+          ],
+          "tool_result_markers": [
+            "personal"
+          ],
+          "forwarded": true,
+          "http_status": 200
+        }
+      ],
+      "actual_cost_usd": null,
+      "removed_member_session_state": "retired",
+      "removed_member_mention_http": 404,
+      "failure": "Run completion"
+    },
+    {
+      "max_run_seconds": 90,
+      "started_at": "2026-12-03T14:38:55.118867+00:00",
+      "phase": "passed",
+      "turns": [
+        {
+          "scenario": "private_seed",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "project_seed",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "project_lookup",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 2,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "new_member",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 1,
+          "session_state": "ready"
+        },
+        {
+          "scenario": "private_after_removal",
+          "status": "completed",
+          "error_code": null,
+          "exact": true,
+          "requests": 2,
+          "session_state": "ready"
+        }
+      ],
+      "requests": [
+        {
+          "visible_markers": [
+            "prior_chat"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 893,
+            "completion_tokens": 94,
+            "total_tokens": 987
+          }
+        },
+        {
+          "visible_markers": [
+            "project_chat"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1680,
+            "completion_tokens": 13,
+            "total_tokens": 1693
+          }
+        },
+        {
+          "visible_markers": [
+            "project_chat"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1835,
+            "completion_tokens": 64,
+            "total_tokens": 1899
+          }
+        },
+        {
+          "visible_markers": [
+            "project_chat",
+            "shared",
+            "first_member"
+          ],
+          "tool_result_markers": [
+            "shared",
+            "first_member"
+          ],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2108,
+            "completion_tokens": 4,
+            "total_tokens": 2112
+          }
+        },
+        {
+          "visible_markers": [
+            "project_chat",
+            "shared",
+            "second_member"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 2360,
+            "completion_tokens": 97,
+            "total_tokens": 2457
+          }
+        },
+        {
+          "visible_markers": [
+            "personal"
+          ],
+          "tool_result_markers": [],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1006,
+            "completion_tokens": 103,
+            "total_tokens": 1109
+          }
+        },
+        {
+          "visible_markers": [
+            "personal"
+          ],
+          "tool_result_markers": [
+            "personal"
+          ],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "usage": {
+            "prompt_tokens": 1194,
+            "completion_tokens": 13,
+            "total_tokens": 1207
+          }
+        }
+      ],
+      "actual_cost_usd": null,
+      "removed_member_session_state": "retired",
+      "removed_member_mention_http": 404,
+      "distinct_native_sessions": 4,
+      "lookup_audits": {
+        "project": [
+          [
+            "memory_search",
+            "succeeded"
+          ]
+        ],
+        "private_after_removal": [
+          [
+            "memory_search",
+            "succeeded"
+          ]
+        ]
+      }
+    }
+  ],
+  "rerun_note": "The first attempt received HTTP 200 for the post-removal tool follow-up but reached the Run deadline before a final reply. The rerun raised the per-Run deadline to 90 seconds. Both attempts forwarded seven requests.",
+  "result": "All five turns completed with exact replies on the rerun. The project search returned shared and first-member data, the second project Session received shared and second-member data, and the post-removal private search returned personal data. The gateway observer confirmed the specified conversation and memory exclusions.",
+  "remaining": "Broader retrieval quality, production workloads, concurrent revocation, retention of previously sent gateway data and actual billed costs require separate evidence.",
+  "private_scenario_regression": {
+    "attempts": [
+      {
+        "started_at": "2026-12-03T14:42:39.672039+00:00",
+        "exit_code": 1,
+        "turns": [
+          {
+            "scenario": "seed",
+            "status": "completed",
+            "error_code": null,
+            "exact": true,
+            "requests": 1,
+            "session_state": "ready"
+          },
+          {
+            "scenario": "tool_lookup",
+            "status": "completed",
+            "error_code": null,
+            "exact": true,
+            "requests": 2,
+            "session_state": "ready"
+          },
+          {
+            "scenario": "new_conversation",
+            "status": "failed",
+            "error_code": "native_model_failed",
+            "exact": false,
+            "requests": 2,
+            "session_state": "ready"
+          }
+        ],
+        "requests_forwarded": 4,
+        "requests_rejected_by_observer": 1,
+        "actual_cost_usd": null
+      },
+      {
+        "started_at": "2026-12-03T14:44:23.351978+00:00",
+        "exit_code": 0,
+        "turns": [
+          {
+            "scenario": "seed",
+            "status": "completed",
+            "error_code": null,
+            "exact": true,
+            "requests": 1,
+            "session_state": "ready"
+          },
+          {
+            "scenario": "tool_lookup",
+            "status": "completed",
+            "error_code": null,
+            "exact": true,
+            "requests": 2,
+            "session_state": "ready"
+          },
+          {
+            "scenario": "new_conversation",
+            "status": "completed",
+            "error_code": null,
+            "exact": true,
+            "requests": 1,
+            "session_state": "ready"
+          }
+        ],
+        "requests_forwarded": 4,
+        "requests_rejected_by_observer": 0,
+        "actual_cost_usd": null
+      }
+    ],
+    "prompt_adjustment": "The observer rejected a fifth request under the existing four-request cap. The private scenario rerun explicitly asked the model to use the supplied memory without calling tools for the new conversation. The request cap stayed at four."
+  }
+}

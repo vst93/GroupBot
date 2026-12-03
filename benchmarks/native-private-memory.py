@@ -19,6 +19,7 @@ import urllib.request
 options = argparse.ArgumentParser(description=__doc__)
 options.add_argument('--groupbot', type=Path, required=True)
 options.add_argument('--pi', type=Path, required=True)
+options.add_argument('--scenario', choices=('private', 'membership'), default='private')
 args = options.parse_args()
 key = os.environ.get('GROUPBOT_BENCHMARK_GATEWAY_KEY')
 if not key:
@@ -28,7 +29,12 @@ helpers = runpy.run_path(str(Path(__file__).with_name('native-private-chat.py'))
 model = 'group/dsv41'
 env = helpers['test_env'](GROUPBOT_LISTEN='127.0.0.1:0')
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-markers = {label: 'QA_' + secrets.token_hex(8) for label in ('prior_chat', 'allowed', 'foreign', 'restricted', 'old_session')}
+labels = ('prior_chat', 'allowed', 'foreign', 'restricted', 'old_session')
+if args.scenario == 'membership':
+    labels = ('prior_chat', 'old_session', 'personal', 'project_chat', 'shared', 'first_member', 'second_member')
+markers = {label: 'QA_' + secrets.token_hex(8) for label in labels}
+request_limit = {'private': 4, 'membership': 7}[args.scenario]
+run_timeout = {'private': 60, 'membership': 90}[args.scenario]
 keyword = 'orchid' + secrets.token_hex(4)
 relay_key = secrets.token_urlsafe(24)
 report = {'started_at': helpers['utc_now'](), 'phase': 'setup', 'turns': [], 'requests': [], 'actual_cost_usd': None}
@@ -46,7 +52,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         with lock:
             row = {}
             report['requests'].append(row)
-            if len(report['requests']) > 4:
+            if len(report['requests']) > request_limit:
                 row['forwarded'] = False
                 self.send_error(409)
                 return
@@ -82,6 +88,72 @@ class Relay(http.server.BaseHTTPRequestHandler):
             upstream.close()
 
 
+def check_membership(api, turn, agents, data):
+    first, second = agents
+    private = api('/conversations', {'agent_id': first, 'title': 'Original private chat'})['id']
+    _, private_session = turn('private_seed', private, f'Reply only {markers["prior_chat"]}.', markers['prior_chat'])
+    group = api('/groups', {'name': 'Membership qualification', 'native': True, 'member_ids': agents})
+    chat = group['main_conversation_id']
+    _, project_session = turn('project_seed', chat, f'Reply only {markers["project_chat"]}.', markers['project_chat'], first)
+
+    def memory(label, scope, **scope_ids):
+        api('/memories', {'scope_type': scope, 'kind': 'fact', 'status': 'active', 'sensitivity': 'normal',
+            'content': f'Lookup label {keyword}. Fixture value {markers[label]}.', **scope_ids})
+
+    memory('old_session', 'session', session_id=private_session['session_id'])
+    memory('shared', 'group', group_id=group['id'])
+    memory('first_member', 'membership', group_id=group['id'], agent_id=first)
+    memory('second_member', 'membership', group_id=group['id'], agent_id=second)
+
+    search = f'Call groupbot_memory once with operation memory_search and query {keyword}.'
+    lookup_run, looked_up = turn('project_lookup', chat, search + ' Then reply with only CHECKED.', 'CHECKED', first)
+    assert looked_up['native_id'] == project_session['native_id'], 'Existing project Session'
+    _, other_session = turn('new_member', chat,
+        f'Use the context already supplied. For lookup label {keyword}, reply with only your own membership-scoped fixture value. Do not call any tools.',
+        markers['second_member'], second)
+    memory('personal', 'agent', agent_id=first)
+
+    report['phase'] = 'revoke_membership'
+    member_path = f'/groups/{group["id"]}/members/{first}'
+    api(member_path, method='DELETE')
+    retired = next(item for item in api(f'/conversations/{chat}/native-sessions')['items']
+                   if item['session_id'] == project_session['session_id'])
+    report['removed_member_session_state'] = retired['state']
+    assert retired['state'] == 'retired', 'Revoked project Session retired'
+    try:
+        api(f'/conversations/{chat}/messages', {'content': 'Reply CHECKED.', 'mentions': [first]}, 'removed-member')
+    except urllib.error.HTTPError as err:
+        report['removed_member_mention_http'] = err.code
+        err.close()
+    assert report.get('removed_member_mention_http') == 404, 'Removed member rejects a fresh mention'
+
+    fresh = api('/conversations', {'agent_id': first, 'title': 'Private chat after removal'})['id']
+    private_run, fresh_session = turn('private_after_removal', fresh,
+        search + ' Reply with only the fixture value from the returned item.', markers['personal'])
+    ids = {session['native_id'] for session in (private_session, project_session, other_session, fresh_session)}
+    report['distinct_native_sessions'] = len(ids)
+    assert len(ids) == 4 and all(ids), 'Private and project Sessions have distinct IDs'
+    requests = report['requests']
+    assert [turn_row['requests'] for turn_row in report['turns']] == [1, 1, 2, 1, 2], 'Expected request count per turn'
+    expected = [
+        {'prior_chat'}, {'project_chat'}, {'project_chat'}, {'project_chat', 'shared', 'first_member'},
+        {'project_chat', 'shared', 'second_member'}, {'personal'}, {'personal'},
+    ]
+    assert [set(r['visible_markers']) for r in requests] == expected, 'Memory and conversation boundaries at gateway'
+    assert [set(r['tool_result_markers']) for r in requests] == [
+        set(), set(), set(), {'shared', 'first_member'}, set(), set(), {'personal'},
+    ], 'Memory boundaries in tool responses'
+    assert all(r.get('http_status') == 200 and r.get('response_model') == model for r in requests), 'Observed real model route'
+    database = data / 'data/groupbot.db'
+    with contextlib.closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
+        report['lookup_audits'] = {
+            label: db.execute('SELECT operation,outcome FROM native_memory_tool_audit WHERE run_id=? ORDER BY occurred_at', (rid,)).fetchall()
+            for label, rid in (('project', lookup_run), ('private_after_removal', private_run))
+        }
+    assert all(audit == [('memory_search', 'succeeded')] for audit in report['lookup_audits'].values()), 'Audited memory lookups'
+    report['phase'] = 'passed'
+
+
 def run(root, server):
     endpoint = f'http://127.0.0.1:{server.server_port}/v1'
     profile, work, data = (root / name for name in ('profile', 'workspace', 'data'))
@@ -102,41 +174,50 @@ def run(root, server):
 
         address = helpers['poll'](listening, 12)
 
-        def api(path, body=None, idem=None):
+        def api(path, body=None, idem=None, method=None):
             headers = {'Authorization': f'Bearer {owner}', 'Content-Type': 'application/json'}
             if idem is not None:
                 headers['Idempotency-Key'] = idem
             req = urllib.request.Request(f'http://{address}/api/v1{path}',
-                data=None if body is None else json.dumps(body).encode(), headers=headers)
+                data=None if body is None else json.dumps(body).encode(), headers=headers, method=method)
             with opener.open(req, timeout=5) as response:
-                return json.load(response)
+                return None if response.status == 204 else json.load(response)
 
         assert api('/status')['native_chat_ready']
         binding = api('/profiles', {'name': 'Memory qualification', 'binary_path': str(pi), 'agent_dir': str(profile),
-            'cwd': str(work), 'trust_mode': 'personal_trusted_local', 'trust_acknowledged': True, 'max_run_seconds': 60})
+            'cwd': str(work), 'trust_mode': 'personal_trusted_local', 'trust_acknowledged': True, 'max_run_seconds': run_timeout})
         agents = [api('/agents', {'name': name, 'runtime': 'pi-native', 'profile_id': binding['id'], 'profile_generation': 1})['id']
             for name in ('Memory assistant', 'Separate assistant')]
 
-        def turn(label, chat, prompt, expected):
+        def turn(label, chat, prompt, expected, agent=None):
             report['phase'] = label
             path = f'/conversations/{chat}'
             start = len(report['requests'])
-            run_id = api(path + '/messages', {'content': prompt}, label)['run']['id']
+            body = {'content': prompt}
+            if agent:
+                body['mentions'] = [agent]
+            run = api(path + '/messages', body, label)['run']
+            run_id = run['id']
+            if agent:
+                assert run['agent_id'] == agent, 'Targeted member'
 
             def terminal():
                 run = api(f'/runs/{run_id}')
                 return run if run['status'] not in ('queued', 'running') else None
 
-            run = helpers['poll'](terminal, 65)
+            run = helpers['poll'](terminal, run_timeout + 5)
             reply = next((m['content'] for m in api(path + '/messages')['items']
                           if m['role'] == 'assistant' and m.get('source_run_id') == run_id), None)
-            session, = api(path + '/native-sessions')['items']
+            session = next(item for item in api(path + '/native-sessions')['items'] if item['session_id'] == run['session_id'])
             report['turns'].append({'scenario': label, 'status': run['status'], 'error_code': run['error_code'],
                 'exact': reply == expected, 'requests': len(report['requests']) - start,
                 'session_state': session['state']})
             assert run['status'] == 'completed', 'Run completion'
             assert reply == expected, 'Exact response'
             return run_id, session
+
+        if args.scenario == 'membership':
+            return check_membership(api, turn, agents, data)
 
         private = api('/conversations', {'agent_id': agents[0], 'title': 'Original private chat'})['id']
         _, original_session = turn('seed', private, f'Reply with exactly {markers["prior_chat"]}.', markers['prior_chat'])
@@ -150,7 +231,7 @@ def run(root, server):
             'status': 'active', 'sensitivity': 'normal', 'content': f'Private fixture value {markers["old_session"]}.'})
         fresh = api('/conversations', {'agent_id': agents[0], 'title': 'Second private chat'})['id']
         _, fresh_session = turn('new_conversation', fresh,
-            f'Reply with only the fixture value from the authorized memory with lookup label {keyword}. Use the supplied memory context.', markers['allowed'])
+            f'Reply with only the fixture value from the authorized memory with lookup label {keyword}. Use the supplied memory context. Do not call any tools.', markers['allowed'])
         report['different_native_session'] = fresh_session['native_id'] != original_session['native_id']
         assert report['different_native_session'], 'Distinct native Sessions'
         report['phase'] = 'evidence'

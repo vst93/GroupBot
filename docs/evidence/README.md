@@ -27,6 +27,7 @@
 - `v3-p2-organization-network.json`：P2 Charter/Proposal、受控策略 apply/rollback、Group capability discovery、跨组请求/审核/已批准 Artifact 交换、native P2 tools 和条件性 Feishu webhook 入口；明确无真实 Feishu tenant、无 outbound credential、无远程执行和正式 P2/发布验收。
 - `v3-qualification.json`：Phase 0 opt-in 回归、Codex App Server 只读探测、离线 context 基准、跨平台编译及 A01–A38/24h/72h 状态；同时记录一个已排除的未授权事件、后续获授权网关测试与 Linux 产品私聊实测。实际费用未知，尚无匹配条件的 A/B 或正式整体验收。
 - `v3-authorized-gateway.json`：用户授权后通过原生 Pi 临时 Profile 实测此前的网关；保留一次 CLI 超时、一次非流式精确匹配失败和三次流式精确匹配通过，记录网关报告 tokens 与未知费用；不代替产品或成本对照验收。
+- `v3-real-native-membership-memory.json` 记录真实模型请求中的私聊与项目隔离、成员记忆范围及离组后的 Session 退休和私聊检索。包含 60 秒超时与 90 秒复跑。
 - `v3-real-native-private-memory.json` 记录真实模型通过 `memory_search` 取回后录入的记忆，并在独立新会话使用同一 Agent 的记忆。记录 SQLite 审计、网关用量和作用域标记结果。
 - `v3-real-native-chat.json`：获授权的 Linux GroupBot Owner API 实测，两轮 `group/dsv41` 私聊、正常重启后沿用原生 Session、精确取回随机值、HTTP 重放不新增请求；网关报告用量，实际费用未知。不代替个人 Profile 或 A/B 验收。
 - `v3-real-native-group-pause.json` 记录 Linux 原生群暂停、活跃及排队 Run 取消、原执行 cgroup 移除和手动 Drive Job 的后台门禁。

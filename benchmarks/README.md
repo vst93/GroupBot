@@ -48,7 +48,9 @@ python3 benchmarks/native-private-memory.py --pi "$(command -v pi)" \
   --groupbot .tmp/groupbot-bench
 ```
 
-[实测记录](../docs/evidence/v3-real-native-private-memory.json)
+同一脚本的 `--scenario membership` 场景覆盖私聊与项目隔离、两名成员的记忆范围和离组撤权。每次运行最多转发七个网关请求，单个 Run 最长 90 秒。
+
+[私聊实测](../docs/evidence/v3-real-native-private-memory.json) · [成员与撤权实测](../docs/evidence/v3-real-native-membership-memory.json)
 
 # 阶段 0 基准与后续产品场景
 
