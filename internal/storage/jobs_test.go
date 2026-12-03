@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -143,6 +144,31 @@ func TestGroupPauseIsRevisionedAndCancelsUnstartedJobs(t *testing.T) {
 	}
 	if _, err = s.SetGroupControl(ctx, "owner", g.ID, "running", "", stopped.Revision); !errors.Is(err, ErrConflict) {
 		t.Fatalf("emergency stop reversible without explicit reset: %v", err)
+	}
+	if _, err = s.SetGroupControl(ctx, "owner", g.ID, "paused", "", stopped.Revision); !errors.Is(err, ErrConflict) {
+		t.Fatalf("emergency stop can be downgraded to a resumable pause: %v", err)
+	}
+}
+
+func TestGroupPauseRollsBackRunCancellationWhenControlEventFails(t *testing.T) {
+	s, group, agents := groupFixture(t)
+	ctx := t.Context()
+	run := groupSend(t, s, group.MainConversationID, "pause-rollback", "queued before pause", agents[0].ID)[0]
+	before, err := s.GroupControl(ctx, "owner", group.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.ExecContext(ctx, `CREATE TRIGGER fail_group_control_event BEFORE INSERT ON events WHEN NEW.type='group.control' BEGIN SELECT RAISE(ABORT,'injected group control event failure'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.SetGroupControl(ctx, "owner", group.ID, "paused", "test rollback", before.Revision); err == nil || !strings.Contains(err.Error(), "injected group control event failure") {
+		t.Fatalf("expected event persistence failure, got %v", err)
+	}
+	if after, err := s.GroupControl(ctx, "owner", group.ID); err != nil || after != before {
+		t.Fatalf("partial control transition: %+v %v", after, err)
+	}
+	if after, err := s.Run(ctx, "owner", run.ID); err != nil || after.Status != "queued" {
+		t.Fatalf("partial run cancellation: %+v %v", after, err)
 	}
 }
 

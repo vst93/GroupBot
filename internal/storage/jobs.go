@@ -162,6 +162,11 @@ func (s *Store) SetGroupControl(ctx context.Context, owner, group, state, reason
 	if state != "running" && state != "paused" && state != "stopped" || len(reason) > 1000 {
 		return GroupControl{}, ErrConflict
 	}
+	if state != "running" {
+		// Serialize with approved filesystem writes and direct Run cancellation.
+		s.resourceMu.Lock()
+		defer s.resourceMu.Unlock()
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return GroupControl{}, err
@@ -175,19 +180,33 @@ func (s *Store) SetGroupControl(ctx context.Context, owner, group, state, reason
 	if expected != current.Revision {
 		return current, ErrConflict
 	}
-	if state == "running" && current.ExecutionState == "stopped" {
+	if current.ExecutionState == "stopped" || state == current.ExecutionState {
 		return current, ErrConflict
 	}
-	if state == current.ExecutionState {
-		return current, ErrConflict
-	}
-	if state == "paused" || state == "stopped" {
-		var active int
-		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM runs WHERE group_id=? AND status IN ('queued','running','interrupted')", group).Scan(&active); err != nil {
+	if state != "running" {
+		// Cancel all outstanding Runs in the same transaction as the control
+		// transition. Submission and claims both read the Group state in SQL.
+		rows, err := tx.QueryContext(ctx, "SELECT "+runColumns+" FROM runs r WHERE r.group_id=? AND r.status IN ('queued','running','interrupted') ORDER BY r.created_at,r.id", group)
+		if err != nil {
 			return current, err
 		}
-		if active > 0 {
-			return current, ErrConflict
+		var runs []Run
+		for rows.Next() {
+			r, err := scanRun(rows)
+			if err != nil {
+				rows.Close()
+				return current, err
+			}
+			runs = append(runs, r)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return current, err
+		}
+		for i := range runs {
+			if err := cancelRunTx(ctx, tx, &runs[i]); err != nil {
+				return current, err
+			}
 		}
 	}
 	current.ExecutionState = state

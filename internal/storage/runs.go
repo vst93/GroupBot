@@ -344,23 +344,6 @@ func (s *Store) fail(ctx context.Context, r Run, code, status string) error {
 	}
 	return tx.Commit()
 }
-func (s *Store) GroupActiveRunIDs(ctx context.Context, owner, group string) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT r.id FROM runs r JOIN groups g ON g.id=r.group_id WHERE g.owner_id=? AND g.id=? AND r.status IN ('queued','running','interrupted') ORDER BY r.created_at,r.id", owner, group)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	ids := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
-}
-
 func (s *Store) Cancel(ctx context.Context, owner, runID string) (Run, error) {
 	s.resourceMu.Lock()
 	defer s.resourceMu.Unlock()
@@ -376,35 +359,40 @@ func (s *Store) Cancel(ctx context.Context, owner, runID string) (Run, error) {
 	if r.Status == "cancelled" {
 		return r, nil
 	}
+	if err := cancelRunTx(ctx, tx, &r); err != nil {
+		return r, err
+	}
+	return r, tx.Commit()
+}
+
+// cancelRunTx records cancellation intent while retaining unreconciled native resources.
+func cancelRunTx(ctx context.Context, tx *sql.Tx, r *Run) error {
 	if r.Status != "queued" && r.Status != "running" && r.Status != "interrupted" {
-		return r, ErrConflict
+		return ErrConflict
 	}
 	if r.Runtime == "pi-native" && r.Status != "queued" {
-		if _, err = tx.ExecContext(ctx, "UPDATE native_sessions SET state='quarantined',error_code='cancel_requires_reconciliation' WHERE session_id=?", r.SessionID); err != nil {
-			return r, err
+		if _, err := tx.ExecContext(ctx, "UPDATE native_sessions SET state='quarantined',error_code='cancel_requires_reconciliation' WHERE session_id=?", r.SessionID); err != nil {
+			return err
 		}
 		if r.GroupID != "" {
-			if _, err = tx.ExecContext(ctx, "UPDATE native_message_deliveries SET state='unknown',updated_at=? WHERE run_id=? AND state IN ('pending','submitted','accepted')", now(), r.ID); err != nil {
-				return r, err
+			if _, err := tx.ExecContext(ctx, "UPDATE native_message_deliveries SET state='unknown',updated_at=? WHERE run_id=? AND state IN ('pending','submitted','accepted')", now(), r.ID); err != nil {
+				return err
 			}
 		}
-		if _, err = tx.ExecContext(ctx, "UPDATE native_deliveries SET state='unknown',updated_at=? WHERE run_id=? AND state<>'settled'", now(), r.ID); err != nil {
-			return r, err
+		if _, err := tx.ExecContext(ctx, "UPDATE native_deliveries SET state='unknown',updated_at=? WHERE run_id=? AND state<>'settled'", now(), r.ID); err != nil {
+			return err
 		}
 	}
 	finished := now()
 	r.Status = "cancelled"
 	r.FinishedAt = &finished
-	if _, err = tx.ExecContext(ctx, "UPDATE runs SET status='cancelled',finished_at=? WHERE id=?", finished, r.ID); err != nil {
-		return r, err
+	if _, err := tx.ExecContext(ctx, "UPDATE runs SET status='cancelled',finished_at=? WHERE id=?", finished, r.ID); err != nil {
+		return err
 	}
-	if err = event(ctx, tx, r.ConversationID, "run.cancelled", r); err != nil {
-		return r, err
+	if err := event(ctx, tx, r.ConversationID, "run.cancelled", r); err != nil {
+		return err
 	}
-	if err = markRunTasksNeedsReview(ctx, tx, r.ID, "run_cancelled"); err != nil {
-		return r, err
-	}
-	return r, tx.Commit()
+	return markRunTasksNeedsReview(ctx, tx, r.ID, "run_cancelled")
 }
 
 // Recover never replays an execution with an unknown outcome. Queued work is untouched.

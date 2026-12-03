@@ -51,7 +51,7 @@ P1 功能尚在逐切片开发；下述 API 是有限能力，不代表持续自
 - `GET|POST /api/v1/groups/{id}/goals`、`GET|PATCH /api/v1/goals/{id}`、`POST /api/v1/goals/{id}/transition`：Goal 初始为 draft，显式 `start` 后 active；支持 pause/resume/cancel/complete。每次 transition 都需 `expected_revision`。Goal-linked Task 仅在 Goal 与 Mission 均 active 时可认领；完成 Goal 需要任务和 Artifact 审核闭环。
 - `GET|PATCH /api/v1/agents/{id}/drive`：owner 控制 Agent 的 L0–L3 initiative、focus、enabled 与 revision。Drive 仅配置状态，未触发自治调度。
 - `GET|POST /api/v1/groups/{id}/jobs`、`GET /api/v1/jobs/{id}`、`POST /api/v1/jobs/{id}/cancel`：显式入队的持久任务，需同组 Goal 或 pending Task、组成员 Agent、每组唯一 event key。Payload 为不可信 JSON object，最大 16 KiB。重复 event key 冲突；发送消息以 scheduler job ID 幂等。仅传 `task_id` 时，若 Task 关联 Goal，Job 会继承该 Goal scope；因此 Goal/Mission 暂停仍会挡住任务 Job 认领，恢复后继续原队列。
-- `GET|PATCH /api/v1/groups/{id}/control`：running/paused/stopped 与 `expected_revision`。pause/stop 会取消 Run 并等待 Worker 退出；在途 Run、过期上下文或 revision 冲突时返回错误，不谎报已停止。暂停/停止拒绝新 Job 与群聊消息；stopped 不能普通恢复。
+- `GET|PATCH /api/v1/groups/{id}/control` 使用 running/paused/stopped 与 `expected_revision`。pause/stop 在同一事务中关闭新群聊与 Job 准入，取消待处理 Run 和未开始或等待中的 Job，随后通知执行中的 worker 退出。等待超时或请求断开时，已提交的暂停或停止仍然生效，可通过 GET 核对。worker 退出前拒绝恢复。`stopped` 需要单独恢复流程。原生资源状态以 Session 的监督核对为准。
 - `GET /api/v1/groups/{id}/artifacts`、`POST /api/v1/artifacts/{id}/review`：列出成果记录并按 revision 批准/退回。Agent 通过 Go Run tool `register_artifact` 提交；URI/hash/summary 是未验证声明，并不证明测试运行。Goal Task 完成会记录对应的 `completion_run_id`，Owner reset 后需由新尝试提交并获批 Artifact；旧尝试的 approved Artifact 不会满足新的 Goal 完成门槛。
 - `GET /api/v1/groups/{id}/approvals`、`POST /api/v1/approvals/{id}/review`：查看与决定 Agent `request_approval` 创建的提案。参数只接受有限 JSON object；敏感键拒绝。决定只记录授权结论，不触发动作或提升权限。
 

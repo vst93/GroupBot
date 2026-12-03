@@ -1,0 +1,87 @@
+{
+  "recorded_at": "2026-12-03T15:52:17Z",
+  "baseline": "ab0e6723abe948a131f46d61013c75d412004379",
+  "scope": "A22 atomic Group admission stop and Run cancellation followed by supervised execution drain",
+  "environment": {
+    "platform": "Linux amd64",
+    "go": "1.26.3",
+    "pi": "1.7.0",
+    "model": "group/dsv41",
+    "supervision": "systemd user manager and cgroup v2",
+    "data": "disposable development database and generated Profile"
+  },
+  "reproduction": {
+    "test": "TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit",
+    "before": "After the worker observed cancellation and while its exit was held, Store.SendMessage accepted a fresh submission. The new assertion failed with group admitted work while draining.",
+    "after": "Group state, queued and active Run cancellation, and queued/waiting Job cancellation commit in one transaction. New admission is rejected during worker drain."
+  },
+  "failure_and_recovery": [
+    "The first helper extraction had an undefined err in its local scope. Short declarations fixed the compilation error before behavioral verification.",
+    "The first concurrently scheduled Windows and Darwin cross-builds each exceeded the 55-second invocation limit. Sequential builds with Go package concurrency limited to two both passed."
+  ],
+  "regression": {
+    "full_serial": {
+      "command": "go test -p 1 -count=1 -json ./... with optional native probes disabled",
+      "passed_test_events": 316,
+      "skipped_test_events": 45,
+      "json_log_sha256": "2757244b3b1010c8c57fcbc9a6f00f47709fe4c9a7d66570f961514b2468f430"
+    },
+    "focused_race": {
+      "command": "go test -race -count=1 ./internal/service ./internal/storage ./internal/api -run 'Test.*(Group.*(Stop|Pause|Control|Cancel)|NativeSingleWriterAndCancellationCannotReleaseUnreconciledReference|MissionGoalDriveHTTPOwnerRevisionAndLifecycle)'",
+      "passed_test_events": 7
+    },
+    "focused_repeat": {
+      "command": "go test -count=20 ./internal/service ./internal/storage -run '^TestGroup(EmergencyStopCancelsRunAndWaitsForWorkerExit|PauseStaysInEffectWhenCallerStopsWaiting|PauseRollsBackRunCancellationWhenControlEventFails)$'",
+      "passed_test_events": 60
+    },
+    "native_synthetic": {
+      "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=<installed Pi> go test -p 1 -count=1 -run '^TestNativeProduct(GroupPiCrashPreservesUnknownDelivery|GroupAndSubtopicDelivery)$' ./probes/pirpc",
+      "passed_test_events": 2
+    },
+    "other_passes": [
+      "go vet ./...",
+      "Linux amd64 build",
+      "serial Windows amd64 and Darwin arm64 cross-builds",
+      "git diff --check"
+    ]
+  },
+  "live": {
+    "runner": "benchmarks/native-group-pause.mjs",
+    "observed": {
+      "started_at": "2026-12-03T15:45:32.285Z",
+      "phase": "passed",
+      "model_requests": 1,
+      "actual_cost_usd": null,
+      "generic_job_rejected": true,
+      "drive_before_pause": {
+        "state": "queued",
+        "attempt": 0,
+        "model_requests": 0
+      },
+      "gateway_http": 200,
+      "population_before": "1",
+      "second_before_pause": "queued",
+      "pause_ms": 166,
+      "group_state": "paused",
+      "population_after": "removed",
+      "run_states": [
+        "cancelled",
+        "cancelled"
+      ],
+      "dispatched_delivery": {
+        "state": "settled",
+        "attempt": 1
+      },
+      "queued_delivery_attempt": 0,
+      "drive_after_pause": "cancelled",
+      "new_message_rejected": true,
+      "assistant_replies": 0
+    }
+  },
+  "remaining": [
+    "The A06 engineering requirement for cross-group parallel native execution and shared-resource fencing remains open.",
+    "Production supervisor fault injection and execution on Windows and macOS hosts remain open.",
+    "Native pause records cancellation intent and waits on the local worker. Native Session state retains unresolved resource ownership."
+  ],
+  "actual_cost_usd": null
+}

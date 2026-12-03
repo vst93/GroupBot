@@ -459,10 +459,13 @@ func TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit(t *testing.T) {
 	}
 	started := make(chan struct{}, 1)
 	workerCancelled := make(chan struct{})
+	drained := make(chan struct{})
+	var drain sync.Once
 	worker := runtimeFunc(func(ctx context.Context, _ runtime.Request, _ func(string) error) (runtime.Result, error) {
 		started <- struct{}{}
 		<-ctx.Done()
 		close(workerCancelled)
+		<-drained
 		return runtime.Result{}, ctx.Err()
 	})
 	svc, err := Start(store, worker, 1, 4096)
@@ -470,6 +473,7 @@ func TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer svc.Close()
+	defer drain.Do(func() { close(drained) })
 	_, runs, _, err := store.SendMessage(ctx, "owner", group.MainConversationID, "stop-run", "hold until cancelled", []string{agent.ID})
 	if err != nil {
 		t.Fatal(err)
@@ -495,7 +499,43 @@ func TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit(t *testing.T) {
 		t.Fatal("stale revision cancelled a live run before rejection")
 	default:
 	}
-	stopped, err := svc.SetGroupControl(ctx, "owner", group.ID, "stopped", "operator emergency stop", control.Revision)
+	_, queued, _, err := store.SendMessage(ctx, "owner", group.MainConversationID, "pre-stop", "queued before stop", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	type stopResult struct {
+		control storage.GroupControl
+		err     error
+	}
+	result := make(chan stopResult, 1)
+	go func() {
+		stopped, err := svc.SetGroupControl(ctx, "owner", group.ID, "stopped", "operator emergency stop", control.Revision)
+		result <- stopResult{stopped, err}
+	}()
+	select {
+	case <-workerCancelled:
+	case <-time.After(3 * time.Second):
+		t.Fatal("emergency stop did not signal cancellation")
+	}
+	if _, _, _, err = store.SendMessage(ctx, "owner", group.MainConversationID, "during-stop", "new work during drain", []string{agent.ID}); !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("group admitted work while draining: %v", err)
+	}
+	if item, err := store.Run(ctx, "owner", queued[0].ID); err != nil || item.Status != "cancelled" {
+		t.Fatalf("queued run did not cancel before drain: %+v %v", item, err)
+	}
+	select {
+	case got := <-result:
+		t.Fatalf("emergency stop returned before drain: %+v", got)
+	default:
+	}
+	drain.Do(func() { close(drained) })
+	var stopped storage.GroupControl
+	select {
+	case got := <-result:
+		stopped, err = got.control, got.err
+	case <-time.After(3 * time.Second):
+		t.Fatal("emergency stop did not finish after drain")
+	}
 	if err != nil || stopped.ExecutionState != "stopped" {
 		t.Fatalf("emergency stop: %+v %v", stopped, err)
 	}
@@ -503,16 +543,79 @@ func TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit(t *testing.T) {
 	if err != nil || run.Status != "cancelled" {
 		t.Fatalf("run not cancelled: %+v %v", run, err)
 	}
-	select {
-	case <-workerCancelled:
-	default:
-		t.Fatal("emergency stop returned before runtime worker observed cancellation and exited")
-	}
 	if _, err = store.SetGroupControl(ctx, "owner", group.ID, "running", "", stopped.Revision); !errors.Is(err, storage.ErrConflict) {
 		t.Fatalf("stopped group resumed through ordinary control: %v", err)
 	}
 	if _, err = store.CreateJob(ctx, "owner", storage.JobSpec{GroupID: group.ID, AgentID: agent.ID, EventKey: "post-stop", Payload: []byte(`{}`)}); !errors.Is(err, storage.ErrConflict) {
 		t.Fatalf("stopped group accepted a job: %v", err)
+	}
+}
+
+func TestGroupPauseStaysInEffectWhenCallerStopsWaiting(t *testing.T) {
+	store, agent, _ := setup(t)
+	defer store.Close()
+	ctx := t.Context()
+	group, err := store.CreateGroup(ctx, "owner", "Pause group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := make(chan struct{})
+	cancelled := make(chan struct{})
+	drain := make(chan struct{})
+	worker := runtimeFunc(func(ctx context.Context, _ runtime.Request, _ func(string) error) (runtime.Result, error) {
+		close(started)
+		<-ctx.Done()
+		close(cancelled)
+		<-drain
+		return runtime.Result{}, ctx.Err()
+	})
+	svc, err := Start(store, worker, 1, 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	defer close(drain)
+	_, runs, _, err := store.SendMessage(ctx, "owner", group.MainConversationID, "before-pause", "active before pause", nil)
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("submit run: %+v %v", runs, err)
+	}
+	svc.Changed()
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("runtime did not start")
+	}
+	control, err := store.GroupControl(ctx, "owner", group.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, disconnect := context.WithCancel(ctx)
+	defer disconnect()
+	paused := make(chan error, 1)
+	go func() {
+		_, err := svc.SetGroupControl(request, "owner", group.ID, "paused", "pause during active run", control.Revision)
+		paused <- err
+	}()
+	select {
+	case <-cancelled:
+	case <-time.After(3 * time.Second):
+		t.Fatal("pause did not signal cancellation")
+	}
+	disconnect()
+	select {
+	case err := <-paused:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("pause wait did not observe disconnect: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("pause kept waiting after disconnect")
+	}
+	current, err := store.GroupControl(ctx, "owner", group.ID)
+	if err != nil || current.ExecutionState != "paused" || current.Revision != control.Revision+1 {
+		t.Fatalf("pause was not durable: %+v %v", current, err)
+	}
+	if _, err := svc.SetGroupControl(ctx, "owner", group.ID, "running", "too early", current.Revision); !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("group resumed while draining: %v", err)
 	}
 }
 

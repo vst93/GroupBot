@@ -499,60 +499,55 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 	}
 }
 func (s *Service) SetGroupControl(ctx context.Context, owner, group, state, reason string, revision int64) (storage.GroupControl, error) {
-	if (state != "running" && state != "paused" && state != "stopped") || len(reason) > 1000 {
-		return storage.GroupControl{}, storage.ErrConflict
-	}
 	s.controlMu.Lock()
 	defer s.controlMu.Unlock()
-	current, err := s.Store.GroupControl(ctx, owner, group)
-	if err != nil {
-		return storage.GroupControl{}, err
-	}
-	if current.Revision != revision {
+	if state == "running" && s.groupExecuting(group) {
 		return storage.GroupControl{}, storage.ErrConflict
 	}
-	if state == "running" {
-		return s.Store.SetGroupControl(ctx, owner, group, state, reason, revision)
-	}
-	ids, err := s.Store.GroupActiveRunIDs(ctx, owner, group)
+	control, err := s.Store.SetGroupControl(ctx, owner, group, state, reason, revision)
 	if err != nil {
-		return storage.GroupControl{}, err
+		return control, err
 	}
-	for _, id := range ids {
-		if _, err := s.Cancel(ctx, owner, id); err != nil && !errors.Is(err, storage.ErrInactive) {
-			return storage.GroupControl{}, err
+	if state == "running" {
+		s.Changed()
+		return control, nil
+	}
+
+	// A claim is registered under this mutex before it can start. Once the
+	// durable control has committed, no additional Run can be claimed for it.
+	s.mu.Lock()
+	for _, run := range s.active {
+		if run.groupID == group {
+			run.cancel()
 		}
 	}
+	s.mu.Unlock()
+	s.Changed()
 	deadline := time.NewTimer(10 * time.Second)
 	defer deadline.Stop()
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
-	for {
-		s.mu.Lock()
-		active := false
-		for _, execution := range s.active {
-			if execution.groupID == group {
-				active = true
-				break
-			}
-		}
-		s.mu.Unlock()
-		if !active {
-			break
-		}
+	for s.groupExecuting(group) {
 		select {
 		case <-ctx.Done():
-			return storage.GroupControl{}, ctx.Err()
+			return control, ctx.Err()
 		case <-deadline.C:
-			return storage.GroupControl{}, errors.New("group runs did not exit before stop deadline")
+			return control, errors.New("group runs did not exit before stop deadline")
 		case <-ticker.C:
 		}
 	}
-	control, err := s.Store.SetGroupControl(ctx, owner, group, state, reason, revision)
-	if err == nil {
-		s.Changed()
+	return control, nil
+}
+
+func (s *Service) groupExecuting(group string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, run := range s.active {
+		if run.groupID == group {
+			return true
+		}
 	}
-	return control, err
+	return false
 }
 
 func (s *Service) Cancel(ctx context.Context, owner, runID string) (storage.Run, error) {
