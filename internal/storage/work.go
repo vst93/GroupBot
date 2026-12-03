@@ -515,7 +515,7 @@ func (s *Store) updateTaskTool(ctx context.Context, tx *sql.Tx, r Run, raw []byt
 	if err != nil {
 		return toolError("tool_storage_error")
 	}
-	if task.Status != "claimed" || task.ClaimedBy != r.AgentID {
+	if task.Status != "claimed" || task.ClaimedBy != r.AgentID || task.ClaimRunID != r.ID {
 		return toolError("task_denied")
 	}
 	status := "completed"

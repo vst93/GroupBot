@@ -18,17 +18,17 @@
   "verification": [
     {
       "command": "go test -p 1 -count=1 ./internal/storage ./internal/service ./internal/api",
-      "result": "passed; 217 tests across 3 packages",
-      "coverage": "unreviewed or rejected evidence does not wake a successor; Owner approval wakes exactly one successor; duplicate approval is rejected; budget-closed approval waits; reopening budget plus rule reconciliation wakes the successor; Drive preview hides the successor until approval and budget reopening"
+      "result": "passed; 218 tests across 3 packages",
+      "coverage": "unreviewed or rejected evidence does not wake a successor; Owner approval wakes exactly one successor; duplicate approval is rejected; budget-closed approval waits; reopening budget plus rule reconciliation wakes the successor; Drive preview hides the successor until approval and budget reopening; a stale Run from the same Agent cannot complete or release a Task reclaimed in another Session"
     },
     {
       "command": "go test -p 1 -count=1 ./...",
-      "result": "passed; 304 tests across 15 reported packages; 45 skipped",
-      "note": "A preceding default-parallel run had an existing Pi Bridge provider-never-called failure; the serial rerun passed and is the recorded regression result."
+      "result": "passed; 305 tests across 15 reported packages; 45 skipped",
+      "note": "A preceding parallel run had existing Pi Bridge provider-never-called failures; isolated reruns and the full serial rerun passed. The serial rerun is the recorded regression result."
     },
     {
       "command": "go test -p 1 -count=1 -race ./internal/storage ./internal/api",
-      "result": "passed; 193 tests across 2 packages"
+      "result": "passed; 194 tests across 2 packages"
     },
     {
       "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",
@@ -42,7 +42,8 @@
     "A closed Goal run budget prevents approval-time enqueue; after the budget is removed, the scheduler's deterministic reconciliation pass releases the queued successor without a model call.",
     "Scheduler ClaimJob and SelectDriveTask repeat the evidence predicate as defensive gates.",
     "Paused and stopped Groups retain approved evidence in a waiting state; reopening a running Group releases one successor, and manual native Groups refuse background CreateJob/ClaimJob.",
-    "Rejected Artifact evidence remains non-qualifying after Service reconciliation; the successor has no queued Job and ClaimJob returns not found."
+    "Rejected Artifact evidence remains non-qualifying after Service reconciliation; the successor has no queued Job and ClaimJob returns not found.",
+    "A stale Run from the same Agent but a different Session cannot complete or release a Task reclaimed by a newer Run; the attempted writes leave Task state and the current resource lock unchanged. Removing the Run-binding predicate reproduced the stale completion, and restoring it made the negative test pass."
   ],
   "limits": [
     "Fixtures use synthetic or mock execution and do not qualify real model quality, cost, 24-hour idle or 72-hour autonomy.",

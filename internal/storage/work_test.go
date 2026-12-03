@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 
@@ -105,6 +106,58 @@ func TestExactTaskFingerprintConcurrentClaimAndIndependentReview(t *testing.T) {
 	}
 	_ = runs
 }
+func TestTaskUpdatesRejectStaleRunAfterReclaim(t *testing.T) {
+	s, g, agents := groupFixture(t)
+	ctx := context.Background()
+	root, err := s.CreateWorkspaceRoot(ctx, "owner", g.ID, "reclaimed workspace", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := s.CreateTask(ctx, "owner", g.ID, "", taskSpec(root.ID, "result.txt", "execute", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupSend(t, s, g.MainConversationID, "stale-task-first", "Claim the task", agents[0].ID)
+	first := claimed(t, s)
+	object(t, callTool(s, first, "claim-first", "claim_task", map[string]any{"task_id": task.ID}))
+	object(t, callTool(s, first, "release-first", "update_task", map[string]any{"task_id": task.ID, "action": "release"}))
+
+	// Keep both Runs active for the same Agent in distinct Sessions so that
+	// neither the outer Run-state gate nor the Agent check can mask this test.
+	thread, err := s.CreateThread(ctx, "owner", g.ID, "Reassigned work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupSend(t, s, thread.ID, "stale-task-second", "Reclaim the task", agents[0].ID)
+	second := claimed(t, s)
+	if first.AgentID != second.AgentID || first.SessionID == second.SessionID || first.ID == second.ID {
+		t.Fatal("expected the same Agent in two different Runs and Sessions")
+	}
+	object(t, callTool(s, second, "claim-second", "claim_task", map[string]any{"task_id": task.ID}))
+	before, err := s.Task(ctx, "owner", task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"complete", "release"} {
+		if result := callTool(s, first, "stale-"+action, "update_task", map[string]any{"task_id": task.ID, "action": action, "note": "Stale attempt"}); result.Error != "task_denied" {
+			t.Fatalf("stale Run %s accepted: %+v", action, result)
+		}
+		after, err := s.Task(ctx, "owner", task.ID)
+		if err != nil || !reflect.DeepEqual(before, after) {
+			t.Fatalf("stale %s changed Task: %+v %v", action, after, err)
+		}
+		var lockRun string
+		if err = s.db.QueryRowContext(ctx, "SELECT claim_run_id FROM resource_locks WHERE task_id=?", task.ID).Scan(&lockRun); err != nil || lockRun != second.ID {
+			t.Fatalf("stale %s changed current resource lock: %q %v", action, lockRun, err)
+		}
+	}
+	object(t, callTool(s, second, "complete-second", "update_task", map[string]any{"task_id": task.ID, "action": "complete", "note": "Current attempt completed"}))
+	completed, err := s.Task(ctx, "owner", task.ID)
+	if err != nil || completed.Status != "completed" || completed.CompletionRunID != second.ID {
+		t.Fatalf("current Run completion: %+v %v", completed, err)
+	}
+}
+
 func TestResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock(t *testing.T) {
 	s, g, agents := groupFixture(t)
 	ctx := context.Background()
