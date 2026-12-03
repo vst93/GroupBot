@@ -28,7 +28,7 @@
   "release_gates": {
     "implementation_regression": {
       "status": "partial",
-      "evidence": "303 Go tests across 17 packages; 192 storage/API race tests; go vet; Linux build; Web typecheck; Web 30/30 tests with explicit 20-second Vitest timeout; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds. Two existing async Web tests exceed the default 5-second threshold in this environment, so default-timeout Web execution remains a recorded limitation."
+      "evidence": "304 Go tests passed serially across 15 reported packages with 45 skipped; 193 storage/API race tests; go vet; Linux build; Web typecheck; Web 30/30 tests with explicit 20-second Vitest timeout; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds. A default-parallel Go run had an existing Pi Bridge provider-never-called failure and was rerun serially successfully. Two existing async Web tests exceed the default 5-second threshold in this environment, so default-timeout Web execution remains a recorded limitation."
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",

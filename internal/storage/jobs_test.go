@@ -324,6 +324,67 @@ func TestTaskDependenciesGateClaimsAndAutoQueueSuccessors(t *testing.T) {
 	}
 }
 
+func TestRejectedEvidenceDoesNotWakeSuccessor(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenNativeDevelopment(t.TempDir() + "/rejected-evidence.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	agent, err := s.CreateAgent(ctx, "owner", "rejected evidence agent", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := s.CreateGroup(ctx, "owner", "rejected evidence group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err := s.CreateGoal(ctx, "owner", group.ID, GoalSpec{Title: "rejected evidence goal", Objective: "keep rejected evidence blocked", AcceptanceCriteria: []string{"rejected evidence does not wake successor"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal, err = s.TransitionGoal(ctx, "owner", goal.ID, "start", goal.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	predecessor, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "rejected predecessor", WorkType: "test", Target: "rejected-evidence", TargetVersion: "1", Lane: "execute", GoalID: goal.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	successor, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "blocked successor", WorkType: "test", Target: "rejected-evidence", TargetVersion: "2", Lane: "execute", GoalID: goal.ID, DependsOn: []string{predecessor.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := groupSend(t, s, group.MainConversationID, "rejected-evidence-run", "Work on the predecessor", agent.ID)[0]
+	run = claimed(t, s)
+	if result := callTool(s, run, "claim-rejected-predecessor", "claim_task", map[string]any{"task_id": predecessor.ID}); result.Error != "" {
+		t.Fatal(result.Error)
+	}
+	artifact := object(t, callTool(s, run, "submit-rejected-evidence", "register_artifact", map[string]any{
+		"task_id": predecessor.ID,
+		"kind":    "test",
+		"title":   "Rejected evidence",
+		"summary": "Owner must reject this evidence.",
+	}))
+	if result := callTool(s, run, "complete-rejected-predecessor", "update_task", map[string]any{"task_id": predecessor.ID, "action": "complete", "note": "Evidence submitted for review."}); result.Error != "" {
+		t.Fatal(result.Error)
+	}
+	item, err := s.ReviewArtifact(ctx, "owner", artifact["id"].(string), "reject", "Evidence is insufficient.", 1)
+	if err != nil || item.Status != "rejected" {
+		t.Fatalf("reject evidence: %+v %v", item, err)
+	}
+	if err = s.WakeEvidenceWaitingJobs(ctx); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err := s.Jobs(ctx, "owner", group.ID)
+	if err != nil || len(jobs) != 0 {
+		t.Fatalf("rejected evidence woke successor %s: %+v %v", successor.ID, jobs, err)
+	}
+	if _, err = s.ClaimJob(ctx, "rejected-evidence-worker", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("rejected evidence made successor claimable: %v", err)
+	}
+}
+
 func TestApprovedEvidenceWakeRechecksClosedBudget(t *testing.T) {
 	ctx := context.Background()
 	s, err := OpenNativeDevelopment(t.TempDir() + "/evidence-budget.db")

@@ -38,7 +38,7 @@
     {
       "command": "go test ./...; go test -race ./internal/storage ./internal/api; go vet ./...; go build -trimpath ./cmd/groupbot",
       "result": "engineering_partial",
-      "observed": "303 Go tests across 17 packages, 192 storage/API race tests, vet and build passed on the current P0 evidence-wakeup tree; Web typecheck and Web tests passed with an explicit 20-second Vitest timeout (30/30), while two existing async tests exceed the default 5-second threshold in this environment. Worker/Extension checks and Darwin arm64/Windows amd64 cross-builds passed. The evidence-gated successor wakeup slice is separately recorded in docs/evidence/v3-p0-evidence-successor-wakeup.json."
+      "observed": "304 Go tests passed serially across 15 reported packages with 45 skipped, 193 storage/API race tests, vet and build passed on the current P0 evidence-wakeup tree; Web typecheck and Web tests passed with an explicit 20-second Vitest timeout (30/30), while two existing async tests exceed the default 5-second threshold in this environment. A default-parallel Go run had an existing Pi Bridge provider-never-called failure; the serial rerun passed. Worker/Extension checks and Darwin arm64/Windows amd64 cross-builds passed. The evidence-gated successor wakeup slice is separately recorded in docs/evidence/v3-p0-evidence-successor-wakeup.json."
     },
     {
       "command": "GOOS=windows GOARCH=amd64 go build ./...; GOOS=windows GOARCH=amd64 go test -c ./internal/runtime; GOOS=darwin GOARCH=arm64 go build ./...; GOOS=darwin GOARCH=arm64 go test -c ./internal/runtime",
