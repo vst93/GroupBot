@@ -13,7 +13,7 @@
 | A01 | 用户原生模型、登录、Skills、常用扩展加载且不改全局配置 | P：个人默认模型及资源计数；settings/models/auth 前后一致。N：生成 Profile 的实际认证和资源 canary；Linux/macOS 普通 `init` 默认打开原生开发入口。[入口证据](evidence/v3-linux-pi-selection.json)。Agent 创建以工具载体为入口，Pi 模型目录按所选 Profile 只读发现并脱敏。[Agent 证据](evidence/v3-p0-agent-tool-profile.json) | 部分；真实模型已在生成 Profile 上调用，个人登录、Skills 和常用扩展待验 |
 | A02 | RPC 生命周期与真实完成事件 | N：ACK 不等于 settled；503/overflow 多个 agent_end；原生阈值压缩在 end 后、settled 前完成；摘要失败不重试。R：[两轮真实模型经产品 RPC 结算](evidence/v3-real-native-chat.json)，含持久 delta/completed 事件 | Linux Owner API 正常完成路径实测通过；未覆盖真实模型异常路径与其他主机 |
 | A03 | 同成员同会话连续多任务不新建 Session | N：多轮与工具链同 ID/file。[Agent 证据](evidence/v3-p0-agent-tool-profile.json)。R：[真实两轮私聊](evidence/v3-real-native-chat.json)在服务正常重启后保留 ID、引用和代次 | 部分；真实多任务与部署场景待验 |
-| A04 | 进程退出后恢复原生历史、不平台重放 | N：重开原引用、历史/工具/压缩及缺失文件拒绝恢复。R：[真实两轮私聊](evidence/v3-real-native-chat.json)重启后取回随机值，两个用户指令在续接请求中各出现一次 | 部分；真实异常退出及部署恢复待验 |
+| A04 | 进程退出后恢复原生历史、不平台重放 | N：重开原引用、历史/工具/压缩及缺失文件拒绝恢复。R：[真实两轮私聊](evidence/v3-real-native-chat.json)重启后取回随机值，两个用户指令在续接请求中各出现一次 | 部分。Linux 异常退出保持隔离，部署恢复待验。[实测](evidence/v3-real-native-service-crash.json) |
 | A05 | 运行中消息按能力 steer/排队 | N：阻塞中 steer+follow_up，最终 3 次请求完成 | 部分；产品 FIFO 当前消息队列/不提前注入 N 通过，尚不开放 steer；真实模型待验 |
 | A06 | 同 Session 单写者、跨组并行 | T/N：harness 路径锁；两个 cwd/ref 独立进展 | 部分；终端/旧 Worker 不守该锁；当前 Service 原生全局串行，跨会话并行/完整 fencing 待交付 |
 | A07 | 私聊/项目会话隔离 | N：两个临时 Session 不串 marker；T：旧 service 隔离回归 | 部分；新私聊 mapping 隔离 T、产品当前输入/原生连续性 N 通过；项目/真实场景待验 |
@@ -25,8 +25,8 @@
 | A13 | @ 精确唤醒、普通消息不全员调用 | T/N：原生组主会话与子话题均经现有路由，显式 mention 定向投递，普通消息只选择一个成员。[群聊证据](evidence/v3-p0-delivery-group-routing.json) | 部分，待真实组织验证 |
 | A14 | 自身回复不重复注入 | T/N：自身回复的逐成员 delivery 记录 native_self_origin，已交付事件按会话核对。[群聊证据](evidence/v3-p0-delivery-group-routing.json) | 部分，待真实长对话验证 |
 | A15 | 重复事件幂等且不漏相关事件 | T/N：按事件与成员 Session 跟踪 pending 到 settled，未获处理的用户指令留待后续定向投递。[投递证据](evidence/v3-p0-delivery-group-routing.json) | 部分，待真实运行与故障基准 |
-| A16 | 崩溃未知投递不盲重放 | N：SIGKILL 后 unknown，重开不自动请求；T：新 Run 恢复/取消后持久 quarantine，不盲领取 | 部分；产品崩溃/落库失败不重试 N 与 attempt=1/unknown T 通过；旧回调在 Recover 废止、关闭 unknown 不被迟到结果重解释 T 通过；自动资源核对/完整投递待交付 |
-| A17 | 服务重启恢复组织状态 | T：旧恢复回归与新 Profile/ref/待处理消息重开、run.interrupted SSE 通过 | 部分；产品 HTTP/SSE/Web 正常重启同原生引用、刷新恢复流式展示/停止入口 N 通过，意外运行中重启保守 quarantine；自动核对/真实场景待验 |
+| A16 | 崩溃未知投递不盲重放 | N：SIGKILL 后 unknown，重开不自动请求；T：新 Run 恢复/取消后持久 quarantine，不盲领取 | 部分；产品崩溃/落库失败不重试 N 与 attempt=1/unknown T 通过；旧回调在 Recover 废止、关闭 unknown 不被迟到结果重解释 T 通过；真实网关响应被暂扣时服务异常退出，同一请求键复用原 Run。自动资源核对及完整投递待交付。[实测](evidence/v3-real-native-service-crash.json) |
+| A17 | 服务重启恢复组织状态 | T：旧恢复回归与新 Profile/ref/待处理消息重开、run.interrupted SSE 通过 | 部分；产品 HTTP/SSE/Web 正常重启同原生引用、刷新恢复流式展示/停止入口 N 通过，真实私聊中断重启后进入 quarantine。自动核对和多成员场景待验。[实测](evidence/v3-real-native-service-crash.json) |
 | A18 | 唯一认领及执行代次 | T：旧 Task 唯一认领与 Job fence/lease | 部分；原生 Session 单调 execution fence、claim 身份与过期回调拒绝 T/N 已测；[Owner 指定任务的原生工具链](evidence/v3-p0-native-task-tools.json) 已测；Workspace 资源生存期与完整自治整合待验 |
 | A19 | 旧进程未停不重分配冲突资源 | N：detached shell/连接退出后 cgroup 存活已复现；独立 timeout/显式 stop 清理，bus 不可用拒绝 | **裸进程组方案失败**；产品可信本地模式固定活 cgroup descriptor、停止核对/崩溃后代清理 N 通过，quarantine 全局阻止新原生进程；生产资源/fencing/逃逸边界待验 |
 | A20 | Workspace 锁与真实隔离区别明确 | D/T：旧锁仅约束 Go write_resource；N：父 PID 退出不含子组；离线 namespace 限定挂载/网络 | 离线 bwrap 文件/宿主网络负例局部通过；在线出口/凭证/生产隔离待验 |

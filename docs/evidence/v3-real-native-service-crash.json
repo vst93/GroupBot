@@ -1,0 +1,34 @@
+{
+  "scope": "One authorized Linux GroupBot private-chat service crash while a real gateway response was held by the local observer",
+  "tested_commit": "3b8dd193f201994549f33c351c86b01244308cf8",
+  "started_at_utc": "2026-12-03T13:05:03.411Z",
+  "environment": {"os": "Linux amd64", "pi_cli": "1.7.0", "gateway_model": "group/dsv41", "supervision": "systemd user manager and cgroup v2", "profile": "temporary generated Profile and development data root"},
+  "procedure": [
+    "Build GroupBot and use its normal init, serve and Owner API with a fresh development root. Configure Pi with a 30-second supervised runtime limit, no retries, and a loopback observer that forwards at most one request to the authorized gateway.",
+    "Send one synthetic private chat message. Wait for the observer to receive HTTP 200 headers from the real gateway while withholding the response from Pi. Confirm the Run is still running and deliver SIGKILL to the test GroupBot service process.",
+    "Restart GroupBot on the same development database. Read the Run, native Session, service status, conversation messages and events. Repeat the same Owner HTTP send with its original idempotency key. Observe the request count for another two seconds."
+  ],
+  "observed": {
+    "gateway_http_status": 200,
+    "downstream_response_held": true,
+    "gateway_requests_observed": 1,
+    "run_before_crash": "running",
+    "service_exit_signal": "SIGKILL",
+    "run_after_restart": "interrupted",
+    "run_error_code": "recovery_required",
+    "session_state": "quarantined",
+    "global_native_execution_blocked": true,
+    "interrupted_events": 1,
+    "completed_events": 0,
+    "assistant_messages": 0,
+    "idempotency_http_status": 200,
+    "idempotency_returned_original_interrupted_run": true,
+    "post_replay_observation_seconds": 2,
+    "actual_cost_usd": null
+  },
+  "result": "Linux service recovery and no replay passed within the observation window",
+  "limits": [
+    "The observer intentionally withheld the real response from Pi. This left gateway usage and billing unknown.",
+    "The recovery test verified API and request behavior after crashing GroupBot only. Independent cgroup termination, reconciliation of the quarantined Session, mixed runtimes and long-duration recovery remain open for formal qualification."
+  ]
+}

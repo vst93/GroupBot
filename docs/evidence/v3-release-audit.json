@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T12:59:36.315604+00:00",
+  "generatedAt": "2026-12-03T13:06:00Z",
   "scope": "plan-v3 release audit checkpoint with authorized GroupBot private chat and three paired terminal Pi samples",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "ded891d6d98555fe0089731ee293ff8c2cf0e127",
-    "origin_main": "ded891d6d98555fe0089731ee293ff8c2cf0e127",
-    "working_tree": "pilot runner added in the working tree for this comparison"
+    "head": "3b8dd193f201994549f33c351c86b01244308cf8",
+    "origin_main": "3b8dd193f201994549f33c351c86b01244308cf8",
+    "working_tree": "clean at the start of the real service-crash test"
   },
   "release_gates": {
     "implementation_regression": {
@@ -58,7 +58,7 @@
     "A01": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json; docs/evidence/v3-real-native-chat.json", "remaining": "actual user Profile login, Skills and customary Extensions"},
     "A02": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json", "remaining": "normal Linux completion passed; real-model failure paths and other hosts not exercised"},
     "A03": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json", "remaining": "two-turn private chat passed; real multi-task/deployment scenarios remain"},
-    "A04": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-web.json; docs/evidence/v3-real-native-chat.json", "remaining": "orderly restart and native recall passed; unclean exit and deployment recovery remain"},
+    "A04": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-web.json; docs/evidence/v3-real-native-chat.json", "remaining": "Orderly restart and native recall passed. Deployment restore remains open."},
     "A05": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "native product does FIFO queueing; steer remains unavailable"},
     "A06": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "full cross-session production fencing and native terminal interaction"},
     "A07": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "real project/production scenario"},
@@ -70,8 +70,8 @@
     "A13": {"status": "partial", "evidence": "docs/evidence/v3-p0-delivery-group-routing.json", "remaining": "real organization validation"},
     "A14": {"status": "partial", "evidence": "docs/evidence/v3-p0-delivery-group-routing.json", "remaining": "real long conversation"},
     "A15": {"status": "partial", "evidence": "docs/evidence/v3-p0-delivery-group-routing.json", "remaining": "real failure benchmark"},
-    "A16": {"status": "partial", "evidence": "docs/evidence/v3-p0-delivery-fencing.json", "remaining": "complete resource reconciliation"},
-    "A17": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-web.json", "remaining": "automatic reconciliation and real scenario"},
+    "A16": {"status": "partial", "evidence": "docs/evidence/v3-real-native-service-crash.json", "remaining": "Linux service crash preserved the original Run. Resource reconciliation and group failure cases remain."},
+    "A17": {"status": "partial", "evidence": "docs/evidence/v3-real-native-service-crash.json", "remaining": "Linux private chat recovered the interrupted Run and blocked new native work. Automatic reconciliation and production recovery remain."},
     "A18": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-task-tools.json", "remaining": "workspace/resource lifetime in autonomy"},
     "A19": {"status": "engineering_boundary", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-phase0-local.json", "remaining": "production resource fencing; detached child failure retained"},
     "A20": {"status": "partial", "evidence": "docs/evidence/v3-phase0-local.json", "remaining": "online/production isolation"},

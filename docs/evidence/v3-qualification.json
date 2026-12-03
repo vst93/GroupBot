@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T12:59:36.315604+00:00",
+  "generatedAt": "2026-12-03T13:06:00Z",
   "scope": "v3 qualification checkpoint; engineering evidence, authorized gateway and GroupBot private-chat tests, and one excluded earlier prompt event",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "Linux GroupBot Owner API with one real request, SIGKILL of the disposable service, and restart on the same development data",
+      "result": "linux_service_crash_no_replay_passed",
+      "observed": "The Run restarted as interrupted and the Session was quarantined. Reusing the same idempotency key returned the original Run. The request count stayed at one during the two-second observation window.",
+      "evidence": "docs/evidence/v3-real-native-service-crash.json"
+    },
     {
       "command": "python3 benchmarks/native-private-chat.py --pair 1/2/3 with the installed Pi and built GroupBot binary",
       "result": "three_paired_pilot_samples",
