@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T21:46:15Z",
+  "generatedAt": "2026-12-03T22:28:43Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -257,6 +257,12 @@
       "result": "long_duration_runner_engineering_self_check_passed_and_autonomy_fail_closed",
       "observed": "The new runner emits a structured 72-hour autonomy report with acceptance_eligible=false and stops before any model call because native Group background CreateJob/ClaimJob remains gated. The 2-second idle self-check created two temporary native Groups with Drive enabled, observed two status checkpoints and zero local observer requests, then cleaned up. It is explicitly marked candidate_evidence_only and cannot qualify the required 24-hour run.",
       "evidence": "benchmarks/native-long-duration.mjs; benchmarks/README.md; command output"
+    },
+    {
+      "command": "npm run benchmark:long-duration -- --mode idle --duration-seconds 2 --allow-short-run --pi \"$(command -v pi)\" --groupbot .tmp/groupbot-long-duration --poll-seconds 1 --report /tmp/groupbot-long-idle-default.json; go test -race -count=1 ./internal/service ./internal/storage ./internal/api -run 'Test(ServiceWatchdogPausesStalledConfiguredGoalWithoutModelCall|EnabledDriveDoesNotManufactureModelWorkWhenIdle|GoalWatchdogPausesStalledWorkWithoutModelDispatch|GoalWatchdogDoesNotOverrideOwnerPausedGroup|DurableJobIdempotencyLeaseFencingAndWatchdog|GoalBudgetBlocksDailyLimitAndUnknownCost|DailyRunBudgetReservesOutstandingLeaseAtomically|DriveDispatchRechecksOwnerSnapshotAndGates|DriveSelectionWaitsForApprovedDependencyEvidence|DriveSelectionGates|ApprovedEvidenceWakeRespectsPausedAndStoppedGroup|.*(Drive|Goal|HumanInbox|Budget|Watchdog|Evidence))'",
+      "result": "default_ten_group_idle_runner_and_gate_race_regression_passed",
+      "observed": "The package runner self-check used the default ten-group configuration for 2 seconds: all ten temporary native Groups had Drive enabled, two service checkpoints remained ready, the local observer recorded zero model requests, and the temporary service/data were cleaned up. The report remained acceptance_eligible=false because the duration was shortened. The related Service/storage/API selection passed 53 tests under race. No upstream credential or remote model request was used.",
+      "evidence": "benchmarks/native-long-duration.mjs; /tmp/groupbot-long-idle-default.json; command output"
     }
   ],
   "formal_acceptance": {
@@ -266,7 +272,7 @@
     "A31": "not_run. The three-member manual routing check passed. The new 72-hour runner fails closed because native Group background CreateJob/ClaimJob remains gated; the autonomous workload and failure scenarios still require a product-authorized, real-model environment.",
     "A32": "Development restore passed with a Session from the real gateway. Production snapshot, cutover and rollback remain open.",
     "A22": "Linux Owner group pause passed with atomic admission stop, active Run cancellation and cgroup removal. Windows and macOS execution and production supervisor faults still need qualification. See docs/evidence/v3-p0-group-pause-atomic.json.",
-    "A23": "partial. Short Drive idle and watchdog no-call checks passed under race, the deterministic context benchmark passed, and a new runner passed a 2-second startup/zero-request self-check; the required 24-hour idle run remains not_run.",
+    "A23": "partial. Short Drive idle and watchdog no-call checks passed under race, the deterministic context benchmark passed, and the runner passed a default ten-group 2-second startup/zero-request self-check; the required 24-hour idle run remains not_run.",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
     "A36": "engineering MCP transport qualified; no third-party MCP client or real MCP Agent",
     "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; A38 claim budgets, atomic dispatch and settlement of expired linked leases verified in development tests; A38 real native scheduling and one-claim ceiling passed in a short trial. Representative reflection quality, actual cost and net benefit remain open"
@@ -274,7 +280,7 @@
   "long_duration": {
     "24h_idle": "not_run; executable idle runner available, formal duration not started",
     "72h_three_member_autonomy": "not_run; runner intentionally fail-closed at current product gate",
-    "reason": "The specifications require real 24-hour idle and 72-hour three-member/nine-member operation. The idle runner now exists and passed only a 2-second engineering self-check; the autonomy runner refuses to bypass native Group background CreateJob/ClaimJob gating. The current benchmark credential preflight was absent, so no real run was scheduled. Short real or synthetic tests cannot substitute for these gates."
+    "reason": "The specifications require real 24-hour idle and 72-hour three-member/nine-member operation. The idle runner now exists and passed only shortened engineering self-checks, including the default ten-group configuration; the autonomy runner refuses to bypass native Group background CreateJob/ClaimJob gating. The current benchmark credential preflight was absent, so no real run was scheduled. Short real or synthetic tests cannot substitute for these gates."
   },
   "failures_and_limits": [
     "One earlier prompt was sent without explicit model-call authorization. It remains excluded from qualification; later user authorization permits subsequent tests only and does not retroactively authorize that event. Actual route/request count, usage, and cost for that earlier event remain unknown.",
