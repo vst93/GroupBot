@@ -31,6 +31,7 @@ type Service struct {
 	runtime                        runtime.Runtime
 	native                         *native.ChatPort
 	nativeDir                      string
+	nativeResources                *storage.NativeResourceConfig
 	maxConcurrent, maxContextBytes int
 	ctx                            context.Context
 	cancel                         context.CancelFunc
@@ -71,6 +72,9 @@ func start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxConte
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{Store: store, runtime: worker, maxConcurrent: maxConcurrent, maxContextBytes: maxContextBytes, ctx: ctx, cancel: cancel, wake: make(chan struct{}, 1), done: make(chan struct{}), active: map[string]execution{}, eventChanged: make(chan struct{}), capabilities: map[string]NativeCapability{}}
 	s.native, s.nativeDir = port, sessionDir
+	if port != nil {
+		s.nativeResources = &storage.NativeResourceConfig{NativeDir: sessionDir, Extension: port.Extension, APIURL: port.APIURL, Env: port.Env}
+	}
 	s.limits = Limits{PerAgent: 3, PerGroup: 4}
 	if len(limits) > 0 {
 		s.limits = limits[0]
@@ -185,12 +189,11 @@ func (s *Service) loop() {
 				}
 			}
 			nativeAvailable := s.NativeChatEnabled()
-			for _, active := range s.active {
-				if active.runtime == "pi-native" {
-					nativeAvailable = false
-				}
-			}
-			limits := storage.ClaimLimits{Sessions: blocked, Native: nativeAvailable}
+			// Native resource ownership is durable and is checked transactionally
+			// by ClaimAvailable. Same-Session FIFO is still represented in blocked;
+			// independent Sessions may proceed when their resolved resources do not
+			// conflict.
+			limits := storage.ClaimLimits{Sessions: blocked, Native: nativeAvailable, NativeResources: s.nativeResources}
 			for agent, count := range agents {
 				if count >= s.limits.PerAgent {
 					limits.Agents = append(limits.Agents, agent)

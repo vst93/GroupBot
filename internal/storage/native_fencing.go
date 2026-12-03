@@ -6,15 +6,31 @@ import (
 	"errors"
 )
 
-// claimNativeExecution allocates a monotonic writer generation independently
-// of Profile/binding generations. A claim is never proof of native delivery or
-// process termination. Quarantine still prevents conflicting resource reuse.
-func claimNativeExecution(ctx context.Context, tx *sql.Tx, r *Run) error {
-	if err := tx.QueryRowContext(ctx, `UPDATE native_sessions SET execution_fence=execution_fence+1 WHERE session_id=? AND state IN ('new','ready') RETURNING execution_fence`, r.SessionID).Scan(&r.NativeFence); err != nil {
+// claimNativeExecution allocates a monotonic writer generation and inserts all
+// resolved shared-resource claims in the same transaction. A claim is never
+// proof of native delivery or process termination.
+func claimNativeExecution(ctx context.Context, tx *sql.Tx, r *Run, cfg *NativeResourceConfig) error {
+	// A missing pre-resolved configuration is an unknown identity. The resource
+	// resolver turns it into the global serial fallback; it is never treated as
+	// an isolated Profile by legacy callers.
+	resources, err := nativeResourceKeys(ctx, tx, *r, cfg)
+	if err != nil {
+		return err
+	}
+	available, err := nativeResourcesAvailable(ctx, tx, resources)
+	if err != nil {
+		return err
+	}
+	if !available {
+		return ErrNativeResourceBusy
+	}
+	if err = tx.QueryRowContext(ctx, `UPDATE native_sessions SET execution_fence=execution_fence+1 WHERE session_id=? AND state IN ('new','ready') RETURNING execution_fence`, r.SessionID).Scan(&r.NativeFence); err != nil {
 		return mapped(err)
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO native_execution_claims(run_id,session_id,fence,state,created_at) VALUES(?,?,?,'open',?)`, r.ID, r.SessionID, r.NativeFence, now())
-	return err
+	if _, err = tx.ExecContext(ctx, `INSERT INTO native_execution_claims(run_id,session_id,fence,state,created_at) VALUES(?,?,?,'open',?)`, r.ID, r.SessionID, r.NativeFence, now()); err != nil {
+		return err
+	}
+	return insertNativeResources(ctx, tx, r.ID, resources)
 }
 
 // verifyNativeExecution fences every callback with persisted identity and the

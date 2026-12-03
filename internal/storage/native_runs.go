@@ -316,9 +316,17 @@ func (s *Store) CompleteNative(ctx context.Context, r Run, out NativeOutcome) er
 	if err = event(ctx, tx, r.ConversationID, "native.session", map[string]string{"session_id": r.SessionID, "state": sessionState, "error_code": out.Code}); err != nil {
 		return err
 	}
-	// Close the callback authority atomically even when the outcome remains unknown.
-	// This does not release quarantined resources or reconcile external side effects.
+	// Close callback authority atomically. Once the supervisor proves the
+	// process stopped, a degraded Session remains unusable but no longer owns
+	// process resources; a quarantined or unknown process retains every claim.
 	if _, err = tx.ExecContext(ctx, "UPDATE native_execution_claims SET state='closed',finished_at=? WHERE run_id=? AND state='open'", finished, r.ID); err != nil {
+		return err
+	}
+	resourceState := "retained"
+	if sessionState != "quarantined" && out.Stopped {
+		resourceState = "released"
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE native_execution_resources SET state=?,released_at=CASE WHEN ?='released' THEN ? ELSE released_at END WHERE run_id=? AND state='open'", resourceState, resourceState, finished, r.ID); err != nil {
 		return err
 	}
 	return tx.Commit()

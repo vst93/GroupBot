@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -40,6 +41,7 @@ func (s *Store) Run(ctx context.Context, owner, runID string) (Run, error) {
 type ClaimLimits struct {
 	Sessions, Agents, Groups []string
 	Native                   bool
+	NativeResources          *NativeResourceConfig
 }
 
 func (s *Store) Claim(ctx context.Context, blockedSessions ...string) (Run, error) {
@@ -58,9 +60,13 @@ func (s *Store) ClaimAvailable(ctx context.Context, limits ClaimLimits) (Run, er
 	if !limits.Native {
 		query += " AND r.runtime<>'pi-native'"
 	} else {
-		// Trusted-local Profiles can share resources. Apply the serial gate to
-		// durable ownership even after a worker loses its in-memory slot.
-		query += " AND (r.runtime<>'pi-native' OR EXISTS(SELECT 1 FROM native_sessions n WHERE n.session_id=r.session_id AND n.state IN ('new','ready')) AND NOT EXISTS(SELECT 1 FROM native_sessions WHERE state IN ('busy','quarantined')))"
+		// Fine-grained admission is opt-in. Until supervisor release evidence is
+		// qualified, retain the durable global busy/quarantine barrier.
+		query += " AND (r.runtime<>'pi-native' OR EXISTS(SELECT 1 FROM native_sessions n WHERE n.session_id=r.session_id AND n.state IN ('new','ready'))"
+		if limits.NativeResources == nil || !limits.NativeResources.AllowParallel {
+			query += " AND NOT EXISTS(SELECT 1 FROM native_sessions WHERE state IN ('busy','quarantined'))"
+		}
+		query += ")"
 	}
 	args := []any{}
 	for _, block := range []struct {
@@ -75,22 +81,53 @@ func (s *Store) ClaimAvailable(ctx context.Context, limits ClaimLimits) (Run, er
 			args = append(args, id)
 		}
 	}
-	query += " ORDER BY r.created_at,r.input_seq,r.id LIMIT 1"
-	r, err := scanRun(tx.QueryRowContext(ctx, query, args...))
+	query += " ORDER BY r.created_at,r.input_seq,r.id LIMIT 500"
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
-		return r, err
+		return Run{}, err
 	}
-	if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM messages WHERE conversation_id=?", r.ConversationID).Scan(&r.ContextUpperSeq); err != nil {
-		return r, err
-	}
-	if _, err = tx.ExecContext(ctx, "UPDATE runs SET status='running',context_upper_seq=? WHERE id=? AND status='queued'", r.ContextUpperSeq, r.ID); err != nil {
-		return r, err
-	}
-	r.Status = "running"
-	if r.Runtime == "pi-native" {
-		if err = claimNativeExecution(ctx, tx, &r); err != nil {
-			return r, err
+	defer rows.Close()
+	var candidates []Run
+	for rows.Next() {
+		candidate, scanErr := scanRun(rows)
+		if scanErr != nil {
+			return Run{}, scanErr
 		}
+		candidates = append(candidates, candidate)
+	}
+	if err = rows.Err(); err != nil {
+		return Run{}, err
+	}
+	var r Run
+	claimed := false
+	for _, candidate := range candidates {
+		if candidate.Runtime == "pi-native" {
+			if err = claimNativeExecution(ctx, tx, &candidate, limits.NativeResources); err != nil {
+				if errors.Is(err, ErrNativeResourceBusy) {
+					continue
+				}
+				return Run{}, err
+			}
+		}
+		if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq),0) FROM messages WHERE conversation_id=?", candidate.ConversationID).Scan(&candidate.ContextUpperSeq); err != nil {
+			return Run{}, err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE runs SET status='running',context_upper_seq=? WHERE id=? AND status='queued'", candidate.ContextUpperSeq, candidate.ID); err != nil {
+			return Run{}, err
+		}
+		candidate.Status = "running"
+		r = candidate
+		claimed = true
+		if candidate.Runtime != "pi-native" {
+			// Native claims are inserted above; ordinary runs have no resource gate.
+			break
+		}
+		break
+	}
+	if !claimed {
+		return Run{}, ErrNotFound
+	}
+	if r.Runtime == "pi-native" {
 		// Ownership survives manager crashes and even user cancellation. Only
 		// explicit execution settlement may make this reference reusable.
 		if _, err = tx.ExecContext(ctx, "UPDATE native_sessions SET state='busy',error_code='execution_unreconciled' WHERE session_id=?", r.SessionID); err != nil {
@@ -407,7 +444,11 @@ func (s *Store) Recover(ctx context.Context) error {
 	}
 	defer tx.Rollback()
 	if s.nativeDevelopment {
-		if _, err = tx.ExecContext(ctx, "UPDATE native_execution_claims SET state='abandoned',finished_at=? WHERE state='open'", now()); err != nil {
+		recoveredAt := now()
+		if _, err = tx.ExecContext(ctx, "UPDATE native_execution_claims SET state='abandoned',finished_at=? WHERE state='open'", recoveredAt); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE native_execution_resources SET state='retained' WHERE state='open' AND run_id IN (SELECT run_id FROM native_execution_claims WHERE state='abandoned')"); err != nil {
 			return err
 		}
 		if err = recoverReflectionDispatches(ctx, tx); err != nil {

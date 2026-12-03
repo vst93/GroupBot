@@ -28,6 +28,7 @@
 - `v3-qualification.json`：Phase 0 opt-in 回归、Codex App Server 只读探测、离线 context 基准、跨平台编译及 A01–A38/24h/72h 状态；同时记录一个已排除的未授权事件、后续获授权网关测试与 Linux 产品私聊实测。实际费用未知，尚无匹配条件的 A/B 或正式整体验收。
 - `v3-authorized-gateway.json`：用户授权后通过原生 Pi 临时 Profile 实测此前的网关；保留一次 CLI 超时、一次非流式精确匹配失败和三次流式精确匹配通过，记录网关报告 tokens 与未知费用；不代替产品或成本对照验收。
 - `v3-p0-native-settlement-barrier.json` 记录原生结算失败、持久认领门禁、Owner 状态及重启后隔离的回归。
+- `v3-p0-native-resource-fencing.json` 记录 A06 资源 claim 迁移、身份解析、事务占用、冲突/释放/stale callback 测试和跨平台编译限制；默认并行仍关闭，不代表真实模型或正式 A06 验收。
 - `v3-p0-group-pause-atomic.json` 记录群组暂停与入队竞态复现、事务回滚、请求中断后持久暂停、完整 Go 回归及 Linux 真实模型暂停复验。
 - `v3-real-native-private-fifo.json` 记录两次真实 Linux 原生私聊 FIFO 实测，包含持久事件顺序、同一 Session 的 fence、模型输入标记和同键重发。
 - `v3-real-native-reflection.json` 记录真实原生反思关闭时排队、启用后单次领取和结算，以及审批后空策略应用历史。保留未发送模型请求的首次脚本失败。

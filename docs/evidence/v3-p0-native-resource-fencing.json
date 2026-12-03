@@ -1,0 +1,66 @@
+{
+  "recorded_at": "2026-12-03T00:00:00Z",
+  "scope": "A06 durable native resource claims and conservative cross-group admission",
+  "status": "engineering_slice_complete_release_gate_open",
+  "environment": {
+    "platform": "Linux amd64 for execution; Windows amd64 and Darwin arm64 compile-only",
+    "go": "go1.26.3",
+    "provider": "storage fixture; no remote model requests",
+    "native_parallel_default": false,
+    "release_status": "release_blocked"
+  },
+  "implementation": {
+    "migration": "internal/storage/migrations/036_native_resource_claims.sql",
+    "claim_table": "native_execution_resources",
+    "transaction": "Resource identities, native Session fence, native_execution_claims rows and resource rows are committed in one SQLite transaction.",
+    "keys": [
+      "Profile generation",
+      "canonical binary, CWD, AgentDir and service native directory",
+      "canonical Session file",
+      "Extension and API/environment identity",
+      "Workspace root device/inode when the CWD overlaps a persisted root",
+      "native:global fallback for unknown or unsupported identities"
+    ],
+    "release": "Only a stopped, non-quarantined native outcome releases open resource rows. Degraded Sessions remain unusable for the old native context, while their confirmed-stopped external resources are released; failed settlement, recovery, unknown process state and quarantined outcomes retain ownership."
+    "callback_fencing": "A stale Run/fence cannot settle or release another Run's resource rows."
+  },
+  "verification": [
+    {
+      "command": "go test ./...",
+      "result": "passed",
+      "observed": "319 passed in 17 packages; 45 tests skipped by existing opt-in/environment gates."
+    },
+    {
+      "command": "go vet ./...",
+      "result": "passed"
+    },
+    {
+      "command": "go test ./internal/storage -run TestNativeResourceClaimsConflictReleaseAndStaleIsolation -count=1",
+      "result": "passed",
+      "observed": "Independent Profile/AgentDir/native directory claims overlap safely; shared resources block; successful settlement releases only its own rows; stale completion is rejected."
+    },
+    {
+      "command": "GOOS=windows GOARCH=amd64 go test -c ./internal/storage ./internal/service; GOOS=darwin GOARCH=arm64 go test -c ./internal/storage ./internal/service",
+      "result": "passed_compile_only",
+      "limitation": "Cross-built test binaries were not executed on Linux. Unsupported file identity remains conservative global serialization/rejection."
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ],
+  "acceptance": {
+    "A06": "partial",
+    "passed_boundary": "Same-Session FIFO and durable resource occupancy are implemented and tested. Cross-group fine-grained claims have deterministic storage evidence.",
+    "remaining": [
+      "Service keeps AllowParallel false until supervisor ownership/release evidence is qualified for the target host.",
+      "No real-model cross-group parallel qualification was run.",
+      "Personal Profile, production, long-duration and other-host formal acceptance remain open."
+    ]
+  },
+  "limitations": [
+    "Trusted-local Profile configuration, credentials and extensions are not an OS security sandbox.",
+    "Synthetic storage tests do not establish model quality, usage attribution or actual cost.",
+    "Release remains blocked pending the mandatory v3 qualification gates."
+  ]
+}

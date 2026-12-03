@@ -30,7 +30,15 @@ Linux 原生 Agent 记忆审计两次实测通过。修订保留原始消息引�
 
 Linux 原生反思实测通过日配额和 Owner 审批检查。反思关闭时，两项请求保持排队。Owner 开启日配额 1 后，后台派发并结算一条真实模型 Run，第二项仍为零次尝试。测试库持久领取计数为 1。Owner 审批提案后，策略应用历史为空。观察到四次前台请求和一次后台请求，后台网关报 2,816 tokens。费用、代表性任务质量和净收益待验。[实测记录](evidence/v3-real-native-reflection.json)
 
-Linux 原生私聊 FIFO 两次实测通过。暂扣首轮网关响应时，两条后续 Run 保持排队。三条 Run 随后按序结算，同一 Session 的 fence 依次为 1、2、3。两次试测各转发三个请求，后续消息到对应轮次才进入模型输入。排队和结算后的同键重发均复用原 Run。A06 的跨组并行和共享资源 fencing 待交付。[实测记录](evidence/v3-real-native-private-fifo.json)
+Linux 原生私聊 FIFO 两次实测通过。暂扣首轮网关响应时，两条后续 Run 保持排队。三条 Run 随后按序结算，同一 Session 的 fence 依次为 1、2、3。两次试测各转发三个请求，后续消息到对应轮次才进入模型输入。排队和结算后的同键重发均复用原 Run。[实测记录](evidence/v3-real-native-private-fifo.json)
+
+## 本次切片：A06 durable native resource fencing（工程交付，A06 与正式验收未完成）
+
+native Run 现在在同一 SQLite 事务中写入 Session execution fence、`native_execution_claims` 和 `native_execution_resources`。资源键覆盖 Profile generation、规范化 Binary/CWD/AgentDir、服务 native 目录、Session 文件、Extension/API 环境身份，以及 CWD 与 Workspace 根重叠时的 device/inode。未知或不支持稳定身份的资源自动加入 `native:global`，保留全局串行 fallback；空 AgentDir 解析为服务账号默认 Pi AgentDir。Recover、未知进程、隔离 Session 和失败结算保留资源 claim；已确认停止且非 `quarantined` 的结算释放外部资源 claim，但 `degraded` Session 仍不可复用旧原生上下文，旧 Run 回调不能释放新 Run 的资源。
+
+**T**：资源冲突、独立资源并行、释放、stale callback 和未确认状态专项通过；`go test ./...` 319 项通过、45 项跳过，`go vet ./...` 与 `git diff --check` 通过；Windows amd64/Darwin arm64 存储与服务测试二进制编译通过，未在对应主机执行。[资源 fencing 证据](evidence/v3-p0-native-resource-fencing.json)
+
+当前 Service 保持 `AllowParallel=false`，所以生产 native 仍全局串行，直到 Linux/macOS/Windows supervisor ownership 与资源释放证据足够。真实模型跨组并行、Personal Profile、72h/24h、生产迁移和正式 A06/P0 验收仍待完成。
 
 群组暂停与停止现在先在同一事务关闭准入并取消待处理 Run，再等待 worker 退出。测试复现了旧实现允许在 worker 退出前提交新消息。修复后，请求断开仍保留已提交的暂停，审计事件落库失败会回滚状态与 Run 取消。Linux 真实模型复验仅观察到一次网关请求，两条 Run 均取消，原 cgroup 已移除。Go 串行回归通过 316 项、跳过 45 项，race 专项通过 7 项，Windows 与 macOS 交叉构建在串行复跑后通过。[回归与实测](evidence/v3-p0-group-pause-atomic.json)
 
