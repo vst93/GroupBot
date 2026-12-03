@@ -4,7 +4,7 @@
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
-**后续获授权网关测试**：用户已明确允许对既有接口不限次数测试。临时 Pi Profile 的一次完整流式请求在 7.458 秒后结束，响应精确匹配随机校验串；CLI 观察到 `message_end`/`turn_end`/`agent_settled`，loopback observer 观察到客户端仅发一个请求且请求/响应模型均为 `group/dsv41`，网关 usage 报告 input=71、output=31、total=102。另两次结果（CLI 超时、非流式 HTTP 200 但未精确匹配）也保留。实际费用仍 unknown。该测试没有使用用户 Profile、GroupBot 产品入口、Task/Group 运行、A/B 或长时自治，不升格为 A01/A30 或正式验收。[详细证据](evidence/v3-authorized-gateway.json)
+**获授权的真实模型私聊**：Linux 上通过正常 GroupBot Owner API 和 systemd 监督运行两轮 `group/dsv41` 私聊。服务重启后原生 Session ID、文件引用和代次不变，第二轮精确取回第一轮的随机值。两轮均结算，执行 fence 为 1、2；第二轮 HTTP 幂等重放未触发额外模型请求。网关报告 3,667 / 3,612 tokens，GroupBot 用量来源和实际费用仍未知。[两轮产品实测](evidence/v3-real-native-chat.json) · [独立 Pi 网关检查](evidence/v3-authorized-gateway.json)。这不是用户个人 Profile、A/B 或正式发布验收。
 
 ## 本次切片：P0 证据审核后的依赖唤醒（工程交付，A24/A26 与 P0 正式验收未完成）
 
@@ -72,7 +72,7 @@ A37 记忆治理已加强：normal memory 的 Owner 创建/修订、Agent `memor
 
 A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的过期 lease 不会被第二个 worker 回收；Service 在 Run queued/running 时用原 worker 身份续租，foreign heartbeat 会被拒绝。策略 proposal 仍只能由 Owner 显式 apply/rollback；真实 usage/cost、净收益、自适应质量效果和正式 A38 仍待验收。[heartbeat 证据](evidence/v3-p1-reflection-heartbeat.json)
 
-当时先前未授权 Pi 调用不计资格；用户后来另行明确允许使用既有接口进行不限次数测试，三次独立原生 Pi 流式请求均精确匹配随机校验串，网关报告的输入/输出 tokens 分别为 71/31、71/11、69/9，费用仍 unknown。另一次 CLI 超时和一次非流式响应不匹配也保留。该授权不追认先前事件。用户 Profile、GroupBot 产品入口、A/B、72h/24h、混合组、ACP/MCP、外部租户及生产迁移仍缺相应证据。
+独立 Pi 网关检查与上述 Linux 产品私聊实测分开记录。真实用户 Profile、匹配条件的终端 A/B、72h/24h、混合组、ACP/MCP、外部租户及生产迁移仍缺相应证据。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
@@ -80,7 +80,7 @@ A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的
 
 已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本次证据门禁切片提交为 `0264fcb7817e45a0be6b84d6e50665e9d8574004`，并已核实 `origin/main` 一致；审计报告为 [v3-release-audit.json](evidence/v3-release-audit.json)，正式验收仍保持 blocked。
 
-审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、24h 空闲、真实用户 Profile 连续性、成本质量对照、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有正式验收证据。获授权的三次 loopback 原生 Pi 精确响应及网关 usage 仅为连通/协议 smoke，不能替代 A01/A30；费用 unknown。
+审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、24h 空闲、真实用户 Profile 连续性、成本质量对照、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有正式验收证据。获授权的独立 Pi 检查和两轮产品私聊提供了连通、结算与正常重启续聊证据，不能替代 A01/A30；费用未知。
 
 ## 本次切片：工具载体 Agent 与 Profile 模型归属（A01/A03/A29）
 

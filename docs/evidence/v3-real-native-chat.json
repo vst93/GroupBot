@@ -1,0 +1,23 @@
+{
+  "scope": "Authorized two-turn GroupBot native private chat and orderly service restart against the real gateway",
+  "started_at_utc": "2026-12-03T12:22:03.909Z",
+  "tested_commit": "9df1abb47f0e4acb452845e137a207f758c416d0",
+  "environment": {"host": "linux/amd64", "go": "go1.26.3", "pi": "1.7.0", "supervision": "systemd user manager and cgroup v2", "model": "group/dsv41", "profile": "generated temporary Pi Profile, empty workspace"},
+  "procedure": [
+    "Build the GroupBot server and run normal init and serve commands on a fresh loopback-only development directory. Register the temporary Profile, native Agent and private conversation through the owner API. Use the bundled GroupBot Extension and complete Pi CLI over RPC.",
+    "Ask Pi to remember and return a fresh random value. Assert the persisted assistant reply exactly equals it and the native Session is ready. Shut down the server after settlement and restart it against the same directory.",
+    "Ask for the prior value without repeating it. Assert the exact persisted reply, unchanged native Session ID, file reference and generation, ready state, and execution fences 1 then 2. Inspect the conversation event page for delta and completion events.",
+    "Resubmit the second HTTP message with the same idempotency key. Assert the API reports replay of the same Run. Observe two model requests in total, with user prompt occurrence counts (first, second) of (1, 0) and (1, 1). The loopback observer forwards model requests unchanged and retains only redacted metadata."
+  ],
+  "runs": [
+    {"turn": 1, "elapsed_ms": 10123, "run_status": "completed", "native_fence": 1, "exact_reply": true, "gateway_http_status": 200, "gateway_model": "group/dsv41", "first_prompt_occurrences": 1, "second_prompt_occurrences": 0, "gateway_reported_tokens": {"prompt": 3562, "completion": 105, "total": 3667}},
+    {"turn": 2, "elapsed_ms": 13589, "run_status": "completed", "native_fence": 2, "exact_reply": true, "gateway_http_status": 200, "gateway_model": "group/dsv41", "first_prompt_occurrences": 1, "second_prompt_occurrences": 1, "gateway_reported_tokens": {"prompt": 3599, "completion": 13, "total": 3612}}
+  ],
+  "observed": {"unchanged_native_session_reference_id_and_generation": true, "final_session_state": "ready", "gateway_request_count": 2, "http_idempotent_replay": true, "persisted_delta_events": 4, "persisted_completion_events": 2, "groupbot_usage_source": "unknown", "groupbot_input_tokens": null, "actual_cost_usd": null},
+  "result": "passed for this two-turn Linux owner-API scenario",
+  "limits": [
+    "The gateway reports usage; actual billing and cache-token breakdown were not independently verified. No cost inference or matched A/B comparison was made.",
+    "The temporary Profile is not the user's Profile; this test did not qualify personal login, Skills, or Extensions. No browser, model tool call, unclean restart, fault injection, production, mixed runtime, or long-duration run was exercised.",
+    "Both prompts were explicitly within the user's authorization for the existing interface. The earlier unauthorized incident remains excluded. Temporary database, configuration, workspace and Sessions were removed."
+  ]
+}

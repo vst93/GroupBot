@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T11:47:19Z",
-  "scope": "v3 qualification checkpoint; records engineering evidence, one excluded unauthorized prompt event and subsequent user-authorized gateway tests",
+  "generatedAt": "2026-12-03T12:35:34Z",
+  "scope": "v3 qualification checkpoint; engineering evidence, authorized gateway and GroupBot private-chat tests, and one excluded earlier prompt event",
   "environment": {
     "platform": "linux/amd64",
     "go": "go1.26.3",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "go build -trimpath; GroupBot init/serve and two owner-API turns with an orderly service restart",
+      "result": "linux_native_private_chat_passed",
+      "observed": "Two real group/dsv41 replies exactly matched the random value, including recall after restart. Native Session ID, reference and generation were unchanged; fences 1 and 2 settled. HTTP idempotency replay did not add a request. Gateway reported 3667 and 3612 total tokens; GroupBot usage and actual cost remain unknown.",
+      "evidence": "docs/evidence/v3-real-native-chat.json"
+    },
     {
       "command": "node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox",
       "result": "engineering_partial",
@@ -62,8 +68,8 @@
     }
   ],
   "formal_acceptance": {
-    "A01_A29": "engineering evidence exists; real model continuity, quality and cost portions remain partial or unverified. Three later authorized temporary-Profile native Pi turns matched exact responses, but they do not demonstrate the user Profile or GroupBot product path. The earlier unauthorized event is excluded.",
-    "A30": "inconclusive; no matched native terminal versus GroupBot single-Pi A/B. The authorized gateway smoke is not an A/B; an earlier unauthorized CLI event is excluded.",
+    "A01_A29": "Engineering evidence plus two authorized real-model turns through the Linux GroupBot private-chat path, with completion and orderly restart continuity. This does not qualify the actual user's Profile, every runtime or failure path, or model quality and cost.",
+    "A30": "inconclusive; no matched native terminal versus GroupBot single-Pi A/B; the gateway smoke and product private-chat run were conducted under different conditions.",
     "A31": "not_run; three-member 72-hour autonomy and failure injection require explicit long-duration authorization and environment",
     "A32": "development_qualification_passed; production snapshot, cutover and rollback remain unverified",
     "A22": "engineering supervision now has Linux systemd/cgroup, macOS guard and Windows Job Object paths; Windows host cancellation/descendant evidence remains pending",
@@ -74,7 +80,7 @@
   "long_duration": {
     "24h_idle": "not_run",
     "72h_three_member_autonomy": "not_run",
-    "reason": "No explicit long-duration/paid model authorization and no qualified real-model fixture was supplied; synthetic short tests cannot substitute for these gates."
+    "reason": "Long-duration operation has not been separately authorized or scheduled on a qualified host; short real or synthetic tests cannot substitute for these gates."
   },
   "failures_and_limits": [
     "One earlier prompt was sent without explicit model-call authorization. It remains excluded from qualification; later user authorization permits subsequent tests only and does not retroactively authorize that event. Actual route/request count, usage, and cost for that earlier event remain unknown.",
@@ -85,5 +91,5 @@
     "Unknown usage and cost remain null/unknown; mock and fixture providers do not qualify real model quality or billing.",
     "No production migration, real Feishu tenant, third-party ACP/MCP client, mixed Pi/ACP Group, 24-hour idle or 72-hour autonomy run was performed."
   ],
-  "acceptance_status": "qualification_partial; one unauthorized prompt event excluded, three later authorized native Pi gateway exact-response checks passed after one timeout and one non-exact HTTP response; formal phase/P0/P1/P2 acceptance and release audit remain incomplete"
+  "acceptance_status": "qualification_partial; authorized gateway and Linux two-turn GroupBot private-chat tests passed; formal phase/P0/P1/P2 acceptance and release audit remain incomplete"
 }

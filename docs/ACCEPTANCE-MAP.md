@@ -10,10 +10,10 @@
 
 | ID | 验收预期 | 当前实际 / 证据 | 状态与下一验证 |
 |---|---|---|---|
-| A01 | 用户原生模型、登录、Skills、常用扩展加载且不改全局配置 | P：个人默认模型及资源计数；settings/models/auth 前后一致。N：生成 Profile 的实际认证和资源 canary；Linux/macOS 普通 `init` 默认打开原生开发入口。[入口证据](evidence/v3-linux-pi-selection.json)。Agent 创建以工具载体为入口，Pi 模型目录按所选 Profile 只读发现并脱敏。[Agent 证据](evidence/v3-p0-agent-tool-profile.json) | 部分；个人登录、常用扩展和真实模型调用需 R |
-| A02 | RPC 生命周期与真实完成事件 | N：ACK 不等于 settled；503/overflow 多个 agent_end；原生阈值压缩在 end 后、settled 前完成；摘要失败不重试 | 部分；产品端等待 accepted + settled + cgroup 停止 + 原生文件后结算 N 通过；真实模型待验 |
-| A03 | 同成员同会话连续多任务不新建 Session | N：多轮与工具链同 ID/file。Agent 选定 Profile/model 只保存绑定 ID，Pi Session/history 仍由原生 Agent 持有。[Agent 证据](evidence/v3-p0-agent-tool-profile.json) | 部分；新开发库 T + 产品多 turn/cold restart 同 ID/file N 通过；真实模型/部署迁移待验 |
-| A04 | 进程退出后恢复原生历史、不平台重放 | N：关闭/重开原 ref，历史/工具/压缩投影及离线已有文件恢复；新 bash-only 引用无文件，拒绝假恢复 | 部分；产品 HTTP/Web 重启续聊、缺失/变更/损坏引用拒绝 N 通过；真实模型/部署恢复待验 |
+| A01 | 用户原生模型、登录、Skills、常用扩展加载且不改全局配置 | P：个人默认模型及资源计数；settings/models/auth 前后一致。N：生成 Profile 的实际认证和资源 canary；Linux/macOS 普通 `init` 默认打开原生开发入口。[入口证据](evidence/v3-linux-pi-selection.json)。Agent 创建以工具载体为入口，Pi 模型目录按所选 Profile 只读发现并脱敏。[Agent 证据](evidence/v3-p0-agent-tool-profile.json) | 部分；真实模型已在生成 Profile 上调用，个人登录、Skills 和常用扩展待验 |
+| A02 | RPC 生命周期与真实完成事件 | N：ACK 不等于 settled；503/overflow 多个 agent_end；原生阈值压缩在 end 后、settled 前完成；摘要失败不重试。R：[两轮真实模型经产品 RPC 结算](evidence/v3-real-native-chat.json)，含持久 delta/completed 事件 | Linux Owner API 正常完成路径实测通过；未覆盖真实模型异常路径与其他主机 |
+| A03 | 同成员同会话连续多任务不新建 Session | N：多轮与工具链同 ID/file。[Agent 证据](evidence/v3-p0-agent-tool-profile.json)。R：[真实两轮私聊](evidence/v3-real-native-chat.json)在服务正常重启后保留 ID、引用和代次 | 部分；真实多任务与部署场景待验 |
+| A04 | 进程退出后恢复原生历史、不平台重放 | N：重开原引用、历史/工具/压缩及缺失文件拒绝恢复。R：[真实两轮私聊](evidence/v3-real-native-chat.json)重启后取回随机值，两个用户指令在续接请求中各出现一次 | 部分；真实异常退出及部署恢复待验 |
 | A05 | 运行中消息按能力 steer/排队 | N：阻塞中 steer+follow_up，最终 3 次请求完成 | 部分；产品 FIFO 当前消息队列/不提前注入 N 通过，尚不开放 steer；真实模型待验 |
 | A06 | 同 Session 单写者、跨组并行 | T/N：harness 路径锁；两个 cwd/ref 独立进展 | 部分；终端/旧 Worker 不守该锁；当前 Service 原生全局串行，跨会话并行/完整 fencing 待交付 |
 | A07 | 私聊/项目会话隔离 | N：两个临时 Session 不串 marker；T：旧 service 隔离回归 | 部分；新私聊 mapping 隔离 T、产品当前输入/原生连续性 N 通过；项目/真实场景待验 |

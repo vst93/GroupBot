@@ -7,7 +7,7 @@
 - `node scripts/verify-v3-phase0.mjs` 用完整安装版 CLI 和临时 Profile/本机合成 Provider 测试协议、工具循环和 Session 恢复；不产生真实质量/成本结论。
 - `--personal` 显式加载用户原生配置，读取资源/默认模型元数据，不提交模型任务。当前默认 provider/model 为 `magpie` / `group/dsv41`，观察到的配置前后不变；不等于登录有效、账号有额度或该模型已成功响应。
 - 个人 Profile 会执行已有可信扩展/Packages，`PI_OFFLINE=1` 只限制 Pi 启动网络活动，不保证第三方扩展无网络或无副作用。不要对不可信配置使用该探测。
-- 尚无 v3 真实模型 A/B 运行结果；本次 `actualCostUSD=null`，对照结论 inconclusive。
+- 获授权的 Linux [GroupBot 两轮真实私聊](evidence/v3-real-native-chat.json)通过正常重启与原生续聊，使用临时 Profile；另有[独立 Pi 网关检查](evidence/v3-authorized-gateway.json)。两者不构成匹配条件的 A/B，实际费用未知。
 
 ## 开始真实运行前需要确认
 

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T11:47:19Z",
-  "scope": "plan-v3 release audit checkpoint with excluded prior incident and subsequent authorized gateway checks",
+  "generatedAt": "2026-12-03T12:35:34Z",
+  "scope": "plan-v3 release audit checkpoint with authorized real-model GroupBot private-chat evidence",
   "baseline": {
     "spec_directory": "plan-v3",
     "spec_file_count": 15,
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "c665b415a154c6eae6a8559517da7b746765e7a3",
-    "origin_main": "c665b415a154c6eae6a8559517da7b746765e7a3",
-    "working_tree": "clean at baseline before this audit documentation update"
+    "head": "9df1abb47f0e4acb452845e137a207f758c416d0",
+    "origin_main": "9df1abb47f0e4acb452845e137a207f758c416d0",
+    "working_tree": "clean at the start of the authorized Linux private-chat test"
   },
   "release_gates": {
     "implementation_regression": {
@@ -36,8 +36,8 @@
       "detail": "19 checks ran, 18 passed and npm run format:check failed on seven Web files. The report retains detached-shell and skipped product capability limits; phase0Accepted is false."
     },
     "real_model_and_cost": {
-      "status": "authorized_gateway_connectivity_passed_cost_unverified",
-      "latest_evidence": "docs/evidence/v3-authorized-gateway.json; after one timeout and one non-exact response, three isolated one-turn native Pi requests matched exact random-response oracles. Temporary Profiles and real gateway only; no A/B or billing qualification.",
+      "status": "linux_private_chat_passed_cost_unverified",
+      "latest_evidence": "docs/evidence/v3-real-native-chat.json; two exact replies and orderly restart with unchanged native Session through GroupBot. Gateway-reported usage only; no matched A/B or billing qualification.",
       "prior_incident": "One earlier Pi CLI invocation occurred without explicit prompt authorization and remains excluded. Later user authorization permits subsequent tests only and does not retroactively authorize that event. See docs/evidence/v3-real-model-smoke.json."
     },
     "long_duration": {
@@ -52,13 +52,13 @@
       "status": "conditional_or_not_run",
       "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. No real ACP bridge or third-party MCP client."
     },
-    "release_decision": "blocked; three authorized single-turn gateway responses matched exact oracles and returned gateway-reported usage, but user Profile continuity, GroupBot product-path A/B, quality/cost measurement, long-duration autonomy, production migration and remaining protocol/platform gates are unqualified. Earlier unauthorized request remains excluded."
+    "release_decision": "blocked; Linux real-model private chat and orderly restart passed using a temporary Profile. User Profile qualification, matched A/B, actual cost, long-duration autonomy, production migration and remaining protocol/platform gates are still open."
   },
   "acceptance": {
-    "A01": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json; docs/evidence/v3-authorized-gateway.json", "remaining": "actual user Profile login/continuity, Skills/extensions qualification, GroupBot product-path real completion; three smoke turns used only temporary Profiles"},
-    "A02": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-authorized-gateway.json", "remaining": "real GroupBot RPC lifecycle and completion-path qualification"},
-    "A03": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model/deployment recovery"},
-    "A04": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-p0-native-web.json", "remaining": "real model and deployment recovery"},
+    "A01": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json; docs/evidence/v3-real-native-chat.json", "remaining": "actual user Profile login, Skills and customary Extensions"},
+    "A02": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json", "remaining": "normal Linux completion passed; real-model failure paths and other hosts not exercised"},
+    "A03": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json", "remaining": "two-turn private chat passed; real multi-task/deployment scenarios remain"},
+    "A04": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-web.json; docs/evidence/v3-real-native-chat.json", "remaining": "orderly restart and native recall passed; unclean exit and deployment recovery remain"},
     "A05": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "native product does FIFO queueing; steer remains unavailable"},
     "A06": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "full cross-session production fencing and native terminal interaction"},
     "A07": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "real project/production scenario"},
@@ -104,11 +104,11 @@
   "known_limits": [
     "Personal-trusted native Profiles inherit local account/configuration/extensions and are not OS sandboxes.",
     "Unknown usage and cost remain unknown/null; fixture and mock results do not qualify billing or quality.",
-    "One earlier prompt was sent without explicit authorization; that event remains excluded. Later authorized testing observed one exact native Pi response, but no A/B, GroupBot product path, or billing verification was done.",
+    "One earlier prompt sent without explicit authorization remains excluded. Subsequent authorized tests verified gateway connectivity and Linux GroupBot private chat, not actual billing or a matched A/B.",
     "Native background Job dispatch remains gated; evidence-wait wakeup is rule-only and does not authorize native background execution.",
     "Docker image build was not verified because Docker Hub registry access was unavailable.",
     "No production data snapshot, migration cutover or rollback rehearsal was performed.",
     "No real ACP endpoint, third-party MCP interoperability, real Feishu tenant, 24h idle or 72h autonomy run was performed."
   ],
-  "final_status": "release_blocked; later authorized exact-response gateway checks do not satisfy A01/A30 or formal phase acceptance; remaining required evidence is incomplete"
+  "final_status": "release_blocked; authorized private-chat and orderly restart tests passed, but mandatory formal qualification remains incomplete"
 }

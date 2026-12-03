@@ -23,8 +23,9 @@
 - `v3-p1-reflection-heartbeat.json`：A38 已绑定 dispatch Run 的 lease 不可被过期回收，Service 对 queued/running dispatch 续租，原始 worker/foreign worker 身份边界和 Owner-enabled settlement 证据；记录 Go 298/298、storage/API race 188/188，真实 usage/cost、净收益和正式 A38 仍待验收。
 - `v3-p1-memory-governance-hardening.json`：A37 共享 normal-memory credential-shaped 内容守门、Agent propose/revise 入口拒绝、敏感记录不可 promote，以及 Run 结束后的 membership revoke/search deny 证据；记录 Go 297/297、storage/API race 187/187 和 vet/diff check 通过，真实检索效果和正式 A37 仍待验收。
 - `v3-p2-organization-network.json`：P2 Charter/Proposal、受控策略 apply/rollback、Group capability discovery、跨组请求/审核/已批准 Artifact 交换、native P2 tools 和条件性 Feishu webhook 入口；明确无真实 Feishu tenant、无 outbound credential、无远程执行和正式 P2/发布验收。
-- `v3-qualification.json`：Phase 0 opt-in 回归、Codex App Server 只读探测、离线 context 基准、跨平台编译及 A01–A38/24h/72h 状态；同时记录一个已排除的未授权事件和后续获授权网关测试。获授权测试包含三次完整精确响应，费用仍 unknown；不构成 A/B、产品入口或正式验收。
+- `v3-qualification.json`：Phase 0 opt-in 回归、Codex App Server 只读探测、离线 context 基准、跨平台编译及 A01–A38/24h/72h 状态；同时记录一个已排除的未授权事件、后续获授权网关测试与 Linux 产品私聊实测。实际费用未知，尚无匹配条件的 A/B 或正式整体验收。
 - `v3-authorized-gateway.json`：用户授权后通过原生 Pi 临时 Profile 实测此前的网关；保留一次 CLI 超时、一次非流式精确匹配失败和三次流式精确匹配通过，记录网关报告 tokens 与未知费用；不代替产品或成本对照验收。
+- `v3-real-native-chat.json`：获授权的 Linux GroupBot Owner API 实测，两轮 `group/dsv41` 私聊、正常重启后沿用原生 Session、精确取回随机值、HTTP 重放不新增请求；网关报告用量，实际费用未知。不代替个人 Profile 或 A/B 验收。
 - `v3-real-model-smoke.json`：早期未授权 prompt 的事件记录，不作为 qualification evidence。后续另有用户授权的测试（见 `v3-authorized-gateway.json`），不追认早期事件。
 - `v3-release-audit.json`：完整 15 份 plan-v3 规范、A01–A38、基准、条件性决定、迁移与发布门槛的逐项审计；记录 origin/main、工作区、每项剩余缺口及 release_blocked 结论。
 - [v3-p0-drive-selection.json](v3-p0-drive-selection.json)：按需 Drive 工作选择的原生组 HTTP 测试、SQLite 门控和 Go 回归，含旧 Pi Bridge 失败及分包重跑记录。
