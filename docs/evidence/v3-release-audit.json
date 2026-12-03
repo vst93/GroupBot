@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T16:45:16Z",
-  "scope": "plan-v3 release audit with real native memory audit and queued Run retirement evidence",
+  "generatedAt": "2026-12-03T20:10:18Z",
+  "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
     "spec_file_count": 15,
@@ -21,14 +21,14 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "564a4e351a65409c906b95d05a73bf24651e6625",
-    "origin_main": "564a4e351a65409c906b95d05a73bf24651e6625",
-    "working_tree": "Clean before the queue retirement change. The linked report verifies the new transaction and restart behavior."
+    "head": "07bff19",
+    "origin_main": "07bff19",
+    "working_tree": "Clean after the A06 durable native resource fencing slice; the linked report records the resource identity, transaction, release and cross-platform compile evidence."
   },
   "release_gates": {
     "implementation_regression": {
       "status": "partial",
-      "evidence": "Current serial Go suite passed 318 tests with 45 skipped. Five targeted race checks, vet and the Linux build passed. See docs/evidence/v3-p0-memory-retirement-queue.json. The prior settlement slice passed 317 tests with 45 skipped. Four targeted storage race tests, the installed Pi Owner API race test, Go vet and the Linux build passed. See docs/evidence/v3-p0-native-settlement-barrier.json. The prior pause slice had 316 passes and 45 skips. Seven targeted race checks, two installed-Pi synthetic group tests, go vet, Linux build, and Windows amd64 and Darwin arm64 cross-builds passed. See docs/evidence/v3-p0-group-pause-atomic.json. The earlier targeted race suite passed 18 tests after the reflection dispatch and recovery change. See docs/evidence/v3-p1-reflection-dispatch-atomicity.json. Earlier broader regression recorded 194 storage/API race tests; go vet; Linux build; Web typecheck; Web 30/30 tests with explicit 20-second Vitest timeout; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds. Parallel Go attempts had existing Pi Bridge provider-never-called failures; isolated tests and full serial rerun passed. Two existing async Web tests exceed the default 5-second threshold in this environment, so default-timeout Web execution remains a recorded limitation."
+      "evidence": "Current serial Go suite passed 319 tests with 45 skipped. The A06 resource-claim race checks, go vet, cross-platform compile checks and diff check passed. See docs/evidence/v3-p0-native-resource-fencing.json. Prior qualification evidence remains linked for the other slices."
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
@@ -55,44 +55,196 @@
     "release_decision": "blocked; Linux real-model private chat and orderly restart passed using a temporary Profile. User Profile qualification, matched A/B, actual cost, long-duration autonomy, production migration and remaining protocol/platform gates are still open."
   },
   "acceptance": {
-    "A01": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json; docs/evidence/v3-real-native-chat.json", "remaining": "actual user Profile login, Skills and customary Extensions"},
-    "A02": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json", "remaining": "normal Linux completion passed; real-model failure paths and other hosts not exercised"},
-    "A03": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json", "remaining": "two-turn private chat passed; real multi-task/deployment scenarios remain"},
-    "A04": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-web.json; docs/evidence/v3-real-native-chat.json", "remaining": "Orderly restart and native recall passed. Deployment restore remains open."},
-    "A05": {"status": "partial", "evidence": "docs/evidence/v3-real-native-private-fifo.json; docs/evidence/v3-p0-native-execution.json", "remaining": "Two real Linux private-chat trials passed FIFO without early delivery. Group, Web and other platforms remain open for this scenario."},
-    "A06": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-private-fifo.json; docs/evidence/v3-p0-delivery-fencing.json; docs/adr/0018-native-manual-chat-execution.md", "remaining": "Same-Session FIFO and monotonic fences passed. The service still serializes native Runs globally. Cross-group parallel execution and shared-resource fencing remain open."},
-    "A07": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Private and project Sessions filtered the other context in the tested directions. Production coverage remains open."},
-    "A08": {"status": "partial", "evidence": "docs/evidence/v3-real-native-private-memory.json", "remaining": "Real Agent memory retrieval and cross-session use passed twice with a synthetic fixture. Broader retrieval quality and actual cost remain open."},
-    "A09": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Shared memory reached a second member's fresh project Session and the first member's search. Broader retrieval quality remains open."},
-    "A10": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Observed requests respected both members' scope boundaries. Production and OS isolation remain open."},
-    "A11": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Removal retired the project Session and later private search excluded project memories. Concurrent and production revocation remain open."},
-    "A12": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-retirement-queue.json; docs/evidence/v3-real-native-memory-audit.json; docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "Two real-model development trials passed. Engineering regression verifies cancellation of queued Runs on memory retirement and recovery of stranded records. Production and personal Profile qualification remain open."},
-    "A13": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Manual group routing and precise mentions passed. Sustained operation remains open."},
-    "A14": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "The delivery ledger excluded the author of each reply. Long conversations remain open."},
-    "A15": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Pending events reached the next targeted member once each. Same-key replay preserved the Run. Group failure cases remain open."},
-    "A16": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-service-crash.json", "remaining": "Linux service crash preserved the original Run. Resource reconciliation and group failure cases remain."},
-    "A17": {"status": "partial", "evidence": "docs/evidence/v3-real-native-service-crash.json", "remaining": "Linux private chat recovered the interrupted Run and blocked new native work. Automatic reconciliation and production recovery remain."},
-    "A18": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-task-tools.json", "remaining": "workspace/resource lifetime in autonomy"},
-    "A19": {"status": "engineering_boundary", "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/ACCEPTANCE-MAP.md; docs/evidence/v3-phase0-local.json", "remaining": "production resource fencing; detached child failure retained"},
-    "A20": {"status": "partial", "evidence": "docs/evidence/v3-phase0-local.json", "remaining": "online/production isolation"},
-    "A21": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "real external executor and production authorization"},
-    "A22": {"status": "partial", "evidence": "docs/evidence/v3-p0-group-pause-atomic.json; docs/evidence/v3-real-native-group-pause.json", "remaining": "Group pause commits the admission stop and outstanding Run cancellations before draining. A Linux real-model retry removed the active cgroup. Other hosts and production supervisor fault injection remain open."},
-    "A23": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-pause.json", "remaining": "A short manual Drive observation recorded zero requests. The 24-hour idle run remains open."},
-    "A24": {"status": "partial", "evidence": "docs/evidence/v3-real-native-task-receipt.json; docs/evidence/v3-p0-drive-dispatch.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "The real-model pilot queued one successor after Owner approval. Native autonomous successor execution and formal autonomy qualification remain open."},
-    "A25": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json", "remaining": "formal faulted organization run"},
-    "A26": {"status": "partial", "evidence": "docs/evidence/v3-real-native-task-receipt.json; docs/evidence/v3-p0-task-test-gate.json; docs/evidence/v3-p0-artifact-json-check.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "Real-model completion and Owner approval gates passed on a synthetic project using independently verified signed test receipts. Real organization acceptance remains open."},
-    "A27": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json; docs/evidence/v3-real-native-group-routing.json", "remaining": "Real Linux private and manual group chat ran without Task creation. Real-model Web workflow and other platforms remain open."},
-    "A28": {"status": "partial", "evidence": "docs/evidence/v3-p0-autonomy-budget.json; docs/evidence/v3-real-native-chat.json", "remaining": "A cost-capped Goal rejects dispatch with unknown cost in development tests. Real private chat recorded unknown GroupBot usage and null cost. Production accounting and actual bills remain open."},
-    "A29": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json; docs/evidence/v3-real-native-group-routing.json", "remaining": "The observer recorded two requests for two private turns and three requests for three targeted group Runs. Idempotent replays added no request. Production and long-running organization traces remain open."},
-    "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-native-private-chat-matched-tools.json; docs/evidence/v3-native-private-chat-pilot.json", "remaining": "Three paired samples matched tool declarations and passed a short no-tool task with process CPU and RSS samples. Matched cache conditions, representative task quality and actual cost still need verification."},
-    "A31": {"status": "not_run", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Short manual three-member routing passed. The 72-hour autonomous run and failure injection are pending."},
-    "A32": {"status": "development_pass", "evidence": "docs/evidence/v3-real-native-backup-restore.json", "remaining": "The development restore passed with database, permission and Session continuity checks. Production snapshot, cutover and rollback remain open."},
-    "A33": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-p1-acp-ui-history.json", "remaining": "real ACP Agent, real ACP history/recovery and formal acceptance"},
-    "A34": {"status": "not_available", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-qualification.json", "remaining": "real Codex ACP bridge, native configuration and recovery"},
-    "A35": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json", "remaining": "Pi/ACP mixed group and third-party compatibility"},
-    "A36": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-mcp.json", "remaining": "third-party MCP client and real MCP Agent"},
-    "A37": {"status": "partial", "evidence": "docs/evidence/v3-p1-reflection-budget.json; docs/evidence/v3-p1-memory-governance-hardening.json", "remaining": "full governance flow, broader leakage corpus, production revocation retrieval and real effect"},
-    "A38": {"status": "partial", "evidence": "docs/evidence/v3-real-native-reflection.json; docs/evidence/v3-p1-reflection-claim-budget.json; docs/evidence/v3-p1-reflection-dispatch-atomicity.json", "remaining": "The real-model short trial settled one linked native Run at the daily claim limit. Adaptive behavior, representative quality, real cost and net benefit remain open."}
+    "A01": {
+      "status": "partial",
+      "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json; docs/evidence/v3-real-native-chat.json",
+      "remaining": "actual user Profile login, Skills and customary Extensions"
+    },
+    "A02": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json",
+      "remaining": "normal Linux completion passed; real-model failure paths and other hosts not exercised"
+    },
+    "A03": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json",
+      "remaining": "two-turn private chat passed; real multi-task/deployment scenarios remain"
+    },
+    "A04": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p0-native-web.json; docs/evidence/v3-real-native-chat.json",
+      "remaining": "Orderly restart and native recall passed. Deployment restore remains open."
+    },
+    "A05": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-private-fifo.json; docs/evidence/v3-p0-native-execution.json",
+      "remaining": "Two real Linux private-chat trials passed FIFO without early delivery. Group, Web and other platforms remain open for this scenario."
+    },
+    "A06": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p0-native-resource-fencing.json; docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-private-fifo.json; docs/evidence/v3-p0-delivery-fencing.json; docs/adr/0018-native-manual-chat-execution.md",
+      "remaining": "Same-Session FIFO and durable resource claims are engineering-qualified. Service AllowParallel remains false pending supervisor ownership/release evidence; real-model cross-group parallelism, personal Profile, production and other-host formal acceptance remain open."
+    },
+    "A07": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-membership-memory.json",
+      "remaining": "Private and project Sessions filtered the other context in the tested directions. Production coverage remains open."
+    },
+    "A08": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-private-memory.json",
+      "remaining": "Real Agent memory retrieval and cross-session use passed twice with a synthetic fixture. Broader retrieval quality and actual cost remain open."
+    },
+    "A09": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-membership-memory.json",
+      "remaining": "Shared memory reached a second member's fresh project Session and the first member's search. Broader retrieval quality remains open."
+    },
+    "A10": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-membership-memory.json",
+      "remaining": "Observed requests respected both members' scope boundaries. Production and OS isolation remain open."
+    },
+    "A11": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-membership-memory.json",
+      "remaining": "Removal retired the project Session and later private search excluded project memories. Concurrent and production revocation remain open."
+    },
+    "A12": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p0-memory-retirement-queue.json; docs/evidence/v3-real-native-memory-audit.json; docs/evidence/v3-p0-memory-scoped-native.json",
+      "remaining": "Two real-model development trials passed. Engineering regression verifies cancellation of queued Runs on memory retirement and recovery of stranded records. Production and personal Profile qualification remain open."
+    },
+    "A13": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-group-routing.json",
+      "remaining": "Manual group routing and precise mentions passed. Sustained operation remains open."
+    },
+    "A14": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-group-routing.json",
+      "remaining": "The delivery ledger excluded the author of each reply. Long conversations remain open."
+    },
+    "A15": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-group-routing.json",
+      "remaining": "Pending events reached the next targeted member once each. Same-key replay preserved the Run. Group failure cases remain open."
+    },
+    "A16": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-service-crash.json",
+      "remaining": "Linux service crash preserved the original Run. Resource reconciliation and group failure cases remain."
+    },
+    "A17": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-service-crash.json",
+      "remaining": "Linux private chat recovered the interrupted Run and blocked new native work. Automatic reconciliation and production recovery remain."
+    },
+    "A18": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p0-native-task-tools.json",
+      "remaining": "workspace/resource lifetime in autonomy"
+    },
+    "A19": {
+      "status": "engineering_boundary",
+      "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/ACCEPTANCE-MAP.md; docs/evidence/v3-phase0-local.json",
+      "remaining": "production resource fencing; detached child failure retained"
+    },
+    "A20": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-phase0-local.json",
+      "remaining": "online/production isolation"
+    },
+    "A21": {
+      "status": "engineering_pass",
+      "evidence": "docs/evidence/v3-p0-safety.json",
+      "remaining": "real external executor and production authorization"
+    },
+    "A22": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p0-group-pause-atomic.json; docs/evidence/v3-real-native-group-pause.json",
+      "remaining": "Group pause commits the admission stop and outstanding Run cancellations before draining. A Linux real-model retry removed the active cgroup. Other hosts and production supervisor fault injection remain open."
+    },
+    "A23": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-group-pause.json",
+      "remaining": "A short manual Drive observation recorded zero requests. The 24-hour idle run remains open."
+    },
+    "A24": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-task-receipt.json; docs/evidence/v3-p0-drive-dispatch.json; docs/evidence/v3-p0-evidence-successor-wakeup.json",
+      "remaining": "The real-model pilot queued one successor after Owner approval. Native autonomous successor execution and formal autonomy qualification remain open."
+    },
+    "A25": {
+      "status": "engineering_pass",
+      "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json",
+      "remaining": "formal faulted organization run"
+    },
+    "A26": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-task-receipt.json; docs/evidence/v3-p0-task-test-gate.json; docs/evidence/v3-p0-artifact-json-check.json; docs/evidence/v3-p0-evidence-successor-wakeup.json",
+      "remaining": "Real-model completion and Owner approval gates passed on a synthetic project using independently verified signed test receipts. Real organization acceptance remains open."
+    },
+    "A27": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json; docs/evidence/v3-real-native-group-routing.json",
+      "remaining": "Real Linux private and manual group chat ran without Task creation. Real-model Web workflow and other platforms remain open."
+    },
+    "A28": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p0-autonomy-budget.json; docs/evidence/v3-real-native-chat.json",
+      "remaining": "A cost-capped Goal rejects dispatch with unknown cost in development tests. Real private chat recorded unknown GroupBot usage and null cost. Production accounting and actual bills remain open."
+    },
+    "A29": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json; docs/evidence/v3-real-native-group-routing.json",
+      "remaining": "The observer recorded two requests for two private turns and three requests for three targeted group Runs. Idempotent replays added no request. Production and long-running organization traces remain open."
+    },
+    "A30": {
+      "status": "inconclusive",
+      "evidence": "docs/evidence/v3-native-private-chat-matched-tools.json; docs/evidence/v3-native-private-chat-pilot.json",
+      "remaining": "Three paired samples matched tool declarations and passed a short no-tool task with process CPU and RSS samples. Matched cache conditions, representative task quality and actual cost still need verification."
+    },
+    "A31": {
+      "status": "not_run",
+      "evidence": "docs/evidence/v3-real-native-group-routing.json",
+      "remaining": "Short manual three-member routing passed. The 72-hour autonomous run and failure injection are pending."
+    },
+    "A32": {
+      "status": "development_pass",
+      "evidence": "docs/evidence/v3-real-native-backup-restore.json",
+      "remaining": "The development restore passed with database, permission and Session continuity checks. Production snapshot, cutover and rollback remain open."
+    },
+    "A33": {
+      "status": "engineering_pass",
+      "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-p1-acp-ui-history.json",
+      "remaining": "real ACP Agent, real ACP history/recovery and formal acceptance"
+    },
+    "A34": {
+      "status": "not_available",
+      "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-qualification.json",
+      "remaining": "real Codex ACP bridge, native configuration and recovery"
+    },
+    "A35": {
+      "status": "engineering_pass",
+      "evidence": "docs/evidence/v3-p1-acp.json",
+      "remaining": "Pi/ACP mixed group and third-party compatibility"
+    },
+    "A36": {
+      "status": "engineering_pass",
+      "evidence": "docs/evidence/v3-p1-mcp.json",
+      "remaining": "third-party MCP client and real MCP Agent"
+    },
+    "A37": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-p1-reflection-budget.json; docs/evidence/v3-p1-memory-governance-hardening.json",
+      "remaining": "full governance flow, broader leakage corpus, production revocation retrieval and real effect"
+    },
+    "A38": {
+      "status": "partial",
+      "evidence": "docs/evidence/v3-real-native-reflection.json; docs/evidence/v3-p1-reflection-claim-budget.json; docs/evidence/v3-p1-reflection-dispatch-atomicity.json",
+      "remaining": "The real-model short trial settled one linked native Run at the daily claim limit. Adaptive behavior, representative quality, real cost and net benefit remain open."
+    }
   },
   "conditional_decisions": {
     "omp_claude_code": "deferred until compatibility, net-benefit and isolation evidence",
@@ -108,7 +260,8 @@
     "Native background Job dispatch remains gated; evidence-wait wakeup is rule-only and does not authorize native background execution.",
     "Docker image build was not verified because Docker Hub registry access was unavailable.",
     "No production data snapshot, migration cutover or rollback rehearsal was performed.",
-    "No real ACP endpoint, third-party MCP interoperability, real Feishu tenant, 24h idle or 72h autonomy run was performed."
+    "No real ACP endpoint, third-party MCP interoperability, real Feishu tenant, 24h idle or 72h autonomy run was performed.",
+    "A06 resource claims are durable and conservative, but fine-grained production parallelism remains disabled until supervisor ownership/release qualification; cross-platform compile evidence does not qualify native execution on those hosts."
   ],
   "final_status": "release_blocked. Mandatory formal qualification remains incomplete."
 }
