@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T22:48:30Z",
+  "generatedAt": "2026-12-03T23:12:25Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "6777d56",
-    "origin_main": "6777d56",
-    "working_tree": "Clean after the qualification regression checkpoint; the linked report records the A06 resource identity evidence and current engineering/long-duration limitations."
+    "head": "3296d71",
+    "origin_main": "3296d71",
+    "working_tree": "Clean after the native Group background admission review; the review records the intentional manual-mode gate and the missing supervised native-autonomy product entry."
   },
   "release_gates": {
     "implementation_regression": {
@@ -42,7 +42,7 @@
     },
     "long_duration": {
       "status": "not_run",
-      "detail": "24h idle and 72h three-member autonomy require explicit authorization and qualified real-model/host environment."
+      "detail": "24h idle and 72h three-member autonomy require explicit authorization and a qualified real-model/host environment. The idle entry point is available but formal duration is not run. The autonomy entry point fails closed because native Group background CreateJob/ClaimJob is intentionally gated; review confirms the gate is appropriate for current bounded manual mode, while a persisted supervised native-autonomy admission policy remains a product gap."
     },
     "production_migration": {
       "status": "development_only",
@@ -52,7 +52,7 @@
       "status": "conditional_or_not_run",
       "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. No real ACP bridge or third-party MCP client."
     },
-    "release_decision": "blocked; Linux real-model private chat and orderly restart passed using a temporary Profile. User Profile qualification, matched A/B, actual cost, long-duration autonomy, production migration and remaining protocol/platform gates are still open."
+    "release_decision": "blocked; Linux real-model private chat and orderly restart passed using a temporary Profile. User Profile qualification, matched A/B, actual cost, long-duration autonomy, the supervised native-autonomy admission entry, production migration and remaining protocol/platform gates are still open."
   },
   "acceptance": {
     "A01": {
@@ -208,7 +208,7 @@
     "A31": {
       "status": "not_run",
       "evidence": "docs/evidence/v3-real-native-group-routing.json; docs/evidence/v3-qualification.json",
-      "remaining": "Short manual three-member routing passed. The 72-hour runner fails closed while native Group background CreateJob/ClaimJob is gated, even with the real-model authorization flag; the autonomous run and failure injection are pending."
+      "remaining": "Short manual three-member routing passed. The 72-hour runner fails closed while native Group background CreateJob/ClaimJob is gated, even with the real-model authorization flag. The gate is intentional for current manual mode, but normal supervised native-autonomy admission is not implemented; autonomous execution and fault injection remain pending."
     },
     "A32": {
       "status": "development_pass",
@@ -263,5 +263,21 @@
     "No real ACP endpoint, third-party MCP interoperability, real Feishu tenant, 24h idle or 72h autonomy run was performed.",
     "A06 resource claims are durable and conservative, but fine-grained production parallelism remains disabled until supervisor ownership/release qualification; cross-platform compile evidence does not qualify native execution on those hosts."
   ],
-  "final_status": "release_blocked. Mandatory formal qualification remains incomplete."
+  "final_status": "release_blocked. Mandatory formal qualification remains incomplete.",
+  "qualification_review": {
+    "native_group_background_admission": {
+      "status": "intentional_manual_mode_gate_with_product_gap",
+      "create_job": "rejects native Groups",
+      "claim_job": "excludes native Groups",
+      "reusable_controls": [
+        "Goal budget",
+        "Goal failure backoff and no-progress watchdog",
+        "Group pause/stop",
+        "native resource fencing",
+        "settlement quarantine"
+      ],
+      "missing_entry": "persisted Owner-enabled native-autonomy policy binding ClaimJob to budget, supervision, pause/stop, resource release and audit",
+      "runner_action": "fail_closed; no bypass and no model request"
+    }
+  }
 }
