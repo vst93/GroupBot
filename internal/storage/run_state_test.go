@@ -48,15 +48,21 @@ func TestConversationRunStateSnapshotAndBoundedPreview(t *testing.T) {
 func TestNativeGlobalQuarantineIsVisibleToStatus(t *testing.T) {
 	s, _, _, c := nativeFixture(t)
 	ctx := context.Background()
-	if blocked, err := s.NativeExecutionBlocked(ctx); err != nil || blocked {
+	if blocked, err := s.NativeExecutionBlocked(ctx, ""); err != nil || blocked {
 		t.Fatalf("initial gate: %v %v", blocked, err)
 	}
 	send(t, s, c, "one", "test")
 	r := claimNative(t, s)
+	if blocked, err := s.NativeExecutionBlocked(ctx, r.SessionID); err != nil || blocked {
+		t.Fatalf("live FIFO worker was reported blocked: %v %v", blocked, err)
+	}
+	if blocked, err := s.NativeExecutionBlocked(ctx, ""); err != nil || !blocked {
+		t.Fatalf("unowned busy Session was not reported blocked: %v %v", blocked, err)
+	}
 	if _, err := s.Cancel(ctx, "owner", r.ID); err != nil {
 		t.Fatal(err)
 	}
-	if blocked, err := s.NativeExecutionBlocked(ctx); err != nil || !blocked {
+	if blocked, err := s.NativeExecutionBlocked(ctx, r.SessionID); err != nil || !blocked {
 		t.Fatalf("unknown resources hidden: %v %v", blocked, err)
 	}
 }

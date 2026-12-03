@@ -14,6 +14,19 @@ import (
 
 func (s *Service) NativeChatEnabled() bool { return native.PlatformSupported && s.native != nil }
 
+// NativeExecutionBlocked distinguishes the registered FIFO worker from durable
+// ownership left behind by a failed settlement.
+func (s *Service) NativeExecutionBlocked(ctx context.Context) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, run := range s.active {
+		if run.runtime == "pi-native" {
+			return s.Store.NativeExecutionBlocked(ctx, run.sessionID)
+		}
+	}
+	return s.Store.NativeExecutionBlocked(ctx, "")
+}
+
 func (s *Service) NativeChatUnavailableReason() string {
 	if !native.PlatformSupported {
 		return "native_platform_unsupported"

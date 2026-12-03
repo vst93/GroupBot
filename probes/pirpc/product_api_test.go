@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -96,6 +97,16 @@ func TestNativeProductAPIStreamingAndRestart(t *testing.T) {
 	if !status.NativeChatReady || !strings.Contains(strings.Join(status.Runtimes, ","), "pi-native") {
 		t.Fatal("API readiness was not derived from connected native service")
 	}
+	nativeBlocked := func() bool {
+		var result struct {
+			Blocked *bool `json:"native_execution_blocked"`
+		}
+		decode(request("GET", "/status", nil, "", 200), &result)
+		if result.Blocked == nil {
+			t.Fatal("native execution status missing")
+		}
+		return *result.Blocked
+	}
 	var p storage.NativeProfile
 	decode(request("POST", "/profiles", map[string]any{"name": "Synthetic native profile", "binary_path": spec.Binary, "cwd": spec.CWD, "trust_mode": "personal_trusted_local", "trust_acknowledged": true, "max_run_seconds": 30}, "", 201), &p)
 	var a storage.Agent
@@ -148,6 +159,9 @@ func TestNativeProductAPIStreamingAndRestart(t *testing.T) {
 	}
 	if err := store.Delta(context.Background(), stale, "STALE_FENCE_MARKER"); err == nil {
 		t.Fatal("wrong generation streamed into active conversation")
+	}
+	if nativeBlocked() {
+		t.Fatal("the active worker must still allow FIFO submissions")
 	}
 	queued := submit("queued", "queued API marker")
 	if got, err := store.Run(context.Background(), "owner", queued.ID); err != nil || got.Status != "queued" || f.count() != 1 {
@@ -268,4 +282,49 @@ func TestNativeProductAPIStreamingAndRestart(t *testing.T) {
 		t.Fatal("missing native history rebuilt")
 	}
 	t.Log("actual CLI + synthetic Provider through owner HTTP/SSE: disconnect, FIFO queue, idempotency, cold restart same ref/ID, no replay, usage unknown, missing ref refused")
+
+	// Inject a failure at the final event write in the disposable database.
+	// A fresh context must stay queued after the failed worker exits.
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec(`CREATE TRIGGER fail_native_completion BEFORE INSERT ON events
+		WHEN NEW.type='run.completed' BEGIN SELECT RAISE(ABORT,'fixture completion failure'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	createChat := func(title string) string {
+		var chat storage.Conversation
+		decode(request("POST", "/conversations", map[string]any{"agent_id": a.ID, "title": title}, "", 201), &chat)
+		return "/conversations/" + chat.ID
+	}
+	path = createChat("Faulted settlement")
+	faulted := submit("faulted", "settlement failure fixture")
+	deadline := time.Now().Add(20 * time.Second)
+	for !nativeBlocked() {
+		if time.Now().After(deadline) {
+			t.Fatal("unsettled ownership was not visible after worker exit")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if got, err := store.Run(t.Context(), "owner", faulted.ID); err != nil || got.Status != "running" || f.count() != 4 {
+		t.Fatalf("faulted Run or request count changed: %+v, %v, requests=%d", got, err, f.count())
+	}
+	path = createChat("Deferred settlement")
+	pending := submit("pending", "must stay queued")
+	// Allow a scheduler tick and check that the second Run never acquired a fence.
+	time.Sleep(1100 * time.Millisecond)
+	if got, err := store.Run(t.Context(), "owner", pending.ID); err != nil || got.Status != "queued" || got.NativeFence != 0 || f.count() != 4 {
+		t.Fatalf("Run crossed the durable claim barrier: %+v, %v, requests=%d", got, err, f.count())
+	}
+	stopServer()
+	startServer()
+	if got, err := store.Run(t.Context(), "owner", faulted.ID); err != nil || got.Status != "interrupted" || got.ErrorCode == nil || *got.ErrorCode != "recovery_required" {
+		t.Fatalf("restart did not record unknown outcome: %+v, %v", got, err)
+	}
+	if !nativeBlocked() || f.count() != 4 {
+		t.Fatal("restart lost the native execution barrier")
+	}
+	t.Log("faulted completion left the next Run queued across worker exit and restart with four total fixture requests")
 }

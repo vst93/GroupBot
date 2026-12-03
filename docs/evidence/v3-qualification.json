@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T15:52:17Z",
+  "generatedAt": "2026-12-03T16:15:13Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "Storage fault injection and installed Pi Owner API regression",
+      "result": "native_settlement_barrier_passed",
+      "observed": "A failed native completion event previously let another Session acquire a fence while the first Session stayed busy. The durable claim now blocks the next native Run. The installed Pi regression verified FIFO with a live worker and the blocked Owner status after worker exit and restart.",
+      "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json"
+    },
     {
       "command": "Group control regression, serial Go suite and benchmarks/native-group-pause.mjs",
       "result": "atomic_group_pause_and_native_drain_passed",

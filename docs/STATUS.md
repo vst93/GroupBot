@@ -30,6 +30,8 @@ Linux 原生私聊 FIFO 两次实测通过。暂扣首轮网关响应时，两�
 
 群组暂停与停止现在先在同一事务关闭准入并取消待处理 Run，再等待 worker 退出。测试复现了旧实现允许在 worker 退出前提交新消息。修复后，请求断开仍保留已提交的暂停，审计事件落库失败会回滚状态与 Run 取消。Linux 真实模型复验仅观察到一次网关请求，两条 Run 均取消，原 cgroup 已移除。Go 串行回归通过 316 项、跳过 45 项，race 专项通过 7 项，Windows 与 macOS 交叉构建在串行复跑后通过。[回归与实测](evidence/v3-p0-group-pause-atomic.json)
 
+原生结算落库失败后，数据库中的 `busy` Session 继续阻止新的原生 Run 领取。Owner 状态会显示失去 worker 的 `busy` Session。正常 worker 运行时仍可排队。SQLite 故障注入和安装版 Pi 测试确认失败结果未发布，另一会话未取得 fence，重启后原 Run 进入 `interrupted` 与隔离。P2 测试夹具补齐首个 Run 的投递和结算后，全量串行复跑通过 317 项，跳过 45 项。[回归记录](evidence/v3-p0-native-settlement-barrier.json)
+
 ## 本次切片：P0 证据审核后的依赖唤醒（工程交付，A24/A26 与 P0 正式验收未完成）
 
 依赖 Task 现在把当前完成 Run 的 Owner-approved Artifact 作为 Goal/evidence-gated predecessor 的就绪条件。Agent 完成 Task 时只记录提交的 Artifact，不提前唤醒 successor；Owner 审核通过在同一事务中按 `task-dependency/{task_id}` 稳定键补发 Job。Service 每轮还执行 `WakeEvidenceWaitingJobs`，只重检持久 Task/Artifact/Group/Goal、预算和退避状态，在审核时门禁关闭、随后恢复时补发唯一 Job；该过程不 Claim、不创建 Run、不调用模型。`ClaimJob` 和 Owner Drive 候选预览重复证据条件，blocked successor 不会被显示为 ready；native Group 仍拒绝通用后台 Claim。

@@ -58,7 +58,9 @@ func (s *Store) ClaimAvailable(ctx context.Context, limits ClaimLimits) (Run, er
 	if !limits.Native {
 		query += " AND r.runtime<>'pi-native'"
 	} else {
-		query += " AND (r.runtime<>'pi-native' OR EXISTS(SELECT 1 FROM native_sessions n WHERE n.session_id=r.session_id AND n.state IN ('new','ready')) AND NOT EXISTS(SELECT 1 FROM native_sessions WHERE state='quarantined'))"
+		// Trusted-local Profiles can share resources. Apply the serial gate to
+		// durable ownership even after a worker loses its in-memory slot.
+		query += " AND (r.runtime<>'pi-native' OR EXISTS(SELECT 1 FROM native_sessions n WHERE n.session_id=r.session_id AND n.state IN ('new','ready')) AND NOT EXISTS(SELECT 1 FROM native_sessions WHERE state IN ('busy','quarantined')))"
 	}
 	args := []any{}
 	for _, block := range []struct {

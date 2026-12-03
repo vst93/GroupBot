@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T15:52:17Z",
-  "scope": "plan-v3 release audit checkpoint after atomic Group pause and Linux native drain qualification",
+  "generatedAt": "2026-12-03T16:15:13Z",
+  "scope": "plan-v3 release audit checkpoint after native settlement failure fencing",
   "baseline": {
     "spec_directory": "plan-v3",
     "spec_file_count": 15,
@@ -21,14 +21,14 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "ab0e6723abe948a131f46d61013c75d412004379",
-    "origin_main": "ab0e6723abe948a131f46d61013c75d412004379",
-    "working_tree": "Clean before the pause correction. The tests in the slice report exercised the new pause transaction and drain code."
+    "head": "1cada744706f30e1463659d31988620958a5c55b",
+    "origin_main": "1cada744706f30e1463659d31988620958a5c55b",
+    "working_tree": "Clean before the settlement fix. The linked test report covers the new durable claim barrier."
   },
   "release_gates": {
     "implementation_regression": {
       "status": "partial",
-      "evidence": "Current serial Go suite passed 316 tests with 45 skipped. Seven targeted race checks, two installed-Pi synthetic group tests, go vet, Linux build, and Windows amd64 and Darwin arm64 cross-builds passed. See docs/evidence/v3-p0-group-pause-atomic.json. The earlier targeted race suite passed 18 tests after the reflection dispatch and recovery change. See docs/evidence/v3-p1-reflection-dispatch-atomicity.json. Earlier broader regression recorded 194 storage/API race tests; go vet; Linux build; Web typecheck; Web 30/30 tests with explicit 20-second Vitest timeout; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds. Parallel Go attempts had existing Pi Bridge provider-never-called failures; isolated tests and full serial rerun passed. Two existing async Web tests exceed the default 5-second threshold in this environment, so default-timeout Web execution remains a recorded limitation."
+      "evidence": "Current serial Go suite passed 317 tests with 45 skipped. Four targeted storage race tests, the installed Pi Owner API race test, Go vet and the Linux build passed. See docs/evidence/v3-p0-native-settlement-barrier.json. The prior pause slice had 316 passes and 45 skips. Seven targeted race checks, two installed-Pi synthetic group tests, go vet, Linux build, and Windows amd64 and Darwin arm64 cross-builds passed. See docs/evidence/v3-p0-group-pause-atomic.json. The earlier targeted race suite passed 18 tests after the reflection dispatch and recovery change. See docs/evidence/v3-p1-reflection-dispatch-atomicity.json. Earlier broader regression recorded 194 storage/API race tests; go vet; Linux build; Web typecheck; Web 30/30 tests with explicit 20-second Vitest timeout; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds. Parallel Go attempts had existing Pi Bridge provider-never-called failures; isolated tests and full serial rerun passed. Two existing async Web tests exceed the default 5-second threshold in this environment, so default-timeout Web execution remains a recorded limitation."
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
@@ -60,7 +60,7 @@
     "A03": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json", "remaining": "two-turn private chat passed; real multi-task/deployment scenarios remain"},
     "A04": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-web.json; docs/evidence/v3-real-native-chat.json", "remaining": "Orderly restart and native recall passed. Deployment restore remains open."},
     "A05": {"status": "partial", "evidence": "docs/evidence/v3-real-native-private-fifo.json; docs/evidence/v3-p0-native-execution.json", "remaining": "Two real Linux private-chat trials passed FIFO without early delivery. Group, Web and other platforms remain open for this scenario."},
-    "A06": {"status": "partial", "evidence": "docs/evidence/v3-real-native-private-fifo.json; docs/evidence/v3-p0-delivery-fencing.json; docs/adr/0018-native-manual-chat-execution.md", "remaining": "Same-Session FIFO and monotonic fences passed. The service still serializes native Runs globally. Cross-group parallel execution and shared-resource fencing remain open."},
+    "A06": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-private-fifo.json; docs/evidence/v3-p0-delivery-fencing.json; docs/adr/0018-native-manual-chat-execution.md", "remaining": "Same-Session FIFO and monotonic fences passed. The service still serializes native Runs globally. Cross-group parallel execution and shared-resource fencing remain open."},
     "A07": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Private and project Sessions filtered the other context in the tested directions. Production coverage remains open."},
     "A08": {"status": "partial", "evidence": "docs/evidence/v3-real-native-private-memory.json", "remaining": "Real Agent memory retrieval and cross-session use passed twice with a synthetic fixture. Broader retrieval quality and actual cost remain open."},
     "A09": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Shared memory reached a second member's fresh project Session and the first member's search. Broader retrieval quality remains open."},
@@ -70,10 +70,10 @@
     "A13": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Manual group routing and precise mentions passed. Sustained operation remains open."},
     "A14": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "The delivery ledger excluded the author of each reply. Long conversations remain open."},
     "A15": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Pending events reached the next targeted member once each. Same-key replay preserved the Run. Group failure cases remain open."},
-    "A16": {"status": "partial", "evidence": "docs/evidence/v3-real-native-service-crash.json", "remaining": "Linux service crash preserved the original Run. Resource reconciliation and group failure cases remain."},
+    "A16": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-service-crash.json", "remaining": "Linux service crash preserved the original Run. Resource reconciliation and group failure cases remain."},
     "A17": {"status": "partial", "evidence": "docs/evidence/v3-real-native-service-crash.json", "remaining": "Linux private chat recovered the interrupted Run and blocked new native work. Automatic reconciliation and production recovery remain."},
     "A18": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-task-tools.json", "remaining": "workspace/resource lifetime in autonomy"},
-    "A19": {"status": "engineering_boundary", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-phase0-local.json", "remaining": "production resource fencing; detached child failure retained"},
+    "A19": {"status": "engineering_boundary", "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/ACCEPTANCE-MAP.md; docs/evidence/v3-phase0-local.json", "remaining": "production resource fencing; detached child failure retained"},
     "A20": {"status": "partial", "evidence": "docs/evidence/v3-phase0-local.json", "remaining": "online/production isolation"},
     "A21": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "real external executor and production authorization"},
     "A22": {"status": "partial", "evidence": "docs/evidence/v3-p0-group-pause-atomic.json; docs/evidence/v3-real-native-group-pause.json", "remaining": "Group pause commits the admission stop and outstanding Run cancellations before draining. A Linux real-model retry removed the active cgroup. Other hosts and production supervisor fault injection remain open."},

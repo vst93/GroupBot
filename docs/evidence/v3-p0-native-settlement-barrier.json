@@ -1,0 +1,52 @@
+{
+  "recorded_at": "2026-12-03T16:15:13Z",
+  "baseline": "1cada744706f30e1463659d31988620958a5c55b",
+  "scope": "Persist native serialization across a failed Run settlement",
+  "environment": {
+    "platform": "Linux amd64",
+    "pi": "1.7.0",
+    "go": "1.26.3",
+    "supervision": "user systemd and cgroup v2",
+    "provider": "local synthetic fixture",
+    "remote_model_requests": 0
+  },
+  "reproduction": {
+    "test": "TestNativeSettlementRollbackRetainsGlobalClaimBarrier",
+    "fault": "SQLite trigger aborts the final run.completed event write.",
+    "before": "The failed transaction left its Session busy. Another Session acquired an execution fence.",
+    "after": "The busy Session continues to block all new native claims. The queued Run stays unfenced. Restart records the first Run as interrupted and retains quarantine."
+  },
+  "regression": {
+    "initial_serial": {
+      "passed_test_events": 316,
+      "skipped_test_events": 45,
+      "failed_test_events": 1,
+      "failure": "The P2 exchange fixture requested a second native claim before settling the first. The fixture now prepares, accepts and settles the first delivery before the next claim. An intermediate fixture change hit the missing NativeInput barrier, which was corrected."
+    },
+    "final_serial": {
+      "command": "go test -p 1 -count=1 -json ./... with optional native probes disabled",
+      "passed_test_events": 317,
+      "skipped_test_events": 45,
+      "json_log_sha256": "0095e0737e0cc494b5563859b77300b5d433c7fc8aa9668eeb702849a8e80bf5"
+    },
+    "storage_race": {
+      "command": "go test -race -count=1 ./internal/storage -run 'TestNative(SettlementRollback|GlobalQuarantine|SingleWriter|RestartKeepsUnknown)'",
+      "passed_test_events": 4
+    },
+    "product": {
+      "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=<installed Pi> go test -race -p 1 -count=1 -v ./probes/pirpc -run ^TestNativeProductAPIStreamingAndRestart$",
+      "passed_test_events": 1,
+      "observed": "The Owner API accepts FIFO submissions with a live worker. A failed settlement leaves busy ownership after worker exit and /status reports blocked. Another conversation stays queued without a fence across a scheduler tick. Restart records recovery_required. The fixture sees four requests throughout the full scenario and none from the deferred Run."
+    },
+    "other_passes": [
+      "go vet ./...",
+      "Linux amd64 build",
+      "git diff --check"
+    ]
+  },
+  "remaining": [
+    "Automatic reconciliation of unknown processes and side effects",
+    "Cross-group native parallel execution and resource-specific fencing",
+    "Production qualification"
+  ]
+}

@@ -39,9 +39,21 @@ func TestP2CharterStrategyDiscoveryAndCrossGroupExchange(t *testing.T) {
 		t.Fatal(err)
 	}
 	nativeRun := claimNative(t, store)
+	if _, err = store.NativeInput(ctx, nativeRun); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.NativeDeliverySubmitted(ctx, nativeRun, "requester-native-id"); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.NativeDeliveryAccepted(ctx, nativeRun); err != nil {
+		t.Fatal(err)
+	}
 	nativeProposal, err := store.NativeCollaboration(ctx, nativeRun.ID, nativeRun.SessionID, nativeRun.AgentID, nativeRun.GroupID, nativeRun.NativeFence, "propose_organization_change", "p2-proposal", json.RawMessage(`{"title":"Native proposal","body":"Keep approval required."}`))
 	if err != nil || !containsJSON(nativeProposal, "Native proposal") {
 		t.Fatalf("native organization proposal: %s %v", nativeProposal, err)
+	}
+	if err = store.CompleteNative(ctx, nativeRun, NativeOutcome{Text: "Proposal recorded", Settled: true, Stopped: true, Persisted: true}); err != nil {
+		t.Fatal(err)
 	}
 
 	proposal, err := store.CreateGroupProposal(ctx, "owner", requester.ID, "Bounded specialist exchange", "Use approved artifacts only and keep the daily budget.", "", requesterAgent.ID, "")

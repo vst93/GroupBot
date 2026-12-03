@@ -150,6 +150,57 @@ func TestNativeCompletionRequiresAllIndependentEvidence(t *testing.T) {
 	}
 }
 
+func TestNativeSettlementRollbackRetainsGlobalClaimBarrier(t *testing.T) {
+	s, _, agent, first := nativeFixture(t)
+	ctx := t.Context()
+	second, err := s.CreateConversation(ctx, "owner", agent.ID, "Second native conversation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	send(t, s, first, "one", "first instruction")
+	queued := send(t, s, second, "two", "second instruction")
+	r := claimNative(t, s)
+	if err := s.NativeDeliverySubmitted(ctx, r, "fixture-native-id"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.NativeDeliveryAccepted(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `CREATE TRIGGER fail_native_settlement BEFORE INSERT ON events
+		WHEN NEW.type='run.completed' BEGIN SELECT RAISE(ABORT,'injected settlement failure'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	outcome := NativeOutcome{Text: "fixture reply", Settled: true, Stopped: true, Persisted: true}
+	if err := s.CompleteNative(ctx, r, outcome); err == nil || !strings.Contains(err.Error(), "injected settlement failure") {
+		t.Fatalf("settlement fault did not fire: %v", err)
+	}
+	if session := nativeSession(t, s, first); session.State != "busy" {
+		t.Fatalf("failed settlement changed the Session: %+v", session)
+	}
+	messages, err := s.Messages(ctx, "owner", first.ID, 0, 20)
+	if err != nil || len(messages) != 1 || messages[0].Role != "user" {
+		t.Fatalf("failed settlement published a reply: %+v %v", messages, err)
+	}
+	if next, err := s.ClaimAvailable(ctx, ClaimLimits{Native: true}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("new native Run crossed an unsettled claim: %+v %v", next, err)
+	}
+	if next, err := s.Run(ctx, "owner", queued.ID); err != nil || next.Status != "queued" || next.NativeFence != 0 {
+		t.Fatalf("pending Run unexpectedly changed: %+v %v", next, err)
+	}
+	if err := s.Recover(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if run, err := s.Run(ctx, "owner", r.ID); err != nil || run.Status != "interrupted" {
+		t.Fatalf("recovery did not preserve the unknown outcome: %+v %v", run, err)
+	}
+	if err := s.CompleteNative(ctx, r, outcome); !errors.Is(err, ErrInactive) {
+		t.Fatalf("late settlement after recovery: %v", err)
+	}
+	if _, err := s.ClaimAvailable(ctx, ClaimLimits{Native: true}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("pending native Run crossed recovery quarantine: %v", err)
+	}
+}
+
 func TestNativeCancelWinsAgainstLateSettledOutput(t *testing.T) {
 	s, _, _, c := nativeFixture(t)
 	ctx := context.Background()

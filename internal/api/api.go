@@ -52,7 +52,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/status", func(w http.ResponseWriter, r *http.Request) {
-		blocked, err := a.service.Store.NativeExecutionBlocked(r.Context())
+		blocked, err := a.service.NativeExecutionBlocked(r.Context())
 		if err != nil {
 			failure(w, err)
 			return

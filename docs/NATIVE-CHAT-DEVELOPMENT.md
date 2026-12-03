@@ -96,7 +96,7 @@
 
 常见代码：`native_configuration_unavailable`（已有路径不可用）、`native_extension_unavailable`（产品 Extension 未验证）、`native_open_failed`（引用/启动失败）、`native_tool_approval_required`（当前模式无工具授权）、`native_model_failed`、`native_deadline`、`native_cancelled`、`native_persistence_failed`、`native_resource_unknown`。原因未观察完整时保持 `native_unknown`；原始 Provider/扩展错误不直接展示，以免泄漏凭证。
 
-`GET /conversations/{id}/run-state` 提供同一读事务的展示 cursor、活动/interrupted 与近期 Run、受限流式预览。Web 由此从边界接续 SSE；预览截断会标注，不读取/重建 Pi 历史。`GET /status` 的 `native_execution_blocked=true` 表示全局有 quarantined Session，不能从其他会话绕过。
+`GET /conversations/{id}/run-state` 提供同一读事务的展示 cursor、活动/interrupted 与近期 Run、受限流式预览。Web 由此从边界接续 SSE；预览截断会标注，不读取/重建 Pi 历史。`GET /status` 的 `native_execution_blocked=true` 表示存在 `quarantined` Session，或存在没有活跃 worker 的 `busy` Session。正常 worker 运行时仍可提交 FIFO 消息。
 
 修订 Profile 用 `PUT /profiles/{id}`，完整配置加 `expected_generation`；旧版本/现有绑定不变。更换绑定用 `PUT /agents/{id}/native-profile`，携带 `profile_id`、`profile_generation`、当前绑定 `expected_generation`、`new_context_acknowledged=true`。有排队/运行/interrupted/未知资源时拒绝；旧聊天和引用保留，新上下文不重放旧历史。**新建上下文不是恢复原生历史**。
 

@@ -527,9 +527,8 @@ func TestNativeSingleWriterAndCancellationCannotReleaseUnreconciledReference(t *
 		t.Fatal(err)
 	}
 	independent := send(t, s, other, "one", "independent")
-	got, err := s.ClaimAvailable(ctx, ClaimLimits{Native: true})
-	if err != nil || got.ID != independent.ID {
-		t.Fatalf("independent context blocked: %+v %v", got, err)
+	if _, err := s.ClaimAvailable(ctx, ClaimLimits{Native: true}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("durable ownership did not serialize native claims: %v", err)
 	}
 	// Cancellation records user intent, not evidence the native process exited.
 	if _, err = s.Cancel(ctx, "owner", r1.ID); err != nil {
