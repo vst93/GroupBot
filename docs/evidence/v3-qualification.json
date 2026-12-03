@@ -7,7 +7,8 @@
     "node": "v26.2.0",
     "pi": "1.7.0",
     "codex": "codex-cli 0.172.0",
-    "remote_model_requests": "historical_checkpoint_zero; one later unauthorized Pi CLI turn is recorded separately and excluded from qualification",
+    "remote_model_requests": null,
+    "latest_authorized_gateway_check": "docs/evidence/v3-authorized-gateway.json; one CLI timeout with unknown request count, one direct HTTP response without exact match, one traced native Pi exact match. Earlier incident remains excluded.",
     "actual_cost_usd": null
   },
   "verification": [

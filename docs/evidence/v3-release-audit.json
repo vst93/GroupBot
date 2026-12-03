@@ -36,8 +36,9 @@
       "detail": "19 checks ran, 18 passed and npm run format:check failed on seven Web files. The report retains detached-shell and skipped product capability limits; phase0Accepted is false."
     },
     "real_model_and_cost": {
-      "status": "unauthorized_excluded",
-      "detail": "One later Pi CLI invocation occurred without explicit prompt authorization after configuration was supplied. It is excluded from acceptance. The CLI selector was group/dsv41 using a temporary catalog entry with provider group and model id dsv41; no gateway trace verifies route/model resolution, and the output assertion checked only a suffix, not the complete response. Actual HTTP request count, usage, and cost are unverified. No repeat request is authorized. See docs/evidence/v3-real-model-smoke.json and v3-qualification.json."
+      "status": "authorized_gateway_connectivity_passed_cost_unverified",
+      "latest_evidence": "docs/evidence/v3-authorized-gateway.json; temporary Profile and real gateway only. No A/B or billing qualification.",
+      "prior_incident": "One later Pi CLI invocation occurred without explicit prompt authorization after configuration was supplied. It is excluded from acceptance. The CLI selector was group/dsv41 using a temporary catalog entry with provider group and model id dsv41; no gateway trace verifies route/model resolution, and the output assertion checked only a suffix, not the complete response. Actual HTTP request count, usage, and cost are unverified. No repeat request is authorized. See docs/evidence/v3-real-model-smoke.json and v3-qualification.json."
     },
     "long_duration": {
       "status": "not_run",

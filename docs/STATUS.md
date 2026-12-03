@@ -4,6 +4,10 @@
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
+## 已授权网关测试（2026-12-03）
+
+用户已允许使用此前提供的 AI 接口进行不限次数的测试。原生 Pi 使用临时 Profile，以 `local-qa/group/dsv41` 选择 provider `local-qa` 中的完整模型 ID `group/dsv41`。流式复测 7.458 秒完成，完整回复与随机校验串相等；网关报告输入 71、输出 31 tokens，非账单。首次 CLI 超时和直接 HTTP 调用未精确匹配也已保留。[三次结果](evidence/v3-authorized-gateway.json)。本轮未经过 GroupBot 产品入口，不改变 A01/A30 或发布结论；后续授权不追认先前事件。
+
 ## 本次切片：P0 证据审核后的依赖唤醒（工程交付，A24/A26 与 P0 正式验收未完成）
 
 依赖 Task 现在把当前完成 Run 的 Owner-approved Artifact 作为 Goal/evidence-gated predecessor 的就绪条件。Agent 完成 Task 时只记录提交的 Artifact，不提前唤醒 successor；Owner 审核通过在同一事务中按 `task-dependency/{task_id}` 稳定键补发 Job。Service 每轮还执行 `WakeEvidenceWaitingJobs`，只重检持久 Task/Artifact/Group/Goal、预算和退避状态，在审核时门禁关闭、随后恢复时补发唯一 Job；该过程不 Claim、不创建 Run、不调用模型。`ClaimJob` 和 Owner Drive 候选预览重复证据条件，blocked successor 不会被显示为 ready；native Group 仍拒绝通用后台 Claim。
@@ -70,7 +74,7 @@ A37 记忆治理已加强：normal memory 的 Owner 创建/修订、Agent `memor
 
 A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的过期 lease 不会被第二个 worker 回收；Service 在 Run queued/running 时用原 worker 身份续租，foreign heartbeat 会被拒绝。策略 proposal 仍只能由 Owner 显式 apply/rollback；真实 usage/cost、净收益、自适应质量效果和正式 A38 仍待验收。[heartbeat 证据](evidence/v3-p1-reflection-heartbeat.json)
 
-当前仍缺少获授权的真实 Profile/模型、质量和成本 A/B、三成员 72h 自治、24h 空闲、Pi/Codex 混合组、第三方 ACP/MCP、真实 Feishu tenant 或生产迁移切换的授权和环境；先前未授权 Pi 调用不算证据且不得重复。A33–A38 与正式 P2 只记工程资格，Windows 原生 Pi 监督、检索效果、反思净收益、长时恢复和 release audit 继续待完成。另已修正 Codex 动态工具 schema 的跨平台编译边界：Windows amd64 与 Darwin arm64 `go build ./...`、runtime test binary 编译通过，但交叉二进制未在对应主机执行。
+当时仍缺少获授权的真实 Profile/模型、质量和成本 A/B、三成员 72h 自治、24h 空闲、Pi/Codex 混合组、第三方 ACP/MCP、真实 Feishu tenant 或生产迁移切换的授权和环境；先前未授权 Pi 调用不算证据且不得重复。A33–A38 与正式 P2 只记工程资格，Windows 原生 Pi 监督、检索效果、反思净收益、长时恢复和 release audit 继续待完成。另已修正 Codex 动态工具 schema 的跨平台编译边界：Windows amd64 与 Darwin arm64 `go build ./...`、runtime test binary 编译通过，但交叉二进制未在对应主机执行。
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 

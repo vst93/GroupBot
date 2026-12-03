@@ -24,6 +24,7 @@
 - `v3-p1-memory-governance-hardening.json`：A37 共享 normal-memory credential-shaped 内容守门、Agent propose/revise 入口拒绝、敏感记录不可 promote，以及 Run 结束后的 membership revoke/search deny 证据；记录 Go 297/297、storage/API race 187/187 和 vet/diff check 通过，真实检索效果和正式 A37 仍待验收。
 - `v3-p2-organization-network.json`：P2 Charter/Proposal、受控策略 apply/rollback、Group capability discovery、跨组请求/审核/已批准 Artifact 交换、native P2 tools 和条件性 Feishu webhook 入口；明确无真实 Feishu tenant、无 outbound credential、无远程执行和正式 P2/发布验收。
 - `v3-qualification.json`：Phase 0 opt-in 回归、Codex App Server 只读探测、Pi 无凭证 preflight、离线 context 基准、跨平台编译及 A01–A38/24h/72h 状态。另追记一次未获授权的原生 Pi prompt 执行事件；该事件被排除在资格和验收证据之外，usage/费用 unknown，禁止重试。真实成本质量对照、长时运行、混合组、生产切换和第三方协议仍未验证。
+- `v3-authorized-gateway.json`：用户授权后通过原生 Pi 临时 Profile 实测此前的网关；记录超时、非流式回复未精确匹配和流式完整匹配三次结果，不代替产品或成本对照验收。
 - `v3-real-model-smoke.json`：未授权 prompt 的事件记录，不作为 qualification evidence。上一轮错误地把配置提供当成 prompt 授权，并过度表述了 smoke 结果；记录已观察到的 CLI exit/output、临时配置及其清理，也明确实际模型、HTTP 请求数、usage、费用均未核验。不得重试。
 - `v3-release-audit.json`：完整 15 份 plan-v3 规范、A01–A38、基准、条件性决定、迁移与发布门槛的逐项审计；记录 origin/main、工作区、每项剩余缺口及 release_blocked 结论。
 - [v3-p0-drive-selection.json](v3-p0-drive-selection.json)：按需 Drive 工作选择的原生组 HTTP 测试、SQLite 门控和 Go 回归，含旧 Pi Bridge 失败及分包重跑记录。
