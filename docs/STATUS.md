@@ -58,6 +58,12 @@ Codex `0.172.0` 的只读 probe 通过 experimental App Server 握手、read-onl
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
+## Release audit 当前结论：blocked
+
+已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本次审计报告为 [v3-release-audit.json](evidence/v3-release-audit.json)。工作区干净，`HEAD` 与 `origin/main` 均为 `9a24e3b85546e015c428e8447b21da15b207e829`。
+
+审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、24h 空闲、真实 Profile/模型和费用、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有证据。工程切片、跨平台编译、条件性决定和脱敏证据已列明，不能替代这些正式门槛；qualification 与 release-audit 任务都保持未完成。
+
 ## 本次切片：工具载体 Agent 与 Profile 模型归属（A01/A03/A29）
 
 Web Agent 创建现在以工具载体为执行选择，支持 Agent 性格、职责和工作指令；产品创建入口当前提供本地测试工具与 Pi 原生工具，旧 `runtime` 字段和历史 Pi/Codex 标识保留兼容读取。Pi 模型属于所选 Profile：服务端只读 Profile 的公开模型/settings 元数据，保存所选 provider/model ID，不读取或复制 auth、凭证或模型历史；未选择 `model_id` 时沿用 Pi 自己的 Profile 默认模型。

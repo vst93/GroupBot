@@ -1,0 +1,112 @@
+{
+  "generatedAt": "2026-12-03T00:03:17Z",
+  "scope": "plan-v3 final release audit checkpoint",
+  "baseline": {
+    "spec_directory": "plan-v3",
+    "spec_file_count": 15,
+    "required_specs_read": [
+      "README.md",
+      "AGENTS.md",
+      "DECISIONS.md",
+      "PRODUCT.md",
+      "ARCHITECTURE.md",
+      "NATIVE_INTEGRATION.md",
+      "CONTEXT.md",
+      "MEMORY.md",
+      "COLLABORATION.md",
+      "SECURITY.md",
+      "EFFICIENCY.md",
+      "PLAN.md",
+      "ACCEPTANCE.md",
+      "BENCHMARKS.md",
+      "MIGRATION.md"
+    ],
+    "head": "9a24e3b85546e015c428e8447b21da15b207e829",
+    "origin_main": "9a24e3b85546e015c428e8447b21da15b207e829",
+    "working_tree": "clean"
+  },
+  "release_gates": {
+    "implementation_regression": {
+      "status": "passed",
+      "evidence": "293 Go tests across 17 packages; go vet; Linux build; Web typecheck and 28 Web tests with --no-file-parallelism; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds"
+    },
+    "phase0_formal": {
+      "status": "failed_or_incomplete",
+      "evidence": "docs/evidence/v3-phase0-local.json",
+      "detail": "19 checks ran, 18 passed and npm run format:check failed on seven Web files. The report retains detached-shell and skipped product capability limits; phase0Accepted is false."
+    },
+    "real_model_and_cost": {
+      "status": "not_run",
+      "detail": "Pi check rejected missing GROUPBOT_TEST_PROVIDER before network activity; remote model requests 0 and actual cost null."
+    },
+    "long_duration": {
+      "status": "not_run",
+      "detail": "24h idle and 72h three-member autonomy require explicit authorization and qualified real-model/host environment."
+    },
+    "production_migration": {
+      "status": "development_only",
+      "detail": "Development backup, dry run, foreign key/count/permission checks and rollback tests pass; no production snapshot, cutover or rollback rehearsal."
+    },
+    "external_integrations": {
+      "status": "conditional_or_not_run",
+      "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. No real ACP bridge or third-party MCP client."
+    },
+    "release_decision": "blocked; mandatory formal evidence remains incomplete"
+  },
+  "acceptance": {
+    "A01": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-agent-tool-profile.json", "remaining": "real Profile login, model turn, Skills/extensions qualification"},
+    "A02": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-p0-native-execution.json", "remaining": "real model completion semantics"},
+    "A03": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model/deployment recovery"},
+    "A04": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-p0-native-web.json", "remaining": "real model and deployment recovery"},
+    "A05": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "native product does FIFO queueing; steer remains unavailable"},
+    "A06": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "full cross-session production fencing and native terminal interaction"},
+    "A07": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "real project/production scenario"},
+    "A08": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "real retrieval effectiveness and cost"},
+    "A09": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "real member effectiveness"},
+    "A10": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "real model use and OS trust boundary"},
+    "A11": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "real user data and model verification"},
+    "A12": {"status": "partial", "evidence": "docs/evidence/v3-p0-memory-scoped-native.json", "remaining": "formal real-use qualification"},
+    "A13": {"status": "partial", "evidence": "docs/evidence/v3-p0-delivery-group-routing.json", "remaining": "real organization validation"},
+    "A14": {"status": "partial", "evidence": "docs/evidence/v3-p0-delivery-group-routing.json", "remaining": "real long conversation"},
+    "A15": {"status": "partial", "evidence": "docs/evidence/v3-p0-delivery-group-routing.json", "remaining": "real failure benchmark"},
+    "A16": {"status": "partial", "evidence": "docs/evidence/v3-p0-delivery-fencing.json", "remaining": "complete resource reconciliation"},
+    "A17": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-web.json", "remaining": "automatic reconciliation and real scenario"},
+    "A18": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-task-tools.json", "remaining": "workspace/resource lifetime in autonomy"},
+    "A19": {"status": "engineering_boundary", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-phase0-local.json", "remaining": "production resource fencing; detached child failure retained"},
+    "A20": {"status": "partial", "evidence": "docs/evidence/v3-phase0-local.json", "remaining": "online/production isolation"},
+    "A21": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "real external executor and production authorization"},
+    "A22": {"status": "partial", "evidence": "docs/evidence/v3-qualification.json; commit 08714a5", "remaining": "Windows host execution and production supervisor failure injection"},
+    "A23": {"status": "partial", "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json", "remaining": "24h real idle"},
+    "A24": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-drive-dispatch.json", "remaining": "formal autonomy qualification"},
+    "A25": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json", "remaining": "formal faulted organization run"},
+    "A26": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-task-test-gate.json; docs/evidence/v3-p0-artifact-json-check.json", "remaining": "real organization acceptance"},
+    "A27": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real model confirmation"},
+    "A28": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-budget.json", "remaining": "real billing reconciliation"},
+    "A29": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real call tracing"},
+    "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-qualification.json", "remaining": "A/B native terminal versus GroupBot Pi, at least 3 repeated real runs with quality and usage"},
+    "A31": {"status": "not_run", "evidence": "docs/evidence/v3-qualification.json", "remaining": "authorized 72h three-member run and failure injection"},
+    "A32": {"status": "development_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "production snapshot/cutover/rollback"},
+    "A33": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json", "remaining": "dedicated UI-only history view and real ACP Agent"},
+    "A34": {"status": "not_available", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-qualification.json", "remaining": "real Codex ACP bridge, native configuration and recovery"},
+    "A35": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json", "remaining": "Pi/ACP mixed group and third-party compatibility"},
+    "A36": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-mcp.json", "remaining": "third-party MCP client and real MCP Agent"},
+    "A37": {"status": "partial", "evidence": "docs/evidence/v3-p1-reflection-budget.json", "remaining": "full governance flow, more leakage negatives, revocation retrieval and real effect"},
+    "A38": {"status": "partial", "evidence": "docs/evidence/v3-p1-reflection-budget.json; docs/evidence/v3-p2-organization-network.json", "remaining": "adaptive heartbeat, real cost/net-benefit and strategy quality"}
+  },
+  "conditional_decisions": {
+    "omp_claude_code": "deferred until compatibility, net-benefit and isolation evidence",
+    "embeddings": "deferred; SQLite keyword/FTS remains baseline until measured retrieval benefit",
+    "remote_execution": "deferred; no isolation/net-benefit evidence",
+    "feishu": "conditional inbound development webhook only; token required; no outbound/tenant qualification",
+    "windows_native_pi": "engineering Job Object path delivered; real Windows host qualification pending"
+  },
+  "known_limits": [
+    "Personal-trusted native Profiles inherit local account/configuration/extensions and are not OS sandboxes.",
+    "Unknown usage and cost remain unknown/null; fixture and mock results do not qualify billing or quality.",
+    "Native background Job dispatch remains gated and automatic evidence-wait wakeup is absent.",
+    "Docker image build was not verified because Docker Hub registry access was unavailable.",
+    "No production data snapshot, migration cutover or rollback rehearsal was performed.",
+    "No real ACP endpoint, third-party MCP interoperability, real Feishu tenant, 24h idle or 72h autonomy run was performed."
+  ],
+  "final_status": "release_blocked; qualification and release audit evidence are complete as a truthful checkpoint, but mandatory formal acceptance is not complete"
+}
