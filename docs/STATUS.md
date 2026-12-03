@@ -50,6 +50,10 @@ Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发
 
 限制：本机 `/home/tar/.local/bin/codex` 版本 0.172.0 的 `codex app-server --help` 只显示 experimental App Server，没有 ACP 原生入口。因此没有把旧 ephemeral Codex App Server adapter 改名为 ACP；真实 Codex ACP bridge、第三方兼容、Pi/ACP 混合组、真实模型和 A33–A35 正式验收仍待完成。A33 的 UI-only GroupBot 历史投影已交付，仍不等于真实 ACP Agent 或正式验收。
 
+## 反思派发与恢复（A38）
+
+反思消息、Run 和反思请求的关联在同一事务中提交。绑定故障会一并回滚消息、事件和 Run。服务重启时，可用原群、会话、幂等键和消息内容找到旧版本已创建的 Run 并补齐关联。故障注入验证了原 Run 保持 `interrupted`，反思请求可以据此结算，领取次数保持一次。首次全量和 race 命令超过 58 秒时限，完整串行复跑通过 314 项、跳过 45 项，race 专项通过 18 项。[回归记录](evidence/v3-p1-reflection-dispatch-atomicity.json)
+
 ## 反思领取配额与重启结算（A38）
 
 迁移 035 按群和 UTC 领取日记录已提交的 lease 次数。失败、取消与过期仍占用当天配额，旧积压在领取当天计数。升级会将当天更新或仍处于领取状态的旧请求按累计尝试数计入升级当日，可能提前用尽当天配额。已绑定 Run 的过期 lease 由原 worker 按持久化的 Run 终态结算。Go 串行全量通过 312 项、跳过 45 项，相关 race 回归通过 13 项。真实反思费用和收益待验。[回归与迁移记录](evidence/v3-p1-reflection-claim-budget.json)

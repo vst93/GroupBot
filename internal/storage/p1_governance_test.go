@@ -106,11 +106,7 @@ func TestReflectionDispatchLeaseHeartbeatPreventsDuplicateClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err = s.SendMessage(ctx, "owner", group.MainConversationID, "heartbeat-dispatch", "Run reflection", []string{leader.ID}); err != nil {
-		t.Fatal(err)
-	}
-	dispatchRun := claimNative(t, s)
-	if _, err = s.SetReflectionDispatch(ctx, "owner", leased.ID, leased.LeaseOwner, dispatchRun.ID); err != nil {
+	if err = s.DispatchReflection(ctx, "owner", leased, leader.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = s.db.ExecContext(ctx, "UPDATE reflection_requests SET lease_until=? WHERE id=?", "2000-01-01T00:00:00Z", reflection.ID); err != nil {

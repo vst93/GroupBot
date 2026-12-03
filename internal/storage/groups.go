@@ -346,15 +346,25 @@ func deliverReply(ctx context.Context, tx *sql.Tx, r Run, m Message) error {
 	return nil
 }
 func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, content string, mentions []string) (Message, []Run, bool, error) {
-	if len(mentions) > 32 {
-		return Message{}, nil, false, ErrConflict
-	}
-	mentions = canonicalMentions(mentions)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Message{}, nil, false, err
 	}
 	defer tx.Rollback()
+	m, runs, replayed, err := s.sendMessageTx(ctx, tx, owner, conversation, key, content, mentions)
+	if err != nil || replayed {
+		return m, runs, replayed, err
+	}
+	return m, runs, false, tx.Commit()
+}
+
+// sendMessageTx leaves the commit to its caller so other durable state can be
+// recorded with the new Runs.
+func (s *Store) sendMessageTx(ctx context.Context, tx *sql.Tx, owner, conversation, key, content string, mentions []string) (Message, []Run, bool, error) {
+	if len(mentions) > 32 {
+		return Message{}, nil, false, ErrConflict
+	}
+	mentions = canonicalMentions(mentions)
 	c, err := scanConversation(tx.QueryRowContext(ctx, "SELECT "+conversationColumns+" FROM conversations WHERE id=? AND owner_id=?", conversation, owner))
 	if err != nil {
 		return Message{}, nil, false, err
@@ -540,7 +550,7 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 		}
 	}
 	sort.Slice(runs, func(i, j int) bool { return runs[i].AgentID < runs[j].AgentID })
-	return m, runs, false, tx.Commit()
+	return m, runs, false, nil
 }
 func equalMentions(a, b []string) bool {
 	if len(a) != len(b) {

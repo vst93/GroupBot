@@ -419,6 +419,9 @@ func (s *Store) Recover(ctx context.Context) error {
 		if _, err = tx.ExecContext(ctx, "UPDATE native_execution_claims SET state='abandoned',finished_at=? WHERE state='open'", now()); err != nil {
 			return err
 		}
+		if err = recoverReflectionDispatches(ctx, tx); err != nil {
+			return err
+		}
 	}
 
 	rows, err := tx.QueryContext(ctx, "SELECT "+runColumns+" FROM runs r WHERE status='running'")

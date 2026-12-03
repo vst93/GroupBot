@@ -165,11 +165,10 @@ func TestExpiredReflectionDispatchSettlesAfterRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	groupSend(t, s, group.MainConversationID, "dispatch", "Reflect", agent.ID)
-	run := claimNative(t, s)
-	if _, err = s.SetReflectionDispatch(ctx, "owner", leased.ID, "worker", run.ID); err != nil {
+	if err = s.DispatchReflection(ctx, "owner", leased, agent.ID); err != nil {
 		t.Fatal(err)
 	}
+	run := claimNative(t, s)
 	if _, err = s.db.ExecContext(ctx, "UPDATE reflection_requests SET lease_until='2000-01-01T00:00:00Z' WHERE id=?", leased.ID); err != nil {
 		t.Fatal(err)
 	}

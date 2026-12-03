@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-12-03T14:10:08Z",
+  "scope": "A38 reflection dispatch transaction and recovery in an isolated development database",
+  "baseline": "8fcdc6855744ac203977c683c7fd03c8d2421582",
+  "implementation": [
+    "Use the existing message and Run creation logic in the same SQLite transaction as the reflection dispatch binding. Recheck the live lease owner and attempt, Group state, selected member and reflection control before creation.",
+    "Recover a prior split commit by matching one existing Run to the original Group, conversation, idempotency key and stored reflection message. Preserve the original claim count and Run. An existing running Run goes through ordinary interrupted recovery and can settle the linked reflection as rejected."
+  ],
+  "verification": [
+    {"test": "TestRecoverLinksExistingReflectionRunWithoutNewClaim", "before": "Recovery left the prior Run unbound", "after": "Recovery found the original Run even at the daily claim limit and preserved interruption for settlement"},
+    {"test": "TestReflectionDispatchRollsBackRunWhenBindingFails", "after": "Injected SQLite binding failure left the claim without a message, Run or event. Dispatch after the fault was removed committed one Run. A mismatched claim attempt and disabled reflection control prevented dispatch."},
+    {"command": "GOMAXPROCS=4 go test -p 1 -count=1 -json ./...", "passed": 314, "skipped": 45, "result": "passed"},
+    {"command": "GOMAXPROCS=2 go test -p 1 -count=1 -race -json ./internal/storage ./internal/api ./internal/service -run 'Test.*(Reflection|GroupControl|NativeGroup)'", "passed": 18, "result": "passed"},
+    {"command": "go vet ./... && go build -trimpath -o /dev/null ./cmd/groupbot && git diff --check", "result": "passed"}
+  ],
+  "rerun_note": "The first serial and race invocations reached the 58-second command timeout. Both completed with exit code zero on rerun with Go package parallelism set to one and explicit GOMAXPROCS.",
+  "remote_model_requests": 0,
+  "acceptance": "A38 partial. Formal reflection quality, cost and benefit evaluation remain open."
+}
