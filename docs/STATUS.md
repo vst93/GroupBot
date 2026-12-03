@@ -112,6 +112,8 @@ native Run/fence 增加 `get_charter`、`propose_organization_change`、`discove
 
 本轮追加 Codex experimental App Server 只读 probe：握手、临时线程、read-only/no-network policy、workspace root、动态工具注册和未知线程 interrupt 拒绝通过，模型请求为 0；这不是 ACP 或真实模型验收。并行 `go test -race ./...` 出现一次 ACP cancellation timing failure，定向 race 5/5、ACP 包 race 3/3、`go test -race -p 1 ./...` 319 项均通过；该时序限制保留在 qualification evidence。Windows amd64 / Darwin arm64 build 与 `go vet` 通过，未在对应主机执行 native supervisor。[资格证据](evidence/v3-qualification.json)
 
+本次补充的短时门禁回归在 race 下通过 17 项：Service 覆盖启用 Drive 空闲零调用、watchdog 在派发前暂停和 Owner 暂停保护；storage/API 覆盖失败退避、Job lease fencing、未知费用与日运行预算、证据审核后 successor 选择、Drive 快照重检及相关 Owner 入口。测试使用 fixture 或计数 runtime，没有远程模型请求。它们加强 A23/A25/A28 的工程证据，但不能替代 24 小时 idle、72 小时三成员自治或正式故障组织运行。[资格证据](evidence/v3-qualification.json)
+
 Codex `0.172.0` 的只读 probe 通过 experimental App Server 握手、read-only/no-network policy、临时 workspace、动态工具注册和未知 turn interrupt 拒绝，模型请求为 0；这仍不是 ACP，也没有验证真实 turn、持久 resume、取消或 usage。当前环境缺少 `GROUPBOT_BENCHMARK_GATEWAY_KEY`、`GROUPBOT_GATEWAY_KEY`、`GROUPBOT_TEST_PROVIDER` 和 `GROUPBOT_NATIVE_CHAT_TEST`，所以本轮没有发起新的真实模型请求；`node scripts/probe-pi.mjs --check` 仍在发起网络请求前拒绝。`npm run benchmark:context` 的 18 个离线 fixture samples 通过 oracle，真实模型质量、token、费用和生产延迟仍为 unknown。[qualification 汇总](evidence/v3-qualification.json) · [context 证据](evidence/phase-0-context.json)
 
 **安全/授权纠正记录**：曾发生一次未经明确 prompt 授权的 Pi CLI 调用。此前把用户提供 gateway 配置误判为 prompt 授权，这是执行边界错误。该次进程约 10.1 秒后 exit 0；断言只检查标准输出去除首尾空白后是否以预期 token 结尾，未检查完整响应。请求路由、HTTP 数、usage、费用及质量未知；该事件不计真实模型验收，后续授权不追认。临时配置已删除。[脱敏事件](evidence/v3-real-model-smoke.json)。用户随后明确授权使用之前的接口不限次数测试；三次独立临时 Profile 的流式 Pi 请求均通过完整随机 token 校验。每次客户端观测为单请求，模型名为 `group/dsv41`，网关分别报告 input/output tokens 为 71/31、71/11、69/9；另保留一次超时和一次未精确匹配失败，所有实际费用仍 unknown。[授权测试记录](evidence/v3-authorized-gateway.json)
@@ -128,7 +130,7 @@ A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的
 
 ## Release audit 当前结论：blocked
 
-已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本次证据门禁切片提交为 `0264fcb7817e45a0be6b84d6e50665e9d8574004`，并已核实 `origin/main` 一致；审计报告为 [v3-release-audit.json](evidence/v3-release-audit.json)，正式验收仍保持 blocked。
+已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本次证据门禁切片提交为 `0264fcb7817e45a0be6b84d6e50665e9d8574004`，并已核实 `origin/main` 一致；审计报告为 [v3-release-audit.json](evidence/v3-release-audit.json)，正式验收仍保持 blocked。最新 qualification checkpoint 的提交指针将在本轮文档提交后同步到 release audit。
 
 审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、24h 空闲、真实用户 Profile 连续性、成本质量对照、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有正式验收证据。获授权的独立 Pi 检查和两轮产品私聊提供了连通、结算与正常重启续聊证据，不能替代 A01/A30；费用未知。
 

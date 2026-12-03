@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T21:16:06Z",
+  "generatedAt": "2026-12-03T21:30:13Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -233,6 +233,12 @@
       "result": "windows_supervision_engineering_compile_passed",
       "observed": "Windows native Pi ChatPort, Windows LockFileEx session locking, suspended Job Object launch, descendant termination and active-process reconciliation compile; the platform test binary was not executed on a Windows host.",
       "evidence": "commit 08714a5; command output"
+    },
+    {
+      "command": "go test -race -count=1 -v ./internal/service ./internal/storage -run 'Test(ServiceWatchdogPausesStalledConfiguredGoalWithoutModelCall|EnabledDriveDoesNotManufactureModelWorkWhenIdle|GoalWatchdogPausesStalledWorkWithoutModelDispatch|GoalWatchdogDoesNotOverrideOwnerPausedGroup|DurableJobIdempotencyLeaseFencingAndWatchdog|GoalBudgetBlocksDailyLimitAndUnknownCost|DailyRunBudgetReservesOutstandingLeaseAtomically)'; go test -race -count=1 -v ./internal/storage -run 'Test(DriveDispatchRechecksOwnerSnapshotAndGates|DriveSelectionWaitsForApprovedDependencyEvidence|DriveSelectionGates|ApprovedEvidenceWakeRespectsPausedAndStoppedGroup)'; go test -race -count=1 -v ./internal/api -run 'Test.*(Drive|Goal|HumanInbox|Budget|Watchdog|Evidence)'",
+      "result": "short_idle_watchdog_budget_and_evidence_gates_race_passed",
+      "observed": "17 selected Service, storage and API tests passed under the race detector. The checks covered enabled Drive idle behavior, watchdog pause before dispatch, owner-paused group protection, failure/backoff and lease fencing, unknown-cost and daily-run budget gates, evidence-gated successor selection, Drive snapshot rechecks, and Human Inbox/Goal/Drive API paths. These tests used fixture or counted runtimes and made no remote model request; they do not qualify 24-hour idle or 72-hour autonomy.",
+      "evidence": "command output; internal/service/drive_idle_test.go; internal/storage/goal_loop_test.go; internal/storage/drive_selection_test.go; internal/storage/jobs_test.go"
     }
   ],
   "formal_acceptance": {
@@ -242,6 +248,7 @@
     "A31": "not_run. The three-member manual routing check passed. The 72-hour autonomous workload and its failure scenarios require an authorized environment.",
     "A32": "Development restore passed with a Session from the real gateway. Production snapshot, cutover and rollback remain open.",
     "A22": "Linux Owner group pause passed with atomic admission stop, active Run cancellation and cgroup removal. Windows and macOS execution and production supervisor faults still need qualification. See docs/evidence/v3-p0-group-pause-atomic.json.",
+    "A23": "partial. Short Drive idle and watchdog no-call checks passed under race with no remote model requests; the 24-hour idle run remains not_run.",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
     "A36": "engineering MCP transport qualified; no third-party MCP client or real MCP Agent",
     "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; A38 claim budgets, atomic dispatch and settlement of expired linked leases verified in development tests; A38 real native scheduling and one-claim ceiling passed in a short trial. Representative reflection quality, actual cost and net benefit remain open"
