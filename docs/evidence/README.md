@@ -27,6 +27,7 @@
 - `v3-p2-organization-network.json`：P2 Charter/Proposal、受控策略 apply/rollback、Group capability discovery、跨组请求/审核/已批准 Artifact 交换、native P2 tools 和条件性 Feishu webhook 入口；明确无真实 Feishu tenant、无 outbound credential、无远程执行和正式 P2/发布验收。
 - `v3-qualification.json`：Phase 0 opt-in 回归、Codex App Server 只读探测、离线 context 基准、跨平台编译及 A01–A38/24h/72h 状态；同时记录一个已排除的未授权事件、后续获授权网关测试与 Linux 产品私聊实测。实际费用未知，尚无匹配条件的 A/B 或正式整体验收。
 - `v3-authorized-gateway.json`：用户授权后通过原生 Pi 临时 Profile 实测此前的网关；保留一次 CLI 超时、一次非流式精确匹配失败和三次流式精确匹配通过，记录网关报告 tokens 与未知费用；不代替产品或成本对照验收。
+- `v3-real-native-private-fifo.json` 记录两次真实 Linux 原生私聊 FIFO 实测，包含持久事件顺序、同一 Session 的 fence、模型输入标记和同键重发。
 - `v3-real-native-reflection.json` 记录真实原生反思关闭时排队、启用后单次领取和结算，以及审批后空策略应用历史。保留未发送模型请求的首次脚本失败。
 - `v3-native-private-chat-matched-tools.json` 记录三组工具声明一致的终端 Pi 与 GroupBot 对照、网关用量及 Linux 进程 CPU 和 RSS 采样。三组回复均通过，A30 保持 `inconclusive`。
 - `v3-real-native-task-receipt.json` 记录真实模型在无回执及只有失败回执时两次无法完成任务，导入通过回执后原 Run 完成，Owner 审批触发一条后继 Job。附独立验签的公开回执与合成项目日志，保留 HTTP 200 后 `native_model_failed` 的试次。

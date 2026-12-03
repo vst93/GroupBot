@@ -26,6 +26,8 @@ Linux 项目记忆与离组撤权实测通过。两名成员各自收到共享�
 
 Linux 原生反思实测通过日配额和 Owner 审批检查。反思关闭时，两项请求保持排队。Owner 开启日配额 1 后，后台派发并结算一条真实模型 Run，第二项仍为零次尝试。测试库持久领取计数为 1。Owner 审批提案后，策略应用历史为空。观察到四次前台请求和一次后台请求，后台网关报 2,816 tokens。费用、代表性任务质量和净收益待验。[实测记录](evidence/v3-real-native-reflection.json)
 
+Linux 原生私聊 FIFO 两次实测通过。暂扣首轮网关响应时，两条后续 Run 保持排队。三条 Run 随后按序结算，同一 Session 的 fence 依次为 1、2、3。两次试测各转发三个请求，后续消息到对应轮次才进入模型输入。排队和结算后的同键重发均复用原 Run。A06 的跨组并行和共享资源 fencing 待交付。[实测记录](evidence/v3-real-native-private-fifo.json)
+
 ## 本次切片：P0 证据审核后的依赖唤醒（工程交付，A24/A26 与 P0 正式验收未完成）
 
 依赖 Task 现在把当前完成 Run 的 Owner-approved Artifact 作为 Goal/evidence-gated predecessor 的就绪条件。Agent 完成 Task 时只记录提交的 Artifact，不提前唤醒 successor；Owner 审核通过在同一事务中按 `task-dependency/{task_id}` 稳定键补发 Job。Service 每轮还执行 `WakeEvidenceWaitingJobs`，只重检持久 Task/Artifact/Group/Goal、预算和退避状态，在审核时门禁关闭、随后恢复时补发唯一 Job；该过程不 Claim、不创建 Run、不调用模型。`ClaimJob` 和 Owner Drive 候选预览重复证据条件，blocked successor 不会被显示为 ready；native Group 仍拒绝通用后台 Claim。

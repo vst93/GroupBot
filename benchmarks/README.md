@@ -64,6 +64,16 @@ node benchmarks/native-task-receipt.mjs --pi "$(command -v pi)" --groupbot .tmp/
 
 [实测记录](../docs/evidence/v3-real-native-task-receipt.json)
 
+## v3 原生私聊排队
+
+使用同一 Linux 测试环境、已构建的 GroupBot 和 `GROUPBOT_BENCHMARK_GATEWAY_KEY`。脚本暂扣首轮网关响应，提交两条后续私聊消息，再核对队列、持久事件、网关输入与幂等重发。每次最多转发三个网关请求。
+
+```sh
+python3 benchmarks/native-private-fifo.py --pi "$(command -v pi)" --groupbot .tmp/groupbot-bench
+```
+
+[实测记录](../docs/evidence/v3-real-native-private-fifo.json)
+
 ## v3 原生反思的日配额
 
 在相同的 Linux 测试环境使用已构建的 GroupBot 和 `GROUPBOT_BENCHMARK_GATEWAY_KEY`。先在关闭反思的群组通过原生工具排队两项请求，再从 Owner API 开启反思并设定日配额 1。脚本核对关联 Run、持久领取计数、第二项请求和策略审批历史。每轮最多转发六个网关请求。

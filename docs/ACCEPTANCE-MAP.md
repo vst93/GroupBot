@@ -14,8 +14,8 @@
 | A02 | RPC 生命周期与真实完成事件 | N：ACK 不等于 settled；503/overflow 多个 agent_end；原生阈值压缩在 end 后、settled 前完成；摘要失败不重试。R：[两轮真实模型经产品 RPC 结算](evidence/v3-real-native-chat.json)，含持久 delta/completed 事件 | Linux Owner API 正常完成路径实测通过；未覆盖真实模型异常路径与其他主机 |
 | A03 | 同成员同会话连续多任务不新建 Session | N：多轮与工具链同 ID/file。[Agent 证据](evidence/v3-p0-agent-tool-profile.json)。R：[真实两轮私聊](evidence/v3-real-native-chat.json)在服务正常重启后保留 ID、引用和代次 | 部分；真实多任务与部署场景待验 |
 | A04 | 进程退出后恢复原生历史、不平台重放 | N：重开原引用、历史/工具/压缩及缺失文件拒绝恢复。R：[真实两轮私聊](evidence/v3-real-native-chat.json)重启后取回随机值，两个用户指令在续接请求中各出现一次 | 部分。Linux 异常退出保持隔离，部署恢复待验。[实测](evidence/v3-real-native-service-crash.json) |
-| A05 | 运行中消息按能力 steer/排队 | N：阻塞中 steer+follow_up，最终 3 次请求完成 | 部分；产品 FIFO 当前消息队列/不提前注入 N 通过，尚不开放 steer；真实模型待验 |
-| A06 | 同 Session 单写者、跨组并行 | T/N：harness 路径锁；两个 cwd/ref 独立进展 | 部分；终端/旧 Worker 不守该锁；当前 Service 原生全局串行，跨会话并行/完整 fencing 待交付 |
+| A05 | 运行中消息按能力 steer 或排队 | N：Pi 原生 steer/follow_up 和 GroupBot FIFO 分别通过合成 Provider 验证。R：Linux 私聊两次通过验证，两条后续 Run 保持排队，按提交顺序结算，幂等重发复用 Run。 | 部分。产品支持 FIFO。群聊、Web 和其他平台的同场景待验。[真实模型实测](evidence/v3-real-native-private-fifo.json) |
+| A06 | 同 Session 单写者、跨组并行 | T/N：会话锁与不同 cwd/ref 独立进展。R：同一私聊 Session 的真实 Run 依次结算，fence 递增。[私聊实测](evidence/v3-real-native-private-fifo.json) | 部分。产品原生 Run 仍全局串行，跨组并行和共享资源 fencing 待交付。[调度约束](adr/0018-native-manual-chat-execution.md) |
 | A07 | 私聊/项目会话隔离 | N：两个临时 Session 不串 marker；T：旧 service 隔离回归 | 部分。合成标记实测覆盖两次独立私聊，以及项目请求和离组后私聊之间的双向隔离。生产场景待验。[私聊实测](evidence/v3-real-native-private-memory.json) · [成员实测](evidence/v3-real-native-membership-memory.json) |
 | A08 | 个人助手记忆跨会话有效 | T：SQLite Agent scope、来源/revision/乐观并发；新 native Session 限额 bootstrap 与已有 Session 不重放；私聊 context 查询按 Global/Agent/Session scope 检索 | 部分。真实模型在原会话检索后录入的记录，并在新会话通过 Agent 记忆取回同一值，两次均通过。更广的检索样本和费用待验。[实测](evidence/v3-real-native-private-memory.json) |
 | A09 | 新成员读取项目共享记忆 | T/N：native group 新 Session 仅装载当前 Group/成员授权 active normal memory；Pi Extension memory_search 经短期 Run/Session/Agent/fence capability 检索，并由 synthetic Provider 实际调用 | 部分。第二名成员的新项目 Session 收到共享记忆和自己的成员记忆。原成员在已有会话通过检索取得共享记忆。更广的检索样本待验。[实测](evidence/v3-real-native-membership-memory.json) |

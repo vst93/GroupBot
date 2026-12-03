@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T15:25:06Z",
+  "generatedAt": "2026-12-03T15:32:38Z",
   "scope": "plan-v3 release audit checkpoint with matched-tool A/B pilot and signed test-receipt evidence",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,8 +21,8 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "7258315e13c68d407c46bd0ebaee3b1f8dfce8b4",
-    "origin_main": "7258315e13c68d407c46bd0ebaee3b1f8dfce8b4",
+    "head": "ddf53c1dfacc7fd1542f966533230b7efd305a40",
+    "origin_main": "ddf53c1dfacc7fd1542f966533230b7efd305a40",
     "working_tree": "Audit baseline was clean before this evidence-mapping change. Tested versions are recorded in the linked run reports."
   },
   "release_gates": {
@@ -59,8 +59,8 @@
     "A02": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json", "remaining": "normal Linux completion passed; real-model failure paths and other hosts not exercised"},
     "A03": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-execution.json; docs/evidence/v3-real-native-chat.json", "remaining": "two-turn private chat passed; real multi-task/deployment scenarios remain"},
     "A04": {"status": "partial", "evidence": "docs/evidence/v3-p0-native-web.json; docs/evidence/v3-real-native-chat.json", "remaining": "Orderly restart and native recall passed. Deployment restore remains open."},
-    "A05": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "native product does FIFO queueing; steer remains unavailable"},
-    "A06": {"status": "partial", "evidence": "docs/ACCEPTANCE-MAP.md", "remaining": "full cross-session production fencing and native terminal interaction"},
+    "A05": {"status": "partial", "evidence": "docs/evidence/v3-real-native-private-fifo.json; docs/evidence/v3-p0-native-execution.json", "remaining": "Two real Linux private-chat trials passed FIFO without early delivery. Group, Web and other platforms remain open for this scenario."},
+    "A06": {"status": "partial", "evidence": "docs/evidence/v3-real-native-private-fifo.json; docs/evidence/v3-p0-delivery-fencing.json; docs/adr/0018-native-manual-chat-execution.md", "remaining": "Same-Session FIFO and monotonic fences passed. The service still serializes native Runs globally. Cross-group parallel execution and shared-resource fencing remain open."},
     "A07": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Private and project Sessions filtered the other context in the tested directions. Production coverage remains open."},
     "A08": {"status": "partial", "evidence": "docs/evidence/v3-real-native-private-memory.json", "remaining": "Real Agent memory retrieval and cross-session use passed twice with a synthetic fixture. Broader retrieval quality and actual cost remain open."},
     "A09": {"status": "partial", "evidence": "docs/evidence/v3-real-native-membership-memory.json", "remaining": "Shared memory reached a second member's fresh project Session and the first member's search. Broader retrieval quality remains open."},

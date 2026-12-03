@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T15:25:06Z",
+  "generatedAt": "2026-12-03T15:32:38Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "python3 benchmarks/native-private-fifo.py with the installed Pi, built GroupBot and authorized gateway",
+      "result": "real_native_private_fifo_passed_twice",
+      "observed": "Two Owner API trials held the first real response. Both follow-ups stayed queued. The event ledger showed three consecutive starts and completions with fences 1, 2 and 3 on the same Session. Queued and settled retries reused their Runs. The gateway observer saw three requests per trial and each marker appeared once from its own turn onward.",
+      "evidence": "docs/evidence/v3-real-native-private-fifo.json"
+    },
     {
       "command": "python3 benchmarks/native-reflection.py using installed Pi, built GroupBot and the authorized gateway",
       "result": "real_native_reflection_daily_claim_passed",

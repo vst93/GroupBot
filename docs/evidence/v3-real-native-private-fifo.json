@@ -1,0 +1,299 @@
+{
+  "recorded_at": "2026-12-03T15:32:38Z",
+  "scope": "A05 private-chat FIFO on Linux through the Owner API, shipped Extension and Pi RPC",
+  "baseline": "ddf53c1dfacc7fd1542f966533230b7efd305a40",
+  "built_server_commit": "4cb0e98713c0cbbdf58ab99dbe30487ed9c611df",
+  "runner": "benchmarks/native-private-fifo.py",
+  "environment": {
+    "platform": "Linux amd64",
+    "pi": "1.7.0",
+    "model": "group/dsv41",
+    "supervision": "user systemd and cgroup v2",
+    "profile": "generated temporary Profile",
+    "database": "disposable SQLite development data"
+  },
+  "procedure": [
+    "Hold the first upstream HTTP 200 response at the loopback observer and submit two more messages to the same conversation. Observe their Run states for two seconds. Replay the second submission with the same key while it is queued.",
+    "Release the first response. Verify each Run and assistant reply, compare durable start and completion events, and verify all Runs used the same ready Session.",
+    "Replay the third submission after settlement and observe requests for two seconds. Compare synthetic marker counts in the user message roles of the three gateway requests."
+  ],
+  "result": "Two Owner API trials held the first real response. Both follow-ups stayed queued. The event ledger showed three consecutive starts and completions with fences 1, 2 and 3 on the same Session. Queued and settled retries reused their Runs. The gateway observer saw three requests per trial and each marker appeared once from its own turn onward.",
+  "trials": [
+    {
+      "started_at": "2026-12-03T15:29:52.367186+00:00",
+      "phase": "passed",
+      "runs": [
+        {
+          "status": "completed",
+          "fence": 1,
+          "error_code": null,
+          "exact": true
+        },
+        {
+          "status": "completed",
+          "fence": 2,
+          "error_code": null,
+          "exact": true
+        },
+        {
+          "status": "completed",
+          "fence": 3,
+          "error_code": null,
+          "exact": true
+        }
+      ],
+      "actual_cost_usd": null,
+      "requests": [
+        {
+          "model": "group/dsv41",
+          "tools": [
+            "groupbot_memory"
+          ],
+          "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+          "user_message_count": 1,
+          "user_marker_counts": [
+            1,
+            0,
+            0
+          ],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "finish_reason_received": true,
+          "usage": {
+            "prompt_tokens": 900,
+            "completion_tokens": 11,
+            "total_tokens": 911,
+            "cached_tokens": 384,
+            "cache_write_tokens": null
+          }
+        },
+        {
+          "model": "group/dsv41",
+          "tools": [
+            "groupbot_memory"
+          ],
+          "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+          "user_message_count": 2,
+          "user_marker_counts": [
+            1,
+            1,
+            0
+          ],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "finish_reason_received": true,
+          "usage": {
+            "prompt_tokens": 930,
+            "completion_tokens": 9,
+            "total_tokens": 939,
+            "cached_tokens": 896,
+            "cache_write_tokens": null
+          }
+        },
+        {
+          "model": "group/dsv41",
+          "tools": [
+            "groupbot_memory"
+          ],
+          "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+          "user_message_count": 3,
+          "user_marker_counts": [
+            1,
+            1,
+            1
+          ],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "finish_reason_received": true,
+          "usage": {
+            "prompt_tokens": 958,
+            "completion_tokens": 9,
+            "total_tokens": 967,
+            "cached_tokens": 896,
+            "cache_write_tokens": null
+          }
+        }
+      ],
+      "held_run_states": [
+        "running",
+        "queued",
+        "queued"
+      ],
+      "queued_replay_same_run": true,
+      "event_order": [
+        [
+          "run.started",
+          1
+        ],
+        [
+          "run.completed",
+          1
+        ],
+        [
+          "run.started",
+          2
+        ],
+        [
+          "run.completed",
+          2
+        ],
+        [
+          "run.started",
+          3
+        ],
+        [
+          "run.completed",
+          3
+        ]
+      ],
+      "ready_sessions": 1,
+      "settled_replay_same_run": true
+    },
+    {
+      "started_at": "2026-12-03T15:31:05.197965+00:00",
+      "phase": "passed",
+      "runs": [
+        {
+          "status": "completed",
+          "fence": 1,
+          "error_code": null,
+          "exact": true
+        },
+        {
+          "status": "completed",
+          "fence": 2,
+          "error_code": null,
+          "exact": true
+        },
+        {
+          "status": "completed",
+          "fence": 3,
+          "error_code": null,
+          "exact": true
+        }
+      ],
+      "actual_cost_usd": null,
+      "requests": [
+        {
+          "model": "group/dsv41",
+          "tools": [
+            "groupbot_memory"
+          ],
+          "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+          "user_message_count": 1,
+          "user_marker_counts": [
+            1,
+            0,
+            0
+          ],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "finish_reason_received": true,
+          "usage": {
+            "prompt_tokens": 894,
+            "completion_tokens": 49,
+            "total_tokens": 943,
+            "cached_tokens": 0,
+            "cache_write_tokens": null
+          }
+        },
+        {
+          "model": "group/dsv41",
+          "tools": [
+            "groupbot_memory"
+          ],
+          "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+          "user_message_count": 2,
+          "user_marker_counts": [
+            1,
+            1,
+            0
+          ],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "finish_reason_received": true,
+          "usage": {
+            "prompt_tokens": 928,
+            "completion_tokens": 11,
+            "total_tokens": 939,
+            "cached_tokens": 768,
+            "cache_write_tokens": null
+          }
+        },
+        {
+          "model": "group/dsv41",
+          "tools": [
+            "groupbot_memory"
+          ],
+          "tool_schema_sha256": "d0f3cef53aff23d9c74242c9d82539ab508ada702ceab3dd6d455db603412220",
+          "user_message_count": 3,
+          "user_marker_counts": [
+            1,
+            1,
+            1
+          ],
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "finish_reason_received": true,
+          "usage": {
+            "prompt_tokens": 961,
+            "completion_tokens": 12,
+            "total_tokens": 973,
+            "cached_tokens": 896,
+            "cache_write_tokens": null
+          }
+        }
+      ],
+      "held_run_states": [
+        "running",
+        "queued",
+        "queued"
+      ],
+      "queued_replay_same_run": true,
+      "event_order": [
+        [
+          "run.started",
+          1
+        ],
+        [
+          "run.completed",
+          1
+        ],
+        [
+          "run.started",
+          2
+        ],
+        [
+          "run.completed",
+          2
+        ],
+        [
+          "run.started",
+          3
+        ],
+        [
+          "run.completed",
+          3
+        ]
+      ],
+      "ready_sessions": 1,
+      "settled_replay_same_run": true
+    }
+  ],
+  "local_regression": {
+    "command": "go test -p 1 -count=1 -run ^TestNativeProductAPIStreamingAndRestart$ -v ./probes/pirpc with GROUPBOT_NATIVE_CHAT_TEST=1 and the installed Pi CLI",
+    "result": "passed with a synthetic provider"
+  },
+  "remaining": [
+    "Product steer is unavailable. The current product implements FIFO.",
+    "Group and Web acceptance and other platforms remain open for this scenario.",
+    "The A06 cross-group parallel execution and shared-resource fencing work remains open. The production path retains global native serialization.",
+    "The gateway token counts exclude billing and upstream provider retries outside the observer. Actual cost is unknown."
+  ]
+}

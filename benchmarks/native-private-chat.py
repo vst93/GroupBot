@@ -98,7 +98,7 @@ def child_process(command, **kwargs):
 
 
 @contextlib.contextmanager
-def observe_gateway(gateway_key, request_limit=2):
+def observe_gateway(gateway_key, request_limit=2, *, relay_key=None, markers=(), release_first=None):
     requests = []
     lock = threading.Lock()
 
@@ -110,18 +110,26 @@ def observe_gateway(gateway_key, request_limit=2):
             if self.path != "/v1/chat/completions":
                 self.send_error(404)
                 return
+            if relay_key and self.headers.get("Authorization") != f"Bearer {relay_key}":
+                self.send_error(403)
+                return
             body = self.rfile.read(int(self.headers["Content-Length"]))
             payload = json.loads(body)
             tools = payload.get("tools", [])
+            user_messages = [m["content"] for m in payload["messages"] if m["role"] == "user"]
             row = {
                 "model": MODEL if payload.get("model") == MODEL else None,
                 "tools": sorted(tool.get("function", {}).get("name", "") for tool in tools),
                 "tool_schema_sha256": hashlib.sha256(json.dumps(tools, sort_keys=True).encode()).hexdigest(),
-                "user_message_count": sum(m["role"] == "user" for m in payload["messages"]),
+                "user_message_count": len(user_messages),
             }
+            if markers:
+                row["user_marker_counts"] = [sum(marker in json.dumps(content) for content in user_messages)
+                                             for marker in markers]
             with lock:
                 requests.append(row)
-                if len(requests) > request_limit or not row["model"] or not payload.get("stream"):
+                number = len(requests)
+                if number > request_limit or not row["model"] or not payload.get("stream"):
                     row["forwarded"] = False
                     self.send_error(409)
                     return
@@ -133,6 +141,10 @@ def observe_gateway(gateway_key, request_limit=2):
                 })
                 response = upstream.getresponse()
                 row["http_status"] = response.status
+                if number == 1 and release_first is not None and not release_first.wait(timeout=12):
+                    row["relay_error"] = "hold_expired"
+                    self.send_error(504)
+                    return
                 self.send_response(response.status)
                 self.send_header("Content-Type", response.getheader("Content-Type", "application/json"))
                 self.end_headers()
@@ -170,7 +182,7 @@ def observe_gateway(gateway_key, request_limit=2):
             thread.join()
 
 
-def prepare_profile(profile, endpoint):
+def prepare_profile(profile, endpoint, relay_key="local-test-observer"):
     profile.mkdir(mode=0o700)
     settings = {
         "defaultProvider": "local-qa", "defaultModel": MODEL, "defaultThinkingLevel": "off",
@@ -179,7 +191,7 @@ def prepare_profile(profile, endpoint):
         "extensions": ["-builtin:mcp", "-builtin:llama.cpp", "-builtin:codemode", "-builtin:tool-search"],
     }
     models = {"providers": {"local-qa": {"api": "openai-completions", "baseUrl": endpoint,
-        "apiKey": "local-test-observer", "models": [{"id": MODEL, "maxTokens": 768, "contextWindow": 32768}]
+        "apiKey": relay_key, "models": [{"id": MODEL, "maxTokens": 768, "contextWindow": 32768}]
     }}}
     for filename, document in (("settings.json", settings), ("models.json", models)):
         (profile / filename).write_text(json.dumps(document), encoding="utf-8")
