@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T21:16:06Z",
+  "generatedAt": "2026-12-03T21:30:13Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,8 +21,8 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "708c23d",
-    "origin_main": "708c23d",
+    "head": "c3395c6",
+    "origin_main": "c3395c6",
     "working_tree": "Clean after the qualification regression checkpoint; the linked report records the A06 resource identity evidence and current engineering/long-duration limitations."
   },
   "release_gates": {
@@ -168,7 +168,7 @@
     "A23": {
       "status": "partial",
       "evidence": "docs/evidence/v3-real-native-group-pause.json",
-      "remaining": "A short manual Drive observation recorded zero requests. The 24-hour idle run remains open."
+      "remaining": "Short Drive idle, watchdog and budget no-call/race checks passed with no remote model requests. The 24-hour idle run remains open."
     },
     "A24": {
       "status": "partial",
@@ -178,7 +178,7 @@
     "A25": {
       "status": "engineering_pass",
       "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json",
-      "remaining": "formal faulted organization run"
+      "remaining": "Short watchdog/backoff and paused-group race checks passed; formal faulted organization run and 72-hour autonomy remain open"
     },
     "A26": {
       "status": "partial",
@@ -193,7 +193,7 @@
     "A28": {
       "status": "partial",
       "evidence": "docs/evidence/v3-p0-autonomy-budget.json; docs/evidence/v3-real-native-chat.json",
-      "remaining": "A cost-capped Goal rejects dispatch with unknown cost in development tests. Real private chat recorded unknown GroupBot usage and null cost. Production accounting and actual bills remain open."
+      "remaining": "A cost-capped Goal rejects dispatch with unknown cost in development tests; the latest race selection also covered daily limits and active lease reservation. Real private chat recorded unknown GroupBot usage and null cost. Production accounting and actual bills remain open."
     },
     "A29": {
       "status": "partial",
