@@ -38,7 +38,7 @@
     {
       "command": "go test ./...; go test -race ./internal/storage ./internal/api; go vet ./...; go build -trimpath ./cmd/groupbot",
       "result": "passed",
-      "observed": "293 Go tests across 17 packages, 183 storage/API race tests, vet and build passed on the current P2 tree."
+      "observed": "295 Go tests across 17 packages, 183 storage/API race tests, vet and build passed on the current P2 tree; Web 29 tests and Worker/Extension checks also passed."
     },
     {
       "command": "GOOS=windows GOARCH=amd64 go build ./...; GOOS=windows GOARCH=amd64 go test -c ./internal/runtime; GOOS=darwin GOARCH=arm64 go build ./...; GOOS=darwin GOARCH=arm64 go test -c ./internal/runtime",

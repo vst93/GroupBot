@@ -17,6 +17,7 @@
 - `v3-p1-governance.json`：P1 共享 checkpoint/blackboard 与 Owner 批量记忆治理工程切片。记录 029 native 迁移、结构化组织投影、source/revision/audit、native Run/fence 受限读取、Pi Worker 工具目录边界修复、API/storage/native/Node/Web 回归和失败重跑。明确 ACP、真实模型、后台预算、长时运行及 A33–A38 正式验收仍未完成。
 - `v3-p1-mcp.json`：受限 MCP/JSON-RPC 协作传输工程切片。记录 capability 绑定、工具发现、checkpoint 调用、幂等审计和 Owner token 负例；明确不负责唤醒，不证明第三方 MCP client、真实模型或正式 A36 验收。
 - `v3-p1-acp.json`：能力协商 ACP JSON-RPC client、连续 Session、new/load、prompt/update、取消、权限拒绝、opaque Session reference 恢复和 opt-in runtime 工程切片；记录主机 Codex 0.172.0 无 ACP 入口，明确真实 Codex ACP、混合组和 A33–A35 正式验收仍待完成。
+- `v3-p1-acp-ui-history.json`：A33 的 dedicated UI-only GroupBot Run/状态投影；接口与 Web 仅展示 cursor、事件类型、状态、错误码和时间，明确不读取或回灌 Pi/ACP transcript；记录 API 42/42、Web 29/29 和 typecheck 通过，真实 ACP Agent 仍待验收。
 - `v3-p1-reflection-budget.json`：反思候选去重、Owner 开关、Group 每日预算 lease、source-linked candidate memory、敏感数据负例、原子晋升和 strategy proposal review 工程切片；明确默认不唤醒、不调用模型，完整反思执行器、净收益和 A37–A38 正式验收仍待完成。
 - `v3-p2-organization-network.json`：P2 Charter/Proposal、受控策略 apply/rollback、Group capability discovery、跨组请求/审核/已批准 Artifact 交换、native P2 tools 和条件性 Feishu webhook 入口；明确无真实 Feishu tenant、无 outbound credential、无远程执行和正式 P2/发布验收。
 - `v3-qualification.json`：当前 Phase 0 opt-in 回归、Codex App Server 只读探测、无凭证 Pi probe、离线 context 基准、跨平台编译及 A01–A38/24h/72h 正式验收状态；明确真实模型、成本质量、长时运行、混合组、生产切换和第三方协议仍未验证。

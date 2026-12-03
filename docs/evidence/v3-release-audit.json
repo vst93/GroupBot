@@ -21,14 +21,14 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "9a24e3b85546e015c428e8447b21da15b207e829",
-    "origin_main": "9a24e3b85546e015c428e8447b21da15b207e829",
-    "working_tree": "clean"
+    "head": "pending-publication",
+    "origin_main": "pending-publication",
+    "working_tree": "dirty-during-slice"
   },
   "release_gates": {
     "implementation_regression": {
       "status": "passed",
-      "evidence": "293 Go tests across 17 packages; go vet; Linux build; Web typecheck and 28 Web tests with --no-file-parallelism; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds"
+      "evidence": "295 Go tests across 17 packages; go vet; Linux build; Web typecheck and 29 Web tests with --no-file-parallelism; Worker/Extension checks; Windows amd64 and Darwin arm64 cross-builds"
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
@@ -86,7 +86,7 @@
     "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-qualification.json", "remaining": "A/B native terminal versus GroupBot Pi, at least 3 repeated real runs with quality and usage"},
     "A31": {"status": "not_run", "evidence": "docs/evidence/v3-qualification.json", "remaining": "authorized 72h three-member run and failure injection"},
     "A32": {"status": "development_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "production snapshot/cutover/rollback"},
-    "A33": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json", "remaining": "dedicated UI-only history view and real ACP Agent"},
+    "A33": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-p1-acp-ui-history.json", "remaining": "real ACP Agent, real ACP history/recovery and formal acceptance"},
     "A34": {"status": "not_available", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-qualification.json", "remaining": "real Codex ACP bridge, native configuration and recovery"},
     "A35": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json", "remaining": "Pi/ACP mixed group and third-party compatibility"},
     "A36": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-mcp.json", "remaining": "third-party MCP client and real MCP Agent"},

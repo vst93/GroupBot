@@ -3778,7 +3778,8 @@ kbd {
 }
 .native-profiles,
 .native-session-status,
-.native-binding {
+.native-binding,
+.native-history-panel {
   font-size: 14px;
   line-height: 1.6;
 }
@@ -3928,6 +3929,56 @@ kbd {
 }
 .native-group-status li span:last-child {
   color: #536d87;
+}
+.native-history-panel {
+  margin-top: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e5eaf0;
+  background: #fbfcfd;
+  color: var(--ink);
+}
+.native-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.native-history-heading > div {
+  display: grid;
+  gap: 2px;
+}
+.native-history-heading span,
+.native-history-boundary,
+.native-history-list li span:nth-child(2) {
+  color: var(--ink-secondary);
+  font-size: 13px;
+}
+.native-history-boundary {
+  margin: 8px 0;
+  line-height: 1.5;
+}
+.native-history-list {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+.native-history-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #e5eaf0;
+  font-size: 13px;
+}
+.native-history-list time {
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.native-history-more {
+  min-height: 36px;
+  margin-top: 8px;
 }
 .native-delivery-ledger {
   margin-top: 12px;

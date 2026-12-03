@@ -84,7 +84,7 @@
   "limits": [
     "The fixture is a protocol and lifecycle test, not a real model or quality test.",
     "No real Codex ACP process was available on this host, so Codex ACP native configuration and external Agent compatibility remain formally unverified.",
-    "UI-only ACP history display has no dedicated UI view yet; the adapter enforces no history injection and existing checkpoint/blackboard UI/API semantics remain separate.",
+    "A dedicated UI-only history panel now displays only GroupBot Run/status projection for Pi-native and ACP conversations; the adapter still enforces no history injection and checkpoint/blackboard UI/API semantics remain separate. See v3-p1-acp-ui-history.json.",
     "Mixed Pi/ACP Group operation, third-party client interoperability, cost/quality, long-duration and formal A33–A35 acceptance remain pending."
   ],
   "acceptance_status": "ACP engineering port and opt-in runtime qualified; A33-A35 and P1 remain incomplete"

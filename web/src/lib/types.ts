@@ -50,6 +50,19 @@ export type NativeSession = NativeBinding & {
   state: "new" | "ready" | "busy" | "degraded" | "quarantined" | "retired";
   error_code: string;
 };
+export type NativeHistoryItem = {
+  cursor: number;
+  type: string;
+  occurred_at: string;
+  run_id?: string;
+  status?: string;
+  error_code?: string;
+};
+export type NativeHistoryPage = {
+  items: NativeHistoryItem[];
+  next_cursor: number;
+  has_more: boolean;
+};
 export type NativeMessageDelivery = {
   session_id: string;
   event_id: string;

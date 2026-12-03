@@ -1,0 +1,27 @@
+{
+  "generatedAt": "2026-12-03T00:43:02Z",
+  "scope": "A33 dedicated UI-only native runtime history projection",
+  "implementation": {
+    "api": "GET /api/v1/conversations/{id}/native-history",
+    "source": "GroupBot-owned events and Run state projection",
+    "native_transcript": "not_available",
+    "boundary": "The endpoint never reads Pi/ACP transcript files, ACP payloads, checkpoint/blackboard content or model history. The Web panel only renders cursor, event type, status, error code and time."
+  },
+  "verification": [
+    {
+      "command": "go test ./internal/api",
+      "result": "passed",
+      "observed": "43 tests passed, including owner scope, ACP conversation access, cursor validation and native history source/transcript boundary checks."
+    },
+    {
+      "command": "npm run typecheck:web",
+      "result": "passed"
+    },
+    {
+      "command": "npm run test:web -- --no-file-parallelism",
+      "result": "passed",
+      "observed": "29 Web tests passed, including NativeHistoryPanel rendering and no-transcript-replay boundary copy for the read-only panel."
+    }
+  ],
+  "formal_status": "A33 engineering boundary delivered; real ACP Agent/history and A33 formal acceptance remain pending"
+}

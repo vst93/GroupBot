@@ -4,6 +4,7 @@ import type {
   NativeProfile,
   NativeBinding,
   NativeSession,
+  NativeHistoryPage,
   NativeDeliveryPage,
   NativeCollaborationAuditPage,
   ApprovalRequest,
@@ -174,6 +175,10 @@ export const api = {
   nativeSessions: (id: string) =>
     list<NativeSession>(
       `/api/v1/conversations/${encodeURIComponent(id)}/native-sessions`,
+    ),
+  nativeHistory: (id: string, after = 0, limit = 100) =>
+    request<NativeHistoryPage>(
+      `/api/v1/conversations/${encodeURIComponent(id)}/native-history?after=${after}&limit=${limit}`,
     ),
   nativeDeliveries: (id: string, after: number, limit = 199) =>
     request<NativeDeliveryPage>(

@@ -148,6 +148,47 @@ func TestNativeProfileModelCatalogAndAgentToolBinding(t *testing.T) {
 	}
 }
 
+func TestNativeHistoryIsGroupBotProjectionOnly(t *testing.T) {
+	f := setupNativeReferences(t)
+	agent, err := f.store.CreateAgent(t.Context(), owner, "History native", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conversation, err := f.store.CreateConversation(t.Context(), owner, agent.ID, "History")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err = f.store.SendMessage(t.Context(), owner, conversation.ID, "history-secret-key", "native transcript secret", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.store.Events(t.Context(), owner, conversation.ID, 0, 10); err != nil {
+		t.Fatal(err)
+	}
+	status, body := f.request(t, "GET", "/api/v1/conversations/"+conversation.ID+"/native-history?after=0&limit=10", nil, "")
+	if status != 200 || !strings.Contains(string(body), `"source":"groupbot_run_projection"`) || !strings.Contains(string(body), `"native_transcript":"not_available"`) || strings.Contains(string(body), "native transcript secret") {
+		t.Fatalf("native history boundary: %d %s", status, body)
+	}
+	if status, _ = f.request(t, "GET", "/api/v1/conversations/"+conversation.ID+"/native-history?after=-1", nil, ""); status != 400 {
+		t.Fatal("negative native history cursor accepted")
+	}
+}
+
+func TestNativeHistoryWorksForACPConversations(t *testing.T) {
+	f := setup(t, runtime.Mock{}, Options{ACPEnabled: true})
+	agent, err := f.store.CreateAgent(t.Context(), owner, "ACP history", "", "acp", "fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conversation, err := f.store.CreateConversation(t.Context(), owner, agent.ID, "ACP History")
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body := f.request(t, "GET", "/api/v1/conversations/"+conversation.ID+"/native-history", nil, "")
+	if status != 200 || !strings.Contains(string(body), `"native_transcript":"not_available"`) {
+		t.Fatalf("ACP history projection: %d %s", status, body)
+	}
+}
+
 func TestNativeProfileConversationAndVersionAPIWithoutModelExecution(t *testing.T) {
 	f := setupNativeReferences(t)
 	body := map[string]any{"name": "Selected Profile", "binary_path": "/usr/bin/pi", "cwd": "/work", "trust_mode": "personal_trusted_local", "trust_acknowledged": true, "max_run_seconds": 120}

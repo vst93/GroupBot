@@ -52,10 +52,12 @@ import {
 import { ServiceSwitch } from "./ServiceSwitch";
 import { GoalsManager } from "./GoalsManager";
 import { HumanInbox } from "./HumanInbox";
+import { NativeHistoryPanel } from "./NativeHistoryPanel";
 import type {
   Agent,
   NativeProfile,
   NativeSession,
+  NativeHistoryItem,
   NativeMessageDelivery,
   NativeCollaborationAudit,
   ServiceStatus,
@@ -151,6 +153,11 @@ export function App() {
   const [serviceStatus, setServiceStatus] = useState<ServiceStatus>();
   const [profiles, setProfiles] = useState<NativeProfile[]>([]);
   const [nativeSessions, setNativeSessions] = useState<NativeSession[]>([]);
+  const [nativeHistory, setNativeHistory] = useState<NativeHistoryItem[]>([]);
+  const [nativeHistoryLoading, setNativeHistoryLoading] = useState(false);
+  const [nativeHistoryError, setNativeHistoryError] = useState("");
+  const [nativeHistoryHasMore, setNativeHistoryHasMore] = useState(false);
+  const [nativeHistoryCursor, setNativeHistoryCursor] = useState(0);
   const [nativeLoading, setNativeLoading] = useState(false);
   const [nativeLoadError, setNativeLoadError] = useState("");
   const [nativeDeliveries, setNativeDeliveries] = useState<
@@ -397,8 +404,10 @@ export function App() {
       .map(([sequence, items]) => ({ sequence, items }));
   }, [nativeDeliveries]);
   const isNative = activeAgent?.runtime === "pi-native";
+  const isACP = activeAgent?.runtime === "acp";
   const nativeGroupConversation = Boolean(activeGroup?.native);
   const nativeConversation = isNative || nativeGroupConversation;
+  const historyConversation = nativeConversation || isACP;
   const currentNativeSession = [...nativeSessions]
     .reverse()
     .find((item) => item.state !== "retired");
@@ -581,6 +590,29 @@ export function App() {
     },
     [activeId, nativeAuditCursor],
   );
+  const refreshNativeHistory = useCallback(
+    async (conversationId: string, after = 0, append = false) => {
+      setNativeHistoryLoading(true);
+      try {
+        const page = await api.nativeHistory(conversationId, after, 100);
+        if (activeRef.current !== conversationId) return;
+        setNativeHistory((current) =>
+          append ? [...current, ...page.items] : page.items,
+        );
+        setNativeHistoryCursor(page.next_cursor);
+        setNativeHistoryHasMore(page.has_more);
+        setNativeHistoryError("");
+      } catch (error) {
+        if (activeRef.current === conversationId)
+          setNativeHistoryError(
+            error instanceof Error ? error.message : "无法读取原生运行历史",
+          );
+      } finally {
+        if (activeRef.current === conversationId) setNativeHistoryLoading(false);
+      }
+    },
+    [],
+  );
   const refreshNative = useCallback(
     async (conversationId: string) => {
       const request = ++nativeRequest.current;
@@ -628,6 +660,10 @@ export function App() {
     nativeDeliveryRequest.current++;
     nativeAuditRequest.current++;
     setNativeSessions([]);
+    setNativeHistory([]);
+    setNativeHistoryCursor(0);
+    setNativeHistoryHasMore(false);
+    setNativeHistoryError("");
     setNativeDeliveries([]);
     setNativeDeliveryError("");
     setNativeDeliveryHasMore(false);
@@ -641,8 +677,17 @@ export function App() {
     setNativeLoadError("");
     setNativeLoading(false);
     setNativeDeliveryLoading(false);
-    if (nativeConversation && activeId) void refreshNative(activeId);
-  }, [activeId, nativeConversation, refreshNative]);
+    if (historyConversation && activeId) {
+      if (nativeConversation) void refreshNative(activeId);
+      void refreshNativeHistory(activeId);
+    }
+  }, [
+    activeId,
+    historyConversation,
+    nativeConversation,
+    refreshNative,
+    refreshNativeHistory,
+  ]);
   useEffect(() => {
     let current = true;
     setGroupMembers([]);
@@ -748,6 +793,20 @@ export function App() {
         ].includes(event.type)
       )
         void refreshNative(event.conversation_id);
+      if (
+        historyConversation &&
+        [
+          "native.session",
+          "native.profile_changed",
+          "run.queued",
+          "run.started",
+          "run.completed",
+          "run.failed",
+          "run.cancelled",
+          "run.interrupted",
+        ].includes(event.type)
+      )
+        void refreshNativeHistory(event.conversation_id);
       if (event.cursor <= lastCursor.current) return;
       lastCursor.current = event.cursor;
       let data: RuntimeEvent;
@@ -819,7 +878,13 @@ export function App() {
         }
       }
     },
-    [nativeConversation, refreshNative, refreshMessages],
+    [
+      historyConversation,
+      nativeConversation,
+      refreshNative,
+      refreshNativeHistory,
+      refreshMessages,
+    ],
   );
 
   const loadOlderMessages = useCallback(async () => {
@@ -1774,11 +1839,24 @@ export function App() {
             profiles={profiles}
             onRefresh={() => {
               void refreshNative(active.id);
+              void refreshNativeHistory(active.id);
               void api
                 .status()
                 .then(setServiceStatus)
                 .catch(() => setNativeLoadError("服务状态读取失败"));
             }}
+          />
+        )}
+        {active && historyConversation && (
+          <NativeHistoryPanel
+            items={nativeHistory}
+            loading={nativeHistoryLoading}
+            error={nativeHistoryError}
+            hasMore={nativeHistoryHasMore}
+            onRefresh={() => void refreshNativeHistory(active.id)}
+            onMore={() =>
+              void refreshNativeHistory(active.id, nativeHistoryCursor, true)
+            }
           />
         )}
         {!active ? (

@@ -83,6 +83,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/agents/{id}/native-profile", a.nativeBinding)
 	mux.HandleFunc("PUT /api/v1/agents/{id}/native-profile", a.rebindNativeAgent)
 	mux.HandleFunc("GET /api/v1/conversations/{id}/native-sessions", a.nativeSessions)
+	mux.HandleFunc("GET /api/v1/conversations/{id}/native-history", a.nativeHistory)
 	mux.HandleFunc("GET /api/v1/conversations/{id}/native-deliveries", a.nativeMessageDeliveries)
 	mux.HandleFunc("POST /api/v1/native/collaboration", a.nativeCollaboration)
 	mux.HandleFunc("POST /api/v1/native/memory", a.nativeMemory)

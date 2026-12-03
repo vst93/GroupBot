@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProfileManager, NativeSessionStatus } from "./NativeChat";
+import { NativeHistoryPanel } from "./NativeHistoryPanel";
 import { App } from "./App";
 import type { NativeProfile, NativeSession } from "../lib/types";
 
@@ -106,6 +107,32 @@ it("keeps Profile input and focuses the error on save failure", async () => {
   await user.click(screen.getByRole("button", { name: "保存 Profile" }));
   expect(await screen.findByRole("alert")).toHaveFocus();
   expect(screen.getByLabelText("Profile 名称")).toHaveValue("保持草稿");
+});
+
+it("renders GroupBot run history without native transcript replay", () => {
+  render(
+    <NativeHistoryPanel
+      items={[
+        {
+          cursor: 7,
+          type: "run.interrupted",
+          occurred_at: "2026-12-03T00:00:00Z",
+          run_id: "run-1",
+          status: "interrupted",
+          error_code: "recovery_required",
+        },
+      ]}
+      loading={false}
+      error=""
+      hasMore={false}
+      onRefresh={() => undefined}
+      onMore={() => undefined}
+    />,
+  );
+  expect(screen.getByRole("region", { name: "原生运行历史" })).toBeInTheDocument();
+  expect(screen.getByText("仅显示 GroupBot 的运行与状态投影")).toBeInTheDocument();
+  expect(screen.getByText(/不读取、不重放/)).toBeInTheDocument();
+  expect(screen.getByText("已中断 · 需核对")).toBeInTheDocument();
 });
 
 it("distinguishes unknown resources from a cancelled or resumable session", () => {

@@ -100,7 +100,7 @@ export GROUPBOT_MODEL_CHAT_KEY
 
 创建 Pi Agent 请求：`{ "name": "助手", "runtime": "pi", "model_id": "chat" }`，其余会话/消息/停止接口与 mock 相同。`max_requests_per_run` 默认为 1、范围 1–8；默认不注册团队工具。显式设为至少 2 后，群聊可使用 Go 授权团队工具，每次请求仍禁止重定向和自动重试。最大输出 Token 为 1–4096，整体超时为 100–120000ms（包含 Worker 启动和工具循环）。请求次数和 Token 限制不是金额硬上限。
 
-当前原生对话不暴露 shell、文件工具、隐式扩展或技能。只有数据库确认过的原生快照能恢复；授权历史保留原确认前缀时只追加新消息，前缀裁剪或配置改变时有界重建。该模式不是 OS 文件沙箱。
+当前原生对话不暴露 shell、文件工具、隐式扩展或技能。只有数据库确认过的原生快照能恢复；授权历史保留原确认前缀时只追加新消息，前缀裁剪或配置改变时有界重建。`GET /api/v1/conversations/{id}/native-history` 只返回 GroupBot 的 Run/状态事件投影，并明确 `native_transcript: not_available`；它不读取或回灌 Pi/ACP 原生历史。该模式不是 OS 文件沙箱。
 
 ## Codex App Server（实验性 P1 adapter）
 
