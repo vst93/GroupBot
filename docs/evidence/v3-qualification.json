@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T13:15:29Z",
+  "generatedAt": "2026-12-03T13:22:51Z",
   "scope": "v3 qualification checkpoint; engineering evidence, authorized gateway and GroupBot private-chat tests, and one excluded earlier prompt event",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "GroupBot init, serve, backup and restore against a temporary development root with the authorized gateway",
+      "result": "real_native_session_restore_passed",
+      "observed": "The restored database passed SQLite integrity, foreign key and record count checks. The restored Session had the original bytes and private permissions. Only the restored service resumed the same native context. Both exact replies passed, and the source Session bytes stayed unchanged.",
+      "evidence": "docs/evidence/v3-real-native-backup-restore.json"
+    },
     {
       "command": "node benchmarks/native-group-routing.mjs with the installed Pi, built GroupBot and authorized gateway",
       "result": "real_three_member_manual_group_passed",
@@ -89,7 +95,7 @@
     "A01_A29": "Engineering evidence plus two authorized real-model turns through the Linux GroupBot private-chat path, with completion and orderly restart continuity. This does not qualify the actual user's Profile, every runtime or failure path, or model quality and cost.",
     "A30": "Inconclusive. Three paired two-turn pilot samples passed with different tool declarations and uncontrolled gateway caching. Actual billing is unknown.",
     "A31": "not_run. The three-member manual routing check passed. The 72-hour autonomous workload and its failure scenarios require an authorized environment.",
-    "A32": "development_qualification_passed; production snapshot, cutover and rollback remain unverified",
+    "A32": "Development restore passed with a Session from the real gateway. Production snapshot, cutover and rollback remain open.",
     "A22": "engineering supervision now has Linux systemd/cgroup, macOS guard and Windows Job Object paths; Windows host cancellation/descendant evidence remains pending",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
     "A36": "engineering MCP transport qualified; no third-party MCP client or real MCP Agent",

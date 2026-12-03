@@ -1,0 +1,124 @@
+{
+  "scope": "Linux development archive and restore of a Pi Session created against the real model gateway",
+  "tested_commit": "ba2fd8e2f4640d05574dc9d9aae3675f3d796f05",
+  "environment": {
+    "host": "Linux amd64",
+    "native_cli": "Pi 1.7.0",
+    "model": "group/dsv41",
+    "sqlite_verifier": "3.53.1",
+    "supervision": "user systemd and cgroup v2"
+  },
+  "procedure": [
+    "Use GroupBot init and serve on disposable source data with a generated Profile and external workspace fixture. Send one Owner API turn with an exact random value and wait for completion and a ready native Session.",
+    "Stop the source service, compare read-only SQLite integrity, foreign keys and table counts across backup and restore, and compare the original and restored native Session bytes. Check that the archive excludes the Profile and external workspace fixture. Check file permissions.",
+    "Start the restored service only. Request the original value without supplying it again. Check exact reply, unchanged native Session ID, relative reference and generation, run fences 1 and 2, two observed gateway requests and the source Session bytes."
+  ],
+  "attempts": [
+    {
+      "at_utc": "2026-12-03T13:19:35.470394+00:00",
+      "step": "backup_restore",
+      "runs": [
+        {
+          "status": "completed",
+          "error_code": null,
+          "fence": 1,
+          "exact": true
+        }
+      ],
+      "result": "Stopped before creating the backup",
+      "failure": "The read-only SQLite connection string omitted the file: URI prefix. Python opened a different file inside the temporary data root, and the expected table was missing."
+    },
+    {
+      "at_utc": "2026-12-03T13:22:13.159233+00:00",
+      "step": "passed",
+      "runs": [
+        {
+          "status": "completed",
+          "error_code": null,
+          "fence": 1,
+          "exact": true
+        },
+        {
+          "status": "completed",
+          "error_code": null,
+          "fence": 2,
+          "exact": true
+        }
+      ],
+      "requests": [
+        {
+          "model": "group/dsv41",
+          "tools": [
+            "groupbot_memory"
+          ],
+          "user_message_count": 1,
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "finish_reason_received": true,
+          "usage": {
+            "prompt_tokens": 907,
+            "completion_tokens": 99,
+            "total_tokens": 1006,
+            "cached_tokens": 0,
+            "cache_write_tokens": null
+          }
+        },
+        {
+          "model": "group/dsv41",
+          "tools": [
+            "groupbot_memory"
+          ],
+          "user_message_count": 2,
+          "forwarded": true,
+          "http_status": 200,
+          "response_model": "group/dsv41",
+          "finish_reason_received": true,
+          "usage": {
+            "prompt_tokens": 941,
+            "completion_tokens": 112,
+            "total_tokens": 1053,
+            "cached_tokens": 0,
+            "cache_write_tokens": null
+          }
+        }
+      ],
+      "source_database": {
+        "integrity": "ok",
+        "foreign_key_errors": 0,
+        "counts": {
+          "agents": 1,
+          "conversations": 1,
+          "messages": 2,
+          "runs": 1,
+          "sessions": 1,
+          "native_sessions": 1,
+          "schema_migrations": 34
+        }
+      },
+      "archive_members": 6,
+      "external_profile_and_workspace_omitted": true,
+      "restored_database": {
+        "integrity": "ok",
+        "foreign_key_errors": 0,
+        "counts": {
+          "agents": 1,
+          "conversations": 1,
+          "messages": 2,
+          "runs": 1,
+          "sessions": 1,
+          "native_sessions": 1,
+          "schema_migrations": 34
+        }
+      },
+      "restored_bytes_equal": true,
+      "private_permissions_verified": true,
+      "same_native_session": true,
+      "source_native_session_unchanged": true,
+      "actual_cost_usd": null
+    }
+  ],
+  "verification_note": "SQLite database paths must use a file: URI with mode=ro. The first failure was in the verification harness and occurred before backup. The corrected run reused the gateway observer from benchmarks/native-private-chat.py. The equivalent repeatable synthetic-provider scenario is TestNativeProductBackupRestoreActualReference in probes/pirpc/product_backup_test.go.",
+  "limits": "Production snapshot cutover and rollback have separate prerequisites. Gateway usage is reported by the gateway. Actual billing remains unknown.",
+  "result": "Passed for the isolated development data on Linux"
+}

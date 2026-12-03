@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T13:15:29Z",
+  "generatedAt": "2026-12-03T13:22:51Z",
   "scope": "plan-v3 release audit checkpoint with authorized GroupBot private chat and three paired terminal Pi samples",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "6f45476f6390f4971c11e1c1627d3760981ec40f",
-    "origin_main": "6f45476f6390f4971c11e1c1627d3760981ec40f",
-    "working_tree": "qualification runner added to the working tree on the tested baseline"
+    "head": "ba2fd8e2f4640d05574dc9d9aae3675f3d796f05",
+    "origin_main": "ba2fd8e2f4640d05574dc9d9aae3675f3d796f05",
+    "working_tree": "clean at the start of the real Session backup and restore test"
   },
   "release_gates": {
     "implementation_regression": {
@@ -86,7 +86,7 @@
     "A29": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-native-execution.json", "remaining": "real call tracing"},
     "A30": {"status": "inconclusive", "evidence": "docs/evidence/v3-native-private-chat-pilot.json", "remaining": "Three paired samples passed the short task. Matched tool and cache conditions, representative task quality, resource metrics and actual cost still need verification."},
     "A31": {"status": "not_run", "evidence": "docs/evidence/v3-real-native-group-routing.json", "remaining": "Short manual three-member routing passed. The 72-hour autonomous run and failure injection are pending."},
-    "A32": {"status": "development_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "production snapshot/cutover/rollback"},
+    "A32": {"status": "development_pass", "evidence": "docs/evidence/v3-real-native-backup-restore.json", "remaining": "The development restore passed with database, permission and Session continuity checks. Production snapshot, cutover and rollback remain open."},
     "A33": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-p1-acp-ui-history.json", "remaining": "real ACP Agent, real ACP history/recovery and formal acceptance"},
     "A34": {"status": "not_available", "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-qualification.json", "remaining": "real Codex ACP bridge, native configuration and recovery"},
     "A35": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p1-acp.json", "remaining": "Pi/ACP mixed group and third-party compatibility"},
