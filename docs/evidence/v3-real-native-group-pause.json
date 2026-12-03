@@ -1,0 +1,98 @@
+{
+  "scope": "Linux native group pause with one authorized gateway request and the manual Drive dispatch boundary",
+  "tested_commit": "ee495d0152ca7efaa3750ad1e2377f8a3e230a27",
+  "runner": "benchmarks/native-group-pause.mjs",
+  "environment": {
+    "os": "Linux amd64",
+    "node": "26.2.0",
+    "pi_cli": "1.7.0",
+    "model": "group/dsv41",
+    "supervision": "systemd user service, cgroup v2"
+  },
+  "procedure": [
+    "Create a native group, active Goal, eligible Task and enabled L3 Drive in a temporary development root through the Owner API. Check that generic Job creation returns HTTP 409 and an Owner-selected Drive Job remains queued at attempt zero for 3.2 seconds.",
+    "Send one manual group message. The loopback observer forwards it to the real gateway and withholds the response after receiving its HTTP status. Confirm the Run is running. Open cgroup.events for the transient unit identified by its temporary working directory, and confirm populated=1.",
+    "Queue a second manual message for a different member. Pause the group via its revision-checked Owner endpoint. Verify both Run states, delivery attempts, the queued Drive Job, message rejection and the open cgroup.events descriptor. Record the request count after a further 1.5 seconds."
+  ],
+  "attempts": [
+    {
+      "check_version": "initial local check",
+      "started_at": "2026-12-03T13:29:54.984Z",
+      "phase": "passed",
+      "model_requests": 1,
+      "actual_cost_usd": null,
+      "generic_job_rejected": true,
+      "drive_before_pause": {
+        "state": "queued",
+        "attempt": 0,
+        "model_requests": 0
+      },
+      "gateway_http": 200,
+      "population_before": "1",
+      "second_before_pause": "queued",
+      "pause_ms": 105,
+      "group_state": "paused",
+      "population_after": "removed",
+      "run_states": [
+        "cancelled",
+        "cancelled"
+      ],
+      "dispatched_delivery": {
+        "state": "settled",
+        "attempt": 1
+      },
+      "queued_delivery_attempt": 0,
+      "drive_after_pause": "cancelled",
+      "new_message_rejected": true,
+      "assistant_replies": 0
+    },
+    {
+      "check_version": "checked-in runner",
+      "started_at": "2026-12-03T13:33:52.091Z",
+      "phase": "passed",
+      "model_requests": 1,
+      "actual_cost_usd": null,
+      "generic_job_rejected": true,
+      "drive_before_pause": {
+        "state": "queued",
+        "attempt": 0,
+        "model_requests": 0
+      },
+      "gateway_http": 200,
+      "population_before": "1",
+      "second_before_pause": "queued",
+      "pause_ms": 64,
+      "group_state": "paused",
+      "population_after": "removed",
+      "run_states": [
+        "cancelled",
+        "cancelled"
+      ],
+      "dispatched_delivery": {
+        "state": "settled",
+        "attempt": 1
+      },
+      "queued_delivery_attempt": 0,
+      "drive_after_pause": "cancelled",
+      "new_message_rejected": true,
+      "assistant_replies": 0
+    }
+  ],
+  "related_regression": [
+    {
+      "scope": "Pi product crash and deadline tests with synthetic provider",
+      "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=<installed-pi> go test -count=1 -v ./probes/pirpc -run '^TestNativeProductFailureBoundaries$/(native-crash|native-deadline)$'",
+      "result": "Both subtests passed"
+    },
+    {
+      "scope": "Storage and service manual-mode and idle guards under the race detector",
+      "command": "go test -count=1 -race ./internal/storage ./internal/service -run '^(TestNativeManualGroupRejectsBackgroundJobs|TestDriveDispatchRechecksOwnerSnapshotAndGates|TestEnabledDriveDoesNotManufactureModelWorkWhenIdle)$'",
+      "result": "Three tests passed"
+    }
+  ],
+  "result": "Both attempts verified that pause cancelled the active and queued Runs and removed the previously populated cgroup. New submissions were rejected. The observer saw one request per attempt.",
+  "qualification_limits": [
+    "The observer withheld both responses, so actual provider costs and usage remain unknown. A settled delivery is an acknowledgement boundary. Both Runs stayed cancelled and published zero assistant replies.",
+    "The Drive observation covered 3.2 seconds in a manual native group. The formal 24-hour idle and 72-hour autonomous workloads remain pending. The test only covered the generic scheduler and Drive paths. Owner-enabled reflection uses a separate path."
+  ]
+}

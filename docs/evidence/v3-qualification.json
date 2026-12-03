@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T13:22:51Z",
+  "generatedAt": "2026-12-03T13:34:15Z",
   "scope": "v3 qualification checkpoint; engineering evidence, authorized gateway and GroupBot private-chat tests, and one excluded earlier prompt event",
   "environment": {
     "platform": "linux/amd64",
@@ -13,6 +13,12 @@
     "actual_cost_usd": null
   },
   "verification": [
+    {
+      "command": "node benchmarks/native-group-pause.mjs using the built server, installed Pi and authorized gateway",
+      "result": "real_linux_group_pause_passed",
+      "observed": "Both runs cancelled when the owner paused the group. The held kernel descriptor confirmed removal of the previously populated cgroup. New submissions returned HTTP 409. The generic Job entry rejected manual native groups, and the Owner-selected Drive Job stayed queued until pause cancelled it. Each attempt forwarded one request.",
+      "evidence": "docs/evidence/v3-real-native-group-pause.json"
+    },
     {
       "command": "GroupBot init, serve, backup and restore against a temporary development root with the authorized gateway",
       "result": "real_native_session_restore_passed",
@@ -96,7 +102,7 @@
     "A30": "Inconclusive. Three paired two-turn pilot samples passed with different tool declarations and uncontrolled gateway caching. Actual billing is unknown.",
     "A31": "not_run. The three-member manual routing check passed. The 72-hour autonomous workload and its failure scenarios require an authorized environment.",
     "A32": "Development restore passed with a Session from the real gateway. Production snapshot, cutover and rollback remain open.",
-    "A22": "engineering supervision now has Linux systemd/cgroup, macOS guard and Windows Job Object paths; Windows host cancellation/descendant evidence remains pending",
+    "A22": "Linux Owner group pause passed with active Run cancellation and cgroup removal. Windows execution and production supervisor failures still need qualification.",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
     "A36": "engineering MCP transport qualified; no third-party MCP client or real MCP Agent",
     "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; A38 dispatch lease heartbeat strengthened; no real retrieval effect, adaptive quality, cost or net-benefit evidence"

@@ -14,6 +14,8 @@
 
 **原生 Session 备份恢复实测**。Linux 开发库停机备份后恢复到新目录。恢复前后数据库完整性、外键、记录数和文件权限核对通过，原生 Session 文件逐字节相同。恢复后沿用同一 Session 并准确取回第一轮的随机值。源文件保持不变。生产迁移切换与回滚仍待演练。[实测记录](evidence/v3-real-native-backup-restore.json)
 
+**Linux 原生群暂停实测**。Owner 暂停后，运行中和排队中的两条 Run 均已取消。已打开的 `cgroup.events` 描述符显示原先有进程的 cgroup 已移除。后续消息提交返回 409，两次试测各观察到一次网关请求。暂停前，手动模式下的 Drive Job 保持待领取，尝试数为零。暂停时 Job 被取消。[暂停实测](evidence/v3-real-native-group-pause.json)
+
 ## 本次切片：P0 证据审核后的依赖唤醒（工程交付，A24/A26 与 P0 正式验收未完成）
 
 依赖 Task 现在把当前完成 Run 的 Owner-approved Artifact 作为 Goal/evidence-gated predecessor 的就绪条件。Agent 完成 Task 时只记录提交的 Artifact，不提前唤醒 successor；Owner 审核通过在同一事务中按 `task-dependency/{task_id}` 稳定键补发 Job。Service 每轮还执行 `WakeEvidenceWaitingJobs`，只重检持久 Task/Artifact/Group/Goal、预算和退避状态，在审核时门禁关闭、随后恢复时补发唯一 Job；该过程不 Claim、不创建 Run、不调用模型。`ClaimJob` 和 Owner Drive 候选预览重复证据条件，blocked successor 不会被显示为 ready；native Group 仍拒绝通用后台 Claim。

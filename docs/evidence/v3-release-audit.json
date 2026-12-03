@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T13:22:51Z",
+  "generatedAt": "2026-12-03T13:34:15Z",
   "scope": "plan-v3 release audit checkpoint with authorized GroupBot private chat and three paired terminal Pi samples",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "ba2fd8e2f4640d05574dc9d9aae3675f3d796f05",
-    "origin_main": "ba2fd8e2f4640d05574dc9d9aae3675f3d796f05",
-    "working_tree": "clean at the start of the real Session backup and restore test"
+    "head": "ee495d0152ca7efaa3750ad1e2377f8a3e230a27",
+    "origin_main": "ee495d0152ca7efaa3750ad1e2377f8a3e230a27",
+    "working_tree": "clean before the initial real group pause test. The benchmark runner was added before the second attempt."
   },
   "release_gates": {
     "implementation_regression": {
@@ -76,8 +76,8 @@
     "A19": {"status": "engineering_boundary", "evidence": "docs/ACCEPTANCE-MAP.md; docs/evidence/v3-phase0-local.json", "remaining": "production resource fencing; detached child failure retained"},
     "A20": {"status": "partial", "evidence": "docs/evidence/v3-phase0-local.json", "remaining": "online/production isolation"},
     "A21": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-safety.json", "remaining": "real external executor and production authorization"},
-    "A22": {"status": "partial", "evidence": "docs/evidence/v3-qualification.json; commit 08714a5", "remaining": "Windows host execution and production supervisor failure injection"},
-    "A23": {"status": "partial", "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json", "remaining": "24h real idle"},
+    "A22": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-pause.json", "remaining": "Linux group pause cancelled both Runs and removed the active cgroup. Windows host execution and production supervisor failure injection remain open."},
+    "A23": {"status": "partial", "evidence": "docs/evidence/v3-real-native-group-pause.json", "remaining": "A short manual Drive observation recorded zero requests. The 24-hour idle run remains open."},
     "A24": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-drive-dispatch.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "formal autonomy qualification"},
     "A25": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json", "remaining": "formal faulted organization run"},
     "A26": {"status": "engineering_pass", "evidence": "docs/evidence/v3-p0-task-test-gate.json; docs/evidence/v3-p0-artifact-json-check.json; docs/evidence/v3-p0-evidence-successor-wakeup.json", "remaining": "real organization acceptance"},
