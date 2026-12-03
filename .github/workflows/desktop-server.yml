@@ -1,19 +1,8 @@
-name: Desktop server smoke
+name: Desktop server smoke (manual)
+# Automatic GitHub validation is paused during early development.
+# Keep deliberate checks available through the Actions UI when needed.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/desktop-server.yml'
-      - 'internal/privatefs/**'
-      - 'internal/storage/lock*'
-      - 'internal/config/**'
-      - 'cmd/groupbot/**'
-      - 'internal/execution/pi/**'
-      - 'probes/pirpc/**'
-      - 'scripts/smoke-server.mjs'
-      - 'scripts/smoke-native-web.mjs'
-      - 'internal/webui/dist/**'
 permissions:
   contents: read
 jobs:
@@ -33,7 +22,7 @@ jobs:
           go-version-file: go.mod
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: "24"
       - run: go test -count=1 -run 'TestSecondStoreCannotOpenSameDatabase|TestWindowsRejectsSharedTokenAndExistingSharedRoot' ./internal/storage ./internal/privatefs
       - run: go test -count=1 ./cmd/groupbot
       - run: go build -o groupbot-smoke.exe ./cmd/groupbot
@@ -51,7 +40,7 @@ jobs:
           go-version-file: go.mod
       - uses: actions/setup-node@v4
         with:
-          node-version: '24.16.0'
+          node-version: "24.16.0"
       - run: sw_vers && uname -m
       - run: go test -v -count=1 ./internal/execution/pi
       - run: npm ci --no-audit --no-fund
