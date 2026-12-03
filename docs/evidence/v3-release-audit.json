@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T22:28:43Z",
+  "generatedAt": "2026-12-03T22:39:43Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,8 +21,8 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "4c6f25b",
-    "origin_main": "4c6f25b",
+    "head": "ea9a0ab",
+    "origin_main": "ea9a0ab",
     "working_tree": "Clean after the qualification regression checkpoint; the linked report records the A06 resource identity evidence and current engineering/long-duration limitations."
   },
   "release_gates": {
@@ -167,7 +167,7 @@
     },
     "A23": {
       "status": "partial",
-      "evidence": "docs/evidence/v3-real-native-group-pause.json",
+      "evidence": "docs/evidence/v3-real-native-group-pause.json; docs/evidence/v3-qualification.json",
       "remaining": "Short Drive idle, watchdog and budget no-call/race checks passed with no remote model requests; the deterministic context fixture also passed with its intentional negative control. The long-duration runner's default ten-group 2-second self-check passed with zero observer requests and cleanup, but was marked ineligible; the formal 24-hour idle run remains open."
     },
     "A24": {
@@ -207,8 +207,8 @@
     },
     "A31": {
       "status": "not_run",
-      "evidence": "docs/evidence/v3-real-native-group-routing.json",
-      "remaining": "Short manual three-member routing passed. The 72-hour autonomous run and failure injection are pending."
+      "evidence": "docs/evidence/v3-real-native-group-routing.json; docs/evidence/v3-qualification.json",
+      "remaining": "Short manual three-member routing passed. The 72-hour runner fails closed while native Group background CreateJob/ClaimJob is gated; the autonomous run and failure injection are pending."
     },
     "A32": {
       "status": "development_pass",
