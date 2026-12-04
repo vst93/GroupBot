@@ -29,6 +29,29 @@ func fixture(t *testing.T) (*Store, Conversation) {
 	}
 	return s, c
 }
+
+func TestOpenRefusesSecondStoreForDataDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data.db")
+	first, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second, err := Open(path); err == nil {
+		_ = second.Close()
+		t.Fatal("second Store opened the same data directory")
+	}
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatalf("data directory did not reopen after first Store closed: %v", err)
+	}
+	if err := reopened.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func send(t *testing.T, s *Store, c Conversation, key, content string) Run {
 	t.Helper()
 	_, r, _, err := s.Send(context.Background(), "owner", c.ID, key, content)
