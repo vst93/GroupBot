@@ -21,10 +21,10 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "content_baseline_commit": "3fe5e83",
-    "content_baseline_origin_main": "3fe5e83",
-    "verification_commit": "3fe5e83",
-    "working_tree": "Qualification checks passed on the clean working tree at verification_commit 3fe5e83; this audit metadata is synchronized in a subsequent commit to avoid a self-referential hash.",
+    "content_baseline_commit": "bf17e34",
+    "content_baseline_origin_main": "bf17e34",
+    "verification_commit": "bf17e34",
+    "working_tree": "The clean verification commit passed five ACP package race repetitions. The Phase 0 report and complete Go race suite record the earlier revisions they exercised. This audit metadata was synchronized in a subsequent commit.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
