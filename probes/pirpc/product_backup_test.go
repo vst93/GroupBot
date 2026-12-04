@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || windows
 
 package pirpc
 
@@ -13,6 +13,7 @@ import (
 
 	"groupbot/internal/backup"
 	"groupbot/internal/config"
+	"groupbot/internal/privatefs"
 	"groupbot/internal/runtime"
 	"groupbot/internal/service"
 	"groupbot/internal/storage"
@@ -21,7 +22,10 @@ import (
 func TestNativeProductBackupRestoreActualReference(t *testing.T) {
 	port, spec, f, _ := productFixture(t)
 	port.Env = spec.Env
-	base := t.TempDir()
+	base := filepath.Join(t.TempDir(), "private")
+	if err := privatefs.InitRoot(base); err != nil {
+		t.Fatal(err)
+	}
 	root := filepath.Join(base, "source")
 	if err := config.Init(root); err != nil {
 		t.Fatal(err)
@@ -118,25 +122,24 @@ func TestNativeProductBackupRestoreActualReference(t *testing.T) {
 	}
 	archive := filepath.Join(base, "backup.tar.gz")
 	if _, err = backup.Create(ctx, root, archive); err != nil {
-		t.Fatal(err)
+		t.Fatalf("create backup: %v", err)
 	}
+	assertPrivateFile(t, archive)
 	restored := filepath.Join(base, "restored")
 	if _, err = backup.Restore(ctx, archive, restored); err != nil {
-		t.Fatal(err)
+		t.Fatalf("restore backup: %v", err)
 	}
+	assertPrivateFile(t, filepath.Join(restored, "owner.token"))
 	restoredFile := filepath.Join(restored, "runtimes", "pi-native", before[0].Reference)
 	copied, err := os.ReadFile(restoredFile)
 	if err != nil || string(copied) != string(original) {
 		t.Fatal("actual native file changed in backup")
 	}
-	info, err := os.Stat(restoredFile)
-	if err != nil || info.Mode().Perm()&0077 != 0 {
-		t.Fatal("restored native file permissions are not private")
-	}
+	assertPrivateFile(t, restoredFile)
 	start(restored)
 	send("second", "backup restored marker")
 	after, err := store.NativeSessions(ctx, "owner", conversation.ID)
-	if err != nil || len(after) != 1 || after[0].NativeID != before[0].NativeID || after[0].Reference != before[0].Reference {
+	if err != nil || len(after) != 1 || after[0] != before[0] {
 		t.Fatal("restoration replaced native context")
 	}
 	unchanged, err := os.ReadFile(sourceFile)
@@ -159,5 +162,17 @@ func TestNativeProductBackupRestoreActualReference(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("native backup history omitted/replayed: %d", count)
 	}
-	t.Log("stopped product -> real native file backup -> private restore in new data root -> same ID/ref continuity; source unchanged; generated Profile only")
+	t.Log("Backup and restored files passed private permission checks. Pi resumed the same Session row in the new data root. Source bytes were unchanged and the loopback Provider received exactly two requests.")
+}
+
+func assertPrivateFile(t *testing.T, path string) {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if err := privatefs.CheckToken(file); err != nil {
+		t.Fatalf("%s is not private: %v", filepath.Base(path), err)
+	}
 }

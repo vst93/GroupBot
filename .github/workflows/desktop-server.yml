@@ -56,13 +56,13 @@ jobs:
           if ($pi.Count -ne 1) { throw 'Expected one Pi executable in the archive' }
           $env:GROUPBOT_PI_RPC_BINARY = $pi[0].FullName
           $env:GROUPBOT_NATIVE_CHAT_TEST = '1'
-          $result = & go test -json -count=1 -timeout=4m -run '^TestNativeProduct(PortContinuity|PortCancelAndToolDenial|APIStreamingAndRestart)$' ./probes/pirpc
+          $result = & go test -json -count=1 -timeout=4m -run '^TestNativeProduct(PortContinuity|PortCancelAndToolDenial|APIStreamingAndRestart|BackupRestoreActualReference)$' ./probes/pirpc
           $exitCode = $LASTEXITCODE
           $result | Write-Output
           if ($exitCode -ne 0) { exit $exitCode }
           $events = $result | ForEach-Object { $_ | ConvertFrom-Json }
           $tests = @($events | Where-Object { $_.Action -eq 'pass' -and $_.Test -match '^TestNativeProduct[^/]+$' })
-          if ($tests.Count -ne 3) { throw 'Expected all three native product tests to run and pass' }
+          if ($tests.Count -ne 4) { throw 'Expected all four native product tests to run and pass' }
 
   mac-native-chat:
     runs-on: macos-15

@@ -208,6 +208,8 @@ Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 O
 
 `91a8670` 的手动工作流五个任务全部通过。Windows 专项校验 Pi 1.7.0 x64 发行包的 SHA-256，使用独立 Profile、本地合成 Provider 和临时数据库通过三项产品测试。实测覆盖私聊流式输出、FIFO、幂等重发、冷启动后沿用原生 Session、取消、工具拒绝和结算写入失败后的认领隔离。Windows 群组暂停、跨组资源释放、个人 Profile 和生产监督仍待验收。[Windows 原生 CLI 实测](evidence/v3-windows-native-chat.json)
 
+Windows 手动工作流加入原生 Session 备份恢复用例。本地 Linux Pi 1.8.0 通过四项产品测试，Windows amd64 测试交叉编译通过。新增断言使用平台权限检查核对归档、Owner 凭证和恢复后的 Session 文件，Windows 主机结果待核对。
+
 ## 桌面本机与远端服务切换
 
 桌面 Web 在登录页和设置中支持往返本机与 HTTPS 服务，移动 Web 使用相同入口。两份独立开发库、真实 Go 服务与 Chromium 已验证工作区切换和凭证隔离。Linux 上的基础服务冒烟与 23 项 Web 测试通过。macOS 基础服务已有 Apple Silicon 构建与用户反馈。macOS 原生 Pi 监督与 API 私聊的实测见上文。Windows 的启动问题由上述基础服务切片修复。[验证记录](evidence/v3-service-switch.json)

@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	native "groupbot/internal/execution/pi"
 )
 
 func put(t *testing.T, path, body string) {
@@ -218,4 +220,29 @@ func fixture(t *testing.T) (Spec, *providerFixture, string) {
 		env = append(env, "USERPROFILE="+root, "APPDATA="+root, "LOCALAPPDATA="+root, "TEMP="+root, "TMP="+root)
 	}
 	return Spec{Binary: binary, CWD: cwd, SessionFile: filepath.Join(root, "session.jsonl"), Extension: extensionPath(t), Env: env, Create: true}, f, agent
+}
+
+func productFixture(t *testing.T) (native.ChatPort, native.ChatSpec, *providerFixture, string) {
+	t.Helper()
+	if os.Getenv("GROUPBOT_NATIVE_CHAT_TEST") != "1" {
+		t.Skip("set GROUPBOT_NATIVE_CHAT_TEST=1 to enable the native product test")
+	}
+	spec, f, agentDir := fixture(t)
+	for _, key := range []string{"XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"} {
+		if value := os.Getenv(key); value != "" {
+			spec.Env = append(spec.Env, key+"="+value)
+		}
+	}
+	extension, err := filepath.Abs("../../extensions/pi/groupbot.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Deliberately override a different environment-selected Profile. The chosen
+	// existing agent-dir reference, not platform model configuration, must win.
+	for i, item := range spec.Env {
+		if strings.HasPrefix(item, "PI_CODING_AGENT_DIR=") {
+			spec.Env[i] = "PI_CODING_AGENT_DIR=" + filepath.Join(t.TempDir(), "not-selected")
+		}
+	}
+	return native.ChatPort{Extension: extension}, native.ChatSpec{Binary: spec.Binary, CWD: spec.CWD, AgentDir: agentDir, SessionFile: spec.SessionFile, Create: true, Env: spec.Env, MaxSeconds: 30}, f, agentDir
 }
