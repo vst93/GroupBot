@@ -49,7 +49,7 @@
 - `v3-windows-native-backup-restore.json` 记录 Windows 备份同步失败及修正后的实际 Pi Session 恢复、DACL 和源文件校验。
 - `v3-windows-workspace-admission.json` 记录 Windows 目录身份不可用时的 Workspace 准入拒绝实测。
 - `v3-windows-workspace-identity.json`：Windows 句柄身份（volume serial + file index）登记、规范重复拒绝，以及同一 hosted workflow 的 Windows/macOS/Linux smoke 结果；Windows 写锁、生产隔离和正式 A20 仍待验。
-- `v3-windows-workspace-writes.json`：Windows hosted runner 的实际 `write_resource`、物理路径锁、写入幂等、登记根目录顺序/有界并发替换保护，以及外层/嵌套 Workspace 别名的单一 owner、释放后再认领和真实写入；并记录 Windows 文件发布同步语义、完整 workflow 成功结果和 ACL/生产隔离限制。
+- `v3-windows-workspace-writes.json`：Windows hosted runner 的实际 `write_resource`、物理路径锁、写入幂等、登记根目录顺序/有界并发替换保护，以及外层/嵌套 Workspace 别名的单一 owner、释放后再认领和真实写入；并记录 Windows 文件发布同步语义。该 workflow 的 Windows/Linux 相关 jobs 成功、两个 macOS jobs 取消，因此不是 all-jobs pass；ACL/生产隔离仍未完成。
 - `v3-native-group-pause-cross-platform.json` 记录三平台的原生 Pi 群组暂停、全局资源释放和排队群组续行。
 - `v3-native-scheduler-unknown-cost.json` 记录三平台的 Goal Job 后台结算及未知费用门槛。
 - `v3-scheduler-handoff-recovery.json` 记录 Job 关联失败时的事务回滚及旧版中断 Run 的 Owner 核对。
