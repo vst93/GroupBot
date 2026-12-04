@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T18:00:44Z",
+  "generatedAt": "2026-12-04T18:23:01Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -259,10 +259,10 @@
       "evidence": "benchmarks/native-long-duration.mjs; benchmarks/README.md; command output"
     },
     {
-      "command": "go test -v -count=1 -timeout=45s -run '^Test(ResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock|WindowsWorkspaceRootReplacementRefusesWrite|WindowsConcurrentWorkspaceReplacementCannotReceiveWrite)$' ./internal/storage",
-      "result": "hosted_windows_workspace_write_and_replacement_race_fencing_passed",
-      "observed": "On GitHub-hosted windows-latest, write_resource wrote and replayed a real Workspace file, preserved canonical physical resource locking across aliases and groups, rejected a sequentially replaced registered root, and passed a bounded concurrent replacement race: Windows either returned the expected sharing violation while the root handle was active or completed replacement without writing into the new root. The complete five-job workflow passed.",
-      "evidence": "docs/evidence/v3-windows-workspace-writes.json; workflow 47392397733 job 145248950306"
+      "command": "go test -v -count=1 -timeout=45s -run '^Test(ResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock|WindowsWorkspaceRootReplacementRefusesWrite|WindowsConcurrentWorkspaceReplacementCannotReceiveWrite|WindowsConcurrentAliasClaimsHaveSingleOwnerAndRelease)$' ./internal/storage",
+      "result": "hosted_windows_workspace_write_replacement_race_and_alias_ownership_passed",
+      "observed": "On GitHub-hosted windows-latest, write_resource wrote and replayed a real Workspace file, preserved canonical physical resource locking across aliases and groups, rejected a sequentially replaced registered root, passed a bounded concurrent replacement race, and proved single-owner alias claims: one concurrent claim received resource_locked, then claimed and wrote only after the first owner released the resource. The complete five-job workflow passed.",
+      "evidence": "docs/evidence/v3-windows-workspace-writes.json; workflow 47395021758 job 145258158972"
     },
     {
       "command": "npm run benchmark:long-duration -- --mode idle --duration-seconds 2 --allow-short-run --pi \"$(command -v pi)\" --groupbot .tmp/groupbot-long-duration --poll-seconds 1 --report /tmp/groupbot-long-idle-default.json; go test -race -count=1 ./internal/service ./internal/storage ./internal/api -run 'Test(ServiceWatchdogPausesStalledConfiguredGoalWithoutModelCall|EnabledDriveDoesNotManufactureModelWorkWhenIdle|GoalWatchdogPausesStalledWorkWithoutModelDispatch|GoalWatchdogDoesNotOverrideOwnerPausedGroup|DurableJobIdempotencyLeaseFencingAndWatchdog|GoalBudgetBlocksDailyLimitAndUnknownCost|DailyRunBudgetReservesOutstandingLeaseAtomically|DriveDispatchRechecksOwnerSnapshotAndGates|DriveSelectionWaitsForApprovedDependencyEvidence|DriveSelectionGates|ApprovedEvidenceWakeRespectsPausedAndStoppedGroup|.*(Drive|Goal|HumanInbox|Budget|Watchdog|Evidence))'",

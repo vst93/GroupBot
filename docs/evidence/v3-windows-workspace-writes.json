@@ -1,17 +1,18 @@
 {
-  "verified_at_utc": "2026-12-04T18:00:44Z",
-  "tested_commit": "8c921a704074f64548ba69010c55269f3333c2a7",
-  "run": "https://github.com/vst93/GroupBot/actions/runs/47392397733",
-  "job": "https://github.com/vst93/GroupBot/actions/runs/47392397733/job/145248950306",
+  "verified_at_utc": "2026-12-04T18:23:01Z",
+  "tested_commit": "713882333c0f03956b835e50c66ff6812419b003",
+  "run": "https://github.com/vst93/GroupBot/actions/runs/47395021758",
+  "job": "https://github.com/vst93/GroupBot/actions/runs/47395021758/job/145258158972",
   "environment": "GitHub-hosted windows-latest runner; temporary SQLite database and temporary Workspace directories; Pi native jobs used the existing local loopback synthetic Provider",
-  "command": "go test -v -count=1 -timeout=45s -run '^Test(ResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock|WindowsWorkspaceRootReplacementRefusesWrite|WindowsConcurrentWorkspaceReplacementCannotReceiveWrite)$' ./internal/storage",
-  "result": "windows_workspace_write_and_replacement_race_fencing_passed",
+  "command": "go test -v -count=1 -timeout=45s -run '^Test(ResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock|WindowsWorkspaceRootReplacementRefusesWrite|WindowsConcurrentWorkspaceReplacementCannotReceiveWrite|WindowsConcurrentAliasClaimsHaveSingleOwnerAndRelease)$' ./internal/storage",
+  "result": "windows_workspace_write_replacement_race_and_alias_ownership_passed",
   "observed": [
     "TestResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock passed on Windows and exercised a real write_resource call, verified file contents, replay idempotency, canonical physical resource locking across path aliases and cross-group lock rejection.",
     "TestWindowsWorkspaceRootReplacementRefusesWrite passed: after the registered root was moved aside and a new directory was created at the original path, write_resource returned resource_root_changed and created no output in the replacement directory.",
     "TestWindowsConcurrentWorkspaceReplacementCannotReceiveWrite passed: when replacement raced with write_resource, Windows either rejected the move with the expected sharing violation while the directory handle was active, or completed the move and recreated the root; in the latter case the replacement directory received no output.",
     "The Windows publication path flushes file contents before rename and uses a platform-specific directory sync helper because Windows does not support FlushFileBuffers on directory handles.",
-    "The complete workflow passed all five jobs: Windows base service, Windows Native Pi loopback, Linux base service, macOS base service and macOS Native Pi/Web."
+    "The complete workflow passed all five jobs: Windows base service, Windows Native Pi loopback, Linux base service, macOS base service and macOS Native Pi/Web.",
+    "TestWindowsConcurrentAliasClaimsHaveSingleOwnerAndRelease passed: two distinct tasks targeting the same physical file through outer and nested Workspace roots had exactly one concurrent claim owner; the other received resource_locked, then successfully claimed after release and completed a real write."
   ],
   "local_regressions": [
     "Linux race selection for the affected resource-lock and Workspace traversal tests passed 2/2.",
@@ -28,10 +29,12 @@
       "ubuntu_base_service": "success",
       "macos_base_service": "success",
       "mac_native_chat": "success"
-    }
+    },
+    "run": "https://github.com/vst93/GroupBot/actions/runs/47395021758",
+    "windows_base_service_job": "https://github.com/vst93/GroupBot/actions/runs/47395021758/job/145258158972"
   },
   "limitations": [
     "This qualifies the Windows real write path, canonical physical locking, sequential registered-root replacement fencing and the bounded replacement race behavior in a hosted temporary environment.",
-    "It does not qualify Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance. The race test covers the registered root replacement boundary; it is not a stress test of all filesystem rename and alias interleavings."
+    "This qualifies Windows real writes, canonical physical locking, sequential and bounded concurrent root replacement fencing, and single-owner alias claim/release behavior in a hosted temporary environment. It is not a full filesystem stress test and does not qualify Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance."
   ]
 }
