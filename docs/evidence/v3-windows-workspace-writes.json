@@ -36,6 +36,6 @@
   },
   "limitations": [
     "This qualifies the Windows real write path, canonical physical locking, sequential registered-root replacement fencing and the bounded replacement race behavior in a hosted temporary environment.",
-    "The alias claim test exercises concurrent Store API calls, but Store resourceMu serializes claim_task calls before their database transactions. It therefore proves service-level single-owner and release sequencing, not SQLite concurrent transaction stress. The Windows qualification job completed successfully, while both macOS jobs in the same workflow were later cancelled. This evidence is job-level and does not qualify Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance."
+    "The alias claim test exercises concurrent Store API calls, but Store resourceMu serializes claim_task calls before their database transactions. The Open path also holds the data-directory .lock, so a second Store cannot open the same database; this evidence therefore proves service-level single-owner and release sequencing, not SQLite multi-instance transaction stress. The Windows qualification job completed successfully, while both macOS jobs in the same workflow were later cancelled. This evidence is job-level and does not qualify Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance."
   ]
 }
