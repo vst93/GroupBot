@@ -208,7 +208,7 @@ Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 O
 
 `91a8670` 的手动工作流五个任务全部通过。Windows 专项校验 Pi 1.7.0 x64 发行包的 SHA-256，使用独立 Profile、本地合成 Provider 和临时数据库通过三项产品测试。实测覆盖私聊流式输出、FIFO、幂等重发、冷启动后沿用原生 Session、取消、工具拒绝和结算写入失败后的认领隔离。Windows 群组暂停、跨组资源释放、个人 Profile 和生产监督仍待验收。[Windows 原生 CLI 实测](evidence/v3-windows-native-chat.json)
 
-Windows 手动工作流加入原生 Session 备份恢复用例。本地 Linux Pi 1.8.0 通过四项产品测试，Windows amd64 测试交叉编译通过。新增断言使用平台权限检查核对归档、Owner 凭证和恢复后的 Session 文件，Windows 主机结果待核对。
+Windows 手动工作流加入原生 Session 备份恢复用例。`3dc0d75` 的 Windows runner 在备份归档发布后同步父目录时返回 `Access is denied`。Windows 现于同一父目录通过 `MoveFileEx` 写穿透发布归档和恢复目录，文件内容在发布前刷新。修正后 Linux Pi 1.8.0 的四项产品测试、备份等三包的 15 项竞态测试及 Windows amd64 交叉编译均通过。Windows 主机复验进行中。[首次运行](https://github.com/vst93/GroupBot/actions/runs/47292842388)
 
 ## 桌面本机与远端服务切换
 

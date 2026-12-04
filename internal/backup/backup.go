@@ -164,10 +164,7 @@ func Create(ctx context.Context, root, output string) (report Report, err error)
 	if err = tmp.Close(); err != nil {
 		return report, err
 	}
-	if err = os.Rename(tmpName, output); err != nil {
-		return report, err
-	}
-	if err = syncDir(filepath.Dir(output)); err != nil {
+	if err = publish(tmpName, output); err != nil {
 		return report, err
 	}
 	return Report{Path: output, FileCount: len(files), ExternalWorkspaceCount: workspaceCount, CreatedAt: created}, nil
@@ -305,10 +302,7 @@ func Restore(ctx context.Context, input, target string) (report Report, err erro
 	if err = syncTree(stage); err != nil {
 		return report, err
 	}
-	if err = os.Rename(stage, target); err != nil {
-		return report, err
-	}
-	if err = syncDir(filepath.Dir(target)); err != nil {
+	if err = publish(stage, target); err != nil {
 		return report, err
 	}
 	return Report{Path: target, FileCount: len(expected), ExternalWorkspaceCount: manifest.Scope.ExternalWorkspaceCount, CreatedAt: manifest.CreatedAt}, nil
@@ -480,7 +474,8 @@ func syncTree(root string) error {
 		if entry.IsDir() {
 			return syncDir(name)
 		}
-		file, err := os.Open(name)
+		// Windows requires a writable handle for FlushFileBuffers.
+		file, err := os.OpenFile(name, os.O_WRONLY, 0)
 		if err != nil {
 			return err
 		}
@@ -491,14 +486,6 @@ func syncTree(root string) error {
 		}
 		return closeErr
 	})
-}
-func syncDir(name string) error {
-	directory, err := os.Open(name)
-	if err != nil {
-		return err
-	}
-	defer directory.Close()
-	return directory.Sync()
 }
 
 // Preserve the explicit schema mode from the archive, without applying host
