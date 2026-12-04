@@ -25,6 +25,9 @@ jobs:
           node-version: "24"
       - run: go test -count=1 -run 'TestSecondStoreCannotOpenSameDatabase|TestWindowsRejectsSharedTokenAndExistingSharedRoot' ./internal/storage ./internal/privatefs
       - run: go test -count=1 ./cmd/groupbot
+      - name: Verify native Windows process supervision
+        if: runner.os == 'Windows'
+        run: go test -v -count=1 -timeout=45s -run '^TestWindowsSupervisor' ./internal/execution/pi
       - run: go build -o groupbot-smoke.exe ./cmd/groupbot
       - run: node scripts/smoke-server.mjs ./groupbot-smoke.exe
 

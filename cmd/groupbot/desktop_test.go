@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	native "groupbot/internal/execution/pi"
 	"net/http"
 	"os"
 	"os/exec"
@@ -54,7 +53,7 @@ func TestDesktopLaunchesEmbeddedService(t *testing.T) {
 			var status struct {
 				Ready bool `json:"native_chat_ready"`
 			}
-			if json.NewDecoder(res.Body).Decode(&status) != nil || status.Ready != native.PlatformSupported {
+			if json.NewDecoder(res.Body).Decode(&status) != nil || status.Ready != nativeByDefault {
 				os.Exit(6)
 			}
 			res.Body.Close()

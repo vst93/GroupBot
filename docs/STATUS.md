@@ -202,6 +202,10 @@ Mac 执行端已接入共用的 Pi RPC 私聊链路，使用固定的单进程�
 
 Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 Owner 凭证时检查实际文件的 DACL，数据库使用 Windows 文件锁。Linux、macOS 和 Windows 三台主机均已通过相同的基础服务冒烟。[CI 记录](https://github.com/vst93/GroupBot/actions/runs/46845401778)。Windows 原生 Pi 现在具备 Job Object 监督、Windows 文件锁和平台专属拒绝前提的工程入口；对应 Windows 主机上的真实 Pi 启动、取消、后代终止和 Workspace 写锁/备份恢复仍待实机验收。[构建与检查记录](evidence/v3-windows-base.json)
 
+手动工作流在 `56bfd4d` 上复验。Linux 和 macOS 基础服务通过，macOS 原生监督、私聊恢复和取消通过。Windows 基础服务在初始化断言处失败，测试将原生执行支持误当作新工作区的默认配置。失败日志包含临时测试工作区的 Owner token，修订后的断言只打印平台和布尔配置。macOS 浏览器测试使用了旧控件名。更新选择器后，Linux 浏览器复跑到移动端取消步骤，停止按钮被其他界面元素遮挡，浏览器端到端检查仍失败。[手动运行](https://github.com/vst93/GroupBot/actions/runs/47275195211)
+
+手动工作流已加入 Windows Job Object 父子进程回收检查。Windows amd64 测试二进制已交叉编译，主机复验结果待记录。
+
 ## 桌面本机与远端服务切换
 
 桌面 Web 在登录页和设置中支持往返本机与 HTTPS 服务，移动 Web 使用相同入口。两份独立开发库、真实 Go 服务与 Chromium 已验证工作区切换和凭证隔离。Linux 上的基础服务冒烟与 23 项 Web 测试通过。macOS 基础服务已有 Apple Silicon 构建与用户反馈。macOS 原生 Pi 监督与 API 私聊的实测见上文。Windows 的启动问题由上述基础服务切片修复。[验证记录](evidence/v3-service-switch.json)

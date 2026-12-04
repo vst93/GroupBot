@@ -4,13 +4,15 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"groupbot/internal/config"
-	native "groupbot/internal/execution/pi"
 )
 
-func TestInitEnablesNativeOnSupportedHostsAndPreservesExistingConfig(t *testing.T) {
+const nativeByDefault = runtime.GOOS == "linux" || runtime.GOOS == "darwin"
+
+func TestInitEnablesNativeByDefaultOnLinuxAndDarwinAndPreservesExistingConfig(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "fresh")
 	if err := run([]string{"init", "--data-dir", root}); err != nil {
 		t.Fatal(err)
@@ -19,8 +21,8 @@ func TestInitEnablesNativeOnSupportedHostsAndPreservesExistingConfig(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.NativeDevelopment != native.PlatformSupported || cfg.BuiltinNativeExtension != native.PlatformSupported {
-		t.Fatalf("CLI init diverged from desktop %+v", cfg)
+	if cfg.NativeDevelopment != nativeByDefault || cfg.BuiltinNativeExtension != nativeByDefault {
+		t.Fatalf("fresh CLI defaults on %s: native_development=%t, builtin_native_extension=%t, want both %t", runtime.GOOS, cfg.NativeDevelopment, cfg.BuiltinNativeExtension, nativeByDefault)
 	}
 	legacy := filepath.Join(t.TempDir(), "existing")
 	if err = run([]string{"init", "--legacy", "--data-dir", legacy}); err != nil {

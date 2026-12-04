@@ -98,7 +98,7 @@ try {
   await create.click();
   let dialog = page.getByRole("dialog");
   await page.getByLabel("Agent 名称").fill("原生浏览器伙伴");
-  assert.equal(await page.getByLabel("运行时").inputValue(), "pi-native");
+  assert.equal(await dialog.getByLabel("工具载体").inputValue(), "pi-native");
   await dialog.getByLabel(/我信任此配置/).waitFor();
   assert.equal(await dialog.getByLabel("已有 Profile").inputValue(), "system");
   assert.equal(
