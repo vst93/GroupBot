@@ -21,6 +21,18 @@
   "limitations": [
     "This qualifies the Windows real write path, basic canonical write locking and sequential registered-root replacement fencing in a hosted temporary environment.",
     "It does not qualify concurrent replacement/alias write races, Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance.",
-    "The full workflow remained queued while the macOS base-service job waited for runner capacity; the Windows job result is independently successful and is not a claim that the workflow had completed."
-  ]
+    "The full workflow concluded failure because the unrelated mac-native-chat job was cancelled; the Windows qualification job 145226720281, Windows Native Pi loopback job, Linux base-service job and macOS base-service job all completed successfully. No workflow-level all-jobs pass is claimed."
+  ],
+  "workflow_status": {
+    "status": "completed_with_mac_native_chat_cancelled",
+    "workflow_conclusion": "failure",
+    "job_conclusions": {
+      "windows_base_service": "success",
+      "windows_native_chat": "success",
+      "ubuntu_base_service": "success",
+      "macos_base_service": "success",
+      "mac_native_chat": "cancelled"
+    },
+    "interpretation": "The Windows qualification job completed successfully; the unrelated macOS native-chat job was cancelled and does not invalidate this Windows job-level result."
+  }
 }
