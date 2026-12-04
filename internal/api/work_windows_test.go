@@ -8,7 +8,7 @@ import (
 	"groupbot/internal/storage"
 )
 
-func TestWindowsWorkspaceRegistrationUsesStableIdentity(t *testing.T) {
+func TestWindowsWorkspaceRegistrationUsesStableIdentityAndRejectsDuplicate(t *testing.T) {
 	f := setupNativeReferences(t)
 	ctx := t.Context()
 	path := t.TempDir()
@@ -38,20 +38,16 @@ func TestWindowsWorkspaceRegistrationUsesStableIdentity(t *testing.T) {
 	}
 	first := decodeInto[storage.WorkspaceRoot](t, body)
 	status, body = f.request(t, "POST", endpoint, map[string]string{"name": "Alias workspace", "path": path + string(os.PathSeparator) + "."}, "")
-	if status != http.StatusCreated {
-		t.Fatalf("alias workspace registration returned %d, want 201: %s", status, body)
-	}
-	second := decodeInto[storage.WorkspaceRoot](t, body)
-	if first.RootPath != second.RootPath {
-		t.Fatalf("workspace alias was not canonicalized: %q vs %q", first.RootPath, second.RootPath)
+	if status != http.StatusConflict {
+		t.Fatalf("canonical duplicate workspace registration returned %d, want 409: %s", status, body)
 	}
 	status, body = f.request(t, "GET", endpoint, nil, "")
 	if status != http.StatusOK {
 		t.Fatalf("list workspaces returned %d: %s", status, body)
 	}
 	list := decodeInto[struct{ Items []storage.WorkspaceRoot }](t, body)
-	if len(list.Items) != 2 {
-		t.Fatalf("expected two explicitly registered workspace grants, got %d", len(list.Items))
+	if len(list.Items) != 1 || list.Items[0].ID != first.ID || list.Items[0].RootPath != first.RootPath {
+		t.Fatalf("duplicate alias changed workspace grants: %+v", list.Items)
 	}
-	t.Log("Owner API registered a Windows directory and its canonical alias using stable handle identity")
+	t.Log("Owner API registered a Windows directory using stable handle identity and rejected its canonical duplicate")
 }
