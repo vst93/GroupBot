@@ -6,9 +6,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"golang.org/x/sys/windows"
+
+	runtimepkg "groupbot/internal/runtime"
 )
 
 func TestWindowsFileIdentityUsesStableHandleIdentity(t *testing.T) {
@@ -68,6 +71,88 @@ func TestWindowsWorkspaceRootReplacementRefusesWrite(t *testing.T) {
 	}
 	if _, err = os.Stat(filepath.Join(rootPath, "result.txt")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("replacement root received output: %v", err)
+	}
+}
+
+func TestWindowsConcurrentAliasClaimsHaveSingleOwnerAndRelease(t *testing.T) {
+	s, group, agents := groupFixture(t)
+	ctx := t.Context()
+	rootPath := t.TempDir()
+	nestedPath := filepath.Join(rootPath, "nested")
+	if err := os.Mkdir(nestedPath, 0700); err != nil {
+		t.Fatal(err)
+	}
+	outer, err := s.CreateWorkspaceRoot(ctx, "owner", group.ID, "outer alias", rootPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner, err := s.CreateWorkspaceRoot(ctx, "owner", group.ID, "inner alias", nestedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstSpec := taskSpec(outer.ID, "nested/shared.txt", "execute", "")
+	first, err := s.CreateTask(ctx, "owner", group.ID, "", firstSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondSpec := taskSpec(inner.ID, "shared.txt", "execute", "")
+	secondSpec.WorkType = "format"
+	second, err := s.CreateTask(ctx, "owner", group.ID, "", secondSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupSend(t, s, group.MainConversationID, "alias-owners", "claim aliased work", agents[0].ID, agents[1].ID)
+	firstRun := claimed(t, s)
+	secondRun := claimed(t, s)
+	type claimResult struct {
+		run    Run
+		task   Task
+		result runtimepkg.ToolResult
+	}
+	results := make(chan claimResult, 2)
+	var wg sync.WaitGroup
+	for _, pair := range []struct {
+		run  Run
+		task Task
+		call string
+	}{{firstRun, first, "alias-claim-first"}, {secondRun, second, "alias-claim-second"}} {
+		pair := pair
+		wg.Go(func() {
+			results <- claimResult{run: pair.run, task: pair.task, result: callTool(s, pair.run, pair.call, "claim_task", map[string]any{"task_id": pair.task.ID})}
+		})
+	}
+	wg.Wait()
+	close(results)
+	var winner, loser claimResult
+	for item := range results {
+		if item.result.Error == "" {
+			if winner.run.ID != "" {
+				t.Fatal("two concurrent alias claims succeeded")
+			}
+			winner = item
+		} else if item.result.Error == "resource_locked" {
+			loser = item
+		} else {
+			t.Fatalf("unexpected concurrent alias claim result: %+v", item.result)
+		}
+	}
+	if winner.run.ID == "" || loser.run.ID == "" {
+		t.Fatalf("expected one alias owner and one blocked claimant: winner=%q loser=%q", winner.run.ID, loser.run.ID)
+	}
+	var lockCount int
+	if err = s.db.QueryRowContext(ctx, "SELECT count(*) FROM resource_locks").Scan(&lockCount); err != nil || lockCount != 1 {
+		t.Fatalf("concurrent alias claims left %d locks: %v", lockCount, err)
+	}
+	object(t, callTool(s, winner.run, "release-alias-owner", "update_task", map[string]any{"task_id": winner.task.ID, "action": "release", "note": "release aliased resource"}))
+	object(t, callTool(s, loser.run, "claim-after-release", "claim_task", map[string]any{"task_id": loser.task.ID}))
+	object(t, callTool(s, loser.run, "write-after-release", "write_resource", map[string]any{"task_id": loser.task.ID, "content": "released owner"}))
+	writtenPath := filepath.Join(rootPath, "nested", "shared.txt")
+	if loser.task.WorkspaceRootID == inner.ID {
+		writtenPath = filepath.Join(nestedPath, "shared.txt")
+	}
+	body, err := os.ReadFile(writtenPath)
+	if err != nil || string(body) != "released owner" {
+		t.Fatalf("released alias owner did not write expected content %q: %v", body, err)
 	}
 }
 
