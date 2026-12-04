@@ -163,7 +163,7 @@ Windows Workspace 身份切片已在 hosted workflow `47379286840` 复验通过�
 
 ## Release audit 当前结论：blocked
 
-已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本轮 qualification 证据与 runner 边界已记录并将同步至 release audit；正式验收仍保持 blocked。
+已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本轮 qualification 证据与 runner 边界已记录并同步至 release audit；正式验收仍保持 blocked。
 
 正式发布仍为 `blocked`。Phase 0 在临时工作树通过 18/18 项，`main` 仍有六处 Web 格式差异。A30 真实成本与质量 A/B、A31 三成员 72h 自治与故障注入、A23 24h 空闲、真实用户 Profile 连续性、Codex ACP、实际 MCP Agent、Pi/Codex 混合组、真实 Feishu 租户以及生产快照、切换与回滚仍待正式验收。获授权的独立 Pi 检查和两轮产品私聊已验证连通、结算和正常重启续聊，实际费用仍未知。
 
