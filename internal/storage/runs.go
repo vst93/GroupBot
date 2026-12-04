@@ -68,6 +68,12 @@ func (s *Store) ClaimAvailable(ctx context.Context, limits ClaimLimits) (Run, er
 		}
 		query += ")"
 	}
+	// Older servers could commit a scheduler Run before linking it to its Job.
+	// Hold that Run until Owner reconciliation restores the link.
+	query += ` AND NOT EXISTS (
+		SELECT 1 FROM scheduler_jobs j WHERE j.id=substr(r.idempotency_key,11)
+		AND r.idempotency_key='scheduler/'||j.id AND j.group_id=r.group_id AND j.agent_id=r.agent_id
+		AND j.run_id IS NULL)`
 	args := []any{}
 	for _, block := range []struct {
 		column string

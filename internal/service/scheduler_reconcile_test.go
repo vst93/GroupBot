@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"sync/atomic"
@@ -14,8 +15,13 @@ import (
 
 func schedulerFixture(t *testing.T) (*storage.Store, storage.Group, storage.Agent, storage.SchedulerJob) {
 	t.Helper()
+	return schedulerFixtureAt(t, filepath.Join(t.TempDir(), "scheduler-reconcile.db"))
+}
+
+func schedulerFixtureAt(t *testing.T, path string) (*storage.Store, storage.Group, storage.Agent, storage.SchedulerJob) {
+	t.Helper()
 	ctx := context.Background()
-	store, err := storage.Open(filepath.Join(t.TempDir(), "scheduler-reconcile.db"))
+	store, err := storage.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,6 +83,78 @@ func TestSchedulerWaitingJobReconcilesRunTerminalState(t *testing.T) {
 	run, err := store.Run(ctx, "owner", completed.RunID)
 	if err != nil || run.Status != "completed" {
 		t.Fatalf("associated Run not completed: %+v %v", run, err)
+	}
+}
+
+func TestSchedulerHandoffFailureRollsBackRun(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "scheduler-handoff.db")
+	store, group, agent, job := schedulerFixtureAt(t, path)
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.ExecContext(ctx, `CREATE TRIGGER fail_first_handoff BEFORE INSERT ON events
+		WHEN NEW.type='scheduler.job_handoff'
+		AND EXISTS (SELECT 1 FROM scheduler_jobs WHERE id=json_extract(NEW.data,'$.job_id') AND event_key='reconcile-terminal')
+		BEGIN SELECT RAISE(ABORT, 'injected Job handoff failure'); END`); err != nil {
+		t.Fatal(err)
+	}
+	control, err := store.CreateJob(ctx, "owner", storage.JobSpec{
+		GroupID: group.ID, GoalID: job.GoalID, AgentID: agent.ID, EventKey: "independent-control-job",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	worker := runtimeFunc(func(ctx context.Context, request runtime.Request, emit func(string) error) (runtime.Result, error) {
+		calls.Add(1)
+		return (runtime.Mock{}).Run(ctx, request, emit)
+	})
+	start := func() *Service {
+		t.Helper()
+		svc, err := Start(store, worker, 1, 4096)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return svc
+	}
+	svc := start()
+	defer func() { svc.Close() }()
+	waitSchedulerJob(t, store, control.ID, "completed")
+	faulted, err := store.Job(ctx, "owner", job.ID)
+	if err != nil || faulted.Status != "leased" || faulted.Attempt != 1 || faulted.RunID != "" {
+		t.Fatalf("failed handoff changed the lease: %+v %v", faulted, err)
+	}
+	state, err := store.ConversationRunState(ctx, "owner", group.MainConversationID)
+	if err != nil || len(state.Runs) != 1 || calls.Load() != 1 {
+		t.Fatalf("failed handoff left an executable Run: runs=%d calls=%d err=%v", len(state.Runs), calls.Load(), err)
+	}
+	messages, err := store.Messages(ctx, "owner", group.MainConversationID, 0, 20)
+	if err != nil || len(messages) != 2 {
+		t.Fatalf("failed handoff left a message: count=%d err=%v", len(messages), err)
+	}
+
+	svc.Close()
+	if _, err = db.ExecContext(ctx, "DROP TRIGGER fail_first_handoff"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(ctx, "UPDATE scheduler_jobs SET lease_until='2000-01-01T00:00:00Z' WHERE id=?", job.ID); err != nil {
+		t.Fatal(err)
+	}
+	svc = start()
+	expired := waitSchedulerJob(t, store, job.ID, "interrupted")
+	if expired.ErrorCode != "lease_expired" || expired.Attempt != 1 || calls.Load() != 1 {
+		t.Fatalf("restart did not preserve the held Job: %+v calls=%d", expired, calls.Load())
+	}
+	if _, err = store.ResolveExpiredJob(ctx, "owner", job.ID, expired.Fence); err != nil {
+		t.Fatal(err)
+	}
+	svc.Changed()
+	completed := waitSchedulerJob(t, store, job.ID, "completed")
+	if completed.Attempt != 2 || completed.Fence != expired.Fence+1 || completed.RunID == "" || calls.Load() != 2 {
+		t.Fatalf("unexpected reconciliation: %+v calls=%d", completed, calls.Load())
 	}
 }
 

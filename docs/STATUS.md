@@ -110,6 +110,8 @@ native Run/fence 增加 `get_charter`、`propose_organization_change`、`discove
 
 ## Qualification 当前检查点（工程回归通过，正式验收未完成）
 
+调度器故障注入复现了 Job 关联失败后 Run 仍被执行的问题。消息、Run、Job 关联和审计事件现由同一事务提交。旧版未关联的排队 Run 等待 Owner 核对。已中断的原生 Run 在关联恢复后保留原 Run ID 和 `unknown/attempt=1`，调度器拒绝再次认领。串行竞态回归记录 48 个通过事件，storage、service、API 和 backup 回归记录 251 个通过事件及 2 个跳过。Linux Pi 1.8.0 的调度与群组暂停用例均通过。正式 72 小时故障验收仍待开展。
+
 Linux Pi 1.8.0 开发环境通过两项产品恢复 race 测试。停机备份恢复后沿用原生 Session ID 和引用，源文件字节一致，两次显式对话共发起两次本地合成 Provider 请求。群组 Pi 子进程崩溃后，重新打开数据库并恢复仍保留 `unknown/attempt=1`，认领返回 `ErrNotFound`。存储和备份共记录 14 个通过事件（含子测试），临时旧模式库的独立清单检查通过，外键违规为零。生产快照、切换及回滚演练仍待完成。[脱敏复验报告](evidence/v3-development-migration-recovery.json)
 
 在 `8540b01` 的临时工作树中，仅用 Prettier 格式化六个 Web 文件。两次并行 Web 测试各有一项触发 5 秒超时。Phase 0 脚本改为按文件串行执行 Web 测试后，`--systemd --sandbox` 通过 18/18 项，Go 全量竞态回归记录 332 个通过事件和 48 个跳过事件。`main` 使用原始 Web 文件的串行测试通过 30/30 项，格式检查仍报告同样六个文件。个人 Profile 元数据测试跳过，远程模型请求为零。[格式与 Web 复验证据](evidence/v3-phase0-format-and-web-retest.json)

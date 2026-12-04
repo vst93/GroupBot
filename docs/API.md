@@ -56,7 +56,7 @@ P1 功能尚在逐切片开发；下述 API 是有限能力，不代表持续自
 - `GET /api/v1/groups/{id}/artifacts`、`POST /api/v1/artifacts/{id}/review`：列出成果记录并按 revision 批准/退回。Agent 通过 Go Run tool `register_artifact` 提交；URI/hash/summary 是未验证声明，并不证明测试运行。Goal Task 完成会记录对应的 `completion_run_id`，Owner reset 后需由新尝试提交并获批 Artifact；旧尝试的 approved Artifact 不会满足新的 Goal 完成门槛。
 - `GET /api/v1/groups/{id}/approvals`、`POST /api/v1/approvals/{id}/review`：查看与决定 Agent `request_approval` 创建的提案。参数只接受有限 JSON object；敏感键拒绝。决定只记录授权结论，不触发动作或提升权限。
 
-Job lease 带 attempt、单调 fence、owner、heartbeat/deadline；只有正确 owner/fence 才能 heartbeat/finish。Watchdog 将过期 lease 标为 `interrupted`，不自动重放可能已产生副作用的工作。Owner 可 `POST /api/v1/jobs/{id}/resolve` 提交 `{ "action":"reconcile", "expected_fence": n }`；只对 `lease_expired` 状态有效，将原 Job 排队复核。投递复用 scheduler/job-ID 幂等消息键：已有 Inbox Run 时关联同一 Run；不存在则仅创建一次。该确认不是外部副作用 exactly-once 保证，仍须复核 Run/Artifact。服务把显式 Job 投递给指定 Agent，并依据 Run 终态完成 Job；这不是定时器或无人值守的持续自主循环。详细边界见 [ADR 0010](adr/0010-p1-goals-leases-and-user-control.md) 与 [STATUS.md](STATUS.md)。
+Job lease 带 attempt、单调 fence、owner、heartbeat/deadline；只有正确 owner/fence 才能 heartbeat/finish。Watchdog 将过期 lease 标为 `interrupted`，不自动重放可能已产生副作用的工作。Owner 可 `POST /api/v1/jobs/{id}/resolve` 提交 `{ "action":"reconcile", "expected_fence": n }`；只对 `lease_expired` 状态有效，将原 Job 排队复核。调度器在同一事务写入消息与 Run、关联 Job 并记录审计事件。旧版本留下的未关联排队 Run 要等 Owner 核对并恢复关联后才能认领。核对复用 `scheduler/<jobID>` 消息键。已有 Run 时关联原记录，保留其投递与执行状态。该确认不是外部副作用 exactly-once 保证，仍须复核 Run/Artifact。服务把显式 Job 投递给指定 Agent，并依据 Run 终态完成 Job；这不是定时器或无人值守的持续自主循环。详细边界见 [ADR 0010](adr/0010-p1-goals-leases-and-user-control.md) 与 [STATUS.md](STATUS.md)。
 
 ## 启用原生 Pi
 
