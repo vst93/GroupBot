@@ -6,10 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	runtime "runtime"
 	"sync"
 	"testing"
 
-	"groupbot/internal/runtime"
+	runtimepkg "groupbot/internal/runtime"
 )
 
 func taskSpec(root, path, lane, variant string) TaskSpec {
@@ -51,7 +52,7 @@ func TestExactTaskFingerprintConcurrentClaimAndIndependentReview(t *testing.T) {
 	var wg sync.WaitGroup
 	results := make(chan struct {
 		agent  string
-		result runtime.ToolResult
+		result runtimepkg.ToolResult
 	}, 2)
 	for _, pair := range []struct {
 		run  Run
@@ -60,7 +61,7 @@ func TestExactTaskFingerprintConcurrentClaimAndIndependentReview(t *testing.T) {
 		wg.Go(func() {
 			results <- struct {
 				agent  string
-				result runtime.ToolResult
+				result runtimepkg.ToolResult
 			}{pair.run.AgentID, callTool(s, pair.run, pair.call, "claim_task", map[string]any{"task_id": execute.ID})}
 		})
 	}
@@ -238,7 +239,10 @@ func TestResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	// Windows FileMode.Perm reports the DOS read/write bits and does not
+	// represent the NTFS ACL. Keep the private-mode assertion where the
+	// platform exposes POSIX permission bits.
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("unsafe file mode %v", info.Mode())
 	}
 	replay := callTool(s, a, "write", "write_resource", map[string]any{"task_id": firstTask.ID, "content": "atomic content"})
