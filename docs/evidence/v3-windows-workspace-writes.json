@@ -12,7 +12,7 @@
     "TestWindowsConcurrentWorkspaceReplacementCannotReceiveWrite passed: when replacement raced with write_resource, Windows either rejected the move with the expected sharing violation while the directory handle was active, or completed the move and recreated the root; in the latter case the replacement directory received no output.",
     "The Windows publication path flushes file contents before rename and uses a platform-specific directory sync helper because Windows does not support FlushFileBuffers on directory handles.",
     "The complete workflow passed all five jobs: Windows base service, Windows Native Pi loopback, Linux base service, macOS base service and macOS Native Pi/Web.",
-    "TestWindowsConcurrentAliasClaimsHaveSingleOwnerAndRelease passed: two distinct tasks targeting the same physical file through outer and nested Workspace roots had exactly one concurrent claim owner; the other received resource_locked, then successfully claimed after release and completed a real write."
+    "TestWindowsConcurrentAliasClaimsHaveSingleOwnerAndRelease passed: two distinct tasks targeting the same physical file through outer and nested Workspace roots had exactly one service-level claim owner; the other received resource_locked, then successfully claimed after release and completed a real write."
   ],
   "local_regressions": [
     "Linux race selection for the affected resource-lock and Workspace traversal tests passed 2/2.",
@@ -36,6 +36,6 @@
   },
   "limitations": [
     "This qualifies the Windows real write path, canonical physical locking, sequential registered-root replacement fencing and the bounded replacement race behavior in a hosted temporary environment.",
-    "The Windows qualification job completed successfully, while the same workflow remained queued for both macOS jobs at documentation time. This evidence is job-level and does not claim an all-jobs workflow pass. The test is not a full filesystem stress test and does not qualify Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance."
+    "The alias claim test exercises concurrent Store API calls, but Store resourceMu serializes claim_task calls before their database transactions. It therefore proves service-level single-owner and release sequencing, not SQLite concurrent transaction stress. The Windows qualification job completed successfully, while the same workflow remained queued for both macOS jobs at documentation time. This evidence is job-level and does not qualify Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance."
   ]
 }

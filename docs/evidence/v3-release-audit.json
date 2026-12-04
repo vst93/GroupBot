@@ -265,7 +265,7 @@
     "No production data snapshot, migration cutover or rollback rehearsal was performed.",
     "Authenticated ACP sessions, real MCP Agent, real Feishu tenant, 24h idle and 72h autonomy remain open.",
     "A06 resource claims are durable and conservative, but fine-grained production parallelism remains disabled until supervisor ownership/release qualification; cross-platform compile evidence does not qualify native execution on those hosts.",
-    "The latest Windows workspace ownership evidence is a successful job in workflow 47395021758 while both macOS jobs remained queued at documentation time; no all-jobs workflow pass is claimed."
+    "The Windows alias ownership test uses concurrent Store API calls, but Store resourceMu serializes claim_task calls before database transactions; it proves service-level ownership/release sequencing rather than SQLite transaction stress. The latest Windows job succeeded while both macOS jobs were queued."
   ],
   "final_status": "release_blocked. Mandatory formal qualification remains incomplete.",
   "qualification_review": {
@@ -287,7 +287,7 @@
     "windows_workspace_writes": {
       "status": "hosted_engineering_slice_passed_formal_A20_pending",
       "evidence": "docs/evidence/v3-windows-workspace-writes.json",
-      "observed": "write_resource wrote a real file, canonical physical aliases remained locked, replay was idempotent, sequential replacement returned resource_root_changed, bounded concurrent replacement could not place output in a replacement root, and only one concurrent alias claimant owned the resource until release.",
+      "observed": "write_resource wrote a real file, canonical physical aliases remained locked, replay was idempotent, sequential replacement returned resource_root_changed, bounded concurrent replacement could not place output in a replacement root, and only one service-level alias claimant owned the resource until release; Store resourceMu serializes claim calls, so this is not SQLite concurrent transaction stress.",
       "remaining": "ACL/egress/credential boundaries, broader filesystem interleavings, production resource ownership/isolation and formal A20 acceptance"
     }
   }
