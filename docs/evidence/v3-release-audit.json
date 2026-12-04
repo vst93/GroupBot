@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "f043dcc",
-    "origin_main": "f043dcc",
-    "working_tree": "Clean after the Native Group supervised admission engineering slice; formal release qualification remains blocked."
+    "head": "056fe74",
+    "origin_main": "056fe74",
+    "working_tree": "Clean after the Native Group supervised admission and runner policy-gate qualification slice; formal release qualification remains blocked."
   },
   "release_gates": {
     "implementation_regression": {
