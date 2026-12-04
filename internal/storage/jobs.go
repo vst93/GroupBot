@@ -353,7 +353,10 @@ func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration
 	var id string
 	query := "SELECT j.id,COALESCE(j.goal_id,linked_task.goal_id,'') FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id LEFT JOIN tasks linked_task ON linked_task.id=j.task_id WHERE j.status='queued' AND g.execution_state='running' AND (COALESCE(j.goal_id,linked_task.goal_id) IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=COALESCE(j.goal_id,linked_task.goal_id) AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active'))) AND (j.task_id IS NULL OR EXISTS(SELECT 1 FROM tasks task WHERE task.id=j.task_id AND task.group_id=j.group_id AND task.status='pending'))"
 	if s.nativeDevelopment {
-		query += " AND (NOT EXISTS(SELECT 1 FROM native_groups ng WHERE ng.group_id=j.group_id) OR (EXISTS(SELECT 1 FROM native_autonomy_policies nap WHERE nap.group_id=j.group_id AND nap.enabled=1) AND (j.goal_id IS NOT NULL OR j.task_id IS NOT NULL)))"
+		query += ` AND (NOT EXISTS(SELECT 1 FROM native_groups ng WHERE ng.group_id=j.group_id) OR (EXISTS(SELECT 1 FROM native_autonomy_policies nap WHERE nap.group_id=j.group_id AND nap.enabled=1) AND (j.goal_id IS NOT NULL OR j.task_id IS NOT NULL)))
+			AND (linked_task.native_agent_id IS NULL OR j.event_key<>'task-dependency/'||j.task_id OR (
+				j.agent_id=linked_task.native_agent_id AND EXISTS(SELECT 1 FROM memberships m JOIN agents a ON a.id=m.agent_id
+					WHERE m.group_id=j.group_id AND a.id=j.agent_id AND a.owner_id=j.owner_id AND a.archived=0)))`
 	}
 	var dependenciesEnabled int
 	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='task_dependencies'").Scan(&dependenciesEnabled); err != nil {

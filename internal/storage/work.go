@@ -669,15 +669,15 @@ func enqueueReadyDependentJobs(ctx context.Context, tx *sql.Tx, r Run, completed
 	if executionState != "running" {
 		return nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT t.id,COALESCE(t.goal_id,''),t.conversation_id FROM task_dependencies d JOIN tasks t ON t.id=d.task_id WHERE d.depends_on_task_id=? AND t.status='pending' AND NOT EXISTS(SELECT 1 FROM task_dependencies all_deps JOIN tasks predecessor ON predecessor.id=all_deps.depends_on_task_id WHERE all_deps.task_id=t.id AND (predecessor.status!='completed' OR ((COALESCE(predecessor.goal_id,'')!='' OR predecessor.required_check!='' OR predecessor.required_test!='') AND NOT EXISTS(SELECT 1 FROM artifacts evidence WHERE evidence.task_id=predecessor.id AND evidence.source_run_id=predecessor.completion_run_id AND evidence.status='approved')))) ORDER BY t.created_at,t.id`, completedTaskID)
+	rows, err := tx.QueryContext(ctx, `SELECT t.id,COALESCE(t.goal_id,''),t.conversation_id,COALESCE(t.native_agent_id,'') FROM task_dependencies d JOIN tasks t ON t.id=d.task_id WHERE d.depends_on_task_id=? AND t.status='pending' AND NOT EXISTS(SELECT 1 FROM task_dependencies all_deps JOIN tasks predecessor ON predecessor.id=all_deps.depends_on_task_id WHERE all_deps.task_id=t.id AND (predecessor.status!='completed' OR ((COALESCE(predecessor.goal_id,'')!='' OR predecessor.required_check!='' OR predecessor.required_test!='') AND NOT EXISTS(SELECT 1 FROM artifacts evidence WHERE evidence.task_id=predecessor.id AND evidence.source_run_id=predecessor.completion_run_id AND evidence.status='approved')))) ORDER BY t.created_at,t.id`, completedTaskID)
 	if err != nil {
 		return err
 	}
-	type readyTask struct{ id, goalID, conversationID string }
+	type readyTask struct{ id, goalID, conversationID, assignedAgentID string }
 	var ready []readyTask
 	for rows.Next() {
 		var item readyTask
-		if err = rows.Scan(&item.id, &item.goalID, &item.conversationID); err != nil {
+		if err = rows.Scan(&item.id, &item.goalID, &item.conversationID, &item.assignedAgentID); err != nil {
 			rows.Close()
 			return err
 		}
@@ -715,7 +715,25 @@ func enqueueReadyDependentJobs(ctx context.Context, tx *sql.Tx, r Run, completed
 		}
 		jobID := id()
 		payload := `{"source":"dependency_completed"}`
-		result, e := tx.ExecContext(ctx, `INSERT OR IGNORE INTO scheduler_jobs(id,owner_id,group_id,goal_id,task_id,agent_id,event_key,payload,created_at,updated_at) SELECT ?,g.owner_id,?,?,?, ?,?,?,?,? FROM groups g WHERE g.id=? AND g.execution_state='running' AND (? IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=? AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active')))`, jobID, r.GroupID, goalValue, item.id, r.AgentID, key, payload, stamp, stamp, r.GroupID, goalValue, item.goalID)
+		targetAgentID := r.AgentID
+		if item.assignedAgentID != "" {
+			targetAgentID = item.assignedAgentID
+		}
+		// Repair earlier unclaimed dependency Jobs that selected the predecessor's
+		// Agent. Any Job with an execution attempt keeps its original identity.
+		result, e := tx.ExecContext(ctx, `INSERT INTO scheduler_jobs(id,owner_id,group_id,goal_id,task_id,agent_id,event_key,payload,created_at,updated_at)
+			SELECT ?,g.owner_id,g.id,?,?, ?,?,?,?,? FROM groups g
+			WHERE g.id=? AND g.execution_state='running'
+			AND (? IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id
+				WHERE goal.id=? AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active')))
+			AND EXISTS(SELECT 1 FROM memberships m JOIN agents a ON a.id=m.agent_id
+				WHERE m.group_id=g.id AND a.id=? AND a.owner_id=g.owner_id AND a.archived=0)
+			ON CONFLICT(group_id,event_key) DO UPDATE SET agent_id=excluded.agent_id,updated_at=excluded.updated_at
+			WHERE ? AND scheduler_jobs.status='queued' AND scheduler_jobs.attempt=0 AND scheduler_jobs.run_id IS NULL
+				AND scheduler_jobs.task_id=excluded.task_id
+				AND scheduler_jobs.agent_id<>excluded.agent_id`,
+			jobID, goalValue, item.id, targetAgentID, key, payload, stamp, stamp,
+			r.GroupID, goalValue, item.goalID, targetAgentID, item.assignedAgentID != "")
 		if e != nil {
 			return e
 		}
@@ -727,11 +745,15 @@ func enqueueReadyDependentJobs(ctx context.Context, tx *sql.Tx, r Run, completed
 			continue
 		}
 		var job SchedulerJob
-		job, e = scanJob(tx.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM scheduler_jobs WHERE id=?", jobID))
+		job, e = scanJob(tx.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM scheduler_jobs WHERE group_id=? AND event_key=?", r.GroupID, key))
 		if e != nil {
 			return e
 		}
-		if err = event(ctx, tx, item.conversationID, "scheduler.job_queued", job); err != nil {
+		eventType := "scheduler.job_queued"
+		if job.ID != jobID {
+			eventType = "scheduler.job_retargeted"
+		}
+		if err = event(ctx, tx, item.conversationID, eventType, job); err != nil {
 			return err
 		}
 	}

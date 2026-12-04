@@ -84,12 +84,16 @@ func TestNativeProductTaskArtifactEvidence(t *testing.T) {
 	decode(request("POST", "/profiles", map[string]any{"name": "Task fixture", "binary_path": spec.Binary, "cwd": spec.CWD, "trust_mode": "personal_trusted_local", "trust_acknowledged": true, "max_run_seconds": 45}, "", 201), &p)
 	var agent storage.Agent
 	decode(request("POST", "/agents", map[string]any{"name": "Native task worker", "runtime": "pi-native", "profile_id": p.ID, "profile_generation": p.Generation}, "", 201), &agent)
+	var reviewer storage.Agent
+	decode(request("POST", "/agents", map[string]any{"name": "Native reviewer", "runtime": "pi-native", "profile_id": p.ID, "profile_generation": p.Generation}, "", 201), &reviewer)
 	var group storage.Group
-	decode(request("POST", "/groups", map[string]any{"name": "Native task group", "native": true, "member_ids": []string{agent.ID}}, "", 201), &group)
+	decode(request("POST", "/groups", map[string]any{"name": "Native task group", "native": true, "member_ids": []string{agent.ID, reviewer.ID}}, "", 201), &group)
+	groupPath := "/groups/" + group.ID
+	request("PATCH", groupPath+"/native-autonomy", map[string]any{"enabled": true, "expected_revision": 0}, "", 200)
 	var task storage.Task
 	decode(request("POST", "/groups/"+group.ID+"/tasks", map[string]any{"title": "Manifest", "work_type": "document", "target": "manifest", "target_version": "1", "lane": "execute", "required_check": "utf8-json-syntax/v1", "native_agent_id": agent.ID}, "", 201), &task)
 	var next storage.Task
-	decode(request("POST", "/groups/"+group.ID+"/tasks", map[string]any{"title": "Read manifest", "work_type": "document", "target": "report", "target_version": "1", "lane": "execute", "native_agent_id": agent.ID, "depends_on": []string{task.ID}}, "", 201), &next)
+	decode(request("POST", "/groups/"+group.ID+"/tasks", map[string]any{"title": "Read manifest", "work_type": "document", "target": "report", "target_version": "1", "lane": "execute", "native_agent_id": reviewer.ID, "depends_on": []string{task.ID}}, "", 201), &next)
 	complete := map[string]any{"task_id": task.ID, "action": "complete", "note": "Verified manifest"}
 	provider.mu.Lock()
 	provider.taskTools = []fixtureTool{{"list_tasks", map[string]any{}}, {"claim_task", map[string]any{"task_id": task.ID}}, {"register_artifact", map[string]any{"task_id": task.ID, "kind": "document", "title": "Native manifest", "summary": "Claimed valid", "content_hash": fmt.Sprintf("sha256:%x", sha256.Sum256([]byte("{}")))}}, {"update_task", complete}, {"update_task", complete}}
@@ -176,8 +180,8 @@ func TestNativeProductTaskArtifactEvidence(t *testing.T) {
 		t.Fatalf("artifact %+v %v", artifacts, err)
 	}
 	jobs, err := store.Jobs(ctx, "owner", group.ID)
-	if err != nil || len(jobs) != 1 || jobs[0].TaskID != next.ID || jobs[0].Status != "queued" {
-		t.Fatalf("successor must remain queued %+v %v", jobs, err)
+	if err != nil || len(jobs) != 0 {
+		t.Fatalf("unreviewed evidence queued a successor: %+v %v", jobs, err)
 	}
 	audits, _, err := store.NativeCollaborationAudits(ctx, "owner", group.ID, 0, 100)
 	if err != nil || len(audits) != 5 || audits[3].Outcome != "refused" || audits[4].Outcome != "succeeded" {
@@ -190,5 +194,62 @@ func TestNativeProductTaskArtifactEvidence(t *testing.T) {
 	if count != 6 || !bytes.Contains(requests, []byte("task_verified_artifact_required")) || !bytes.Contains(requests, []byte(artifacts[0].ID)) {
 		t.Fatalf("native tool results absent or extra calls count=%d", count)
 	}
-	t.Log("Complete Pi CLI made six loopback Provider requests; five scoped tools recorded claim, artifact, denied completion and completion after Owner evidence; native successor remains queued.")
+	provider.mu.Lock()
+	provider.taskTools = append(provider.taskTools,
+		fixtureTool{"claim_task", map[string]any{"task_id": next.ID}},
+		fixtureTool{"update_task", map[string]any{"task_id": next.ID, "action": "complete", "note": "Reviewed manifest"}},
+	)
+	provider.mu.Unlock()
+	reviewPath := "/artifacts/" + artifacts[0].ID + "/review"
+	review := map[string]any{"decision": "approve", "note": "Verified manifest", "expected_revision": artifacts[0].Revision}
+	request("POST", reviewPath, review, "", 200)
+	request("POST", reviewPath, review, "", 409)
+	var job storage.SchedulerJob
+	for {
+		wake := worker.EventSignal()
+		jobs, err = store.Jobs(ctx, "owner", group.ID)
+		if err != nil || len(jobs) != 1 || jobs[0].TaskID != next.ID {
+			t.Fatalf("expected one successor Job: %+v %v", jobs, err)
+		}
+		job = jobs[0]
+		if job.AgentID != reviewer.ID {
+			t.Fatalf("successor assigned to Agent %s, want %s", job.AgentID, reviewer.ID)
+		}
+		if job.Status == "completed" {
+			break
+		}
+		if job.Status != "queued" && job.Status != "leased" && job.Status != "waiting" {
+			t.Fatalf("successor Job ended in state %s", job.Status)
+		}
+		select {
+		case <-wake:
+		case <-ctx.Done():
+			t.Fatal("successor did not settle")
+		}
+	}
+	successor, err := store.Task(ctx, "owner", next.ID)
+	if err != nil || successor.Status != "completed" || successor.ClaimedBy != reviewer.ID || successor.CompletionRunID != job.RunID {
+		t.Fatalf("assigned reviewer did not complete the successor: %+v %v", successor, err)
+	}
+	firstRun, err := store.Run(ctx, "owner", runID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextRun, err := store.Run(ctx, "owner", job.RunID)
+	if err != nil || nextRun.Status != "completed" || nextRun.AgentID != reviewer.ID || nextRun.SessionID == firstRun.SessionID || job.Attempt != 1 {
+		t.Fatalf("unexpected successor Run: %+v %v", nextRun, err)
+	}
+	audits, _, err = store.NativeCollaborationAudits(ctx, "owner", group.ID, 0, 100)
+	if err != nil || len(audits) != 7 {
+		t.Fatalf("expected seven scoped tool audits: %d %v", len(audits), err)
+	}
+	for _, audit := range audits[5:] {
+		if audit.Outcome != "succeeded" || audit.RunID != job.RunID || audit.AgentID != reviewer.ID {
+			t.Fatalf("unexpected successor tool audit: %+v", audit)
+		}
+	}
+	if count := provider.count(); count != 9 {
+		t.Fatalf("expected six predecessor and three successor Provider requests, got %d", count)
+	}
+	t.Log("Owner approval woke one Job for the assigned reviewer. Two Pi Sessions performed seven audited tools and made nine local Provider requests.")
 }
