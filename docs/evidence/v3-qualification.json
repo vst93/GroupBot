@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T18:58:48Z",
+  "generatedAt": "2026-12-04T19:17:24Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -441,6 +441,14 @@
       "evidence": "docs/evidence/v3-windows-workspace-identity.json; workflow 47379286840",
       "tested_commit": "1181e614bb3eddd75e558c7724c9aca6f8adee59",
       "limitations": "This is hosted engineering/synthetic-provider evidence for Windows identity and smoke coverage. Windows workspace writes, production resource release/isolation, real-model quality/cost and formal A20 acceptance remain open."
+    },
+    {
+      "command": "go test -race -count=1 -run '^Test(OpenRefusesSecondStoreForDataDirectory|ResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock)$' ./internal/storage; GOOS=windows GOARCH=amd64 go test -c -o <temporary-test-binary> ./internal/storage; go vet ./internal/storage; git diff --check",
+      "result": "single_service_instance_lock_and_physical_alias_regression_passed",
+      "observed": "The storage regression refused a second Store for the same data directory while the first Store was open, reopened successfully after the first Store closed, and passed the canonical physical alias lock test under Linux race. Windows amd64 storage test compilation and go vet passed; the Windows build-tag tests were not executed on the Linux host. This establishes the supported single-service instance boundary and does not qualify SQLite multi-instance transaction stress.",
+      "evidence": "internal/storage/storage_test.go; internal/storage/work_test.go; command output",
+      "tested_commit": "e18701ee4240f46af41d640e789d8cf4a060df2b",
+      "limitations": "No remote model request, hosted run, or second-process database bypass was used."
     }
   ],
   "formal_acceptance": {
