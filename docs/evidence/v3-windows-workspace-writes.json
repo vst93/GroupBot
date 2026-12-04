@@ -21,21 +21,21 @@
   ],
   "remote_model_requests": 0,
   "workflow_status": {
-    "status": "in_progress_with_windows_job_success",
-    "conclusion": null,
+    "status": "completed_with_windows_job_success_and_macos_cancellation",
+    "conclusion": "failure",
     "job_conclusions": {
       "windows_base_service": "success",
       "windows_native_chat": "success",
       "ubuntu_base_service": "success",
-      "macos_base_service": "queued",
-      "mac_native_chat": "queued"
+      "macos_base_service": "cancelled",
+      "mac_native_chat": "cancelled"
     },
     "run": "https://github.com/vst93/GroupBot/actions/runs/47395021758",
     "windows_base_service_job": "https://github.com/vst93/GroupBot/actions/runs/47395021758/job/145258158972",
-    "interpretation": "The Windows qualification job completed successfully. The workflow was still queued on macOS runner capacity when recorded, so this is job-level Windows evidence and not an all-jobs workflow result."
+    "interpretation": "The Windows qualification job completed successfully. The workflow concluded with both macOS jobs cancelled, so this is job-level Windows evidence and not an all-jobs workflow pass."
   },
   "limitations": [
     "This qualifies the Windows real write path, canonical physical locking, sequential registered-root replacement fencing and the bounded replacement race behavior in a hosted temporary environment.",
-    "The alias claim test exercises concurrent Store API calls, but Store resourceMu serializes claim_task calls before their database transactions. It therefore proves service-level single-owner and release sequencing, not SQLite concurrent transaction stress. The Windows qualification job completed successfully, while the same workflow remained queued for both macOS jobs at documentation time. This evidence is job-level and does not qualify Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance."
+    "The alias claim test exercises concurrent Store API calls, but Store resourceMu serializes claim_task calls before their database transactions. It therefore proves service-level single-owner and release sequencing, not SQLite concurrent transaction stress. The Windows qualification job completed successfully, while both macOS jobs in the same workflow were later cancelled. This evidence is job-level and does not qualify Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance."
   ]
 }
