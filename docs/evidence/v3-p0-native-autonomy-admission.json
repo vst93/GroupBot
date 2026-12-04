@@ -59,7 +59,7 @@
     {
       "command": "timeout 600s go test -race -p 1 -count=1 ./...",
       "result": "full_serial_race_passed_after_extended_deadline",
-      "observed": "The complete serialized race suite exited 0 within the 600-second hard limit: all 17 packages passed, including internal/storage in 224.209 seconds. This replaces the earlier 240/300-second timeout limitation for the full serialized suite. The parallel full race ACP cancellation timing failure remains recorded separately; no model request was made.",
+      "observed": "The complete serialized race suite exited 0 within 600 seconds. Of the 17 packages reported, 15 passed and two had no test files. internal/storage took 224.209 seconds. The 240-second serial run and the earlier 300-second storage/API/Service run both timed out. The parallel ACP cancellation failure is recorded separately. No remote model requests were made.",
       "model_requests": 0
     }
   ],

@@ -106,11 +106,13 @@ native Run/fence 增加 `get_charter`、`propose_organization_change`、`discove
 
 ## Qualification 当前检查点（工程回归通过，正式验收未完成）
 
-上一轮完整 Phase 0 报告记录 19 项中 18 项通过，唯一失败是 `npm run format:check`；本轮再次执行 `node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox` 时，在输出基础版本、个人元数据、systemd、bwrap、Extension、Worker 和 Web 检查后，于 240 秒重量级阶段超时，未生成新的完整报告。当前直接格式检查仍报告 6 个既有 Web 文件差异，未自动重写。`localChecksPassed` 继续保持 false，不能把工程回归写成 Phase 0 正式通过。[脱敏报告](evidence/v3-phase0-local.json)
+本轮 `node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox` 完成并生成报告，退出码为 1，19 项中 15 项通过。失败项为六个既有 Web 文件的格式检查、一个 NativeChat 用例的默认 5 秒超时，以及两组 Go race 命令触发脚本各自的 180 秒上限。并行全量 race 输出还记录了 ACP 取消测试在进入 prompt 前超时。Pi RPC、个人 Profile 元数据、systemd、离线 sandbox、SQLite/migration 专项通过。`localChecksPassed=false`，Phase 0 正式验收仍未完成。[脱敏报告](evidence/v3-phase0-local.json)
+
+复验中，NativeChat 单文件默认时限通过 13/14 项，同一用例再次超时。诊断命令使用 20 秒时限后通过 14/14 项。backup/storage 单独合跑时 backup 通过，storage 在 420 秒外层截止前未完成。ACP 取消用例在改动前 race 复跑通过 3/5 次。现在由测试 fixture 发出 `waiting` 后主动取消，校验 `ErrCancelled` 和确切的 `session/cancel` 记录。ACP 包 race 连续 30 轮全部通过，ACP/混合运行时定向 race 6 项通过。此改动仅涉及 ACP 测试。[复验记录](evidence/v3-qualification.json)
 
 本轮 qualification checkpoint：`go test -count=1 ./...` 319 项通过；混合 Pi/Codex 独立运行时与 Pi→Codex handoff 测试通过；A06 durable resource fencing 定向 race 52 项通过；Worker 39 项、Web typecheck 和 Web 30 项通过；`npm run benchmark:context` 的 18 个离线 fixture samples 通过。随后补跑 Pi RPC synthetic 19 项、SQLite/migration/backup 12 项、runtime/Pi execution 30 项，以及 storage/API/service native/group/mixed 定向 race 108 项，均通过。以上是工程和合成 Provider 证据，不替代真实模型质量/成本、24h 空闲、72h 三成员自治、生产迁移或正式阶段验收。[资格证据](evidence/v3-qualification.json)
 
-本轮追加 Codex experimental App Server 只读 probe：握手、临时线程、read-only/no-network policy、workspace root、动态工具注册和未知线程 interrupt 拒绝通过，模型请求为 0；这不是 ACP 或真实模型验收。并行 `go test -race ./...` 出现一次 ACP cancellation timing failure，定向 race 5/5、ACP 包 race 3/3；随后以 600 秒硬截止执行 `go test -race -p 1 -count=1 ./...`，17 个包全部通过，其中 `internal/storage` 用时 224.209 秒。该串行结果替换此前 240/300 秒超时限制；并行 ACP 时序限制仍保留在 qualification evidence。Windows amd64 / Darwin arm64 build 与 `go vet` 通过，未在对应主机执行 native supervisor。[资格证据](evidence/v3-qualification.json)
+本轮追加 Codex experimental App Server 只读 probe：握手、临时线程、read-only/no-network policy、workspace root、动态工具注册和未知线程 interrupt 拒绝通过，模型请求为 0；这不是 ACP 或真实模型验收。并行 `go test -race ./...` 出现一次 ACP cancellation timing failure，定向 race 5/5、ACP 包 race 3/3；随后以 600 秒硬截止执行 `go test -race -p 1 -count=1 ./...`，15 个包通过，2 个包无测试文件，`internal/storage` 用时 224.209 秒。240 秒全量串行与 300 秒 storage/API/Service 回归的超时保留为历史记录。Windows amd64 / Darwin arm64 build 与 `go vet` 通过，未在对应主机执行 native supervisor。[资格证据](evidence/v3-qualification.json)
 
 本次补充的短时门禁回归在 race 下通过 53 项：Service 覆盖启用 Drive 空闲零调用、watchdog 在派发前暂停和 Owner 暂停保护；storage/API 覆盖失败退避、Job lease fencing、未知费用与日运行预算、证据审核后 successor 选择、Drive 快照重检及相关 Owner 入口。测试使用 fixture 或计数 runtime，没有远程模型请求。`npm run benchmark:context` 另以 18 个确定性 fixture samples 通过，windowOnly 负对照保持 0/3。它们加强 A23/A25/A28 的工程证据，但不能替代 24 小时 idle、72 小时三成员自治或正式故障组织运行。[资格证据](evidence/v3-qualification.json) · [context 证据](evidence/phase-0-context.json)
 
@@ -124,7 +126,7 @@ native Run/fence 增加 `get_charter`、`propose_organization_change`、`discove
 
 开发库 migration 037 新增 Group 级 `native_autonomy_policies`。无记录默认关闭；Owner 通过 `GET/PATCH /api/v1/groups/{id}/native-autonomy` 读取或按 revision 开关，Web Goals 页面只对 Native Group 展示该入口。开启后 Native `CreateJob` 必须显式绑定 Goal 或 Task，`ClaimJob` 仍重检 Goal/Mission、Task 状态、依赖证据、预算、失败退避/Watchdog 和 Group running 状态；native fencing、未知结算、资源释放和审计边界继续复用。关闭策略不会自动终止已经租约中的工作，只阻止后续 Claim。[API 说明](API.md) · [自治准入证据](evidence/v3-p0-native-autonomy-admission.json)
 
-**T**：storage/API race 回归 210 项通过，另有 11 项 migration/legacy 回归和 236 项 storage/API/Service 普通回归通过；Native policy CAS/disable race 连续 10 次共 30 项通过，每轮并发 revision CAS 恰好一个成功者并产生一条审计事件；覆盖默认关闭、Owner CAS、关闭/未绑定拒绝、开启后绑定 Goal 或 Task Job 创建与 Claim、关闭后 queued/leased Job 语义、非 Native Group API/storage 拒绝和 migration 037/legacy 边界；`npm run build:web` 通过，嵌入式 Web bundle 已刷新；Impeccable detector 仅保留既有 grid advisory。随后以 600 秒硬截止执行完整串行 Go race，17 个包全部通过，其中 `internal/storage` 用时 224.209 秒；该结果替换此前重型 native callback identity 测试阶段超过 300 秒的超时限制。runner policy-gate 自检在没有 `--authorize-long-duration` 或没有正常 Owner policy/workload 时均在启动前退出，未发起模型请求。没有真实模型请求。该切片证明产品入口和工程准入，不证明 24h idle、72h 三成员自治、真实成本质量、跨主机 supervisor 或 release acceptance。`AllowParallel=false` 继续保留。[ACCEPTANCE-MAP](ACCEPTANCE-MAP.md) · [脱敏证据](evidence/v3-p0-native-autonomy-admission.json)
+**T**：storage/API race 回归 210 项通过，另有 11 项 migration/legacy 回归和 236 项 storage/API/Service 普通回归通过；Native policy CAS/disable race 连续 10 次共 30 项通过，每轮并发 revision CAS 恰好一个成功者并产生一条审计事件；覆盖默认关闭、Owner CAS、关闭/未绑定拒绝、开启后绑定 Goal 或 Task Job 创建与 Claim、关闭后 queued/leased Job 语义、非 Native Group API/storage 拒绝和 migration 037/legacy 边界；`npm run build:web` 通过，嵌入式 Web bundle 已刷新；Impeccable detector 仅保留既有 grid advisory。随后以 600 秒硬截止执行完整串行 Go race，15 个包通过，2 个包无测试文件，`internal/storage` 用时 224.209 秒。此前重型 native callback identity 阶段的超时保留为历史记录。runner policy-gate 自检在没有 `--authorize-long-duration` 或没有正常 Owner policy/workload 时均在启动前退出，未发起模型请求。没有真实模型请求。该切片证明产品入口和工程准入，不证明 24h idle、72h 三成员自治、真实成本质量、跨主机 supervisor 或 release acceptance。`AllowParallel=false` 继续保留。[ACCEPTANCE-MAP](ACCEPTANCE-MAP.md) · [脱敏证据](evidence/v3-p0-native-autonomy-admission.json)
 
 Codex `0.172.0` 的只读 probe 通过 experimental App Server 握手、read-only/no-network policy、临时 workspace、动态工具注册和未知 turn interrupt 拒绝，模型请求为 0；这仍不是 ACP，也没有验证真实 turn、持久 resume、取消或 usage。当前环境缺少 `GROUPBOT_BENCHMARK_GATEWAY_KEY`、`GROUPBOT_GATEWAY_KEY`、`GROUPBOT_TEST_PROVIDER` 和 `GROUPBOT_NATIVE_CHAT_TEST`，所以本轮没有发起新的真实模型请求；`node scripts/probe-pi.mjs --check` 仍在发起网络请求前拒绝。`npm run benchmark:context` 的 18 个离线 fixture samples 通过 oracle，真实模型质量、token、费用和生产延迟仍为 unknown。[qualification 汇总](evidence/v3-qualification.json) · [context 证据](evidence/phase-0-context.json)
 
@@ -144,7 +146,7 @@ A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的
 
 已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本轮 qualification 证据与 runner 边界已记录并将同步至 release audit；正式验收仍保持 blocked。
 
-审计结论保持 blocked：Phase 0 脚本 19 项中 18 项通过但 `npm run format:check` 仍失败；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、A23 24h 空闲、真实用户 Profile 连续性、成本质量对照、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有正式验收证据。获授权的独立 Pi 检查和两轮产品私聊提供了连通、结算与正常重启续聊证据，不能替代 A01/A30；费用未知。
+审计结论保持 blocked：最新完整 Phase 0 脚本 19 项中 15 项通过，失败项及复验见上文；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、A23 24h 空闲、真实用户 Profile 连续性、成本质量对照、Codex ACP、第三方 MCP、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有正式验收证据。获授权的独立 Pi 检查和两轮产品私聊提供了连通、结算与正常重启续聊证据，不能替代 A01/A30；费用未知。
 
 ## 本次切片：工具载体 Agent 与 Profile 模型归属（A01/A03/A29）
 

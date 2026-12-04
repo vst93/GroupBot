@@ -58,18 +58,22 @@ func TestACPClientCancelsAndDeniesPermission(t *testing.T) {
 		t.Fatalf("permission result: %+v %v", permission, err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_, err = client.Run(ctx, Request{SessionKey: "cancel", CWD: t.TempDir(), Prompt: "wait"}, nil)
-	if err != ErrCancelled {
-		t.Fatalf("cancel error=%v", err)
+	var promptReceived bool
+	_, err = client.Run(ctx, Request{SessionKey: "cancel", CWD: t.TempDir(), Prompt: "wait"}, func(text string) error {
+		if text != "waiting" {
+			return fmt.Errorf("unexpected ACP fixture update: %q", text)
+		}
+		promptReceived = true
+		cancel()
+		return nil
+	})
+	if !promptReceived || err != ErrCancelled {
+		t.Fatalf("wait prompt received=%t, cancel error=%v", promptReceived, err)
 	}
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) && !strings.Contains(readMarker(t, marker), "cancel") {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !strings.Contains(readMarker(t, marker), "cancel") {
-		t.Fatalf("ACP cancel was not sent: %q", readMarker(t, marker))
+	if events := readMarker(t, marker); !strings.Contains("\n"+events, "\ncancel\n") {
+		t.Fatalf("ACP cancel was not sent: %q", events)
 	}
 }
 
@@ -149,20 +153,25 @@ func TestACPFixtureProcess(t *testing.T) {
 				prompt = params.Prompt[0].Text
 			}
 			appendEvent("prompt:" + prompt)
-			if prompt == "wait" {
-				continue
-			}
 			if prompt == "permission" {
 				pendingPromptID = append(json.RawMessage(nil), request.ID...)
 				write(map[string]any{"jsonrpc": "2.0", "id": 99, "method": "session/request_permission", "params": map[string]any{"sessionId": "acp-session-1", "options": []any{}}})
 				continue
 			}
-			text := map[string]string{"first": "hello", "second": "again", "resumed": "resumed"}[prompt]
+			text := map[string]string{"first": "hello", "second": "again", "resumed": "resumed", "wait": "waiting"}[prompt]
 			write(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": map[string]any{"sessionId": "acp-session-1", "update": map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]string{"type": "text", "text": text}}}})
+			if prompt == "wait" {
+				pendingPromptID = append(json.RawMessage(nil), request.ID...)
+				continue
+			}
 			stop := "end_turn"
 			write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(request.ID), "result": map[string]string{"stopReason": stop}})
 		case "session/cancel":
 			appendEvent("cancel")
+			if len(pendingPromptID) > 0 {
+				write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(pendingPromptID), "result": map[string]string{"stopReason": "cancelled"}})
+				pendingPromptID = nil
+			}
 		default:
 			if len(request.Result) > 0 || len(request.Error) > 0 {
 				if len(pendingPromptID) > 0 {

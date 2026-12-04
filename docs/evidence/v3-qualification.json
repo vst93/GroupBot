@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T02:47:43Z",
+  "generatedAt": "2026-12-04T03:25:37Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -76,8 +76,8 @@
     {
       "command": "node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox",
       "result": "incomplete_timeout_after_partial_checks",
-      "observed": "Version, personal metadata, systemd, bwrap, Extension, Worker and Web checks reported; npm run format:check failed and the full script timed out at 240 seconds during the heavyweight phase. The prior complete report remains partial, not accepted.",
-      "evidence": "docs/evidence/v3-phase0-local.json"
+      "observed": "Version, personal metadata, systemd, bwrap, Extension, Worker and Web checks reported; npm run format:check failed and the full script timed out at 240 seconds during the heavyweight phase. That run generated no complete report.",
+      "evidence": "Git: dbf0b9c:docs/evidence/v3-phase0-local.json (previous complete report)"
     },
     {
       "command": "Memory retirement queue regression and full serial Go suite",
@@ -191,7 +191,7 @@
       "command": "node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox",
       "result": "engineering_partial",
       "observed": "19 checks ran: 18 passed and npm run format:check failed. go test -race ./..., Pi RPC, SQLite/migration, backup/storage, vet, build, Web/Worker and opt-in personal metadata/systemd/offline sandbox checks passed. The report records capability failures and skipped product tests explicitly.",
-      "evidence": "docs/evidence/v3-phase0-local.json"
+      "evidence": "Git: dbf0b9c:docs/evidence/v3-phase0-local.json"
     },
     {
       "command": "node scripts/probe-codex.mjs",
@@ -315,8 +315,32 @@
     {
       "command": "timeout 600s go test -race -p 1 -count=1 ./...",
       "result": "full_serial_race_passed_after_extended_deadline",
-      "observed": "The complete serialized race suite exited 0 within the 600-second hard limit: all 17 packages passed, including internal/storage in 224.209 seconds. This replaces the earlier 240/300-second timeout limitation for the full serialized suite. The parallel full race ACP cancellation timing failure remains recorded separately; no model request was made.",
+      "observed": "The complete serialized race suite exited 0 within 600 seconds. Of the 17 packages reported, 15 passed and two had no test files. internal/storage took 224.209 seconds. The 240-second serial run and the earlier 300-second storage/API/Service run both timed out. The parallel ACP cancellation failure is recorded separately. No remote model requests were made.",
       "evidence": "command output; internal/storage; internal/api; internal/service"
+    },
+    {
+      "command": "node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox",
+      "result": "complete_report_local_checks_failed",
+      "observed": "Run at dbf0b9c exited 1 and recorded 15/19 checks passing. Formatting reported six Web files. NativeChat uncertain-send test hit the default 5-second limit (29/30 tests passed). Both the parallel full Go race and the combined backup/storage race checks hit the script’s 180-second child limit. The parallel check also recorded TestACPClientCancelsAndDeniesPermission failing with context deadline exceeded. Opt-in Pi RPC, personal metadata, systemd, offline sandbox and SQLite/migration probes passed. Product opt-in skips are in the report. Phase 0 remains incomplete.",
+      "evidence": "docs/evidence/v3-phase0-local.json (local path and personal provider/model identifiers redacted)"
+    },
+    {
+      "command": "npm run test:web -- --run src/views/NativeChat.test.tsx --no-file-parallelism (also repeated with --testTimeout=20000)",
+      "result": "default_web_timeout_reproduced_extended_diagnostic_passed",
+      "observed": "The default limit reproduced the same timeout with 13/14 passing. The diagnostic run with a 20-second per-test limit passed 14/14. The default Web check remains failing.",
+      "evidence": "web/src/views/NativeChat.test.tsx; command output"
+    },
+    {
+      "command": "timeout 420s go test -race -p 1 -count=1 -v ./internal/backup ./internal/storage",
+      "result": "backup_passed_storage_timeout",
+      "observed": "Backup completed in 9.942 seconds. Storage was still running at the 420-second outer deadline and the command exited 124. The earlier independent storage race passed in 293.357 seconds and the earlier complete serial race passed with storage in 224.209 seconds.",
+      "evidence": "command output"
+    },
+    {
+      "command": "go test -race -count=5 ./internal/execution/acp -run ^TestACPClientCancelsAndDeniesPermission$ (before); go test -race -count=30 -json ./internal/execution/acp; go test -race -p 1 -count=1 ./internal/execution/acp ./internal/runtime ./internal/service -run 'ACP|MixedPiCodex'; go vet ./internal/execution/acp (after)",
+      "result": "acp_cancellation_fixture_synchronized_and_verified",
+      "observed": "Before the fix the cancellation case passed 3/5 times. The 40 ms timeout could expire during session startup. The test now cancels on an explicit fixture update after prompt receipt and requires ErrCancelled plus the session/cancel marker. After the test-only change the ACP package passed 30 repetitions (90 pass events), the ACP/mixed-runtime selection passed 6 tests, and vet passed.",
+      "evidence": "internal/execution/acp/client_test.go; command output"
     }
   ],
   "formal_acceptance": {
