@@ -23,6 +23,7 @@ import type {
   Group,
   GroupControl,
   Member,
+  NativeAutonomyPolicy,
   Mission,
   SchedulerJob,
   Task,
@@ -54,6 +55,8 @@ export function GoalsManager({
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [control, setControl] = useState<GroupControl | null>(null);
+  const [nativeAutonomy, setNativeAutonomy] =
+    useState<NativeAutonomyPolicy | null>(null);
   const [selectedGoal, setSelectedGoal] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
   const [drive, setDrive] = useState<Drive | null>(null);
@@ -84,12 +87,14 @@ export function GoalsManager({
       setArtifacts([]);
       setApprovals([]);
       setControl(null);
+      setNativeAutonomy(null);
       setDriveSelection(null);
       return;
     }
     setLoading(true);
     setError("");
     try {
+      const selectedGroup = groups.find((group) => group.id === groupID);
       const [
         nextGoals,
         nextMission,
@@ -99,6 +104,7 @@ export function GoalsManager({
         nextApprovals,
         nextControl,
         nextTasks,
+        nextNativeAutonomy,
       ] = await Promise.all([
         api.goals(groupID),
         api.mission(groupID),
@@ -108,6 +114,9 @@ export function GoalsManager({
         api.approvals(groupID),
         api.groupControl(groupID),
         api.tasks(groupID),
+        selectedGroup?.native
+          ? api.nativeAutonomyPolicy(groupID)
+          : Promise.resolve(null),
       ]);
       setGoals(nextGoals);
       setTasks(nextTasks);
@@ -117,6 +126,7 @@ export function GoalsManager({
       setArtifacts(nextArtifacts);
       setApprovals(nextApprovals);
       setControl(nextControl);
+      setNativeAutonomy(nextNativeAutonomy);
       setSelectedGoal((current) =>
         nextGoals.some((g) => g.id === current)
           ? current
@@ -134,7 +144,7 @@ export function GoalsManager({
     } finally {
       setLoading(false);
     }
-  }, [groupID, onError]);
+  }, [groupID, groups, onError]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -431,6 +441,46 @@ export function GoalsManager({
             </section>
           )}
           <div className="goal-columns">
+            {nativeAutonomy && (
+              <section className="settings-card native-autonomy-card">
+                <div className="settings-card-head">
+                  <div className="context-icon blue">
+                    <ShieldCheck size={16} />
+                  </div>
+                  <div>
+                    <h2>Native 受监督自治</h2>
+                    <p>默认关闭。开启后只允许绑定 Goal 或 Task 的后台 Job 进入 Claim。</p>
+                  </div>
+                </div>
+                <label className="native-autonomy-toggle">
+                  <input
+                    type="checkbox"
+                    checked={nativeAutonomy.enabled}
+                    disabled={saving}
+                    onChange={(event) =>
+                      void act(() =>
+                        api.setNativeAutonomyPolicy(
+                          groupID,
+                          nativeAutonomy,
+                          event.target.checked,
+                        ),
+                      )
+                    }
+                  />
+                  <span>
+                    <strong>
+                      {nativeAutonomy.enabled ? "已允许后台 Claim" : "保持手动模式"}
+                    </strong>
+                    <small>
+                      Goal/Task 预算、失败退避、无进展 Watchdog、暂停/停止、native fencing 和 settlement barrier 仍然生效。
+                    </small>
+                  </span>
+                </label>
+                <p className="goal-muted">
+                  关闭策略不会终止已经租约中的工作；它会阻止后续 Native Job Claim。每次变更都会记录 Owner 审计事件。
+                </p>
+              </section>
+            )}
             <section className="settings-card">
               <div className="settings-card-head">
                 <div className="context-icon blue">

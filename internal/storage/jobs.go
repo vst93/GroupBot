@@ -251,9 +251,17 @@ func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (Sche
 			return SchedulerJob{}, err
 		}
 		if native {
-			return SchedulerJob{}, ErrConflict
+			enabled, err := nativeAutonomyEnabled(ctx, tx, spec.GroupID)
+			if err != nil {
+				return SchedulerJob{}, err
+			}
+			// Native background work is opt-in and must remain attributable to a
+			// Goal or Task before it can enter the scheduler.
+			if !enabled || spec.GoalID == "" && spec.TaskID == "" {
+				return SchedulerJob{}, ErrConflict
+			}
 		}
-	} // No native background authorization in manual mode.
+	}
 	var state string
 	if err = tx.QueryRowContext(ctx, "SELECT execution_state FROM groups WHERE id=? AND owner_id=?", spec.GroupID, owner).Scan(&state); err != nil {
 		return SchedulerJob{}, mapped(err)
@@ -345,7 +353,7 @@ func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration
 	var id string
 	query := "SELECT j.id,COALESCE(j.goal_id,linked_task.goal_id,'') FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id LEFT JOIN tasks linked_task ON linked_task.id=j.task_id WHERE j.status='queued' AND g.execution_state='running' AND (COALESCE(j.goal_id,linked_task.goal_id) IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=COALESCE(j.goal_id,linked_task.goal_id) AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active'))) AND (j.task_id IS NULL OR EXISTS(SELECT 1 FROM tasks task WHERE task.id=j.task_id AND task.group_id=j.group_id AND task.status='pending'))"
 	if s.nativeDevelopment {
-		query += " AND NOT EXISTS(SELECT 1 FROM native_groups ng WHERE ng.group_id=j.group_id)"
+		query += " AND (NOT EXISTS(SELECT 1 FROM native_groups ng WHERE ng.group_id=j.group_id) OR (EXISTS(SELECT 1 FROM native_autonomy_policies nap WHERE nap.group_id=j.group_id AND nap.enabled=1) AND (j.goal_id IS NOT NULL OR j.task_id IS NOT NULL)))"
 	}
 	var dependenciesEnabled int
 	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='task_dependencies'").Scan(&dependenciesEnabled); err != nil {

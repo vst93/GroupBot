@@ -272,8 +272,8 @@
     },
     {
       "command": "Review native Group CreateJob/ClaimJob admission, Drive dispatch, budget/loop supervision, group control and native settlement paths against plan-v3 requirements",
-      "result": "native_group_background_admission_review",
-      "observed": "The native Group rejection is an intentional bounded manual-mode gate: CreateJob rejects native Groups and ClaimJob excludes them, while ADR 0029 explicitly says evidence approval does not expand native authority. Existing Goal budgets, failure backoff, no-progress watchdog, Group pause/stop, durable native fencing and settlement barriers are reusable safety primitives, but no persisted native-autonomy admission policy currently authorizes background ClaimJob. Drive can produce a queued native Job only through an Owner-selected path, yet ClaimJob still refuses it, so this is a product capability gap for normal supervised autonomy rather than a runner-only limitation. No permission was widened and no model request was started.",
+      "result": "native_group_background_admission_review_before_policy_slice",
+      "observed": "Before the supervised policy slice, the native Group rejection was an intentional bounded manual-mode gate: CreateJob rejected native Groups and ClaimJob excluded them, while ADR 0029 explicitly said evidence approval does not expand native authority. Existing Goal budgets, failure backoff, no-progress watchdog, Group pause/stop, durable native fencing and settlement barriers were identified as reusable controls. No permission was widened and no model request was started.",
       "evidence": "docs/adr/0029-evidence-gated-successor-wakeup.md; internal/storage/jobs.go; internal/storage/drive_selection.go; internal/storage/goal_loop.go; internal/storage/runs.go; internal/storage/native_runs.go; plan-v3/PRODUCT.md; plan-v3/AGENTS.md"
     },
     {
@@ -281,13 +281,19 @@
       "result": "native_group_background_gate_regression_race_passed",
       "observed": "39 selected tests passed across storage, API and Service. The native manual Group test rejected CreateJob and rejected ClaimJob even for a directly inserted queued scheduler row. Drive dispatch remained idempotent and rechecked Group pause, Goal budget, dependency evidence and revisions; Goal backoff, no-progress watchdog, pause and unknown-cost gates remained enforced. No model request was made and no permission was widened.",
       "evidence": "internal/storage/jobs_test.go; internal/storage/drive_selection_test.go; internal/storage/goal_loop_test.go; internal/service/drive_idle_test.go; command output"
+    },
+    {
+      "command": "go test ./internal/storage ./internal/api; npm run build:web; impeccable detect --json web/src/lib/types.ts web/src/lib/api.ts web/src/views/GoalsManager.tsx web/src/styles.css",
+      "result": "native_supervised_autonomy_admission_engineering_slice_passed",
+      "observed": "209 storage/API tests passed. Migration 037 added a disabled-by-default Group policy with Owner revision CAS; disabled or unbound native Jobs were rejected, while an enabled Goal-bound Job was created and claimed. The Web Owner switch is exposed only for native Groups and the embedded production bundle rebuilt. The detector reported only the pre-existing grid advisory. No model request was made.",
+      "evidence": "docs/evidence/v3-p0-native-autonomy-admission.json; internal/storage/native_autonomy_test.go; internal/api/native_autonomy_test.go; command output"
     }
   ],
   "formal_acceptance": {
     "A01_A29": "Linux real-model tests cover private chat, orderly restart, group routing, pause, backup and restore, private memory retrieval, project isolation, and membership revocation for synthetic records. The user's Profile, other runtimes, production scenarios and measured quality and costs remain open.",
     "A26": "Development real-model task gate passed with separate signed fail/pass test receipts on a fixture commit. Real project handoff remains open. See docs/evidence/v3-real-native-task-receipt.json.",
     "A30": "Inconclusive. Three rerun pairs matched tool declarations and exact replies, with sampled Pi and GroupBot process metrics. Gateway caching remains uncontrolled, billing is unknown, and quality coverage is limited to short no-tool turns. See docs/evidence/v3-native-private-chat-matched-tools.json.",
-    "A31": "not_run. The three-member manual routing check passed. The 72-hour runner correctly fails closed because native Group background CreateJob/ClaimJob remains gated. The review confirms this gate is intentional for the current bounded manual mode, while a normal supervised native-autonomy entry is still a required product capability; no runner bypass is permitted.",
+    "A31": "not_run. The three-member manual routing check passed. A persisted Owner-enabled supervised native-autonomy entry now exists and requires Goal/Task-bound Jobs while retaining budget, supervision, pause/stop, fencing and settlement gates. The 72-hour runner and real-model fault injection remain pending; no runner bypass is permitted.",
     "A32": "Development restore passed with a Session from the real gateway. Production snapshot, cutover and rollback remain open.",
     "A22": "Linux Owner group pause passed with atomic admission stop, active Run cancellation and cgroup removal. Windows and macOS execution and production supervisor faults still need qualification. See docs/evidence/v3-p0-group-pause-atomic.json.",
     "A23": "partial. Short Drive idle and watchdog no-call checks passed under race, the deterministic context benchmark passed, and the runner passed a default ten-group 2-second startup/zero-request self-check. Full 24-hour idle now requires explicit --authorize-long-duration and remains not_run.",
@@ -297,8 +303,8 @@
   },
   "long_duration": {
     "24h_idle": "not_run; executable idle runner available, formal duration not started",
-    "72h_three_member_autonomy": "not_run; runner intentionally fail-closed at current product gate",
-    "reason": "The specifications require real 24-hour idle and 72-hour three-member/nine-member operation. The idle runner passed only shortened engineering self-checks and requires explicit --authorize-long-duration for the formal duration. The autonomy runner refuses to bypass native Group background CreateJob/ClaimJob gating even when --authorize-real-model is supplied. The current product still lacks a persisted native-autonomy admission policy that binds Owner enablement to Goal/Task budgets, pause/stop, supervision, resource release and audit, so the 72-hour run remains fail closed until that normal product entry and the required real-model/host authorization are available."
+    "72h_three_member_autonomy": "not_run; runner intentionally fail-closed pending real-model and supervisor qualification",
+    "reason": "The specifications require real 24-hour idle and 72-hour three-member/nine-member operation. The idle runner passed only shortened engineering self-checks and requires explicit --authorize-long-duration for the formal duration. The autonomy runner refuses to bypass native Group background CreateJob/ClaimJob gating even when --authorize-real-model is supplied. A persisted Owner-enabled native-autonomy admission policy now binds native background admission to Goal/Task attribution and retains budgets, pause/stop, supervision, fencing, settlement and audit. The 72-hour run still requires qualified real-model/host authorization and supervisor evidence; no runner bypass is allowed."
   },
   "failures_and_limits": [
     "One earlier prompt was sent without explicit model-call authorization. It remains excluded from qualification; later user authorization permits subsequent tests only and does not retroactively authorize that event. Actual route/request count, usage, and cost for that earlier event remain unknown.",
@@ -311,7 +317,7 @@
     "The repository now contains an executable 24-hour idle runner and a fail-closed 72-hour autonomy entry; only the idle runner's 2-second engineering self-check ran, and benchmarks/README.md explicitly says short experiments do not qualify the long-duration gates.",
     "The latest benchmark credential preflight found GROUPBOT_BENCHMARK_GATEWAY_KEY, GROUPBOT_GATEWAY_KEY, GROUPBOT_TEST_PROVIDER and GROUPBOT_NATIVE_CHAT_TEST absent; no remote model request was started.",
     "Full idle execution now has an explicit --authorize-long-duration gate; the no-authorization path was verified to stop before service startup, while short self-checks remain marked acceptance_eligible=false.",
-    "Native Group background admission review: the current CreateJob/ClaimJob rejection is intentional bounded manual-mode behavior, but Drive-to-Claim cannot execute native background work because no persisted supervised native-autonomy policy exists. This product gap and absent real-model/long-duration authorization keep A31 unrun; the benchmark runner must not bypass either gate."
+    "Native Group supervised admission slice: migration 037 and the Owner Web/API switch provide a disabled-by-default Group policy. Native CreateJob requires the enabled policy plus explicit Goal/Task attribution; ClaimJob repeats the enabled-policy and attribution gate while retaining existing supervision/budget/fencing/settlement controls. Engineering tests passed, but absent real-model/long-duration and cross-host supervisor authorization keep A31 unrun; the benchmark runner must not bypass those gates."
   ],
-  "acceptance_status": "qualification_partial; authorized gateway and Linux two-turn GroupBot private-chat tests passed; formal phase/P0/P1/P2 acceptance and release audit remain incomplete"
+  "acceptance_status": "qualification_partial; native supervised admission engineering slice passed, authorized gateway and Linux two-turn GroupBot private-chat tests passed; formal phase/P0/P1/P2 acceptance and release audit remain incomplete"
 }

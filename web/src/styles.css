@@ -2192,6 +2192,42 @@ kbd {
   background: #fff;
   box-shadow: var(--shadow-card);
 }
+.native-autonomy-card {
+  border-color: #d8e5f8;
+  background: linear-gradient(180deg, #fbfdff 0%, #fff 100%);
+}
+.native-autonomy-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid #e5eaf0;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: var(--ink);
+  cursor: pointer;
+}
+.native-autonomy-toggle input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--blue-ink);
+}
+.native-autonomy-toggle span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.native-autonomy-toggle strong {
+  font-size: 12px;
+  font-weight: 650;
+}
+.native-autonomy-toggle small {
+  color: var(--ink-secondary);
+  font-size: 10px;
+  line-height: 1.5;
+}
 .settings-card-head {
   display: flex;
   align-items: center;

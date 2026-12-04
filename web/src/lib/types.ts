@@ -407,6 +407,12 @@ export type GroupControl = {
   revision: number;
   stop_reason: string;
 };
+export type NativeAutonomyPolicy = {
+  group_id: string;
+  enabled: boolean;
+  revision: number;
+  updated_at: string;
+};
 export type Artifact = {
   id: string;
   group_id: string;

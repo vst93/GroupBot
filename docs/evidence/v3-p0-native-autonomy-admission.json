@@ -1,0 +1,54 @@
+{
+  "generatedAt": "2026-12-04T00:00:00Z",
+  "scope": "native Group supervised-autonomy admission engineering slice",
+  "release_status": "release_blocked",
+  "implementation": {
+    "migration": "internal/storage/migrations/037_native_autonomy_policy.sql",
+    "table": "native_autonomy_policies",
+    "default": "absent row is disabled with revision 0",
+    "owner_entry": "GET/PATCH /api/v1/groups/{id}/native-autonomy",
+    "admission": "native CreateJob requires enabled policy and explicit Goal or Task; ClaimJob requires enabled policy and a persisted Goal/Task binding",
+    "reused_controls": [
+      "active Goal and Mission state",
+      "Goal daily run and unknown-cost budgets",
+      "Goal failure backoff and no-progress Watchdog",
+      "Group running/paused/stopped control",
+      "native execution resource fencing",
+      "settlement and unknown-outcome barriers",
+      "Owner audit event native.autonomy_policy_updated"
+    ],
+    "ui": "Web GoalsManager exposes the Owner switch only for native Groups and shows the retained supervision boundaries"
+  },
+  "verification": [
+    {
+      "command": "go test ./internal/storage ./internal/api",
+      "result": "passed",
+      "observed": "209 tests passed across storage and API. Policy default, Owner revision CAS, disabled and unbound admission rejection, enabled Goal Job creation and Claim, migration inventory and API endpoint behavior were covered.",
+      "model_requests": 0
+    },
+    {
+      "command": "npm run build:web",
+      "result": "passed",
+      "observed": "Vite production build completed and refreshed the embedded Web assets.",
+      "model_requests": 0
+    },
+    {
+      "command": "impeccable detect --json web/src/lib/types.ts web/src/lib/api.ts web/src/views/GoalsManager.tsx web/src/styles.css",
+      "result": "passed_with_existing_advisory",
+      "observed": "No new policy-control finding. The detector retained the existing decorative grid-line advisory at web/src/styles.css:2599; no unrelated visual rewrite was made.",
+      "model_requests": 0
+    }
+  ],
+  "formal_acceptance": {
+    "engineering_slice": "passed",
+    "A23": "unchanged_partial; the policy entry does not prove 24-hour idle",
+    "A31": "not_run; 72-hour three-member autonomy and fault injection still require real-model and host authorization",
+    "release": "blocked"
+  },
+  "limitations": [
+    "No real model request was started.",
+    "The policy enables bounded native background admission but does not itself qualify supervisor ownership/release on macOS or Windows.",
+    "AllowParallel remains false; this slice does not authorize fine-grained native parallelism.",
+    "Formal 24-hour idle, 72-hour autonomy, production migration, actual usage/cost and quality A/B remain pending."
+  ]
+}

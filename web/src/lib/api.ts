@@ -19,6 +19,7 @@ import type {
   GroupCheckpoint,
   GroupBlackboardEntry,
   GroupControl,
+  NativeAutonomyPolicy,
   HumanInboxItem,
   SchedulerJob,
   Event,
@@ -476,6 +477,25 @@ export const api = {
           state,
           reason,
           expected_revision: control.revision,
+        }),
+      },
+    ),
+  nativeAutonomyPolicy: (groupId: string) =>
+    request<NativeAutonomyPolicy>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/native-autonomy`,
+    ),
+  setNativeAutonomyPolicy: (
+    groupId: string,
+    policy: NativeAutonomyPolicy,
+    enabled: boolean,
+  ) =>
+    request<NativeAutonomyPolicy>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/native-autonomy`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          enabled,
+          expected_revision: policy.revision,
         }),
       },
     ),

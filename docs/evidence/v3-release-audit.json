@@ -21,9 +21,9 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "d2a95ef",
-    "origin_main": "d2a95ef",
-    "working_tree": "Clean after the native Group background admission regression review; the review records the intentional manual-mode gate and the missing supervised native-autonomy product entry."
+    "head": "pending current slice commit",
+    "origin_main": "pending current slice push",
+    "working_tree": "Native Group supervised admission engineering slice is implemented and verified; release remains blocked pending commit synchronization and formal qualification."
   },
   "release_gates": {
     "implementation_regression": {
@@ -52,7 +52,7 @@
       "status": "conditional_or_not_run",
       "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. No real ACP bridge or third-party MCP client."
     },
-    "release_decision": "blocked; Linux real-model private chat and orderly restart passed using a temporary Profile. User Profile qualification, matched A/B, actual cost, long-duration autonomy, the supervised native-autonomy admission entry, production migration and remaining protocol/platform gates are still open."
+    "release_decision": "blocked; Linux real-model private chat and orderly restart passed using a temporary Profile. User Profile qualification, matched A/B, actual cost, long-duration autonomy, production migration and remaining protocol/platform gates are still open; the supervised native-autonomy admission entry now has an engineering implementation but has not passed formal real-model qualification."
   },
   "acceptance": {
     "A01": {
@@ -257,7 +257,7 @@
     "Personal-trusted native Profiles inherit local account/configuration/extensions and are not OS sandboxes.",
     "Unknown usage and cost remain unknown/null; fixture and mock results do not qualify billing or quality.",
     "One earlier prompt sent without explicit authorization remains excluded. Subsequent authorized tests verified gateway connectivity and Linux GroupBot private chat, not actual billing or a matched A/B.",
-    "Native background Job dispatch remains gated; evidence-wait wakeup is rule-only and does not authorize native background execution.",
+    "Native background Job dispatch is opt-in per Group through the persisted supervised admission policy; evidence-wait wakeup remains rule-only, and unbound or disabled native Jobs remain rejected.",
     "Docker image build was not verified because Docker Hub registry access was unavailable.",
     "No production data snapshot, migration cutover or rollback rehearsal was performed.",
     "No real ACP endpoint, third-party MCP interoperability, real Feishu tenant, 24h idle or 72h autonomy run was performed.",
@@ -266,9 +266,9 @@
   "final_status": "release_blocked. Mandatory formal qualification remains incomplete.",
   "qualification_review": {
     "native_group_background_admission": {
-      "status": "intentional_manual_mode_gate_with_product_gap",
-      "create_job": "rejects native Groups",
-      "claim_job": "excludes native Groups",
+      "status": "supervised_admission_engineering_slice_passed_formal_qualification_pending",
+      "create_job": "disabled by default; enabled policy requires explicit Goal or Task attribution",
+      "claim_job": "disabled or unbound native Jobs are excluded; enabled bound Jobs pass existing gates",
       "reusable_controls": [
         "Goal budget",
         "Goal failure backoff and no-progress watchdog",
@@ -276,7 +276,7 @@
         "native resource fencing",
         "settlement quarantine"
       ],
-      "missing_entry": "persisted Owner-enabled native-autonomy policy binding ClaimJob to budget, supervision, pause/stop, resource release and audit",
+      "entry": "migration 037 plus Owner GET/PATCH API and native-only Web switch; CreateJob and ClaimJob require enabled policy with Goal/Task attribution",
       "runner_action": "fail_closed; no bypass and no model request"
     }
   }

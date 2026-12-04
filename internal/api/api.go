@@ -97,6 +97,8 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("PATCH /api/v1/groups/{id}", a.updateGroup)
 	mux.HandleFunc("GET /api/v1/groups/{id}/control", a.groupControl)
 	mux.HandleFunc("PATCH /api/v1/groups/{id}/control", a.setGroupControl)
+	mux.HandleFunc("GET /api/v1/groups/{id}/native-autonomy", a.nativeAutonomyPolicy)
+	mux.HandleFunc("PATCH /api/v1/groups/{id}/native-autonomy", a.setNativeAutonomyPolicy)
 	mux.HandleFunc("GET /api/v1/groups/{id}/jobs", a.jobs)
 	mux.HandleFunc("POST /api/v1/groups/{id}/jobs", a.createJob)
 	mux.HandleFunc("GET /api/v1/jobs/{id}", a.job)
