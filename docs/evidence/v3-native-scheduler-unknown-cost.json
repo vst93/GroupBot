@@ -1,0 +1,38 @@
+{
+  "verified_at_utc": "2026-12-04T11:02:10Z",
+  "tested_commit": "51fae21eaa58d2f47fc97e0510a6b81a9c9edada",
+  "test": "TestNativeProductSchedulerRespectsUnknownCost",
+  "fixture": "Temporary Native Development database, one Native Group member, a generated Profile, and a loopback synthetic Provider.",
+  "command": "With GROUPBOT_NATIVE_CHAT_TEST=1 and GROUPBOT_PI_RPC_BINARY set to the installed Pi CLI, run go test -count=1 -run '^TestNativeProductSchedulerRespectsUnknownCost$' ./probes/pirpc.",
+  "hosted_run": "https://github.com/vst93/GroupBot/actions/runs/47320972959",
+  "hosted_result": "All five manually dispatched jobs passed.",
+  "hosts": [
+    {
+      "host": "Linux amd64, user systemd",
+      "pi": "1.8.0",
+      "result": "One ordinary run and three race repetitions passed."
+    },
+    {
+      "host": "Windows x64, windows-2025-vs2026",
+      "pi": "1.7.0",
+      "elapsed_seconds": 1.65,
+      "job": "https://github.com/vst93/GroupBot/actions/runs/47320972959/job/145000103760"
+    },
+    {
+      "host": "macOS 15.8.2 arm64",
+      "pi": "1.7.0",
+      "elapsed_seconds": 1.5,
+      "job": "https://github.com/vst93/GroupBot/actions/runs/47320972959/job/145000103276"
+    }
+  ],
+  "observed": [
+    "The Owner API returned HTTP 409 for Goal-bound Job creation with the default policy. The Owner enabled the policy through PATCH with expected revision zero.",
+    "The service claimed and settled a Goal-bound Job at attempt one and fence one. The linked native Pi Run completed.",
+    "The Goal budget showed one used Run, zero reserved Runs and unknown cost with a null amount. Its daily run limit was two.",
+    "A second Job under the same Goal was accepted into the queue. It stayed at attempt zero with no linked Run while a Job under another Goal completed."
+  ],
+  "local_provider_requests_per_run": 2,
+  "remote_model_requests": 0,
+  "local_regressions": "Windows amd64 and macOS arm64 cross-compilation, Go vet for probes/pirpc and diff checks passed.",
+  "remaining": "Actual billing, a representative supervised three-member workload, 72-hour observation, fault injection and formal release qualification."
+}

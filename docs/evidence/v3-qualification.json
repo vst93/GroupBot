@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T10:33:44Z",
+  "generatedAt": "2026-12-04T11:02:10Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -407,13 +407,19 @@
       "result": "all_18_checks_passed_in_detached_worktree_with_prettier_and_serial_web",
       "observed": "At 8540b01 a detached worktree formatted the six existing Web files. Two parallel Web runs each hit a different default five-second timeout. The Phase 0 runner passed 18/18 after switching to serial Web files. The original Web files on main also passed 30/30 tests with the serial command. Main still reports six format differences.",
       "evidence": "docs/evidence/v3-phase0-format-and-web-retest.json"
+    },
+    {
+      "command": "go test -run '^TestNativeProductSchedulerRespectsUnknownCost$' ./probes/pirpc with a generated Profile and loopback Provider",
+      "result": "native_goal_job_settlement_and_cost_guard_passed_on_three_hosts",
+      "observed": "Linux passed three race repetitions and the Windows and macOS hosted tests passed at 51fae21. After Owner opt-in, the scheduler settled a native Pi Run. Unknown cost blocked the next Job for the same Goal while work for another Goal completed.",
+      "evidence": "docs/evidence/v3-native-scheduler-unknown-cost.json"
     }
   ],
   "formal_acceptance": {
     "A01_A29": "Linux real-model tests cover private chat, orderly restart, group routing, pause, backup and restore, private memory retrieval, project isolation, and membership revocation for synthetic records. The user's Profile, other runtimes, production scenarios and measured quality and costs remain open.",
     "A26": "Development real-model task gate passed with separate signed fail/pass test receipts on a fixture commit. Real project handoff remains open. See docs/evidence/v3-real-native-task-receipt.json.",
     "A30": "Inconclusive. Three rerun pairs matched tool declarations and exact replies, with sampled Pi and GroupBot process metrics. Gateway caching remains uncontrolled, billing is unknown, and quality coverage is limited to short no-tool turns. See docs/evidence/v3-native-private-chat-matched-tools.json.",
-    "A31": "not_run. The three-member manual routing check passed. A persisted Owner-enabled supervised native-autonomy entry now exists and requires Goal/Task-bound Jobs while retaining budget, supervision, pause/stop, fencing and settlement gates. The 72-hour runner and real-model fault injection remain pending; no runner bypass is permitted.",
+    "A31": "not_run. The three-member manual routing check passed. Owner-enabled Goal Job dispatch and settlement passed with loopback Providers on Linux, Windows and macOS. The 72-hour runner and real-model fault injection remain pending; no runner bypass is permitted.",
     "A32": "Development restore passed with a Session from the real gateway. The Linux Pi 1.8.0 and Windows Pi 1.7.0 backup and restore probes with loopback Providers passed. The development SQLite migration and rollback checks passed. Production snapshot, cutover and rollback remain open.",
     "A20": "Windows passed Owner API refusal when directory identity was unavailable. Windows workspace writes and online and production isolation remain open.",
     "A22": "Linux real-model group pause passed with cgroup removal. Linux, Windows and macOS passed Owner group pause and global claim release with loopback Providers. Production supervisor faults remain open. See docs/evidence/v3-native-group-pause-cross-platform.json.",

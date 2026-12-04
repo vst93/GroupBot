@@ -134,7 +134,7 @@ Linux Pi 1.8.0 开发环境通过两项产品恢复 race 测试。停机备份�
 
 ## 本次切片：Owner 开启的 Native Group 受监督自治准入（工程交付，A23/A31 与正式发布未完成）
 
-新增实际 Pi 调度回归。Owner 通过产品 API 开启策略后，绑定 Goal 的 Job 由后台认领并结算，记入一次运行，费用保留未知。配置费用上限的 Goal 的第二条 Job 保持排队，另一 Goal 正常结算。Linux Pi 1.8.0 三次竞态测试通过，Windows 与 macOS 交叉编译通过，托管主机复验待记录。
+新增实际 Pi 调度回归。Owner 通过产品 API 开启策略后，绑定 Goal 的 Job 由后台认领并结算，记入一次运行，费用保留未知。配置费用上限的 Goal 的第二条 Job 保持排队，另一 Goal 正常结算。Linux Pi 1.8.0 通过三次竞态测试，Windows 和 macOS 使用 Pi 1.7.0 通过同一用例。手动工作流五个任务全部通过，每次用例产生两次本地合成 Provider 请求。A31 正式运行仍待授权和工作负载准备。[跨平台调度证据](evidence/v3-native-scheduler-unknown-cost.json)
 
 开发库 migration 037 新增 Group 级 `native_autonomy_policies`。无记录默认关闭；Owner 通过 `GET/PATCH /api/v1/groups/{id}/native-autonomy` 读取或按 revision 开关，Web Goals 页面只对 Native Group 展示该入口。开启后 Native `CreateJob` 必须显式绑定 Goal 或 Task，`ClaimJob` 仍重检 Goal/Mission、Task 状态、依赖证据、预算、失败退避/Watchdog 和 Group running 状态；native fencing、未知结算、资源释放和审计边界继续复用。关闭策略不会自动终止已经租约中的工作，只阻止后续 Claim。[API 说明](API.md) · [自治准入证据](evidence/v3-p0-native-autonomy-admission.json)
 

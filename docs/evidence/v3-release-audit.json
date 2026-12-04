@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T10:33:44Z",
+  "generatedAt": "2026-12-04T11:02:10Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,10 +21,10 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "content_baseline_commit": "48c87ed",
-    "content_baseline_origin_main": "48c87ed",
-    "verification_commit": "48c87ed",
-    "working_tree": "A detached worktree of 8540b01 passed the Phase 0 engineering checks with formatting and runner changes. The cross-platform Native Group pause tests passed at 48c87ed. The Windows Owner API workspace refusal test passed at 7d920d5. The manual platform workflow with Windows native Pi backup and restore passed at dbbce8e. The Windows private-chat lifecycle passed at 91a8670. The earlier platform supervision workflow passed at ca98cea. The group admission race check passed at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
+    "content_baseline_commit": "51fae21",
+    "content_baseline_origin_main": "51fae21",
+    "verification_commit": "51fae21",
+    "working_tree": "The cross-platform native scheduler and cost guard tests passed at 51fae21. A detached worktree of 8540b01 passed the Phase 0 engineering checks with formatting and runner changes. The cross-platform Native Group pause tests passed at 48c87ed. The Windows Owner API workspace refusal test passed at 7d920d5. The manual platform workflow with Windows native Pi backup and restore passed at dbbce8e. The Windows private-chat lifecycle passed at 91a8670. The earlier platform supervision workflow passed at ca98cea. The group admission race check passed at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
@@ -195,8 +195,8 @@
     },
     "A28": {
       "status": "partial",
-      "evidence": "docs/evidence/v3-p0-autonomy-budget.json; docs/evidence/v3-real-native-chat.json",
-      "remaining": "A cost-capped Goal rejects dispatch with unknown cost in development tests; the latest race selection also covered daily limits and active lease reservation. Real private chat recorded unknown GroupBot usage and null cost. Production accounting and actual bills remain open."
+      "evidence": "docs/evidence/v3-p0-autonomy-budget.json; docs/evidence/v3-real-native-chat.json; docs/evidence/v3-native-scheduler-unknown-cost.json",
+      "remaining": "A Pi Run with unknown cost stopped the next claim for a cost-capped Goal on Linux, Windows and macOS. Other regressions covered daily limits and lease reservation. Production accounting and actual bills remain open."
     },
     "A29": {
       "status": "partial",
@@ -210,8 +210,8 @@
     },
     "A31": {
       "status": "not_run",
-      "evidence": "docs/evidence/v3-real-native-group-routing.json; docs/evidence/v3-qualification.json",
-      "remaining": "Short manual three-member routing passed. The 72-hour runner fails closed because it does not automatically enable the Owner native-autonomy policy or create bounded Goal/Task work, even with the real-model authorization flag. The normal supervised admission entry is implemented and engineering-qualified; autonomous execution and fault injection remain pending."
+      "evidence": "docs/evidence/v3-real-native-group-routing.json; docs/evidence/v3-native-scheduler-unknown-cost.json; docs/evidence/v3-qualification.json",
+      "remaining": "Short manual three-member routing passed. Owner-enabled native Goal Job dispatch and settlement passed with loopback Providers on three hosts. The 72-hour runner remains closed pending a supervised workload, model authorization and fault scenarios."
     },
     "A32": {
       "status": "development_pass",
