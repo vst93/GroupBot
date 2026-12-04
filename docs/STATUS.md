@@ -106,6 +106,8 @@ native Run/fence 增加 `get_charter`、`propose_organization_change`、`discove
 
 ## Qualification 当前检查点（工程回归通过，正式验收未完成）
 
+Linux Pi 1.8.0 开发环境通过两项产品恢复 race 测试。停机备份恢复后沿用原生 Session ID 和引用，源文件字节一致，两次显式对话共发起两次本地合成 Provider 请求。群组 Pi 子进程崩溃后，重新打开数据库并恢复仍保留 `unknown/attempt=1`，认领返回 `ErrNotFound`。存储和备份共记录 14 个通过事件（含子测试），临时旧模式库的独立清单检查通过，外键违规为零。生产快照、切换及回滚演练仍待完成。[脱敏复验报告](evidence/v3-development-migration-recovery.json)
+
 本轮 Phase 0 回归改用 `go test -p 1 -count=1 -race -v ./...`。同一检查运行 backup 和 storage 并保留详细输出，命令上限为 900 秒。`node scripts/verify-v3-phase0.mjs --systemd --sandbox` 复跑通过 17/18 项，唯一失败是六个既有 Web 文件的格式检查，脚本退出码为 1。串行 Go race 用时 346.860 秒，15 个包通过，2 个包无测试文件。报告记录 323 个通过事件和 45 个跳过事件。Web 默认时限内通过 30/30 项。Pi RPC、systemd 与离线 sandbox 专项通过。本轮跳过个人 Profile 元数据检查。[本轮报告](evidence/v3-phase0-local.json)
 
 上一轮 `node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox` 完成并生成报告，退出码为 1，19 项中 15 项通过。失败项为六个既有 Web 文件的格式检查、一个 NativeChat 用例的默认 5 秒超时，以及两组 Go race 命令触发脚本各自的 180 秒上限。并行全量 race 输出还记录了 ACP 取消测试在进入 prompt 前超时。Pi RPC、个人 Profile 元数据、systemd、离线 sandbox、SQLite/migration 专项通过。`localChecksPassed=false`，Phase 0 正式验收仍未完成。该轮报告可用 `git show bf17e34:docs/evidence/v3-phase0-local.json` 查看。

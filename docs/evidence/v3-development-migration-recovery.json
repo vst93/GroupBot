@@ -1,0 +1,49 @@
+{
+  "verified_on_utc": "2026-12-04",
+  "tested_commit": "e9506a7025b5325d8fa76fe890acf45f27cb6a43",
+  "environment": {
+    "platform": "linux/amd64",
+    "go": "go1.26.3-X:nodwarf5",
+    "pi": "1.8.0",
+    "systemd_user": "260.2-2-arch",
+    "data_scope": "Temporary SQLite databases, generated Pi Profile and loopback synthetic Provider"
+  },
+  "verification": [
+    {
+      "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=\"$(command -v pi)\" timeout --kill-after=5s 52s go test -race -p 1 -count=1 -json ./probes/pirpc -run '^TestNativeProduct(BackupRestoreActualReference|GroupPiCrashPreservesUnknownDelivery)$'",
+      "exit_code": 0,
+      "package_elapsed_seconds": 28.633,
+      "tests": [
+        {
+          "name": "TestNativeProductBackupRestoreActualReference",
+          "elapsed_seconds": 18.53,
+          "observed": "The source executor and Store stopped before backup. The archive restored the actual Pi Session file with identical bytes and private permissions into a new data root. The restored executor resumed the same native ID and reference. The source file stayed byte-identical after the restored turn. The original user marker appeared once in the second request. The fixture recorded two requests for two explicit turns."
+        },
+        {
+          "name": "TestNativeProductGroupPiCrashPreservesUnknownDelivery",
+          "elapsed_seconds": 9.01,
+          "observed": "The fixture killed the Pi child before the synthetic Provider received a request. The product recorded an interrupted Run. Reopening SQLite and running Recover preserved the member delivery at unknown with attempt=1. ClaimAvailable returned ErrNotFound and the Provider request count was zero."
+        }
+      ]
+    },
+    {
+      "command": "go test -race -p 1 -count=1 -json ./internal/storage ./internal/backup ./probes/migration -run 'Test(NativeFencingMigrationDryRunRollbackAndRecovery|NativeMigrationDryRunBackupAndRollback|NativeModeIsExplicitAndNeverMigratesLegacyDeployment|NativeReferenceBackupRestoreAndUnknownExecutionRefusal|BackupRestorePreservesAuthorityAndExcludesWorkspaces|RestoreRejectsOverwriteTraversalLinksChecksumsAndCorruptDatabase|.*Migration)'",
+      "exit_code": 0,
+      "test_pass_events": { "internal/storage": 7, "internal/backup": 7 },
+      "observed": "Generated database tests verified row and message preservation, foreign-key checks, private file modes, transactional rollback and recovery of uncertain native work. Legacy and Native open paths retained separate schema admission. Backup tests checked authority and Workspace exclusions, unsafe archive rejection and consistent-backup refusal while execution requires reconciliation. The filter matched zero tests in probes/migration."
+    },
+    {
+      "command": "timeout --kill-after=3s 45s go test -race -count=1 -json ./probes/migration -run '^TestCurrentSchemaInventory$'",
+      "exit_code": 0,
+      "test_pass_events": 1,
+      "package_elapsed_seconds": 3.227,
+      "observed": "The temporary legacy-mode database had 14 migration records and 39 tables including FTS internals. SQLite integrity_check returned ok and foreign_key_check returned no rows. A prior verbose invocation passed. An intervening JSON capture hit its tool deadline and saved no completion event. This run captured the passing result."
+    }
+  ],
+  "remote_model_requests": 0,
+  "actual_cost_usd": null,
+  "remaining": [
+    "Authorized production snapshot, production data count and permission verification, cutover and rollback rehearsal",
+    "Representative organization fault injection and cross-host supervisor qualification"
+  ]
+}

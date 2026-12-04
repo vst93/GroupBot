@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T03:42:30Z",
+  "generatedAt": "2026-12-04T03:56:19Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,10 +21,10 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "content_baseline_commit": "564a5f9",
-    "content_baseline_origin_main": "564a5f9",
-    "verification_commit": "564a5f9",
-    "working_tree": "The Phase 0 run used the runner committed in 564a5f9. After pushing that commit, the working tree was clean and the runner syntax, formatting and report counts were rechecked. Prettier debug-check also passed on the six Web sources without writing them.",
+    "content_baseline_commit": "e9506a7",
+    "content_baseline_origin_main": "e9506a7",
+    "verification_commit": "e9506a7",
+    "working_tree": "The development migration and recovery checks ran on clean main at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
@@ -48,7 +48,8 @@
     },
     "production_migration": {
       "status": "development_only",
-      "detail": "Development backup, dry run, foreign key/count/permission checks and rollback tests pass; no production snapshot, cutover or rollback rehearsal."
+      "evidence": "docs/evidence/v3-development-migration-recovery.json",
+      "detail": "Linux Pi 1.8.0 development backup and restore passed with a loopback synthetic Provider. Temporary SQLite dry run, row-count, foreign-key, permission and rollback checks passed. Production snapshot validation, cutover and rollback rehearsal are open."
     },
     "external_integrations": {
       "status": "conditional_or_not_run",
@@ -134,8 +135,8 @@
     },
     "A16": {
       "status": "partial",
-      "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-service-crash.json",
-      "remaining": "Linux service crash preserved the original Run. Resource reconciliation and group failure cases remain."
+      "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-service-crash.json; docs/evidence/v3-development-migration-recovery.json",
+      "remaining": "The Linux service crash preserved the original Run. In the development group case, reopening the store after a Pi child crash preserved the unknown delivery and blocked re-claim. Resource reconciliation and representative organization fault scenarios remain open."
     },
     "A17": {
       "status": "partial",
@@ -214,8 +215,8 @@
     },
     "A32": {
       "status": "development_pass",
-      "evidence": "docs/evidence/v3-real-native-backup-restore.json",
-      "remaining": "The development restore passed with database, permission and Session continuity checks. Production snapshot, cutover and rollback remain open."
+      "evidence": "docs/evidence/v3-real-native-backup-restore.json; docs/evidence/v3-development-migration-recovery.json",
+      "remaining": "The development restore passed with database, permission and Session continuity checks. Pi 1.8.0 restore and temporary SQLite migration checks also passed. Production snapshot, cutover and rollback remain open."
     },
     "A33": {
       "status": "engineering_pass",

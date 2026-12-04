@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T03:42:30Z",
+  "generatedAt": "2026-12-04T03:56:19Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -347,6 +347,12 @@
       "result": "serial_race_passed_web_format_check_failed",
       "observed": "The revised script exited 1 with 17/18 checks passing. The single full serial Go race check finished in 346.860 seconds under its 900-second limit. Fifteen packages passed and two had no test files. The verbose log recorded 323 pass events and 45 skip events, including subtests. Backup and storage completed in 3.971 and 235.133 seconds. The default Web run passed 30/30. Six Web files still failed formatting. Pi RPC with systemd and offline sandbox passed, and the personal metadata probe was skipped. The harness submitted zero remote model requests.",
       "evidence": "docs/evidence/v3-phase0-local.json; scripts/verify-v3-phase0.mjs"
+    },
+    {
+      "command": "Linux Pi product recovery and SQLite migration race selections (exact commands in evidence)",
+      "result": "development_migration_and_recovery_passed",
+      "observed": "At e9506a7 the two product recovery tests passed under race with Pi 1.8.0 and a loopback synthetic Provider. Storage and backup contributed 14 pass events including subtests, and the explicitly selected legacy schema inventory passed independently. No remote model requests were sent or production data used.",
+      "evidence": "docs/evidence/v3-development-migration-recovery.json"
     }
   ],
   "formal_acceptance": {
@@ -354,7 +360,7 @@
     "A26": "Development real-model task gate passed with separate signed fail/pass test receipts on a fixture commit. Real project handoff remains open. See docs/evidence/v3-real-native-task-receipt.json.",
     "A30": "Inconclusive. Three rerun pairs matched tool declarations and exact replies, with sampled Pi and GroupBot process metrics. Gateway caching remains uncontrolled, billing is unknown, and quality coverage is limited to short no-tool turns. See docs/evidence/v3-native-private-chat-matched-tools.json.",
     "A31": "not_run. The three-member manual routing check passed. A persisted Owner-enabled supervised native-autonomy entry now exists and requires Goal/Task-bound Jobs while retaining budget, supervision, pause/stop, fencing and settlement gates. The 72-hour runner and real-model fault injection remain pending; no runner bypass is permitted.",
-    "A32": "Development restore passed with a Session from the real gateway. Production snapshot, cutover and rollback remain open.",
+    "A32": "Development restore passed with a Session from the real gateway. The Linux Pi 1.8.0 backup and restore test with a loopback synthetic Provider and the temporary SQLite migration and rollback checks also passed. Production snapshot, cutover and rollback remain open.",
     "A22": "Linux Owner group pause passed with atomic admission stop, active Run cancellation and cgroup removal. Windows and macOS execution and production supervisor faults still need qualification. See docs/evidence/v3-p0-group-pause-atomic.json.",
     "A23": "partial. Short Drive idle and watchdog no-call checks passed under race, the deterministic context benchmark passed, and the runner passed a default ten-group 2-second startup/zero-request self-check. Full 24-hour idle now requires explicit --authorize-long-duration and remains not_run.",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
