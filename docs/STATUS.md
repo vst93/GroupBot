@@ -204,7 +204,7 @@ Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 O
 
 手动工作流在 `56bfd4d` 上复验。Linux 和 macOS 基础服务通过，macOS 原生监督、私聊恢复和取消通过。Windows 基础服务在初始化断言处失败，测试将原生执行支持误当作新工作区的默认配置。失败日志包含临时测试工作区的 Owner token，修订后的断言只打印平台和布尔配置。macOS 浏览器测试使用了旧控件名。更新选择器后，Linux 浏览器复跑到移动端取消步骤，停止按钮被其他界面元素遮挡，浏览器端到端检查仍失败。[手动运行](https://github.com/vst93/GroupBot/actions/runs/47275195211)
 
-手动工作流已加入 Windows Job Object 父子进程回收检查。Windows amd64 测试二进制已交叉编译，主机复验结果待记录。
+修正浏览器选择器并限制运行历史面板高度后，Linux Chromium 和 macOS Chrome 均通过 11 项原生私聊检查，包含实际点击移动端停止按钮及沿用原会话续聊。Windows 基础服务脚本也已更新旧模式工作区的不可用原因断言。`ca98cea` 的手动工作流四个任务全部通过，Windows 实机确认 Job Object 中的父子进程均退出。Windows 上的完整 Pi CLI 生命周期和生产监督仍待验收。[平台复验报告](evidence/v3-platform-supervision-retest.json)
 
 ## 桌面本机与远端服务切换
 

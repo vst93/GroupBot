@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T05:22:48Z",
+  "generatedAt": "2026-12-04T06:44:19Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -371,6 +371,12 @@
       "result": "native_pi_acp_group_admission_boundary_verified",
       "observed": "Owner group creation and member addition refused ACP in a Native Group and Pi-native in a legacy Group. Rejections preserved groups, conversations, memberships and events. The three race repetitions passed. The Native Development config regression also rejected acp_path. No model requests were made.",
       "evidence": "docs/evidence/v3-p1-acp.json"
+    },
+    {
+      "command": "gh workflow run desktop-server.yml --repo vst93/GroupBot --ref main",
+      "result": "hosted_base_service_and_native_supervision_checks_passed",
+      "observed": "All four manual jobs passed at ca98cea. The Windows process fixture confirmed Job Object accounting and verified parent and descendant exit. macOS passed private-chat continuity, cancellation and the browser flow with a loopback Provider. Linux passed the same browser flow after the history panel layout fix.",
+      "evidence": "docs/evidence/v3-platform-supervision-retest.json"
     }
   ],
   "formal_acceptance": {
@@ -379,7 +385,7 @@
     "A30": "Inconclusive. Three rerun pairs matched tool declarations and exact replies, with sampled Pi and GroupBot process metrics. Gateway caching remains uncontrolled, billing is unknown, and quality coverage is limited to short no-tool turns. See docs/evidence/v3-native-private-chat-matched-tools.json.",
     "A31": "not_run. The three-member manual routing check passed. A persisted Owner-enabled supervised native-autonomy entry now exists and requires Goal/Task-bound Jobs while retaining budget, supervision, pause/stop, fencing and settlement gates. The 72-hour runner and real-model fault injection remain pending; no runner bypass is permitted.",
     "A32": "Development restore passed with a Session from the real gateway. The Linux Pi 1.8.0 backup and restore test with a loopback synthetic Provider and the temporary SQLite migration and rollback checks also passed. Production snapshot, cutover and rollback remain open.",
-    "A22": "Linux Owner group pause passed with atomic admission stop, active Run cancellation and cgroup removal. Windows and macOS execution and production supervisor faults still need qualification. See docs/evidence/v3-p0-group-pause-atomic.json.",
+    "A22": "Linux Owner group pause passed with atomic admission stop, active Run cancellation and cgroup removal. macOS private-chat cancellation and Windows Job Object process-tree stop passed in development fixtures. Windows Pi CLI lifecycle, group pause on other hosts and production supervisor faults remain open. See docs/evidence/v3-p0-group-pause-atomic.json and docs/evidence/v3-platform-supervision-retest.json.",
     "A23": "partial. Short Drive idle and watchdog no-call checks passed under race, the deterministic context benchmark passed, and the runner passed a default ten-group 2-second startup/zero-request self-check. Full 24-hour idle now requires explicit --authorize-long-duration and remains not_run.",
     "A33_A35": "Codex ACP passed an offline v1 handshake and refused unauthenticated session creation. Authenticated native configuration, real ACP history and recovery, and native Pi/ACP mixed groups remain open.",
     "A36": "The official MCP SDK passed loopback transport, scoped checkpoint and credential-revocation checks. Real MCP Agent and formal qualification remain open.",

@@ -42,6 +42,7 @@
 - `v3-real-native-chat.json`：获授权的 Linux GroupBot Owner API 实测，两轮 `group/dsv41` 私聊、正常重启后沿用原生 Session、精确取回随机值、HTTP 重放不新增请求；网关报告用量，实际费用未知。不代替个人 Profile 或 A/B 验收。
 - `v3-real-native-group-pause.json` 记录 Linux 原生群暂停、活跃及排队 Run 取消、原执行 cgroup 移除和手动 Drive Job 的后台门禁。
 - `v3-real-native-backup-restore.json` 记录真实模型 Session 的停机备份、独立数据目录恢复和原生续聊。包含外键、记录数和私有文件权限检查。
+- `v3-platform-supervision-retest.json` 记录手动工作流三平台基础服务、Windows Job Object 回收、macOS 原生 Pi 私聊及 Linux 和 macOS 浏览器复验。
 - `v3-development-migration-recovery.json` 记录 Pi 1.8.0 使用本地合成 Provider 的停机备份恢复与群组崩溃恢复，以及临时数据库迁移、回滚和清单检查。
 - `v3-real-native-group-routing.json` 记录真实三成员手动群的默认路由、定向投递、子话题原生 Session、共享记忆范围与同键重发。保留初测、计数断言失败和修正后通过的结果。
 - `v3-real-native-service-crash.json`：持有真实网关响应时强制结束 Linux 测试服务。重启后隔离 Session，同键提交复用原 Run。记录两秒观测窗内的请求计数和中断状态。

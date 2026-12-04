@@ -5,5 +5,6 @@
   "linux": ["22 config, backup and embedded Web tests passed", "TestSecondStoreCannotOpenSameDatabase passed", "go vet ./... passed", "service smoke passed eight checks with zero model requests"],
   "darwin": "darwin/arm64 service cross build passed",
   "hostChecks": ".github/workflows/desktop-server.yml runs the directory lock and Windows credential ACL tests and the executable init/serve/restart smoke. All three hosted jobs passed: https://github.com/vst93/GroupBot/actions/runs/46845401778",
-  "remaining": "Windows native process supervision, safe workspace write identity and backup/restore qualification. Unix-only legacy workers require supported process management."
+  "retest": "docs/evidence/v3-platform-supervision-retest.json records the passing Windows Job Object test and base service smoke at ca98cea.",
+  "remaining": "Windows native Pi CLI lifecycle, safe workspace write identity and backup/restore qualification. Unix-only legacy workers require supported process management."
 }

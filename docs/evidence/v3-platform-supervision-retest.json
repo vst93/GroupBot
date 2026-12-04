@@ -1,0 +1,44 @@
+{
+  "verified_at_utc": "2026-12-04T06:44:19Z",
+  "tested_commit": "ca98cea1ba1a8312240ed7b05b9b6ce335ab059c",
+  "workflow": ".github/workflows/desktop-server.yml",
+  "dispatch_command": "gh workflow run desktop-server.yml --repo vst93/GroupBot --ref main",
+  "verified_run": "https://github.com/vst93/GroupBot/actions/runs/47282774196",
+  "hosted_results": {
+    "base_service": "Ubuntu, macOS and Windows passed storage prerequisites, CLI tests, build and executable smoke. The smoke used the local test runtime and made zero model requests.",
+    "windows_supervisor": {
+      "job": "https://github.com/vst93/GroupBot/actions/runs/47282774196/job/144872144293",
+      "environment": "windows-2025-vs2026 amd64, Go 1.26.3",
+      "command": "go test -v -count=1 -timeout=45s -run '^TestWindowsSupervisor' ./internal/execution/pi",
+      "passed": ["TestWindowsSupervisorRefusesWithoutStartedJob", "TestWindowsSupervisorStopsProcessTree"],
+      "observed": "The supervisor refused to pin an unstarted job. The Job Object accounted for a live parent and descendant before stop. After stop the supervisor confirmed zero active processes and both process handles reported exit. The fixture used a Go test subprocess tree."
+    },
+    "macos_native_chat": {
+      "job": "https://github.com/vst93/GroupBot/actions/runs/47282774196/job/144872143880",
+      "environment": "macOS 15.8.2 arm64, Go 1.26.3, Node 24.16.0, lockfile Pi 1.7.0, Chrome 158.0.8127.89",
+      "passed": ["TestDarwinGuardReapsOnDeadlineOrControlClose", "TestDarwinGuardPreventsChildProcess", "TestNativeProductAPIStreamingAndRestart", "TestNativeProductPortContinuity", "TestNativeProductPortCancelAndToolDenial", "TestNativeProductWebBrowser"],
+      "observed": "The browser test passed all 11 checks in 82.79 seconds with seven loopback Provider requests and zero page errors. The checks included mobile-width cancellation and continuation on the same native Session."
+    }
+  },
+  "local_results": {
+    "browser": "Linux amd64 with Chromium 148.0.7778.178 and Pi 1.8.0 passed the same 11 checks in 41.49 seconds using the rebuilt embedded Web assets. The 390px mobile result was visually reviewed.",
+    "regression": "Web typecheck and 30 Vitest tests passed. CLI and config package race tests, Windows amd64 test cross-compilation, targeted vet, changed-file formatting and diff checks passed."
+  },
+  "earlier_attempts": [
+    {
+      "run": "https://github.com/vst93/GroupBot/actions/runs/47275195211",
+      "commit": "56bfd4d",
+      "observed": "Linux and macOS base service passed. macOS supervisor and API tests passed. Windows CLI tests incorrectly expected Native Development to be enabled by default. The macOS browser fixture still used the old form label. One Windows test failure printed a disposable fixture credential. The revised assertion reports only platform and booleans."
+    },
+    {
+      "observed": "After the browser selector correction, two Linux attempts reached mobile cancellation and timed out because the history panel and composer intercepted the pointer. A scroll-only diagnostic reproduced the failure. Capping the history panel height and making it scrollable restored the actual click."
+    },
+    {
+      "run": "https://github.com/vst93/GroupBot/actions/runs/47281704139",
+      "commit": "b9df025",
+      "observed": "The macOS browser and Windows supervisor checks passed. The Windows base smoke still expected native_platform_unsupported for an explicitly legacy workspace. The corrected assertion expects native_chat_unavailable on Windows."
+    }
+  ],
+  "remote_model_requests": 0,
+  "remaining": ["Native Pi CLI lifecycle, resource ownership and backup recovery on Windows", "Representative production supervisor faults and cross-group resource release", "Personal Profile and real model qualification"]
+}

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T05:22:48Z",
+  "generatedAt": "2026-12-04T06:44:19Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,10 +21,10 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "content_baseline_commit": "efe2721",
-    "content_baseline_origin_main": "efe2721",
-    "verification_commit": "efe2721",
-    "working_tree": "The group admission race check passed on clean main at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
+    "content_baseline_commit": "ca98cea",
+    "content_baseline_origin_main": "ca98cea",
+    "verification_commit": "ca98cea",
+    "working_tree": "The manual platform workflow passed at ca98cea. The group admission race check passed at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
@@ -150,8 +150,8 @@
     },
     "A19": {
       "status": "engineering_boundary",
-      "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/ACCEPTANCE-MAP.md; docs/evidence/v3-phase0-local.json",
-      "remaining": "production resource fencing; detached child failure retained"
+      "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-phase0-local.json; docs/evidence/v3-platform-supervision-retest.json",
+      "remaining": "Windows Job Object fixture verified process-tree exit. macOS verified waiter cleanup and child-process denial. Shared-resource release and production supervisor faults remain open. The earlier detached-child failure with bare process groups remains recorded."
     },
     "A20": {
       "status": "partial",
@@ -165,8 +165,8 @@
     },
     "A22": {
       "status": "partial",
-      "evidence": "docs/evidence/v3-p0-group-pause-atomic.json; docs/evidence/v3-real-native-group-pause.json",
-      "remaining": "Group pause commits the admission stop and outstanding Run cancellations before draining. A Linux real-model retry removed the active cgroup. Other hosts and production supervisor fault injection remain open."
+      "evidence": "docs/evidence/v3-p0-group-pause-atomic.json; docs/evidence/v3-real-native-group-pause.json; docs/evidence/v3-platform-supervision-retest.json",
+      "remaining": "A Linux real-model group pause removed the active cgroup. macOS passed private-chat cancellation and Windows passed Job Object fixture cleanup. Windows Pi CLI lifecycle, group pause on other hosts and production supervisor faults remain open."
     },
     "A23": {
       "status": "partial",
@@ -254,7 +254,7 @@
     "embeddings": "deferred; SQLite keyword/FTS remains baseline until measured retrieval benefit",
     "remote_execution": "deferred; no isolation/net-benefit evidence",
     "feishu": "conditional inbound development webhook only; token required; no outbound/tenant qualification",
-    "windows_native_pi": "engineering Job Object path delivered; real Windows host qualification pending"
+    "windows_native_pi": "Job Object accounting and process-tree stop passed on Windows with a test subprocess tree. Full Pi CLI lifecycle and recovery remain open."
   },
   "known_limits": [
     "Personal-trusted native Profiles inherit local account/configuration/extensions and are not OS sandboxes.",
