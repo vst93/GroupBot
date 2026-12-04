@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T08:22:02Z",
+  "generatedAt": "2026-12-04T08:39:19Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,10 +21,10 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "content_baseline_commit": "7d920d5",
-    "content_baseline_origin_main": "7d920d5",
-    "verification_commit": "7d920d5",
-    "working_tree": "The Windows Owner API workspace refusal test passed at 7d920d5. The manual platform workflow with Windows native Pi backup and restore passed at dbbce8e. The Windows private-chat lifecycle passed at 91a8670. The earlier platform supervision workflow passed at ca98cea. The group admission race check passed at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
+    "content_baseline_commit": "48c87ed",
+    "content_baseline_origin_main": "48c87ed",
+    "verification_commit": "48c87ed",
+    "working_tree": "The cross-platform Native Group pause tests passed at 48c87ed. The Windows Owner API workspace refusal test passed at 7d920d5. The manual platform workflow with Windows native Pi backup and restore passed at dbbce8e. The Windows private-chat lifecycle passed at 91a8670. The earlier platform supervision workflow passed at ca98cea. The group admission race check passed at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
@@ -85,8 +85,8 @@
     },
     "A06": {
       "status": "partial",
-      "evidence": "docs/evidence/v3-p0-native-resource-fencing.json; docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-private-fifo.json; docs/evidence/v3-p0-delivery-fencing.json; docs/adr/0018-native-manual-chat-execution.md",
-      "remaining": "Same-Session FIFO and durable resource claims are engineering-qualified. Service AllowParallel remains false pending supervisor ownership/release evidence; real-model cross-group parallelism, personal Profile, production and other-host formal acceptance remain open."
+      "evidence": "docs/evidence/v3-p0-native-resource-fencing.json; docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-private-fifo.json; docs/evidence/v3-p0-delivery-fencing.json; docs/evidence/v3-native-group-pause-cross-platform.json; docs/adr/0018-native-manual-chat-execution.md",
+      "remaining": "Same-Session FIFO and durable resource claims passed development testing. Linux, Windows and macOS verified global claim release on group pause. Service AllowParallel is false. Fine-grained cross-group parallelism, representative supervisor faults, real-model and production qualification remain open."
     },
     "A07": {
       "status": "partial",
@@ -165,8 +165,8 @@
     },
     "A22": {
       "status": "partial",
-      "evidence": "docs/evidence/v3-p0-group-pause-atomic.json; docs/evidence/v3-real-native-group-pause.json; docs/evidence/v3-platform-supervision-retest.json; docs/evidence/v3-windows-native-chat.json",
-      "remaining": "A Linux real-model group pause removed the active cgroup. macOS and Windows passed native Pi private-chat cancellation with a loopback Provider. Windows also passed Job Object fixture cleanup. Group pause on other hosts and production supervisor faults remain open."
+      "evidence": "docs/evidence/v3-p0-group-pause-atomic.json; docs/evidence/v3-real-native-group-pause.json; docs/evidence/v3-platform-supervision-retest.json; docs/evidence/v3-native-group-pause-cross-platform.json",
+      "remaining": "A Linux real-model group pause removed the active cgroup. Linux, macOS and Windows passed group pause and release of the global claim with loopback Providers. Production supervisor faults remain open."
     },
     "A23": {
       "status": "partial",
@@ -254,7 +254,7 @@
     "embeddings": "deferred; SQLite keyword/FTS remains baseline until measured retrieval benefit",
     "remote_execution": "deferred; no isolation/net-benefit evidence",
     "feishu": "conditional inbound development webhook only; token required; no outbound/tenant qualification",
-    "windows_native_pi": "Job Object process-tree stop, Pi 1.7.0 private-chat lifecycle and native Session backup and restore passed on Windows. Workspace write identity, group pause and production resource release remain open."
+    "windows_native_pi": "Job Object process-tree stop, Pi 1.7.0 private chat, native Session backup and restore, and Native Group pause passed on Windows. Workspace write identity and production resource release remain open."
   },
   "known_limits": [
     "Personal-trusted native Profiles inherit local account/configuration/extensions and are not OS sandboxes.",

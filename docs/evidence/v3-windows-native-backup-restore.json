@@ -25,7 +25,7 @@
   "local_regression": "Pi 1.8.0 passed the four top-level Linux product tests and two subtests. The backup, config and privatefs race run reported 15 passes. Windows amd64 test cross-compilation and service build, Go vet and diff checks passed.",
   "remote_model_requests": 0,
   "remaining": [
-    "Windows workspace write identity, group pause and cross-group resource release",
+    "Windows workspace write identity and production resource release",
     "Production snapshot, cutover and rollback",
     "Power-loss durability on target filesystems"
   ]

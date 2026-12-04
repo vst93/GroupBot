@@ -9,5 +9,6 @@
   "native_cli_retest": "docs/evidence/v3-windows-native-chat.json records the passing Windows Pi 1.7.0 product tests at 91a8670.",
   "native_backup_retest": "docs/evidence/v3-windows-native-backup-restore.json records the passing Windows Pi 1.7.0 restore at dbbce8e.",
   "workspace_admission_retest": "docs/evidence/v3-windows-workspace-admission.json records the passing Windows Owner API refusal test at 7d920d5.",
-  "remaining": "Windows workspace write identity, group pause and production resource release."
+  "group_pause_retest": "docs/evidence/v3-native-group-pause-cross-platform.json",
+  "remaining": "Windows workspace write identity, fine-grained cross-group parallelism and production resource release."
 }

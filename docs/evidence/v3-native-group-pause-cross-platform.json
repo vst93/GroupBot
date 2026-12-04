@@ -1,0 +1,40 @@
+{
+  "verified_at_utc": "2026-12-04T08:39:19Z",
+  "tested_commit": "48c87ed3e88d883eb5f3c335d7fb1ce246189606",
+  "workflow": ".github/workflows/desktop-server.yml",
+  "run": "https://github.com/vst93/GroupBot/actions/runs/47298951044",
+  "workflow_result": "All five jobs passed.",
+  "test": "TestNativeProductGroupPauseReleasesResources",
+  "scope": "Two temporary Native Groups share one Pi Profile and use the Owner HTTP API, the platform supervisor, a temporary database and a loopback Provider. Service AllowParallel is false.",
+  "hosts": [
+    {
+      "host": "Linux amd64, user systemd and cgroup v2",
+      "pi": "1.8.0",
+      "result": "Three local race repetitions passed in 4.88, 3.40 and 3.25 seconds."
+    },
+    {
+      "host": "Windows x64, windows-2025-vs2026, Job Object",
+      "pi": "1.7.0",
+      "result": "Passed in 1.63 seconds.",
+      "job": "https://github.com/vst93/GroupBot/actions/runs/47298951044/job/144925372872"
+    },
+    {
+      "host": "macOS 15.8.2 arm64, waiter and Seatbelt",
+      "pi": "1.7.0",
+      "result": "Passed in 1.05 seconds.",
+      "job": "https://github.com/vst93/GroupBot/actions/runs/47298951044/job/144925372460"
+    }
+  ],
+  "observed": [
+    "The first Provider request was held while the first Run had an open durable global claim. The two other Runs remained queued at fence zero.",
+    "The Owner pause cancelled both Runs in its Group and refused a new submission with HTTP 409. Delivery attempts for the active and queued messages were one and zero.",
+    "The paused Group's global claim was released when the API returned. Durable timestamps placed the waiting Group's claim at or after that release. Its Run completed and released its own claim.",
+    "The observer received two local requests per repetition. The second request included the waiting Group's message and no first-Group marker."
+  ],
+  "local_regression": "Windows amd64 and Darwin arm64 probe cross-compilation, Go vet and diff checks passed.",
+  "remote_model_requests": 0,
+  "remaining": [
+    "Fine-grained cross-group parallelism and representative supervisor faults",
+    "Production qualification and real-model verification beyond the existing Linux pause trial"
+  ]
+}

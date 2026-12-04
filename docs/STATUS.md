@@ -206,11 +206,11 @@ Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 O
 
 修正浏览器选择器并限制运行历史面板高度后，Linux Chromium 和 macOS Chrome 均通过 11 项原生私聊检查，包含实际点击移动端停止按钮及沿用原会话续聊。Windows 基础服务脚本也已更新旧模式工作区的不可用原因断言。`ca98cea` 的手动工作流四个任务全部通过，Windows 实机确认 Job Object 中的父子进程均退出。[平台复验报告](evidence/v3-platform-supervision-retest.json)
 
-`91a8670` 的手动工作流五个任务全部通过。Windows 专项校验 Pi 1.7.0 x64 发行包的 SHA-256，使用独立 Profile、本地合成 Provider 和临时数据库通过三项产品测试。实测覆盖私聊流式输出、FIFO、幂等重发、冷启动后沿用原生 Session、取消、工具拒绝和结算写入失败后的认领隔离。Windows 群组暂停、跨组资源释放、个人 Profile 和生产监督仍待验收。[Windows 原生 CLI 实测](evidence/v3-windows-native-chat.json)
+`91a8670` 的手动工作流五个任务全部通过。Windows 专项校验 Pi 1.7.0 x64 发行包的 SHA-256，使用独立 Profile、本地合成 Provider 和临时数据库通过三项产品测试。实测覆盖私聊流式输出、FIFO、幂等重发、冷启动后沿用原生 Session、取消、工具拒绝和结算写入失败后的认领隔离。个人 Profile 和生产监督仍待验收。[Windows 原生 CLI 实测](evidence/v3-windows-native-chat.json)
 
 Windows 手动工作流加入原生 Session 备份恢复用例。`3dc0d75` 的 Windows runner 在备份归档发布后同步父目录时返回 `Access is denied`。Windows 现于同一父目录通过 `MoveFileEx` 写穿透发布归档和恢复目录，文件内容在发布前刷新。修正后 Linux Pi 1.8.0 的四项产品测试、备份等三包的 15 项竞态测试及 Windows amd64 交叉编译均通过。`dbbce8e` 复验五个任务全部通过。Windows 核对了归档、Owner 凭证及 Session 文件的 DACL，恢复后沿用同一条 Session 记录并保留源文件字节。两次请求均发往本地合成 Provider。生产快照、切换和回滚仍待验证。[Windows 备份恢复实测](evidence/v3-windows-native-backup-restore.json)
 
-新增实际 Pi 群组暂停回归。Linux Pi 1.8.0 连续三次通过竞态测试，验证暂停取消本组活动和排队 Run，拒绝新提交，同一 Profile 的另一组在全局资源声明释放后续行。Windows amd64 和 macOS arm64 测试交叉编译通过，托管主机复验待核对。
+Linux Pi 1.8.0 连续三次通过群组暂停竞态测试。`48c87ed` 的手动工作流五个任务全部通过，Windows amd64 和 macOS arm64 使用 Pi 1.7.0 通过同一用例。Owner 暂停取消本组活动和排队 Run 并拒绝新提交。使用同一 Profile 的另一组在全局资源声明释放后完成，两次请求均发往本地合成 Provider。细粒度并行及生产故障仍待验收。[跨平台群组暂停实测](evidence/v3-native-group-pause-cross-platform.json)
 
 ## 桌面本机与远端服务切换
 
