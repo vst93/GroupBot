@@ -293,6 +293,12 @@
       "result": "runner_policy_entry_and_duration_authorization_gates_passed",
       "observed": "Autonomy exited with code 2 before starting a service or model request, reported the normal GET/PATCH native-autonomy Owner entry, native_policy_auto_enabled=false, acceptance_eligible=false and the missing benchmark credentials. Full idle without --authorize-long-duration also exited with code 2 before service startup. No model request was made.",
       "evidence": "benchmarks/native-long-duration.mjs; /tmp/groupbot-long-autonomy-policy-check.json; /tmp/groupbot-long-idle-no-auth-policy-check.json; command output"
+    },
+    {
+      "command": "go test -race -count=1 ./internal/storage ./internal/api ./internal/service; go test -race -count=1 ./internal/storage ./internal/api ./internal/service -run 'Test(Native|Drive|Goal|GroupControl|.*Job|.*Budget|.*Watchdog|Mixed|Pi)'",
+      "result": "native_admission_package_and_targeted_race_regression_passed",
+      "observed": "The storage/API/Service package race run passed 234 tests. The Native, Drive, Goal, GroupControl, Job, Budget, Watchdog, Mixed and Pi selection passed 138 tests. No model request was made.",
+      "evidence": "internal/storage; internal/api; internal/service; command output"
     }
   ],
   "formal_acceptance": {
