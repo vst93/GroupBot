@@ -11,7 +11,7 @@
     "TestWindowsWorkspaceRootReplacementRefusesWrite passed: after the registered root was moved aside and a new directory was created at the original path, write_resource returned resource_root_changed and created no output in the replacement directory.",
     "TestWindowsConcurrentWorkspaceReplacementCannotReceiveWrite passed: when replacement raced with write_resource, Windows either rejected the move with the expected sharing violation while the directory handle was active, or completed the move and recreated the root; in the latter case the replacement directory received no output.",
     "The Windows publication path flushes file contents before rename and uses a platform-specific directory sync helper because Windows does not support FlushFileBuffers on directory handles.",
-    "The complete workflow passed all five jobs: Windows base service, Windows Native Pi loopback, Linux base service, macOS base service and macOS Native Pi/Web.",
+    "The Windows base-service job passed, as did the Windows Native Pi loopback and Linux base-service jobs; the macOS jobs were later cancelled because of runner availability, so this evidence remains job-level Windows qualification rather than an all-jobs workflow pass.",
     "TestWindowsConcurrentAliasClaimsHaveSingleOwnerAndRelease passed: two distinct tasks targeting the same physical file through outer and nested Workspace roots had exactly one service-level claim owner; the other received resource_locked, then successfully claimed after release and completed a real write."
   ],
   "local_regressions": [
