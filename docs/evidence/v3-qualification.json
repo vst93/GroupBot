@@ -305,6 +305,12 @@
       "result": "task_bound_non_native_api_and_migration_regression_passed",
       "observed": "The storage/API race run passed 210 tests, including Goal-bound and Task-bound native Job creation and Claim, default-off and revision-CAS behavior, and non-Native Group policy GET/PATCH rejection. Eleven migration/legacy regression tests passed. No model request was made.",
       "evidence": "internal/storage/native_autonomy_test.go; internal/api/native_autonomy_test.go; internal/storage/native_fencing_migration_test.go; command output"
+    },
+    {
+      "command": "go test -race -count=1 ./internal/storage -run 'TestNativeAutonomyPolicy'; go test -count=1 ./internal/storage ./internal/api ./internal/service",
+      "result": "policy_disable_semantics_and_package_regression_passed",
+      "observed": "Native policy tests passed 2/2 under race. After Owner disable, a queued Goal Job remained queued and was not claimable; an already leased Job retained its lease owner/status and completed normally. The storage/API/Service non-race package run passed 235 tests. No model request was made.",
+      "evidence": "internal/storage/native_autonomy_test.go; internal/storage/jobs.go; command output"
     }
   ],
   "formal_acceptance": {

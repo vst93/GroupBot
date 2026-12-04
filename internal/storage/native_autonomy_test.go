@@ -62,9 +62,27 @@ func TestNativeAutonomyPolicyIsOwnerControlledAndGatesBackgroundJobs(t *testing.
 	if err != nil || claimed.ID != taskJob.ID || claimed.TaskID != task.ID {
 		t.Fatalf("enabled native policy did not admit bound Task Job: %+v %v", claimed, err)
 	}
+	queuedBeforeDisable, err := s.CreateJob(ctx, "owner", JobSpec{GroupID: group.ID, GoalID: goal.ID, AgentID: agent.ID, EventKey: "queued-before-policy-disable"})
+	if err != nil {
+		t.Fatalf("create queued Job before policy disable: %v", err)
+	}
 	policy, err = s.SetNativeAutonomyPolicy(ctx, "owner", group.ID, false, policy.Revision)
 	if err != nil || policy.Enabled || policy.Revision != 2 {
 		t.Fatalf("disable native autonomy: %+v %v", policy, err)
+	}
+	if _, err = s.ClaimJob(ctx, "native-supervisor", time.Minute); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("disabled native policy claimed queued Job: %v", err)
+	}
+	queuedState, err := s.Job(ctx, "owner", queuedBeforeDisable.ID)
+	if err != nil || queuedState.Status != "queued" {
+		t.Fatalf("policy disable changed queued Job: %+v %v", queuedState, err)
+	}
+	leasedState, err := s.Job(ctx, "owner", claimed.ID)
+	if err != nil || leasedState.Status != "leased" || leasedState.LeaseOwner != "native-supervisor" {
+		t.Fatalf("policy disable cancelled leased Job: %+v %v", leasedState, err)
+	}
+	if _, err = s.FinishJob(ctx, claimed.ID, "native-supervisor", claimed.Fence, "completed", "", ""); err != nil {
+		t.Fatalf("finish leased Job after policy disable: %v", err)
 	}
 }
 
