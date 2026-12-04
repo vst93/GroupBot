@@ -112,7 +112,9 @@ native Run/fence 增加 `get_charter`、`propose_organization_change`、`discove
 
 Linux Pi 1.8.0 开发环境通过两项产品恢复 race 测试。停机备份恢复后沿用原生 Session ID 和引用，源文件字节一致，两次显式对话共发起两次本地合成 Provider 请求。群组 Pi 子进程崩溃后，重新打开数据库并恢复仍保留 `unknown/attempt=1`，认领返回 `ErrNotFound`。存储和备份共记录 14 个通过事件（含子测试），临时旧模式库的独立清单检查通过，外键违规为零。生产快照、切换及回滚演练仍待完成。[脱敏复验报告](evidence/v3-development-migration-recovery.json)
 
-本轮 Phase 0 回归改用 `go test -p 1 -count=1 -race -v ./...`。同一检查运行 backup 和 storage 并保留详细输出，命令上限为 900 秒。`node scripts/verify-v3-phase0.mjs --systemd --sandbox` 复跑通过 17/18 项，唯一失败是六个既有 Web 文件的格式检查，脚本退出码为 1。串行 Go race 用时 346.860 秒，15 个包通过，2 个包无测试文件。报告记录 323 个通过事件和 45 个跳过事件。Web 默认时限内通过 30/30 项。Pi RPC、systemd 与离线 sandbox 专项通过。本轮跳过个人 Profile 元数据检查。[本轮报告](evidence/v3-phase0-local.json)
+在 `8540b01` 的临时工作树中，仅用 Prettier 格式化六个 Web 文件。两次并行 Web 测试各有一项触发 5 秒超时。Phase 0 脚本改为按文件串行执行 Web 测试后，`--systemd --sandbox` 通过 18/18 项，Go 全量竞态回归记录 332 个通过事件和 48 个跳过事件。`main` 使用原始 Web 文件的串行测试通过 30/30 项，格式检查仍报告同样六个文件。个人 Profile 元数据测试跳过，远程模型请求为零。[格式与 Web 复验证据](evidence/v3-phase0-format-and-web-retest.json)
+
+早期 Phase 0 回归改用 `go test -p 1 -count=1 -race -v ./...`。同一检查运行 backup 和 storage 并保留详细输出，命令上限为 900 秒。`node scripts/verify-v3-phase0.mjs --systemd --sandbox` 复跑通过 17/18 项，唯一失败是六个既有 Web 文件的格式检查，脚本退出码为 1。串行 Go race 用时 346.860 秒，15 个包通过，2 个包无测试文件。报告记录 323 个通过事件和 45 个跳过事件。Web 默认时限内通过 30/30 项。Pi RPC、systemd 与离线 sandbox 专项通过。本轮跳过个人 Profile 元数据检查。[本轮报告](evidence/v3-phase0-local.json)
 
 上一轮 `node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox` 完成并生成报告，退出码为 1，19 项中 15 项通过。失败项为六个既有 Web 文件的格式检查、一个 NativeChat 用例的默认 5 秒超时，以及两组 Go race 命令触发脚本各自的 180 秒上限。并行全量 race 输出还记录了 ACP 取消测试在进入 prompt 前超时。Pi RPC、个人 Profile 元数据、systemd、离线 sandbox、SQLite/migration 专项通过。`localChecksPassed=false`，Phase 0 正式验收仍未完成。该轮报告可用 `git show bf17e34:docs/evidence/v3-phase0-local.json` 查看。
 
@@ -154,7 +156,7 @@ A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的
 
 已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本轮 qualification 证据与 runner 边界已记录并将同步至 release audit；正式验收仍保持 blocked。
 
-审计结论保持 blocked：最新 Phase 0 回归通过 17/18 项，六个既有 Web 文件仍有格式差异；A30 单成员真实成本/质量 A/B、A31 三成员 72h 自治与故障注入、A23 24h 空闲、真实用户 Profile 连续性、成本质量对照、Codex ACP、实际 MCP Agent、Pi/Codex 混合组、真实 Feishu tenant、生产快照切换/回滚及真实 Windows 主机执行均没有正式验收证据。获授权的独立 Pi 检查和两轮产品私聊提供了连通、结算与正常重启续聊证据，不能替代 A01/A30；费用未知。
+正式发布仍为 `blocked`。Phase 0 在临时工作树通过 18/18 项，`main` 仍有六处 Web 格式差异。A30 真实成本与质量 A/B、A31 三成员 72h 自治与故障注入、A23 24h 空闲、真实用户 Profile 连续性、Codex ACP、实际 MCP Agent、Pi/Codex 混合组、真实 Feishu 租户以及生产快照、切换与回滚仍待正式验收。获授权的独立 Pi 检查和两轮产品私聊已验证连通、结算和正常重启续聊，实际费用仍未知。
 
 ## 本次切片：工具载体 Agent 与 Profile 模型归属（A01/A03/A29）
 

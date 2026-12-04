@@ -42,7 +42,8 @@ const checks = [
   ["npm", ["run", "format:check"]],
   ["npm", ["test"]],
   ["npm", ["run", "typecheck:web"]],
-  ["npm", ["run", "test:web"]],
+  // Keep Vitest’s per-test deadline while avoiding contention between Web files.
+  ["npm", ["run", "test:web", "--", "--no-file-parallelism"]],
   // Backup and storage run here. Retain their detailed output in the report.
   [
     "go",

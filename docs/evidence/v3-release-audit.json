@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T08:39:19Z",
+  "generatedAt": "2026-12-04T10:33:44Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -24,7 +24,7 @@
     "content_baseline_commit": "48c87ed",
     "content_baseline_origin_main": "48c87ed",
     "verification_commit": "48c87ed",
-    "working_tree": "The cross-platform Native Group pause tests passed at 48c87ed. The Windows Owner API workspace refusal test passed at 7d920d5. The manual platform workflow with Windows native Pi backup and restore passed at dbbce8e. The Windows private-chat lifecycle passed at 91a8670. The earlier platform supervision workflow passed at ca98cea. The group admission race check passed at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
+    "working_tree": "A detached worktree of 8540b01 passed the Phase 0 engineering checks with formatting and runner changes. The cross-platform Native Group pause tests passed at 48c87ed. The Windows Owner API workspace refusal test passed at 7d920d5. The manual platform workflow with Windows native Pi backup and restore passed at dbbce8e. The Windows private-chat lifecycle passed at 91a8670. The earlier platform supervision workflow passed at ca98cea. The group admission race check passed at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
@@ -34,8 +34,8 @@
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
-      "evidence": "docs/evidence/v3-phase0-local.json",
-      "detail": "The revised --systemd --sandbox run exited 1 with 17/18 checks passing. The sole failed check was formatting on six Web files. The personal metadata probe was skipped in this run. See bf17e34:docs/evidence/v3-phase0-local.json for the previous run with the personal metadata probe, Web timing failure and two race timeouts. localChecksPassed and phase0Accepted are both false."
+      "evidence": "docs/evidence/v3-phase0-local.json; docs/evidence/v3-phase0-format-and-web-retest.json",
+      "detail": "A detached worktree passed 18/18 checks with the six Web files formatted and Web tests run serially. The same Web command passed 30/30 on main with the original files. Main still reports six formatting differences. Personal metadata was skipped and Phase 0 formal acceptance remains incomplete."
     },
     "real_model_and_cost": {
       "status": "linux_private_chat_passed_cost_unverified",

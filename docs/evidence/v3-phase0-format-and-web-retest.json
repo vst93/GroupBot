@@ -1,0 +1,182 @@
+{
+  "base_commit": "8540b01ec76a22a15cf44e8687976f73166c838c",
+  "runner_sha256": "5f62576b9c5fdc82b337885c475d60064663e101e9c42d748d64ebfadfcbb9db",
+  "environment": {
+    "platform": "Linux amd64",
+    "go": "1.26.3-X:nodwarf5",
+    "node": "26.2.0",
+    "pi": "1.8.0",
+    "systemd": "260",
+    "bubblewrap": "0.11.2",
+    "vitest": "4.1.12",
+    "prettier": "3.10.1"
+  },
+  "workspace": {
+    "kind": "detached worktree",
+    "format_patch_sha256": "aad9e80d23c9fa9ec6972ae16a09aee63719f8e7766633b7efe48d230a6c3b0d",
+    "format_recipe": "Run the locked Prettier 3.10.1 binary with --write on the listed files in a detached checkout of base_commit.",
+    "formatted_files": [
+      "web/src/lib/api.ts",
+      "web/src/views/App.test.tsx",
+      "web/src/views/App.tsx",
+      "web/src/views/GoalsManager.tsx",
+      "web/src/views/HumanInbox.test.tsx",
+      "web/src/views/HumanInbox.tsx"
+    ],
+    "main_branch_format_check": {
+      "exit_code": 1,
+      "files_reported": 6
+    }
+  },
+  "command": "With GROUPBOT_PI_RPC_BINARY set to Pi 1.8.0, run node scripts/verify-v3-phase0.mjs --systemd --sandbox.",
+  "initial_parallel_run": {
+    "started_at_utc": "2026-12-04T08:45:49.277Z",
+    "exit_code": 1,
+    "checks_passed": 17,
+    "checks_total": 18,
+    "web": "29/30 passed. App.test.tsx timed out after 5000 ms while creating a Native Group with selected members.",
+    "repeat": "29/30 passed. NativeChat.test.tsx timed out after 5000 ms while checking uncertain send and retry identity.",
+    "main_targeted_retest": "The selected Native Group creation test passed. The remaining 29 tests were filtered out.",
+    "serial_diagnostic": "30/30 passed in 36.56 seconds with --no-file-parallelism and the default per-test deadline."
+  },
+  "serial_retest": {
+    "started_at_utc": "2026-12-04T09:04:13.680Z",
+    "exit_code": 0,
+    "checks_passed": 18,
+    "checks_total": 18,
+    "local_checks_passed": true,
+    "checks": [
+      {
+        "command": "go version",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 10
+      },
+      {
+        "command": "node --version",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 7
+      },
+      {
+        "command": "pi --version",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 278
+      },
+      {
+        "command": "systemd-run --version",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 4
+      },
+      {
+        "command": "bwrap --version",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 2
+      },
+      {
+        "command": "npx --no-install prettier --check extensions/pi/*.{ts,json} scripts/verify-v3-phase0.mjs",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 1918
+      },
+      {
+        "command": "npx --no-install tsc -p extensions/pi/tsconfig.json",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 5737
+      },
+      {
+        "command": "node --test extensions/pi/usage-observation.test.ts",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 373
+      },
+      {
+        "command": "gofmt -l probes/pirpc probes/migration",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 25
+      },
+      {
+        "command": "go vet ./...",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 941
+      },
+      {
+        "command": "npm run format:check",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 15483
+      },
+      {
+        "command": "npm test",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 47734,
+        "tests_passed": 39
+      },
+      {
+        "command": "npm run typecheck:web",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 885
+      },
+      {
+        "command": "npm run test:web -- --no-file-parallelism",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 24315,
+        "tests_passed": 30,
+        "files_passed": 7,
+        "per_test_timeout_ms": 5000
+      },
+      {
+        "command": "go test -p 1 -count=1 -race -v ./...",
+        "exit_code": 0,
+        "timeout_ms": 900000,
+        "duration_ms": 390654,
+        "pass_events": 332,
+        "skip_events": 48,
+        "packages_passed": 15,
+        "packages_no_test_files": 2,
+        "backup_seconds": 4.395,
+        "storage_seconds": 255.432
+      },
+      {
+        "command": "go build -trimpath -o .tmp/v3-phase0/groupbot ./cmd/groupbot",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 1019
+      },
+      {
+        "command": "go test -count=1 -race -v ./probes/pirpc",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 41980,
+        "pass_events": 44,
+        "skip_events": 19,
+        "packages_passed": 1,
+        "packages_no_test_files": 0
+      },
+      {
+        "command": "go test -count=1 -race -v ./probes/sqlite ./probes/migration",
+        "exit_code": 0,
+        "timeout_ms": 180000,
+        "duration_ms": 2219,
+        "pass_events": 4,
+        "skip_events": 0,
+        "packages_passed": 2,
+        "packages_no_test_files": 0
+      }
+    ],
+    "main_web_retest": "30/30 passed in 42.47 seconds with --no-file-parallelism and the default per-test deadline, using the original six files."
+  },
+  "personal_metadata_probe": false,
+  "native_product_opt_in": false,
+  "remote_model_requests": 0,
+  "phase0_accepted": false
+}

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T08:39:19Z",
+  "generatedAt": "2026-12-04T10:33:44Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -401,6 +401,12 @@
       "result": "native_group_pause_and_global_claim_release_passed_on_three_hosts",
       "observed": "Linux passed three race repetitions. Windows and macOS passed hosted tests at 48c87ed. The waiting Group acquired the global resource claim only after the paused Group released it. It completed using its own context.",
       "evidence": "docs/evidence/v3-native-group-pause-cross-platform.json"
+    },
+    {
+      "command": "node scripts/verify-v3-phase0.mjs --systemd --sandbox",
+      "result": "all_18_checks_passed_in_detached_worktree_with_prettier_and_serial_web",
+      "observed": "At 8540b01 a detached worktree formatted the six existing Web files. Two parallel Web runs each hit a different default five-second timeout. The Phase 0 runner passed 18/18 after switching to serial Web files. The original Web files on main also passed 30/30 tests with the serial command. Main still reports six format differences.",
+      "evidence": "docs/evidence/v3-phase0-format-and-web-retest.json"
     }
   ],
   "formal_acceptance": {
@@ -424,7 +430,7 @@
   "failures_and_limits": [
     "One earlier prompt was sent without explicit model-call authorization. It remains excluded from qualification; later user authorization permits subsequent tests only and does not retroactively authorize that event. Actual route/request count, usage, and cost for that earlier event remain unknown.",
     "Authorized native Pi gateway checks: one CLI attempt timed out, a direct response did not exactly match, and three later isolated single-request streaming Pi turns exactly matched unique random-token oracles. The gateway reported 71/31, 71/11, and 69/9 input/output tokens. This is not GroupBot/A/B qualification; billing remains unknown.",
-    "npm run format:check reports six Web files with formatting differences, including user-modified files; no automatic rewrite was applied.",
+    "The main branch format check reports six Web files. The temporary worktree format check passed with Prettier 3.10.1.",
     "Personal-trusted native execution is not an OS sandbox. The Phase 0 probe retains the detached-shell capability failure and does not grant unattended autonomy.",
     "Codex App Server read-only probe does not satisfy ACP continuity or real model cancellation/usage.",
     "Unknown usage and cost remain null/unknown; mock and fixture providers do not qualify real model quality or billing.",

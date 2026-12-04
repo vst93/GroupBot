@@ -3,6 +3,7 @@
 本目录报告记录工程实现与验证结果，不替代 `plan-v3/ACCEPTANCE.md` 的逐项验收。历史测试输出只用于追溯失败和迁移决策，不构成当前产品逻辑或通过状态。
 
 - `v3-phase0-local.json`：新版 Phase 0 并行实验与迁移基础回归。`localChecksPassed` 不代表 `phase0Accepted`；具体预期/结果/限制见 [V3-PHASE0.md](../V3-PHASE0.md)。存在成功复现的能力失败，不能把测试 PASS 当产品能力通过。
+- `v3-phase0-format-and-web-retest.json` 记录临时工作树的格式检查、两次 Web 超时、串行复验和 Go 竞态结果。
 - `v3-phase0-isolation-first-failure.json`：隔离切片首次完整回归失败原始记录，旧执行器 3s/5s 启动超时。后来完整成功结果不覆盖此失败；被用户暂停的中间重跑没有完整报告，不算通过。当前入口将全量代码回归和显式 native opt-in 专项分开调度，记录各自环境。
 - `v3-p0-profile-data.json`：原生 Profile/Session 数据/API 工程测试汇总；不是 CLI/Web 闭环或真实模型验收。native opt-in 的跳过单列，保留初次旧 API 错误码回归失败及修复。
 - `v3-p0-native-execution.json`：完整 Pi CLI + 本机合成 Provider 的手动私聊执行/HTTP/SSE 子切片；含三次产品 race、共享 transport 回归、全量 Go skip 清单及首次旧 SDK 失败。不代表 Web/真实质量/费用/自治验收。

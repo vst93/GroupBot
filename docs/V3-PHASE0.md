@@ -36,7 +36,7 @@ node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox
 GROUPBOT_PI_RPC_BINARY="$(command -v pi)" go test -count=1 -race -v ./probes/pirpc
 ```
 
-报告：`docs/evidence/v3-phase0-local.json`。`localChecksPassed=true` 只表示所列自动化测试通过，`phase0Accepted=false` 记录正式验收状态。全量 Go 回归使用 `go test -p 1 -count=1 -race -v ./...`，同一检查内保留 backup 和 storage 日志，命令上限为 15 分钟。其余检查的命令上限仍为 3 分钟，报告逐项记录 `timeoutMs`。原生 CLI 专项由独立的 `-v ./probes/pirpc` 命令执行，报告用 `nativeProbeEnvironment` 标出两种环境。跳过的用例单列。该脚本保留原始 stdout/stderr，提交前需复核和脱敏。
+报告：`docs/evidence/v3-phase0-local.json`。`localChecksPassed=true` 只表示所列自动化测试通过，`phase0Accepted=false` 记录正式验收状态。全量 Go 回归使用 `go test -p 1 -count=1 -race -v ./...`，同一检查内保留 backup 和 storage 日志，命令上限为 15 分钟。Web 回归通过 `npm run test:web -- --no-file-parallelism` 按文件串行运行，单项时限仍为 5 秒。其余检查的命令上限仍为 3 分钟，报告逐项记录 `timeoutMs`。原生 CLI 专项由独立的 `-v ./probes/pirpc` 命令执行，报告用 `nativeProbeEnvironment` 标出两种环境。跳过的用例单列。该脚本保留原始 stdout/stderr，提交前需复核和脱敏。
 
 ## 实现边界
 
