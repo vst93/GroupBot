@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
 
 func TestWindowsFileIdentityUsesStableHandleIdentity(t *testing.T) {
@@ -66,5 +68,58 @@ func TestWindowsWorkspaceRootReplacementRefusesWrite(t *testing.T) {
 	}
 	if _, err = os.Stat(filepath.Join(rootPath, "result.txt")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("replacement root received output: %v", err)
+	}
+}
+
+func TestWindowsConcurrentWorkspaceReplacementCannotReceiveWrite(t *testing.T) {
+	s, group, agents := groupFixture(t)
+	ctx := t.Context()
+	rootPath := t.TempDir()
+	root, err := s.CreateWorkspaceRoot(ctx, "owner", group.ID, "concurrent replace guard", rootPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := s.CreateTask(ctx, "owner", group.ID, "", taskSpec(root.ID, "result.txt", "execute", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupSend(t, s, group.MainConversationID, "concurrent-replace-root", "write", agents[0].ID)
+	run := claimed(t, s)
+	object(t, callTool(s, run, "claim", "claim_task", map[string]any{"task_id": task.ID}))
+	moved := rootPath + "-moved"
+	t.Cleanup(func() {
+		_ = os.RemoveAll(rootPath)
+		_ = os.RemoveAll(moved)
+	})
+	type replacement struct {
+		moved bool
+		err   error
+	}
+	replaced := make(chan replacement, 1)
+	go func() {
+		if err := os.Rename(rootPath, moved); err != nil {
+			replaced <- replacement{err: err}
+			return
+		}
+		if err := os.Mkdir(rootPath, 0700); err != nil {
+			replaced <- replacement{moved: true, err: err}
+			return
+		}
+		replaced <- replacement{moved: true}
+	}()
+	result := callTool(s, run, "concurrent-replace-write", "write_resource", map[string]any{"task_id": task.ID, "content": "race"})
+	attempt := <-replaced
+	t.Logf("concurrent replacement moved=%t rename_or_mkdir_error=%v write_error=%q", attempt.moved, attempt.err, result.Error)
+	if !attempt.moved {
+		if !errors.Is(attempt.err, windows.ERROR_SHARING_VIOLATION) {
+			t.Fatalf("concurrent replacement failed for an unexpected reason: %v", attempt.err)
+		}
+		return
+	}
+	if attempt.err != nil {
+		t.Fatal(attempt.err)
+	}
+	if _, err = os.Stat(filepath.Join(rootPath, "result.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("concurrent replacement root received output: %v", err)
 	}
 }
