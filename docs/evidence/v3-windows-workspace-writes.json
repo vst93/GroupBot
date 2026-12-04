@@ -1,16 +1,17 @@
 {
-  "verified_at_utc": "2026-12-04T17:22:37Z",
-  "tested_commit": "573739fd34734f3c0575d5aef738b7439b3846d4",
-  "run": "https://github.com/vst93/GroupBot/actions/runs/47386094349",
-  "job": "https://github.com/vst93/GroupBot/actions/runs/47386094349/job/145226720281",
-  "environment": "GitHub-hosted windows-latest runner; temporary SQLite database and temporary Workspace directories; Pi native job used the existing local loopback synthetic Provider",
-  "command": "go test -v -count=1 -timeout=45s -run '^Test(ResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock|WindowsWorkspaceRootReplacementRefusesWrite)$' ./internal/storage",
-  "result": "windows_workspace_write_and_root_replacement_fencing_passed",
+  "verified_at_utc": "2026-12-04T18:00:44Z",
+  "tested_commit": "8c921a704074f64548ba69010c55269f3333c2a7",
+  "run": "https://github.com/vst93/GroupBot/actions/runs/47392397733",
+  "job": "https://github.com/vst93/GroupBot/actions/runs/47392397733/job/145248950306",
+  "environment": "GitHub-hosted windows-latest runner; temporary SQLite database and temporary Workspace directories; Pi native jobs used the existing local loopback synthetic Provider",
+  "command": "go test -v -count=1 -timeout=45s -run '^Test(ResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock|WindowsWorkspaceRootReplacementRefusesWrite|WindowsConcurrentWorkspaceReplacementCannotReceiveWrite)$' ./internal/storage",
+  "result": "windows_workspace_write_and_replacement_race_fencing_passed",
   "observed": [
     "TestResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock passed on Windows and exercised a real write_resource call, verified file contents, replay idempotency, canonical physical resource locking across path aliases and cross-group lock rejection.",
     "TestWindowsWorkspaceRootReplacementRefusesWrite passed: after the registered root was moved aside and a new directory was created at the original path, write_resource returned resource_root_changed and created no output in the replacement directory.",
+    "TestWindowsConcurrentWorkspaceReplacementCannotReceiveWrite passed: when replacement raced with write_resource, Windows either rejected the move with the expected sharing violation while the directory handle was active, or completed the move and recreated the root; in the latter case the replacement directory received no output.",
     "The Windows publication path flushes file contents before rename and uses a platform-specific directory sync helper because Windows does not support FlushFileBuffers on directory handles.",
-    "The Windows hosted base-service job also passed Workspace admission, process supervision, build and smoke-server checks. The separate Windows Native Pi loopback job passed."
+    "The complete workflow passed all five jobs: Windows base service, Windows Native Pi loopback, Linux base service, macOS base service and macOS Native Pi/Web."
   ],
   "local_regressions": [
     "Linux race selection for the affected resource-lock and Workspace traversal tests passed 2/2.",
@@ -18,21 +19,19 @@
     "go vet ./internal/storage ./internal/api ./internal/service and git diff --check passed."
   ],
   "remote_model_requests": 0,
-  "limitations": [
-    "This qualifies the Windows real write path, basic canonical write locking and sequential registered-root replacement fencing in a hosted temporary environment.",
-    "It does not qualify concurrent replacement/alias write races, Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance.",
-    "The full workflow concluded failure because the unrelated mac-native-chat job was cancelled; the Windows qualification job 145226720281, Windows Native Pi loopback job, Linux base-service job and macOS base-service job all completed successfully. No workflow-level all-jobs pass is claimed."
-  ],
   "workflow_status": {
-    "status": "completed_with_mac_native_chat_cancelled",
-    "workflow_conclusion": "failure",
+    "status": "completed_success",
+    "conclusion": "success",
     "job_conclusions": {
       "windows_base_service": "success",
       "windows_native_chat": "success",
       "ubuntu_base_service": "success",
       "macos_base_service": "success",
-      "mac_native_chat": "cancelled"
-    },
-    "interpretation": "The Windows qualification job completed successfully; the unrelated macOS native-chat job was cancelled and does not invalidate this Windows job-level result."
-  }
+      "mac_native_chat": "success"
+    }
+  },
+  "limitations": [
+    "This qualifies the Windows real write path, canonical physical locking, sequential registered-root replacement fencing and the bounded replacement race behavior in a hosted temporary environment.",
+    "It does not qualify Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance. The race test covers the registered root replacement boundary; it is not a stress test of all filesystem rename and alias interleavings."
+  ]
 }
