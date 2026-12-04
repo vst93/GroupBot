@@ -5,7 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"groupbot/internal/storage"
 )
@@ -145,6 +149,45 @@ func TestNativeMCPUsesRunCapabilityAndExistingToolSemantics(t *testing.T) {
 	if checkpointAudits != 1 {
 		t.Fatalf("MCP audit rows=%d", checkpointAudits)
 	}
+
+	t.Run("official_sdk", func(t *testing.T) {
+		prefix := os.Getenv("GROUPBOT_MCP_SDK_PREFIX")
+		if prefix == "" {
+			t.Skip("set GROUPBOT_MCP_SDK_PREFIX to an external npm prefix with the official MCP SDK")
+		}
+		prefix, err := filepath.Abs(prefix)
+		if err != nil {
+			t.Fatal(err)
+		}
+		invoke := func(revoked bool) {
+			t.Helper()
+			data, err := json.Marshal(map[string]any{
+				"endpoint": f.server.URL + "/api/v1/native/mcp", "token": capability,
+				"ownerToken": testToken, "groupID": group.ID, "revoked": revoked,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, "node", "testdata/mcp-sdk-client.mjs", prefix)
+			cmd.Stdin = bytes.NewReader(data)
+			if output, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("official MCP SDK (revoked=%t): %v\n%s", revoked, err, output)
+			}
+		}
+		invoke(false)
+		revoke()
+		invoke(true)
+
+		rows, _, err := f.store.NativeCollaborationAudits(t.Context(), owner, group.ID, audits[len(audits)-1].Cursor, 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 1 || rows[0].RunID != run.ID || rows[0].AgentID != agent.ID || rows[0].Operation != "get_checkpoint" || rows[0].Outcome != "succeeded" {
+			t.Fatalf("expected one successful checkpoint audit for the current Run and Agent, got %+v", rows)
+		}
+	})
 }
 
 func jsonValueText(value any) string {

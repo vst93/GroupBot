@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T03:56:19Z",
+  "generatedAt": "2026-12-04T04:21:53Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -353,6 +353,12 @@
       "result": "development_migration_and_recovery_passed",
       "observed": "At e9506a7 the two product recovery tests passed under race with Pi 1.8.0 and a loopback synthetic Provider. Storage and backup contributed 14 pass events including subtests, and the explicitly selected legacy schema inventory passed independently. No remote model requests were sent or production data used.",
       "evidence": "docs/evidence/v3-development-migration-recovery.json"
+    },
+    {
+      "command": "GROUPBOT_MCP_SDK_PREFIX=\"$sdk_dir\" go test -race -count=3 -json ./internal/api -run '^TestNativeMCPUsesRunCapabilityAndExistingToolSemantics$'",
+      "result": "official_mcp_sdk_loopback_passed",
+      "observed": "Official MCP SDK 1.32.1 passed all three runs. The client read its Group checkpoint with a Run credential. The Owner bearer and the revoked Run credential each returned 401. Each successful call added exactly one matching audit entry. Zero model requests were made.",
+      "evidence": "docs/evidence/v3-p1-mcp.json"
     }
   ],
   "formal_acceptance": {
@@ -364,7 +370,7 @@
     "A22": "Linux Owner group pause passed with atomic admission stop, active Run cancellation and cgroup removal. Windows and macOS execution and production supervisor faults still need qualification. See docs/evidence/v3-p0-group-pause-atomic.json.",
     "A23": "partial. Short Drive idle and watchdog no-call checks passed under race, the deterministic context benchmark passed, and the runner passed a default ten-group 2-second startup/zero-request self-check. Full 24-hour idle now requires explicit --authorize-long-duration and remains not_run.",
     "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
-    "A36": "engineering MCP transport qualified; no third-party MCP client or real MCP Agent",
+    "A36": "The official MCP SDK passed loopback transport, scoped checkpoint and credential-revocation checks. Real MCP Agent and formal qualification remain open.",
     "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; A38 claim budgets, atomic dispatch and settlement of expired linked leases verified in development tests; A38 real native scheduling and one-claim ceiling passed in a short trial. Representative reflection quality, actual cost and net benefit remain open"
   },
   "long_duration": {

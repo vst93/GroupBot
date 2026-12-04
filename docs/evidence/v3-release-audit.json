@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T03:56:19Z",
+  "generatedAt": "2026-12-04T04:21:53Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -53,7 +53,7 @@
     },
     "external_integrations": {
       "status": "conditional_or_not_run",
-      "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. No real ACP bridge or third-party MCP client."
+      "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. The official MCP SDK passed a loopback development check. Real ACP bridge and MCP Agent qualification remain open."
     },
     "release_decision": "blocked; Linux real-model private chat and orderly restart passed using a temporary Profile. User Profile qualification, matched A/B, actual cost, long-duration autonomy, production migration and remaining protocol/platform gates are still open; the supervised native-autonomy admission entry now has an engineering implementation but has not passed formal real-model qualification."
   },
@@ -236,7 +236,7 @@
     "A36": {
       "status": "engineering_pass",
       "evidence": "docs/evidence/v3-p1-mcp.json",
-      "remaining": "third-party MCP client and real MCP Agent"
+      "remaining": "The official MCP SDK passed scoped tool and credential checks in development. Real MCP Agent and formal deployment qualification remain open."
     },
     "A37": {
       "status": "partial",
@@ -263,7 +263,7 @@
     "Native background Job dispatch is opt-in per Group through the persisted supervised admission policy; evidence-wait wakeup remains rule-only, and unbound or disabled native Jobs remain rejected.",
     "Docker image build was not verified because Docker Hub registry access was unavailable.",
     "No production data snapshot, migration cutover or rollback rehearsal was performed.",
-    "No real ACP endpoint, third-party MCP interoperability, real Feishu tenant, 24h idle or 72h autonomy run was performed.",
+    "Real ACP endpoint, real MCP Agent, real Feishu tenant, 24h idle and 72h autonomy remain open.",
     "A06 resource claims are durable and conservative, but fine-grained production parallelism remains disabled until supervisor ownership/release qualification; cross-platform compile evidence does not qualify native execution on those hosts."
   ],
   "final_status": "release_blocked. Mandatory formal qualification remains incomplete.",

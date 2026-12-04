@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T20:03:00Z",
+  "generatedAt": "2026-12-04T04:21:53Z",
   "scope": "P1 MCP collaboration transport engineering qualification: capability-bound JSON-RPC initialization, tool discovery and calls over the existing native organization core.",
   "environment": {
     "platform": "linux/amd64",
@@ -49,13 +49,29 @@
     {
       "command": "go vet ./... && go build -trimpath ./cmd/groupbot && git diff --check",
       "result": "passed"
+    },
+    {
+      "command": "sdk_dir=$(mktemp -d); npm install --prefix \"$sdk_dir\" --ignore-scripts --no-audit --no-fund --save-exact @modelcontextprotocol/sdk@1.32.1",
+      "result": "installed_in_temporary_prefix",
+      "observed": "The offline install encountered uncached dependencies. A registry-backed retry completed in the temporary prefix. The SDK package integrity was sha512-2DdE+SJDtzLEEWzY1ZjY7Q+VcPhcV1KisD3zI4u0XZyktsjHum1mwbMI+JaulUBi2OZk+KJAi2uPXzxichPkdw==."
+    },
+    {
+      "command": "GROUPBOT_MCP_SDK_PREFIX=\"$sdk_dir\" go test -race -count=3 -json ./internal/api -run '^TestNativeMCPUsesRunCapabilityAndExistingToolSemantics$'",
+      "result": "passed_3_repetitions",
+      "observed": "On Linux amd64 with Go 1.26.3 and Node 26.2.0, the official MCP SDK 1.32.1 connected over loopback, negotiated 2024-11-05, listed the checkpoint tool and read the expected current Group checkpoint. Initialization using the Owner bearer or revoked Run credential returned HTTP 401. Each successful SDK call added exactly one audit entry with the claimed Run, Agent, operation and succeeded outcome. A shorter invocation hit the tool deadline and yielded no complete result. The bounded rerun exited 0 in 46.447 package seconds.",
+      "test_sources": ["internal/api/mcp_test.go", "internal/api/testdata/mcp-sdk-client.mjs"]
+    },
+    {
+      "command": "env -u GROUPBOT_MCP_SDK_PREFIX go test -count=1 -json ./internal/api",
+      "result": "passed",
+      "observed": "44 passed and two opt-in tests were skipped, including official_sdk. An earlier invocation reached the tool deadline. The bounded rerun exited 0 in 12.971 package seconds. API vet, Node syntax and test fixture formatting checks passed."
     }
   ],
   "limits": [
     "No real ACP Agent or remote model was invoked.",
-    "This is a bounded MCP collaboration transport, not an MCP wakeup scheduler and not proof of a third-party MCP client integration.",
+    "The official SDK coverage is limited to loopback JSON requests using the Run-scoped development endpoint. Real MCP Agent integration and broader client compatibility remain open.",
     "MCP exposes the existing scoped collaboration semantics, including a queue-only request_reflection operation; high-risk external actions, filesystem, shell, approval execution and MCP-triggered background scheduling remain unavailable.",
     "ACP continuity, Codex ACP native configuration/recovery, real mixed-agent operation and formal A36 acceptance remain pending."
   ],
-  "acceptance_status": "MCP engineering transport qualified; A36 and P1 remain incomplete"
+  "acceptance_status": "The MCP transport and official SDK fixture passed development verification. Formal A36 and P1 acceptance remain open."
 }
