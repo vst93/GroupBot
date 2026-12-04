@@ -37,13 +37,18 @@ const checks = [
   ],
   ["npx", ["--no-install", "tsc", "-p", "extensions/pi/tsconfig.json"]],
   ["node", ["--test", "extensions/pi/usage-observation.test.ts"]],
-  ["gofmt", ["-l", "probes/pirpc", "probes/migration"], true],
+  ["gofmt", ["-l", "probes/pirpc", "probes/migration"], { emptyStdout: true }],
   ["go", ["vet", "./..."]],
   ["npm", ["run", "format:check"]],
   ["npm", ["test"]],
   ["npm", ["run", "typecheck:web"]],
   ["npm", ["run", "test:web"]],
-  ["go", ["test", "-count=1", "-race", "./..."]],
+  // Backup and storage run here. Retain their detailed output in the report.
+  [
+    "go",
+    ["test", "-p", "1", "-count=1", "-race", "-v", "./..."],
+    { timeoutMs: 900000 },
+  ],
   [
     "go",
     ["build", "-trimpath", "-o", ".tmp/v3-phase0/groupbot", "./cmd/groupbot"],
@@ -58,17 +63,6 @@ const checks = [
       "-v",
       "./probes/sqlite",
       "./probes/migration",
-    ],
-  ],
-  [
-    "go",
-    [
-      "test",
-      "-count=1",
-      "-race",
-      "-v",
-      "./internal/backup",
-      "./internal/storage",
     ],
   ],
 ];
@@ -150,7 +144,11 @@ const report = {
   ],
   checks: [],
 };
-for (const [command, args, emptyStdout] of checks) {
+for (const [
+  command,
+  args,
+  { emptyStdout, timeoutMs = 180000 } = {},
+] of checks) {
   const start = performance.now();
   // Run the full codebase regression without opt-in native experiments; these
   // run explicitly in the later -v ./probes/pirpc check. Avoid duplicate heavy
@@ -168,7 +166,7 @@ for (const [command, args, emptyStdout] of checks) {
   const result = spawnSync(command, args, {
     env: checkEnv,
     encoding: "utf8",
-    timeout: 180000,
+    timeout: timeoutMs,
     maxBuffer: 8 * 1024 * 1024,
   });
   const passed =
@@ -182,6 +180,7 @@ for (const [command, args, emptyStdout] of checks) {
       : "selected opt-ins",
     passed,
     exitCode: result.status,
+    timeoutMs,
     durationMs: Math.round(performance.now() - start),
     stdout: result.stdout ?? "",
     stderr: result.stderr ?? "",

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T03:25:37Z",
+  "generatedAt": "2026-12-04T03:42:30Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -322,7 +322,7 @@
       "command": "node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox",
       "result": "complete_report_local_checks_failed",
       "observed": "Run at dbf0b9c exited 1 and recorded 15/19 checks passing. Formatting reported six Web files. NativeChat uncertain-send test hit the default 5-second limit (29/30 tests passed). Both the parallel full Go race and the combined backup/storage race checks hit the script’s 180-second child limit. The parallel check also recorded TestACPClientCancelsAndDeniesPermission failing with context deadline exceeded. Opt-in Pi RPC, personal metadata, systemd, offline sandbox and SQLite/migration probes passed. Product opt-in skips are in the report. Phase 0 remains incomplete.",
-      "evidence": "docs/evidence/v3-phase0-local.json (local path and personal provider/model identifiers redacted)"
+      "evidence": "Git: bf17e34:docs/evidence/v3-phase0-local.json (redacted report from that run)"
     },
     {
       "command": "npm run test:web -- --run src/views/NativeChat.test.tsx --no-file-parallelism (also repeated with --testTimeout=20000)",
@@ -341,6 +341,12 @@
       "result": "acp_cancellation_fixture_synchronized_and_verified",
       "observed": "Before the fix the cancellation case passed 3/5 times. The 40 ms timeout could expire during session startup. The test now cancels on an explicit fixture update after prompt receipt and requires ErrCancelled plus the session/cancel marker. After the test-only change the ACP package passed 30 repetitions (90 pass events), the ACP/mixed-runtime selection passed 6 tests, and vet passed.",
       "evidence": "internal/execution/acp/client_test.go; command output"
+    },
+    {
+      "command": "env -u GROUPBOT_NATIVE_CHAT_TEST -u GROUPBOT_NATIVE_WEB_TEST -u GROUPBOT_TASK_GATE_WEB_TEST timeout --kill-after=10s 1200s node scripts/verify-v3-phase0.mjs --systemd --sandbox",
+      "result": "serial_race_passed_web_format_check_failed",
+      "observed": "The revised script exited 1 with 17/18 checks passing. The single full serial Go race check finished in 346.860 seconds under its 900-second limit. Fifteen packages passed and two had no test files. The verbose log recorded 323 pass events and 45 skip events, including subtests. Backup and storage completed in 3.971 and 235.133 seconds. The default Web run passed 30/30. Six Web files still failed formatting. Pi RPC with systemd and offline sandbox passed, and the personal metadata probe was skipped. The harness submitted zero remote model requests.",
+      "evidence": "docs/evidence/v3-phase0-local.json; scripts/verify-v3-phase0.mjs"
     }
   ],
   "formal_acceptance": {

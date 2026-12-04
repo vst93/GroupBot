@@ -36,7 +36,7 @@ node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox
 GROUPBOT_PI_RPC_BINARY="$(command -v pi)" go test -count=1 -race -v ./probes/pirpc
 ```
 
-报告：`docs/evidence/v3-phase0-local.json`。`localChecksPassed=true` 只表示所列自动化测试通过，`phase0Accepted=false` 明确整体验收未完成。普通 `go test ./...` 不设置 opt-in 时会跳过真实 CLI 测试，**跳过不是通过**。全量代码回归显式关闭 native opt-in，之后独立执行完整 `-v ./probes/pirpc` 专项；报告 `nativeProbeEnvironment` 标注环境，避免重复并行重型 CLI 启动。该脚本保留原始测试 stdout/stderr；只提交复核过的脱敏结果，不提交原生 Session、配置、用户历史和凭证。
+报告：`docs/evidence/v3-phase0-local.json`。`localChecksPassed=true` 只表示所列自动化测试通过，`phase0Accepted=false` 记录正式验收状态。全量 Go 回归使用 `go test -p 1 -count=1 -race -v ./...`，同一检查内保留 backup 和 storage 日志，命令上限为 15 分钟。其余检查的命令上限仍为 3 分钟，报告逐项记录 `timeoutMs`。原生 CLI 专项由独立的 `-v ./probes/pirpc` 命令执行，报告用 `nativeProbeEnvironment` 标出两种环境。跳过的用例单列。该脚本保留原始 stdout/stderr，提交前需复核和脱敏。
 
 ## 实现边界
 
@@ -121,7 +121,7 @@ GROUPBOT_PI_RPC_BINARY="$(command -v pi)" GROUPBOT_PI_SYSTEMD_PROBE=1 \
 | `TestNativeSandboxMissingMountRefused` | 必需 mount 缺失时拒绝 | 仅删除本次生成 Profile，启动失败，无 Session、无模型调用、无裸 CLI 回退 | N 通过；不删除用户配置 |
 | `TestNativeOfflineSandboxResume` | 原生真实文件可在隔离内恢复，不平台重放 | 隔离外只用 1 次本机合成请求生成原生文件，隔离内以同 ref/ID 重开两次并持久保存 bash 条目；内部零请求 | N 通过；不是在线隔离模型/真实质量证据 |
 
-这 4 个测试在暂停前连续 3 次 race 通过，恢复后完整 `node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox` **19/19 检查通过**；无真实模型 prompt。完整当前证据见 [v3-phase0-local.json](evidence/v3-phase0-local.json)，首次全量失败见 [v3-phase0-isolation-first-failure.json](evidence/v3-phase0-isolation-first-failure.json)。未启用 systemd/sandbox 的默认入口为 17 项，跳过不表示能力通过。全量 Go 回归关闭 native opt-in、之后独立执行全部原生专项，避免重复重型进程争用；原测试时限/断言未放宽。
+这 4 个测试在暂停前连续 3 次 race 通过。恢复后，当时的 `node scripts/verify-v3-phase0.mjs --personal --systemd --sandbox` 通过 19/19 项，未提交真实模型 prompt。可用 `git show 467afa1:docs/evidence/v3-phase0-local.json` 查看当时的报告。首次全量失败见 [v3-phase0-isolation-first-failure.json](evidence/v3-phase0-isolation-first-failure.json)。
 
 失败与修复：整个 Profile 只读时 Pi 创建 `trust.json.lock` 报 EROFS，改为只保护指定配置/资源、允许生成状态目录写；初测误以为 bash-only 会话已有持久文件，现明确拒绝其恢复，并另用真实原生文件验证。首次全量 Go 运行旧 `TestCodexCancellationKillsDescendantProcessGroup` / `TestPiBridgeCancellationAbortsHTTP` 超过 3s/5s 启动期限；两项不改代码独立 3 次 race 通过，怀疑重型并发争用，未证明不存在其他时序问题。调整调度后一次重跑被用户暂停中断，**不计为通过**；只有本次完整复跑计为成功。初次失败原始报告保留，不以新成功抹去。
 
