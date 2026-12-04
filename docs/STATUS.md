@@ -210,6 +210,8 @@ Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 O
 
 Windows 手动工作流加入原生 Session 备份恢复用例。`3dc0d75` 的 Windows runner 在备份归档发布后同步父目录时返回 `Access is denied`。Windows 现于同一父目录通过 `MoveFileEx` 写穿透发布归档和恢复目录，文件内容在发布前刷新。修正后 Linux Pi 1.8.0 的四项产品测试、备份等三包的 15 项竞态测试及 Windows amd64 交叉编译均通过。`dbbce8e` 复验五个任务全部通过。Windows 核对了归档、Owner 凭证及 Session 文件的 DACL，恢复后沿用同一条 Session 记录并保留源文件字节。两次请求均发往本地合成 Provider。生产快照、切换和回滚仍待验证。[Windows 备份恢复实测](evidence/v3-windows-native-backup-restore.json)
 
+新增实际 Pi 群组暂停回归。Linux Pi 1.8.0 连续三次通过竞态测试，验证暂停取消本组活动和排队 Run，拒绝新提交，同一 Profile 的另一组在全局资源声明释放后续行。Windows amd64 和 macOS arm64 测试交叉编译通过，托管主机复验待核对。
+
 ## 桌面本机与远端服务切换
 
 桌面 Web 在登录页和设置中支持往返本机与 HTTPS 服务，移动 Web 使用相同入口。两份独立开发库、真实 Go 服务与 Chromium 已验证工作区切换和凭证隔离。Linux 上的基础服务冒烟与 23 项 Web 测试通过。macOS 基础服务已有 Apple Silicon 构建与用户反馈。macOS 原生 Pi 监督与 API 私聊的实测见上文。Windows 的启动问题由上述基础服务切片修复。[验证记录](evidence/v3-service-switch.json)
