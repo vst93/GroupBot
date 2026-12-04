@@ -200,7 +200,7 @@ Mac 执行端已接入共用的 Pi RPC 私聊链路，使用固定的单进程�
 
 ## Windows 基础服务
 
-Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 Owner 凭证时检查实际文件的 DACL，数据库使用 Windows 文件锁。Linux、macOS 和 Windows 三台主机均已通过相同的基础服务冒烟。[CI 记录](https://github.com/vst93/GroupBot/actions/runs/46845401778)。Windows 原生 Pi 具备 Job Object 监督、Windows 文件锁和平台专属拒绝前提。Windows Workspace 写锁仍待实机验收。[构建与检查记录](evidence/v3-windows-base.json)
+Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 Owner 凭证时检查实际文件的 DACL，数据库使用 Windows 文件锁。Linux、macOS 和 Windows 三台主机均已通过相同的基础服务冒烟。[CI 记录](https://github.com/vst93/GroupBot/actions/runs/46845401778)。Windows 原生 Pi 具备 Job Object 监督、Windows 文件锁和平台专属拒绝前提。Windows 目录身份尚未实现，Owner API 拒绝登记 Workspace。手动工作流新增 Windows 专项检查，验证 409 拒绝及拒绝后 Workspace 列表为空。[构建与检查记录](evidence/v3-windows-base.json)
 
 手动工作流在 `56bfd4d` 上复验。Linux 和 macOS 基础服务通过，macOS 原生监督、私聊恢复和取消通过。Windows 基础服务在初始化断言处失败，测试将原生执行支持误当作新工作区的默认配置。失败日志包含临时测试工作区的 Owner token，修订后的断言只打印平台和布尔配置。macOS 浏览器测试使用了旧控件名。更新选择器后，Linux 浏览器复跑到移动端取消步骤，停止按钮被其他界面元素遮挡，浏览器端到端检查仍失败。[手动运行](https://github.com/vst93/GroupBot/actions/runs/47275195211)
 
