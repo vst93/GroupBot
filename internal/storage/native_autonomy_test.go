@@ -45,10 +45,44 @@ func TestNativeAutonomyPolicyIsOwnerControlledAndGatesBackgroundJobs(t *testing.
 	}
 	claimed, err := s.ClaimJob(ctx, "native-supervisor", time.Minute)
 	if err != nil || claimed.ID != job.ID {
-		t.Fatalf("enabled native policy did not admit bound Job: %+v %v", claimed, err)
+		t.Fatalf("enabled native policy did not admit bound Goal Job: %+v %v", claimed, err)
+	}
+	if _, err = s.FinishJob(ctx, claimed.ID, "native-supervisor", claimed.Fence, "completed", "", ""); err != nil {
+		t.Fatalf("finish Goal Job: %v", err)
+	}
+	task, err := s.CreateTask(ctx, "owner", group.ID, "", TaskSpec{Title: "Task-bound native work", WorkType: "document", Target: "bounded-work", TargetVersion: "1", Lane: "execute", GoalID: goal.ID})
+	if err != nil {
+		t.Fatalf("create Task-bound work: %v", err)
+	}
+	taskJob, err := s.CreateJob(ctx, "owner", JobSpec{GroupID: group.ID, TaskID: task.ID, AgentID: agent.ID, EventKey: "task-bound-after-policy"})
+	if err != nil || taskJob.GoalID != goal.ID {
+		t.Fatalf("enabled native policy rejected Task Job: %+v %v", taskJob, err)
+	}
+	claimed, err = s.ClaimJob(ctx, "native-supervisor", time.Minute)
+	if err != nil || claimed.ID != taskJob.ID || claimed.TaskID != task.ID {
+		t.Fatalf("enabled native policy did not admit bound Task Job: %+v %v", claimed, err)
 	}
 	policy, err = s.SetNativeAutonomyPolicy(ctx, "owner", group.ID, false, policy.Revision)
 	if err != nil || policy.Enabled || policy.Revision != 2 {
 		t.Fatalf("disable native autonomy: %+v %v", policy, err)
+	}
+}
+
+func TestNativeAutonomyPolicyRejectsNonNativeGroups(t *testing.T) {
+	s, _, _, _ := nativeFixture(t)
+	ctx := context.Background()
+	agent, err := s.CreateAgent(ctx, "owner", "Policy probe", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := s.CreateGroup(ctx, "owner", "non-native policy group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.NativeAutonomyPolicy(ctx, "owner", group.ID); !errors.Is(err, ErrConflict) {
+		t.Fatalf("non-native policy read accepted: %v", err)
+	}
+	if _, err = s.SetNativeAutonomyPolicy(ctx, "owner", group.ID, true, 0); !errors.Is(err, ErrConflict) {
+		t.Fatalf("non-native policy write accepted: %v", err)
 	}
 }

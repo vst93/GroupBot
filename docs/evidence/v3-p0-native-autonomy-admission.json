@@ -43,6 +43,12 @@
       "result": "runner_policy_and_duration_gates_passed",
       "observed": "Autonomy reports the normal Owner policy entry, keeps native_policy_auto_enabled=false and exits before service/model startup. Full idle without long-duration authorization also exits before service startup. Both reports remain acceptance_eligible=false.",
       "model_requests": 0
+    },
+    {
+      "command": "go test -race -count=1 ./internal/storage ./internal/api; go test -count=1 ./internal/storage -run 'TestNativeMigration|TestNativeAutonomyPolicy|Test.*Migration|Test.*Legacy'",
+      "result": "task_bound_non_native_api_and_migration_regression_passed",
+      "observed": "The storage/API race run passed 210 tests, including Goal-bound and Task-bound native Job creation and Claim, default-off and revision-CAS behavior, and non-Native Group policy GET/PATCH rejection. Eleven migration/legacy regression tests passed. No model request was made.",
+      "model_requests": 0
     }
   ],
   "formal_acceptance": {

@@ -21,21 +21,21 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "head": "573df74",
-    "origin_main": "573df74",
-    "verification_commit": "b284766",
-    "working_tree": "Clean at verification_commit b284766; this audit file records the content baseline and is updated in a subsequent metadata commit to avoid a self-referential hash.",
+    "head": "5393205",
+    "origin_main": "5393205",
+    "verification_commit": "5393205",
+    "working_tree": "Qualification checks were run on the working tree derived from verification_commit 5393205; this audit metadata is synchronized in a subsequent commit to avoid a self-referential hash.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
     "implementation_regression": {
       "status": "partial",
-      "evidence": "Current serial Go suite passed 319 tests with 45 skipped; the expanded Service/storage/API idle, watchdog, budget and evidence-gate selection passed 53 tests under race. Mixed Pi/Codex engineering tests, Pi RPC/SQLite/migration/backup/runtime race checks, Worker/Web checks and deterministic context fixtures passed. The serialized full race suite passed 319 tests; the latest storage/API/Service race run passed 234 tests and the Native/Drive/Goal/Job/Budget/Watchdog/Pi/Mixed selection passed 138 tests. One parallel ACP cancellation timing failure passed isolated race repetitions and is retained as a limitation. Codex experimental App Server probe and Windows/Darwin builds passed without model requests. The opt-in Phase 0 script timed out during its heavyweight phase after reporting the existing format failure. The long-duration runner's default ten-group 2-second idle self-check passed with zero observer requests and cleanup, while full idle now requires explicit --authorize-long-duration and autonomy remains fail-closed; formal 24h/72h runs were not started because the product gate and benchmark credentials were absent. See docs/evidence/v3-qualification.json and docs/evidence/v3-p0-native-resource-fencing.json. Follow-up 39-test storage/API/Service race selection explicitly rechecked native manual CreateJob/ClaimJob rejection, Drive snapshot gates, pause, budget, watchdog and unknown-cost behavior; no model request was made."
+      "evidence": "Current serial Go suite passed 319 tests with 45 skipped; the expanded Service/storage/API idle, watchdog, budget and evidence-gate selection passed 53 tests under race. Mixed Pi/Codex engineering tests, Pi RPC/SQLite/migration/backup/runtime race checks, Worker/Web checks and deterministic context fixtures passed. The serialized full race suite passed 319 tests; the latest storage/API/Service race run passed 234 tests, the Native/Drive/Goal/Job/Budget/Watchdog/Pi/Mixed selection passed 138 tests, and the follow-up storage/API policy and migration regression passed 210 and 11 tests respectively. One parallel ACP cancellation timing failure passed isolated race repetitions and is retained as a limitation. Codex experimental App Server probe and Windows/Darwin builds passed without model requests. The opt-in Phase 0 script timed out during its heavyweight phase after reporting the existing format failure. The long-duration runner's default ten-group 2-second idle self-check passed with zero observer requests and cleanup, while full idle now requires explicit --authorize-long-duration and autonomy remains fail-closed; formal 24h/72h runs were not started because the product gate and benchmark credentials were absent. See docs/evidence/v3-qualification.json and docs/evidence/v3-p0-native-resource-fencing.json. Follow-up 39-test storage/API/Service race selection explicitly rechecked native manual CreateJob/ClaimJob rejection, Drive snapshot gates, pause, budget, watchdog and unknown-cost behavior; no model request was made."
     },
     "phase0_formal": {
       "status": "failed_or_incomplete",
       "evidence": "docs/evidence/v3-phase0-local.json",
-      "detail": "The prior complete report recorded 19 checks, 18 passed and npm run format:check failed on seven Web files. The current opt-in rerun reported its initial checks but timed out after 240 seconds during the heavyweight phase; phase0Accepted remains false."
+      "detail": "The prior complete report recorded 19 checks, 18 passed and npm run format:check failed on six Web files. The current opt-in rerun reported its initial checks but timed out after 240 seconds during the heavyweight phase; phase0Accepted remains false."
     },
     "real_model_and_cost": {
       "status": "linux_private_chat_passed_cost_unverified",

@@ -299,6 +299,12 @@
       "result": "native_admission_package_and_targeted_race_regression_passed",
       "observed": "The storage/API/Service package race run passed 234 tests. The Native, Drive, Goal, GroupControl, Job, Budget, Watchdog, Mixed and Pi selection passed 138 tests. No model request was made.",
       "evidence": "internal/storage; internal/api; internal/service; command output"
+    },
+    {
+      "command": "go test -race -count=1 ./internal/storage ./internal/api; go test -count=1 ./internal/storage -run 'TestNativeMigration|TestNativeAutonomyPolicy|Test.*Migration|Test.*Legacy'",
+      "result": "task_bound_non_native_api_and_migration_regression_passed",
+      "observed": "The storage/API race run passed 210 tests, including Goal-bound and Task-bound native Job creation and Claim, default-off and revision-CAS behavior, and non-Native Group policy GET/PATCH rejection. Eleven migration/legacy regression tests passed. No model request was made.",
+      "evidence": "internal/storage/native_autonomy_test.go; internal/api/native_autonomy_test.go; internal/storage/native_fencing_migration_test.go; command output"
     }
   ],
   "formal_acceptance": {
