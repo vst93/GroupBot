@@ -6,5 +6,6 @@
   "darwin": "darwin/arm64 service cross build passed",
   "hostChecks": ".github/workflows/desktop-server.yml runs the directory lock and Windows credential ACL tests and the executable init/serve/restart smoke. All three hosted jobs passed: https://github.com/vst93/GroupBot/actions/runs/46845401778",
   "retest": "docs/evidence/v3-platform-supervision-retest.json records the passing Windows Job Object test and base service smoke at ca98cea.",
-  "remaining": "Windows native Pi CLI lifecycle, safe workspace write identity and backup/restore qualification. Unix-only legacy workers require supported process management."
+  "native_cli_retest": "docs/evidence/v3-windows-native-chat.json records the passing Windows Pi 1.7.0 product tests at 91a8670.",
+  "remaining": "Windows workspace write identity, native Session backup and restore, group pause and production resource release."
 }

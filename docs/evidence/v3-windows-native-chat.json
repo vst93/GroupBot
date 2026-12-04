@@ -1,0 +1,35 @@
+{
+  "verified_at_utc": "2026-12-04T07:25:53Z",
+  "tested_commit": "91a8670986b206bdbbed50d753360828e2cb137b",
+  "run": "https://github.com/vst93/GroupBot/actions/runs/47287817737",
+  "windows_job": "https://github.com/vst93/GroupBot/actions/runs/47287817737/job/144888663659",
+  "workflow": ".github/workflows/desktop-server.yml",
+  "environment": {
+    "host": "windows-2025-vs2026, amd64, Go 1.26.3",
+    "pi": "1.7.0, official Windows x64 executable",
+    "archive_sha256": "e98bb945fb7f6917a4bea1956759ce9faf07cf6bdd8c42bfef521eccf2276a17",
+    "data_scope": "Temporary SQLite database and generated Pi Profile with a loopback synthetic Provider"
+  },
+  "command": "With GROUPBOT_NATIVE_CHAT_TEST=1 and GROUPBOT_PI_RPC_BINARY set to the verified Pi executable, run go test -json -count=1 -timeout=4m -run '^TestNativeProduct(PortContinuity|PortCancelAndToolDenial|APIStreamingAndRestart)$' ./probes/pirpc",
+  "result": "All five manual workflow jobs passed. The Windows Pi job verified three top-level test passes from Go JSON events.",
+  "tests": [
+    {
+      "name": "TestNativeProductPortContinuity",
+      "elapsed_seconds": 0.86,
+      "observed": "Two separate Pi processes used the same native Session ID and file. The loopback observer recorded two requests. The resumed input contained the original and new markers once each."
+    },
+    {
+      "name": "TestNativeProductPortCancelAndToolDenial",
+      "elapsed_seconds": 0.95,
+      "observed": "Cancelling a held Provider request returned native_cancelled with confirmed process stop. The product Extension refused the fixture tool. The tool-denial case settled with one request."
+    },
+    {
+      "name": "TestNativeProductAPIStreamingAndRestart",
+      "elapsed_seconds": 3.61,
+      "observed": "The Owner HTTP/SSE path preserved FIFO and idempotency, persisted stream events, and reused the native Session after restart. Missing history degraded the Session. An injected settlement write failure held the next Run queued across worker exit and service restart. The observer saw four fixture requests across the entire test."
+    }
+  ],
+  "local_regression": "The same three opt-in product tests passed on Linux with Pi 1.8.0 in 18.105 package seconds. Windows amd64 cross-compilation, Go vet for probes/pirpc and diff checks passed.",
+  "remote_model_requests": 0,
+  "remaining": ["Windows backup and restore of a native Session and workspace write identity", "Group pause and cross-group resource release on Windows", "Personal Profile, real models and production supervisor faults"]
+}
