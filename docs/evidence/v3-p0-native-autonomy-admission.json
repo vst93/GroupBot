@@ -55,6 +55,12 @@
       "result": "policy_cas_disable_semantics_and_package_regression_passed",
       "observed": "Native policy tests passed 30/30 across ten race repetitions. The concurrent revision-CAS test had exactly one winner and seven conflicts per repetition, final revision 1, and one audit event. After Owner disable, a queued Goal Job remained queued and was not claimable; an already leased Job retained its lease owner/status and completed normally. The storage/API/Service non-race package run passed 236 tests. No model request was made.",
       "model_requests": 0
+    },
+    {
+      "command": "timeout 600s go test -race -p 1 -count=1 ./...",
+      "result": "full_serial_race_passed_after_extended_deadline",
+      "observed": "The complete serialized race suite exited 0 within the 600-second hard limit: all 17 packages passed, including internal/storage in 224.209 seconds. This replaces the earlier 240/300-second timeout limitation for the full serialized suite. The parallel full race ACP cancellation timing failure remains recorded separately; no model request was made.",
+      "model_requests": 0
     }
   ],
   "formal_acceptance": {
