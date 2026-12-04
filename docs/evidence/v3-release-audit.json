@@ -21,10 +21,10 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "content_baseline_commit": "f745743",
-    "content_baseline_origin_main": "f745743",
-    "verification_commit": "f745743",
-    "working_tree": "The MCP SDK race check passed on clean main at f745743. Earlier development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
+    "content_baseline_commit": "2a6310e",
+    "content_baseline_origin_main": "2a6310e",
+    "verification_commit": "2a6310e",
+    "working_tree": "The Codex ACP bridge race check passed on clean main at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
