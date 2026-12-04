@@ -8,7 +8,7 @@ import (
 	"groupbot/internal/storage"
 )
 
-func TestWindowsWorkspaceRegistrationRequiresIdentity(t *testing.T) {
+func TestWindowsWorkspaceRegistrationUsesStableIdentity(t *testing.T) {
 	f := setupNativeReferences(t)
 	ctx := t.Context()
 	path := t.TempDir()
@@ -33,16 +33,25 @@ func TestWindowsWorkspaceRegistrationRequiresIdentity(t *testing.T) {
 
 	endpoint := "/api/v1/groups/" + group.ID + "/workspaces"
 	status, body := f.request(t, "POST", endpoint, map[string]string{"name": "Existing workspace", "path": path}, "")
-	if status != http.StatusConflict {
-		t.Fatalf("unidentified workspace registration returned %d, want 409: %s", status, body)
+	if status != http.StatusCreated {
+		t.Fatalf("identified workspace registration returned %d, want 201: %s", status, body)
+	}
+	first := decodeInto[storage.WorkspaceRoot](t, body)
+	status, body = f.request(t, "POST", endpoint, map[string]string{"name": "Alias workspace", "path": path + string(os.PathSeparator) + "."}, "")
+	if status != http.StatusCreated {
+		t.Fatalf("alias workspace registration returned %d, want 201: %s", status, body)
+	}
+	second := decodeInto[storage.WorkspaceRoot](t, body)
+	if first.RootPath != second.RootPath {
+		t.Fatalf("workspace alias was not canonicalized: %q vs %q", first.RootPath, second.RootPath)
 	}
 	status, body = f.request(t, "GET", endpoint, nil, "")
 	if status != http.StatusOK {
 		t.Fatalf("list workspaces returned %d: %s", status, body)
 	}
 	list := decodeInto[struct{ Items []storage.WorkspaceRoot }](t, body)
-	if len(list.Items) != 0 {
-		t.Fatalf("denied registration persisted %d workspace grants", len(list.Items))
+	if len(list.Items) != 2 {
+		t.Fatalf("expected two explicitly registered workspace grants, got %d", len(list.Items))
 	}
-	t.Log("Owner API refused to register an existing directory for a Native Group and listed no workspace grants")
+	t.Log("Owner API registered a Windows directory and its canonical alias using stable handle identity")
 }
