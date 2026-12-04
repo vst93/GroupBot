@@ -156,6 +156,9 @@ A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的
 
 已核对完整规划起点 `f8a4f8b`，在 [验收映射](ACCEPTANCE-MAP.md) 更新了群聊投递、依赖、监督、预算和后续阶段要求。8 项受限环境回归通过。[复现命令](evidence/v3-plan-baseline.json)
 
+
+本轮补充验证了真实 Pi CLI 驱动的证据型任务交接。前置 Agent 在本地合成 Provider 下依次完成认领、Artifact 登记、无 Owner 证据时被拒绝完成、检查通过后的完成；Owner 批准后只唤醒一条后继 Job，并按后继 Task 的显式 `native_agent_id` 路由给 reviewer。重复审核返回 409，reviewer 使用独立 Native Session 完成后继 Task。Pi 产品探针在 race 下连续 3 次通过；每轮两个 Session 完成七次有审计的协作工具调用并发起九次本地 Provider 请求。存储 race 专项 13 项通过，并覆盖旧稳定事件键但非规范 payload 的 Job：尚未尝试的 Job 可修正指派，已有尝试的 Job 保持不可盲目重试。该轮是工程/合成 Provider 交接证据，不改变 A24/A26 的 partial、A31 的 not_run、真实成本未知或 release blocked 状态。[交接复验证据](evidence/v3-qualification.json)
+
 ## Release audit 当前结论：blocked
 
 已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本轮 qualification 证据与 runner 边界已记录并将同步至 release audit；正式验收仍保持 blocked。

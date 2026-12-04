@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T12:20:11Z",
+  "generatedAt": "2026-12-04T15:53:36Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -419,6 +419,14 @@
       "result": "scheduler_handoff_rollback_and_split_commit_recovery_passed",
       "observed": "The original service executed an extra Run after the Job handoff failed. At e2c772c the failed handoff rolled back. Recovery held earlier unbound Runs and associated the original Run on Owner reconciliation. An interrupted native delivery kept its unknown state at attempt one. Serial race checks recorded 48 pass events. The four package regression recorded 251 pass events and two skips. Both local Pi product probes passed.",
       "evidence": "docs/evidence/v3-scheduler-handoff-recovery.json"
+    },
+    {
+      "command": "GROUPBOT_NATIVE_CHAT_TEST=1 GROUPBOT_PI_RPC_BINARY=<installed Pi CLI> go test -race -count=3 -timeout=105s -run '^TestNativeProductTaskArtifactEvidence$' ./probes/pirpc; go test -race -p 1 -count=1 -timeout=90s -run 'Test(DependencyWakeRepairsOnlyUnclaimedNativeJobs|TaskDependenciesGateClaimsAndAutoQueueSuccessors|RejectedEvidenceDoesNotWakeSuccessor|ApprovedEvidenceWake|NativeAutonomyPolicy|DispatchJobReusesRunFromSplitHandoff)' ./internal/storage; go vet ./internal/storage ./internal/service ./probes/pirpc",
+      "result": "real_pi_synthetic_provider_evidence_gated_handoff_passed",
+      "observed": "At ff04c75, the installed Pi 1.8.0 completed the native product task flow three times with a local loopback Provider. The predecessor Agent claimed the Task, registered an Artifact, was refused completion before Owner evidence, completed after the JSON check, and remained blocked from waking its successor until Owner approval. Approval created exactly one queued Job for the Task's explicitly assigned reviewer; duplicate approval returned HTTP 409. A second Pi Session claimed and completed the successor, producing seven scoped tool audits and nine local Provider requests per run. The storage regression covered legacy dependency Jobs with noncanonical payloads: an unclaimed Job is retargeted only before attempt one, while an attempted Job remains unclaimable until Owner reconciliation. The product probe passed 3/3 under race; the storage selection passed 13 tests under race; go vet and git diff --check passed. No remote model request or production data was used.",
+      "evidence": "probes/pirpc/product_task_test.go; internal/storage/dependency_assignment_test.go; command output",
+      "tested_commit": "ff04c75aad86928e2ea4d1688e7023ad3b3df8ef",
+      "limitations": "This qualifies the evidence-gated handoff and assigned-agent routing with the real Pi executable and synthetic Provider. It does not qualify real-model quality or cost, 24-hour idle, 72-hour autonomy, production migration, or formal A24/A26/A31 acceptance."
     }
   ],
   "formal_acceptance": {
