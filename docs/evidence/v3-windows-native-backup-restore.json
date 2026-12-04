@@ -1,0 +1,32 @@
+{
+  "verified_at_utc": "2026-12-04T08:02:34Z",
+  "workflow": ".github/workflows/desktop-server.yml",
+  "initial_run": {
+    "commit": "3dc0d7501b3d3685e561f50138ef9c00c68f9c1c",
+    "url": "https://github.com/vst93/GroupBot/actions/runs/47292842388",
+    "windows_job": "https://github.com/vst93/GroupBot/actions/runs/47292842388/job/144905152661",
+    "result": "Four of five jobs passed. Windows native chat failed in the new backup test after writing the archive. Synchronizing its parent directory returned Access is denied."
+  },
+  "correction": "On Windows, flush regular file contents before publishing the archive or restored directory with a same-parent MoveFileEx call using MOVEFILE_WRITE_THROUGH. The platform call rejects an existing destination.",
+  "retest": {
+    "commit": "dbbce8e6c22de928bb775861c84a2694137529c9",
+    "url": "https://github.com/vst93/GroupBot/actions/runs/47293674476",
+    "windows_job": "https://github.com/vst93/GroupBot/actions/runs/47293674476/job/144907916718",
+    "environment": "windows-2025-vs2026, Go 1.26.3 amd64, verified Pi 1.7.0 x64, temporary SQLite and generated Profile with a loopback Provider",
+    "command": "With GROUPBOT_NATIVE_CHAT_TEST=1 and GROUPBOT_PI_RPC_BINARY set to the verified Pi executable, run go test -json -count=1 -timeout=4m -run '^TestNativeProduct(PortContinuity|PortCancelAndToolDenial|APIStreamingAndRestart|BackupRestoreActualReference)$' ./probes/pirpc",
+    "result": "All five jobs passed. Windows passed four top-level product tests and two cancellation and tool-denial subtests.",
+    "backup_elapsed_seconds": 1.83,
+    "observed": [
+      "The archive, restored Owner credential and restored Pi Session file passed Windows DACL checks.",
+      "The extracted Session file matched the original bytes. The restored service resumed the same native ID, reference and Session record. It left the source file byte-for-byte unchanged.",
+      "The loopback Provider received exactly two requests. The resumed request contained the original user marker once."
+    ]
+  },
+  "local_regression": "Pi 1.8.0 passed the four top-level Linux product tests and two subtests. The backup, config and privatefs race run reported 15 passes. Windows amd64 test cross-compilation and service build, Go vet and diff checks passed.",
+  "remote_model_requests": 0,
+  "remaining": [
+    "Windows workspace write identity, group pause and cross-group resource release",
+    "Production snapshot, cutover and rollback",
+    "Power-loss durability on target filesystems"
+  ]
+}

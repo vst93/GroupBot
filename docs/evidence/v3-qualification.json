@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T07:25:53Z",
+  "generatedAt": "2026-12-04T08:02:34Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -383,6 +383,12 @@
       "result": "hosted_windows_native_pi_product_tests_passed",
       "observed": "All five manual jobs passed at 91a8670. Windows ran Pi 1.7.0 with a generated Profile and loopback Provider. Three top-level tests passed, covering Owner HTTP/SSE, FIFO, idempotency, same-reference restart, cancellation, tool denial, missing-reference refusal and the settlement barrier.",
       "evidence": "docs/evidence/v3-windows-native-chat.json"
+    },
+    {
+      "command": "gh workflow run desktop-server.yml --repo vst93/GroupBot --ref main",
+      "result": "hosted_windows_native_pi_backup_restore_passed",
+      "observed": "The initial Windows probe failed to synchronize the archive parent directory at 3dc0d75. After the write-through publication change, all five jobs passed at dbbce8e. Windows Pi 1.7.0 resumed the same native Session in a new data root. The archive, credential and restored Session passed DACL checks, and the source file stayed byte-for-byte unchanged.",
+      "evidence": "docs/evidence/v3-windows-native-backup-restore.json"
     }
   ],
   "formal_acceptance": {
@@ -390,7 +396,7 @@
     "A26": "Development real-model task gate passed with separate signed fail/pass test receipts on a fixture commit. Real project handoff remains open. See docs/evidence/v3-real-native-task-receipt.json.",
     "A30": "Inconclusive. Three rerun pairs matched tool declarations and exact replies, with sampled Pi and GroupBot process metrics. Gateway caching remains uncontrolled, billing is unknown, and quality coverage is limited to short no-tool turns. See docs/evidence/v3-native-private-chat-matched-tools.json.",
     "A31": "not_run. The three-member manual routing check passed. A persisted Owner-enabled supervised native-autonomy entry now exists and requires Goal/Task-bound Jobs while retaining budget, supervision, pause/stop, fencing and settlement gates. The 72-hour runner and real-model fault injection remain pending; no runner bypass is permitted.",
-    "A32": "Development restore passed with a Session from the real gateway. The Linux Pi 1.8.0 backup and restore test with a loopback synthetic Provider and the temporary SQLite migration and rollback checks also passed. Production snapshot, cutover and rollback remain open.",
+    "A32": "Development restore passed with a Session from the real gateway. The Linux Pi 1.8.0 and Windows Pi 1.7.0 backup and restore probes with loopback Providers passed. The development SQLite migration and rollback checks passed. Production snapshot, cutover and rollback remain open.",
     "A22": "Linux Owner group pause passed with atomic admission stop, active Run cancellation and cgroup removal. macOS and Windows native Pi private-chat cancellation passed with a loopback Provider. Windows also passed the Job Object process-tree check. Group pause on other hosts and production supervisor faults remain open. See docs/evidence/v3-p0-group-pause-atomic.json and docs/evidence/v3-windows-native-chat.json.",
     "A23": "partial. Short Drive idle and watchdog no-call checks passed under race, the deterministic context benchmark passed, and the runner passed a default ten-group 2-second startup/zero-request self-check. Full 24-hour idle now requires explicit --authorize-long-duration and remains not_run.",
     "A33_A35": "Codex ACP passed an offline v1 handshake and refused unauthenticated session creation. Authenticated native configuration, real ACP history and recovery, and native Pi/ACP mixed groups remain open.",

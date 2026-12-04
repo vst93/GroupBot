@@ -200,7 +200,7 @@ Mac 执行端已接入共用的 Pi RPC 私聊链路，使用固定的单进程�
 
 ## Windows 基础服务
 
-Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 Owner 凭证时检查实际文件的 DACL，数据库使用 Windows 文件锁。Linux、macOS 和 Windows 三台主机均已通过相同的基础服务冒烟。[CI 记录](https://github.com/vst93/GroupBot/actions/runs/46845401778)。Windows 原生 Pi 具备 Job Object 监督、Windows 文件锁和平台专属拒绝前提。Windows Workspace 写锁和原生文件备份恢复仍待实机验收。[构建与检查记录](evidence/v3-windows-base.json)
+Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 Owner 凭证时检查实际文件的 DACL，数据库使用 Windows 文件锁。Linux、macOS 和 Windows 三台主机均已通过相同的基础服务冒烟。[CI 记录](https://github.com/vst93/GroupBot/actions/runs/46845401778)。Windows 原生 Pi 具备 Job Object 监督、Windows 文件锁和平台专属拒绝前提。Windows Workspace 写锁仍待实机验收。[构建与检查记录](evidence/v3-windows-base.json)
 
 手动工作流在 `56bfd4d` 上复验。Linux 和 macOS 基础服务通过，macOS 原生监督、私聊恢复和取消通过。Windows 基础服务在初始化断言处失败，测试将原生执行支持误当作新工作区的默认配置。失败日志包含临时测试工作区的 Owner token，修订后的断言只打印平台和布尔配置。macOS 浏览器测试使用了旧控件名。更新选择器后，Linux 浏览器复跑到移动端取消步骤，停止按钮被其他界面元素遮挡，浏览器端到端检查仍失败。[手动运行](https://github.com/vst93/GroupBot/actions/runs/47275195211)
 
@@ -208,7 +208,7 @@ Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 O
 
 `91a8670` 的手动工作流五个任务全部通过。Windows 专项校验 Pi 1.7.0 x64 发行包的 SHA-256，使用独立 Profile、本地合成 Provider 和临时数据库通过三项产品测试。实测覆盖私聊流式输出、FIFO、幂等重发、冷启动后沿用原生 Session、取消、工具拒绝和结算写入失败后的认领隔离。Windows 群组暂停、跨组资源释放、个人 Profile 和生产监督仍待验收。[Windows 原生 CLI 实测](evidence/v3-windows-native-chat.json)
 
-Windows 手动工作流加入原生 Session 备份恢复用例。`3dc0d75` 的 Windows runner 在备份归档发布后同步父目录时返回 `Access is denied`。Windows 现于同一父目录通过 `MoveFileEx` 写穿透发布归档和恢复目录，文件内容在发布前刷新。修正后 Linux Pi 1.8.0 的四项产品测试、备份等三包的 15 项竞态测试及 Windows amd64 交叉编译均通过。Windows 主机复验进行中。[首次运行](https://github.com/vst93/GroupBot/actions/runs/47292842388)
+Windows 手动工作流加入原生 Session 备份恢复用例。`3dc0d75` 的 Windows runner 在备份归档发布后同步父目录时返回 `Access is denied`。Windows 现于同一父目录通过 `MoveFileEx` 写穿透发布归档和恢复目录，文件内容在发布前刷新。修正后 Linux Pi 1.8.0 的四项产品测试、备份等三包的 15 项竞态测试及 Windows amd64 交叉编译均通过。`dbbce8e` 复验五个任务全部通过。Windows 核对了归档、Owner 凭证及 Session 文件的 DACL，恢复后沿用同一条 Session 记录并保留源文件字节。两次请求均发往本地合成 Provider。生产快照、切换和回滚仍待验证。[Windows 备份恢复实测](evidence/v3-windows-native-backup-restore.json)
 
 ## 桌面本机与远端服务切换
 

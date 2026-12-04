@@ -31,5 +31,6 @@
   ],
   "local_regression": "The same three opt-in product tests passed on Linux with Pi 1.8.0 in 18.105 package seconds. Windows amd64 cross-compilation, Go vet for probes/pirpc and diff checks passed.",
   "remote_model_requests": 0,
-  "remaining": ["Windows backup and restore of a native Session and workspace write identity", "Group pause and cross-group resource release on Windows", "Personal Profile, real models and production supervisor faults"]
+  "follow_up": "docs/evidence/v3-windows-native-backup-restore.json records the later native Session backup and restore retest at dbbce8e.",
+  "remaining": ["Windows workspace write identity", "Group pause and cross-group resource release on Windows", "Personal Profile, real models and production supervisor faults"]
 }
