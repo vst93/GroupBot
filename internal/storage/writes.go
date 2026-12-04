@@ -216,12 +216,7 @@ func (s *Store) executeWriteTool(ctx context.Context, runID string, call runtime
 		return recorded
 	}
 	removeTemp = false
-	directory, err := root.Open(dir)
-	if err == nil {
-		err = directory.Sync()
-		_ = directory.Close()
-	}
-	if err != nil {
+	if err = syncWorkspaceDirectory(root, dir); err != nil {
 		return s.recordStandaloneTool(ctx, plan, toolError("write_outcome_unknown"), false, "uncertain")
 	}
 	result := toolOutput(map[string]any{"task_id": plan.task.ID, "resource_path": plan.task.ResourcePath, "content_hash": digest([]byte(args.Content)), "write_id": plan.writeID})
