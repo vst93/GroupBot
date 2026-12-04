@@ -28,7 +28,7 @@
 - `v3-p1-memory-governance-hardening.json`：A37 共享 normal-memory credential-shaped 内容守门、Agent propose/revise 入口拒绝、敏感记录不可 promote，以及 Run 结束后的 membership revoke/search deny 证据；记录 Go 297/297、storage/API race 187/187 和 vet/diff check 通过，真实检索效果和正式 A37 仍待验收。
 - `v3-p2-organization-network.json`：P2 Charter/Proposal、受控策略 apply/rollback、Group capability discovery、跨组请求/审核/已批准 Artifact 交换、native P2 tools 和条件性 Feishu webhook 入口；明确无真实 Feishu tenant、无 outbound credential、无远程执行和正式 P2/发布验收。
 - `v3-qualification.json`：Phase 0 opt-in 回归、Codex App Server 只读探测、离线 context 基准、跨平台编译及 A01–A38/24h/72h 状态；同时记录一个已排除的未授权事件、后续获授权网关测试与 Linux 产品私聊实测。实际费用未知，尚无匹配条件的 A/B 或正式整体验收。
-- `v3-qualification.json` 的最新追加项：Pi 1.8.0 + 本地合成 Provider 的 Owner 证据审核后交接，明确后继 Task 的 reviewer 指派、重复审核拒绝、旧未尝试 Job 修正和已尝试 Job 保持隔离；不替代真实模型、长时自治或正式验收。
+- `v3-qualification.json` 的最新追加项：Pi 1.8.0 + 本地合成 Provider 的 Owner 证据审核后交接，明确后继 Task 的 reviewer 指派、重复审核拒绝、旧未尝试 Job 修正和已尝试 Job 保持隔离；另记录单服务实例锁拒绝第二个 Store、释放后重开和物理 alias 回归；不替代真实模型、长时自治或正式验收。
 - `v3-authorized-gateway.json`：用户授权后通过原生 Pi 临时 Profile 实测此前的网关；保留一次 CLI 超时、一次非流式精确匹配失败和三次流式精确匹配通过，记录网关报告 tokens 与未知费用；不代替产品或成本对照验收。
 - `v3-p0-native-settlement-barrier.json` 记录原生结算失败、持久认领门禁、Owner 状态及重启后隔离的回归。
 - `v3-p0-native-resource-fencing.json` 记录 A06 资源 claim 迁移、身份解析、事务占用、冲突/释放/stale callback 测试和跨平台编译限制；默认并行仍关闭，不代表真实模型或正式 A06 验收。
