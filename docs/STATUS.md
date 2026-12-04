@@ -1,6 +1,6 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-03。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
+更新时间：2026-12-04。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
