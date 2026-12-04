@@ -134,6 +134,8 @@ Linux Pi 1.8.0 开发环境通过两项产品恢复 race 测试。停机备份�
 
 ## 本次切片：Owner 开启的 Native Group 受监督自治准入（工程交付，A23/A31 与正式发布未完成）
 
+新增实际 Pi 调度回归。Owner 通过产品 API 开启策略后，绑定 Goal 的 Job 由后台认领并结算，记入一次运行，费用保留未知。配置费用上限的 Goal 的第二条 Job 保持排队，另一 Goal 正常结算。Linux Pi 1.8.0 三次竞态测试通过，Windows 与 macOS 交叉编译通过，托管主机复验待记录。
+
 开发库 migration 037 新增 Group 级 `native_autonomy_policies`。无记录默认关闭；Owner 通过 `GET/PATCH /api/v1/groups/{id}/native-autonomy` 读取或按 revision 开关，Web Goals 页面只对 Native Group 展示该入口。开启后 Native `CreateJob` 必须显式绑定 Goal 或 Task，`ClaimJob` 仍重检 Goal/Mission、Task 状态、依赖证据、预算、失败退避/Watchdog 和 Group running 状态；native fencing、未知结算、资源释放和审计边界继续复用。关闭策略不会自动终止已经租约中的工作，只阻止后续 Claim。[API 说明](API.md) · [自治准入证据](evidence/v3-p0-native-autonomy-admission.json)
 
 **T**：storage/API race 回归 210 项通过，另有 11 项 migration/legacy 回归和 236 项 storage/API/Service 普通回归通过；Native policy CAS/disable race 连续 10 次共 30 项通过，每轮并发 revision CAS 恰好一个成功者并产生一条审计事件；覆盖默认关闭、Owner CAS、关闭/未绑定拒绝、开启后绑定 Goal 或 Task Job 创建与 Claim、关闭后 queued/leased Job 语义、非 Native Group API/storage 拒绝和 migration 037/legacy 边界；`npm run build:web` 通过，嵌入式 Web bundle 已刷新；Impeccable detector 仅保留既有 grid advisory。随后以 600 秒硬截止执行完整串行 Go race，15 个包通过，2 个包无测试文件，`internal/storage` 用时 224.209 秒。此前重型 native callback identity 阶段的超时保留为历史记录。runner policy-gate 自检在没有 `--authorize-long-duration` 或没有正常 Owner policy/workload 时均在启动前退出，未发起模型请求。没有真实模型请求。该切片证明产品入口和工程准入，不证明 24h idle、72h 三成员自治、真实成本质量、跨主机 supervisor 或 release acceptance。`AllowParallel=false` 继续保留。[ACCEPTANCE-MAP](ACCEPTANCE-MAP.md) · [脱敏证据](evidence/v3-p0-native-autonomy-admission.json)
