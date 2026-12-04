@@ -159,6 +159,8 @@ A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的
 
 本轮补充验证了真实 Pi CLI 驱动的证据型任务交接。前置 Agent 在本地合成 Provider 下依次完成认领、Artifact 登记、无 Owner 证据时被拒绝完成、检查通过后的完成；Owner 批准后只唤醒一条后继 Job，并按后继 Task 的显式 `native_agent_id` 路由给 reviewer。重复审核返回 409，reviewer 使用独立 Native Session 完成后继 Task。Pi 产品探针在 race 下连续 3 次通过；每轮两个 Session 完成七次有审计的协作工具调用并发起九次本地 Provider 请求。存储 race 专项 13 项通过，并覆盖旧稳定事件键但非规范 payload 的 Job：尚未尝试的 Job 可修正指派，已有尝试的 Job 保持不可盲目重试。该轮是工程/合成 Provider 交接证据，不改变 A24/A26 的 partial、A31 的 not_run、真实成本未知或 release blocked 状态。[交接复验证据](evidence/v3-qualification.json)
 
+Windows Workspace 身份切片已在 hosted workflow `47379286840` 复验通过。Owner API 使用 Windows volume serial + file index 登记现有 Native Group 目录，规范化重复路径返回 409 且不产生第二条 grant；Windows supervisor、Windows Native Pi loopback、macOS Native Pi/Web 和 Linux 基础检查同轮通过。前一轮失败仅是测试把 schema 规定的重复目录冲突误写成 201，已在 `1181e61` 修正。该证据仍不覆盖 Workspace 写入锁、替换/别名写竞态、在线出口、凭证控制、生产资源释放或正式 A20。[Windows 身份证据](evidence/v3-windows-workspace-identity.json)
+
 ## Release audit 当前结论：blocked
 
 已复读 `plan-v3/` 全部 15 份规范，并逐项回查 A01–A38、`BENCHMARKS.md` 的 A/B/C/F 与 24h/72h 场景、`MIGRATION.md` 的备份/dry run/数量外键权限核对/回滚要求，以及当前提交和 `origin/main`。本轮 qualification 证据与 runner 边界已记录并将同步至 release audit；正式验收仍保持 blocked。

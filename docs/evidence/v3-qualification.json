@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T15:53:36Z",
+  "generatedAt": "2026-12-04T16:49:31Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -427,6 +427,14 @@
       "evidence": "probes/pirpc/product_task_test.go; internal/storage/dependency_assignment_test.go; command output",
       "tested_commit": "ff04c75aad86928e2ea4d1688e7023ad3b3df8ef",
       "limitations": "This qualifies the evidence-gated handoff and assigned-agent routing with the real Pi executable and synthetic Provider. It does not qualify real-model quality or cost, 24-hour idle, 72-hour autonomy, production migration, or formal A24/A26/A31 acceptance."
+    },
+    {
+      "command": "gh workflow run desktop-server.yml --repo vst93/GroupBot --ref main; workflow 47379286840",
+      "result": "hosted_windows_identity_and_cross_platform_native_smoke_passed",
+      "observed": "At 1181e61, Windows registered a Native Group Workspace directory through the Owner API using volume serial plus file index identity and rejected a canonical duplicate with HTTP 409 while retaining one grant. Windows supervisor and loopback-provider native Pi tests passed. macOS native Pi/Web checks and Linux base-service checks also passed. No remote model requests were made. The preceding workflow at 47376416775 failed only because the test expected the canonical duplicate to return 201; that expectation was corrected and rerun successfully.",
+      "evidence": "docs/evidence/v3-windows-workspace-identity.json; workflow 47379286840",
+      "tested_commit": "1181e614bb3eddd75e558c7724c9aca6f8adee59",
+      "limitations": "This is hosted engineering/synthetic-provider evidence for Windows identity and smoke coverage. Windows workspace writes, production resource release/isolation, real-model quality/cost and formal A20 acceptance remain open."
     }
   ],
   "formal_acceptance": {

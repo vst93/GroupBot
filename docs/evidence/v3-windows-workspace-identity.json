@@ -1,0 +1,26 @@
+{
+  "verified_at_utc": "2026-12-04T16:49:31Z",
+  "tested_commit": "1181e614bb3eddd75e558c7724c9aca6f8adee59",
+  "run": "https://github.com/vst93/GroupBot/actions/runs/47379286840",
+  "jobs": {
+    "windows_base_service": "https://github.com/vst93/GroupBot/actions/runs/47379286840/job/145202716914",
+    "windows_native_chat": "https://github.com/vst93/GroupBot/actions/runs/47379286840/job/145202716957",
+    "macos_base_service": "https://github.com/vst93/GroupBot/actions/runs/47379286840/job/145202717017",
+    "macos_native_chat": "https://github.com/vst93/GroupBot/actions/runs/47379286840/job/145202716525",
+    "linux_base_service": "https://github.com/vst93/GroupBot/actions/runs/47379286840/job/145202716788"
+  },
+  "environment": "GitHub-hosted Windows, macOS and Linux runners; temporary databases/directories; Pi native jobs used loopback synthetic Providers.",
+  "command": "gh workflow run desktop-server.yml --repo vst93/GroupBot --ref main; workflow 47379286840",
+  "result": "windows_identity_and_cross_platform_native_smoke_passed",
+  "observed": "Windows registered an existing Native Group Workspace directory through the Owner API using volume serial and file index identity, rejected a canonical duplicate with HTTP 409 without creating a second grant, and passed the Windows supervisor test. The same workflow passed Windows Native Pi product tests, macOS Native Pi/Web checks, and Linux base-service checks. No remote model requests were made.",
+  "local_regressions": [
+    "Linux storage regression: 173 tests passed.",
+    "Affected Workspace/native-resource/write selection under race: 6 tests passed.",
+    "Windows amd64 and Darwin arm64 storage test binaries compiled; go vet and git diff --check passed."
+  ],
+  "remote_model_requests": 0,
+  "limitations": [
+    "This qualifies Windows directory identity availability, canonical duplicate protection and the existing hosted smoke scope. It does not qualify Windows workspace write locking, replacement/alias write races, online egress, credential controls, production isolation or full A20 formal acceptance.",
+    "The earlier 47376416775 failure is retained as a test expectation correction: the first registration succeeded, while the test incorrectly expected a canonical duplicate to return 201. The corrected test passed here."
+  ]
+}
