@@ -1,0 +1,19 @@
+{
+  "verified_at_utc": "2026-12-04T08:22:02Z",
+  "tested_commit": "7d920d5c2355c76187fa1cea5ec5dcb666d18b88",
+  "run": "https://github.com/vst93/GroupBot/actions/runs/47296304453",
+  "job": "https://github.com/vst93/GroupBot/actions/runs/47296304453/job/144916599173",
+  "environment": "windows-2025-vs2026, temporary SQLite database and directories",
+  "command": "go test -v -count=1 -timeout=45s -run '^TestWindowsWorkspaceRegistrationRequiresIdentity$' ./internal/api",
+  "elapsed_seconds": 0.22,
+  "result": "Windows base-service job and workspace admission test passed. The authenticated Owner API returned 409 when asked to register an existing directory for a Native Group. The subsequent workspace list was empty.",
+  "local_regressions": [
+    "Windows amd64 API test cross-compilation and Go vet passed.",
+    "Linux TestWorkspaceAndExactTaskOwnerAPI and TestWorkspaceTraversalSymlinkAndCrossOwnerBoundaries passed."
+  ],
+  "remote_model_requests": 0,
+  "remaining": [
+    "Windows workspace writes require canonical directory identity and alias checks.",
+    "Process isolation and production egress and credential controls still require qualification."
+  ]
+}

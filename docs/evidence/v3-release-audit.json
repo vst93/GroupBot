@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T08:02:34Z",
+  "generatedAt": "2026-12-04T08:22:02Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,10 +21,10 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "content_baseline_commit": "dbbce8e",
-    "content_baseline_origin_main": "dbbce8e",
-    "verification_commit": "dbbce8e",
-    "working_tree": "The manual platform workflow with Windows native Pi backup and restore passed at dbbce8e. The Windows private-chat lifecycle passed at 91a8670. The earlier platform supervision workflow passed at ca98cea. The group admission race check passed at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
+    "content_baseline_commit": "7d920d5",
+    "content_baseline_origin_main": "7d920d5",
+    "verification_commit": "7d920d5",
+    "working_tree": "The Windows Owner API workspace refusal test passed at 7d920d5. The manual platform workflow with Windows native Pi backup and restore passed at dbbce8e. The Windows private-chat lifecycle passed at 91a8670. The earlier platform supervision workflow passed at ca98cea. The group admission race check passed at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
@@ -155,8 +155,8 @@
     },
     "A20": {
       "status": "partial",
-      "evidence": "docs/evidence/v3-phase0-local.json",
-      "remaining": "online/production isolation"
+      "evidence": "docs/evidence/v3-phase0-local.json; docs/evidence/v3-windows-workspace-admission.json",
+      "remaining": "Windows refused Workspace registration when directory identity was unavailable. Windows Workspace writes, online egress, credential controls and production isolation remain open."
     },
     "A21": {
       "status": "engineering_pass",

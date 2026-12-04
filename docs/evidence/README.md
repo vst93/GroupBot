@@ -45,6 +45,7 @@
 - `v3-platform-supervision-retest.json` 记录手动工作流三平台基础服务、Windows Job Object 回收、macOS 原生 Pi 私聊及 Linux 和 macOS 浏览器复验。
 - `v3-windows-native-chat.json` 记录 Windows Pi 1.7.0 合成 Provider 测试的私聊、取消、工具拒绝及结算故障恢复。
 - `v3-windows-native-backup-restore.json` 记录 Windows 备份同步失败及修正后的实际 Pi Session 恢复、DACL 和源文件校验。
+- `v3-windows-workspace-admission.json` 记录 Windows 目录身份不可用时的 Workspace 准入拒绝实测。
 - `v3-development-migration-recovery.json` 记录 Pi 1.8.0 使用本地合成 Provider 的停机备份恢复与群组崩溃恢复，以及临时数据库迁移、回滚和清单检查。
 - `v3-real-native-group-routing.json` 记录真实三成员手动群的默认路由、定向投递、子话题原生 Session、共享记忆范围与同键重发。保留初测、计数断言失败和修正后通过的结果。
 - `v3-real-native-service-crash.json`：持有真实网关响应时强制结束 Linux 测试服务。重启后隔离 Session，同键提交复用原 Run。记录两秒观测窗内的请求计数和中断状态。
