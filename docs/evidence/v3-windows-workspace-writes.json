@@ -1,0 +1,26 @@
+{
+  "verified_at_utc": "2026-12-04T17:22:37Z",
+  "tested_commit": "573739fd34734f3c0575d5aef738b7439b3846d4",
+  "run": "https://github.com/vst93/GroupBot/actions/runs/47386094349",
+  "job": "https://github.com/vst93/GroupBot/actions/runs/47386094349/job/145226720281",
+  "environment": "GitHub-hosted windows-latest runner; temporary SQLite database and temporary Workspace directories; Pi native job used the existing local loopback synthetic Provider",
+  "command": "go test -v -count=1 -timeout=45s -run '^Test(ResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock|WindowsWorkspaceRootReplacementRefusesWrite)$' ./internal/storage",
+  "result": "windows_workspace_write_and_root_replacement_fencing_passed",
+  "observed": [
+    "TestResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock passed on Windows and exercised a real write_resource call, verified file contents, replay idempotency, canonical physical resource locking across path aliases and cross-group lock rejection.",
+    "TestWindowsWorkspaceRootReplacementRefusesWrite passed: after the registered root was moved aside and a new directory was created at the original path, write_resource returned resource_root_changed and created no output in the replacement directory.",
+    "The Windows publication path flushes file contents before rename and uses a platform-specific directory sync helper because Windows does not support FlushFileBuffers on directory handles.",
+    "The Windows hosted base-service job also passed Workspace admission, process supervision, build and smoke-server checks. The separate Windows Native Pi loopback job passed."
+  ],
+  "local_regressions": [
+    "Linux race selection for the affected resource-lock and Workspace traversal tests passed 2/2.",
+    "Windows amd64 storage test binary cross-compiled successfully.",
+    "go vet ./internal/storage ./internal/api ./internal/service and git diff --check passed."
+  ],
+  "remote_model_requests": 0,
+  "limitations": [
+    "This qualifies the Windows real write path, basic canonical write locking and sequential registered-root replacement fencing in a hosted temporary environment.",
+    "It does not qualify concurrent replacement/alias write races, Windows ACL policy, online egress, credential controls, production isolation, resource ownership during production writes or formal A20 acceptance.",
+    "The full workflow remained queued while the macOS base-service job waited for runner capacity; the Windows job result is independently successful and is not a claim that the workflow had completed."
+  ]
+}

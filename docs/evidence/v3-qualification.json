@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T16:49:31Z",
+  "generatedAt": "2026-12-04T17:22:37Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -257,6 +257,12 @@
       "result": "long_duration_runner_engineering_self_check_passed_and_autonomy_fail_closed",
       "observed": "The new runner emits a structured 72-hour autonomy report with acceptance_eligible=false and stops before any model call because it does not automatically enable the Owner native-autonomy policy or manufacture bounded Goal/Task work. The 2-second idle self-check created two temporary native Groups with Drive enabled, observed two status checkpoints and zero local observer requests, then cleaned up. It is explicitly marked candidate_evidence_only and cannot qualify the required 24-hour run.",
       "evidence": "benchmarks/native-long-duration.mjs; benchmarks/README.md; command output"
+    },
+    {
+      "command": "go test -v -count=1 -timeout=45s -run '^Test(ResourceLockUsesCanonicalPhysicalPathAndReviewDoesNotLock|WindowsWorkspaceRootReplacementRefusesWrite)$' ./internal/storage",
+      "result": "hosted_windows_workspace_write_and_root_replacement_fencing_passed",
+      "observed": "On GitHub-hosted windows-latest, write_resource wrote and replayed a real Workspace file, preserved canonical physical resource locking across aliases and groups, and the replacement test rejected a write after the registered root was moved aside and replaced at the original path. The Windows base-service job also passed Workspace admission, process supervision, build and smoke checks. The platform publication path flushes file contents before rename and skips unsupported directory-handle FlushFileBuffers while retaining resource_root_changed fencing.",
+      "evidence": "docs/evidence/v3-windows-workspace-writes.json; workflow 47386094349 job 145226720281"
     },
     {
       "command": "npm run benchmark:long-duration -- --mode idle --duration-seconds 2 --allow-short-run --pi \"$(command -v pi)\" --groupbot .tmp/groupbot-long-duration --poll-seconds 1 --report /tmp/groupbot-long-idle-default.json; go test -race -count=1 ./internal/service ./internal/storage ./internal/api -run 'Test(ServiceWatchdogPausesStalledConfiguredGoalWithoutModelCall|EnabledDriveDoesNotManufactureModelWorkWhenIdle|GoalWatchdogPausesStalledWorkWithoutModelDispatch|GoalWatchdogDoesNotOverrideOwnerPausedGroup|DurableJobIdempotencyLeaseFencingAndWatchdog|GoalBudgetBlocksDailyLimitAndUnknownCost|DailyRunBudgetReservesOutstandingLeaseAtomically|DriveDispatchRechecksOwnerSnapshotAndGates|DriveSelectionWaitsForApprovedDependencyEvidence|DriveSelectionGates|ApprovedEvidenceWakeRespectsPausedAndStoppedGroup|.*(Drive|Goal|HumanInbox|Budget|Watchdog|Evidence))'",
