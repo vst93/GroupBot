@@ -255,7 +255,7 @@
     {
       "command": "node benchmarks/native-long-duration.mjs --mode autonomy --report /tmp/groupbot-long-autonomy.json; go build -trimpath -o .tmp/groupbot-long-duration ./cmd/groupbot; node benchmarks/native-long-duration.mjs --mode idle --duration-seconds 2 --allow-short-run --pi \"$(command -v pi)\" --groupbot .tmp/groupbot-long-duration --groups 2 --poll-seconds 1 --report /tmp/groupbot-long-idle.json",
       "result": "long_duration_runner_engineering_self_check_passed_and_autonomy_fail_closed",
-      "observed": "The new runner emits a structured 72-hour autonomy report with acceptance_eligible=false and stops before any model call because native Group background CreateJob/ClaimJob remains gated. The 2-second idle self-check created two temporary native Groups with Drive enabled, observed two status checkpoints and zero local observer requests, then cleaned up. It is explicitly marked candidate_evidence_only and cannot qualify the required 24-hour run.",
+      "observed": "The new runner emits a structured 72-hour autonomy report with acceptance_eligible=false and stops before any model call because it does not automatically enable the Owner native-autonomy policy or manufacture bounded Goal/Task work. The 2-second idle self-check created two temporary native Groups with Drive enabled, observed two status checkpoints and zero local observer requests, then cleaned up. It is explicitly marked candidate_evidence_only and cannot qualify the required 24-hour run.",
       "evidence": "benchmarks/native-long-duration.mjs; benchmarks/README.md; command output"
     },
     {
@@ -267,7 +267,7 @@
     {
       "command": "node benchmarks/native-long-duration.mjs --mode idle --report /tmp/groupbot-long-idle-no-auth.json; node benchmarks/native-long-duration.mjs --mode autonomy --authorize-long-duration --authorize-real-model --report /tmp/groupbot-long-autonomy-auth.json; npm run benchmark:long-duration -- --mode idle --duration-seconds 2 --allow-short-run --pi \"$(command -v pi)\" --groupbot .tmp/groupbot-long-duration --groups 10 --poll-seconds 1 --report /tmp/groupbot-long-idle-auth-gate.json; go test -race -count=1 ./internal/service ./internal/storage ./internal/api -run 'Test(ServiceWatchdogPausesStalledConfiguredGoalWithoutModelCall|EnabledDriveDoesNotManufactureModelWorkWhenIdle|GoalWatchdogPausesStalledWorkWithoutModelDispatch|GoalWatchdogDoesNotOverrideOwnerPausedGroup|DurableJobIdempotencyLeaseFencingAndWatchdog|GoalBudgetBlocksDailyLimitAndUnknownCost|DailyRunBudgetReservesOutstandingLeaseAtomically|DriveDispatchRechecksOwnerSnapshotAndGates|DriveSelectionWaitsForApprovedDependencyEvidence|DriveSelectionGates|ApprovedEvidenceWakeRespectsPausedAndStoppedGroup|.*(Drive|Goal|HumanInbox|Budget|Watchdog|Evidence))'",
       "result": "long_duration_authorization_and_product_gate_regression_passed",
-      "observed": "A full 24-hour idle invocation without --authorize-long-duration stopped before starting GroupBot and emitted acceptance_eligible=false. Autonomy remained blocked even with --authorize-real-model because native Group background CreateJob/ClaimJob is still gated. The explicit 2-second ten-group idle self-check still passed with zero observer requests and acceptance_eligible=false. The related Service/storage/API selection passed 53 tests under race; no remote model request was made.",
+      "observed": "A full 24-hour idle invocation without --authorize-long-duration stopped before starting GroupBot and emitted acceptance_eligible=false. Autonomy remained blocked even with --authorize-real-model because the runner does not automatically enable the Owner native-autonomy policy or manufacture bounded Goal/Task work. The explicit 2-second ten-group idle self-check still passed with zero observer requests and acceptance_eligible=false. The related Service/storage/API selection passed 53 tests under race; no remote model request was made.",
       "evidence": "benchmarks/native-long-duration.mjs; benchmarks/README.md; command output"
     },
     {
@@ -287,6 +287,12 @@
       "result": "native_supervised_autonomy_admission_engineering_slice_passed",
       "observed": "209 storage/API tests passed. Migration 037 added a disabled-by-default Group policy with Owner revision CAS; disabled or unbound native Jobs were rejected, while an enabled Goal-bound Job was created and claimed. The Web Owner switch is exposed only for native Groups and the embedded production bundle rebuilt. The detector reported only the pre-existing grid advisory. No model request was made.",
       "evidence": "docs/evidence/v3-p0-native-autonomy-admission.json; internal/storage/native_autonomy_test.go; internal/api/native_autonomy_test.go; command output"
+    },
+    {
+      "command": "node benchmarks/native-long-duration.mjs --mode autonomy --authorize-real-model --report /tmp/groupbot-long-autonomy-policy-check.json; node benchmarks/native-long-duration.mjs --mode idle --report /tmp/groupbot-long-idle-no-auth-policy-check.json",
+      "result": "runner_policy_entry_and_duration_authorization_gates_passed",
+      "observed": "Autonomy exited with code 2 before starting a service or model request, reported the normal GET/PATCH native-autonomy Owner entry, native_policy_auto_enabled=false, acceptance_eligible=false and the missing benchmark credentials. Full idle without --authorize-long-duration also exited with code 2 before service startup. No model request was made.",
+      "evidence": "benchmarks/native-long-duration.mjs; /tmp/groupbot-long-autonomy-policy-check.json; /tmp/groupbot-long-idle-no-auth-policy-check.json; command output"
     }
   ],
   "formal_acceptance": {
@@ -304,12 +310,12 @@
   "long_duration": {
     "24h_idle": "not_run; executable idle runner available, formal duration not started",
     "72h_three_member_autonomy": "not_run; runner intentionally fail-closed pending real-model and supervisor qualification",
-    "reason": "The specifications require real 24-hour idle and 72-hour three-member/nine-member operation. The idle runner passed only shortened engineering self-checks and requires explicit --authorize-long-duration for the formal duration. The autonomy runner refuses to bypass native Group background CreateJob/ClaimJob gating even when --authorize-real-model is supplied. A persisted Owner-enabled native-autonomy admission policy now binds native background admission to Goal/Task attribution and retains budgets, pause/stop, supervision, fencing, settlement and audit. The 72-hour run still requires qualified real-model/host authorization and supervisor evidence; no runner bypass is allowed."
+    "reason": "The specifications require real 24-hour idle and 72-hour three-member/nine-member operation. The idle runner passed only shortened engineering self-checks and requires explicit --authorize-long-duration for the formal duration. The autonomy runner refuses to bypass the normal Owner policy entry or manufacture Goal/Task work even when --authorize-real-model is supplied. A persisted Owner-enabled native-autonomy admission policy now binds native background admission to Goal/Task attribution and retains budgets, pause/stop, supervision, fencing, settlement and audit. The 72-hour run still requires qualified real-model/host authorization and supervisor evidence; no runner bypass is allowed."
   },
   "failures_and_limits": [
     "One earlier prompt was sent without explicit model-call authorization. It remains excluded from qualification; later user authorization permits subsequent tests only and does not retroactively authorize that event. Actual route/request count, usage, and cost for that earlier event remain unknown.",
     "Authorized native Pi gateway checks: one CLI attempt timed out, a direct response did not exactly match, and three later isolated single-request streaming Pi turns exactly matched unique random-token oracles. The gateway reported 71/31, 71/11, and 69/9 input/output tokens. This is not GroupBot/A/B qualification; billing remains unknown.",
-    "npm run format:check reports seven Web files with formatting differences, including user-modified files; no automatic rewrite was applied.",
+    "npm run format:check reports six Web files with formatting differences, including user-modified files; no automatic rewrite was applied.",
     "Personal-trusted native execution is not an OS sandbox. The Phase 0 probe retains the detached-shell capability failure and does not grant unattended autonomy.",
     "Codex App Server read-only probe does not satisfy ACP continuity or real model cancellation/usage.",
     "Unknown usage and cost remain null/unknown; mock and fixture providers do not qualify real model quality or billing.",

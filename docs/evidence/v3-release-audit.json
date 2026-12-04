@@ -42,7 +42,7 @@
     },
     "long_duration": {
       "status": "not_run",
-      "detail": "24h idle and 72h three-member autonomy require explicit authorization and a qualified real-model/host environment. The idle entry point is available but formal duration is not run. The autonomy entry point fails closed because native Group background CreateJob/ClaimJob is intentionally gated; review confirms the gate is appropriate for current bounded manual mode, while a persisted supervised native-autonomy admission policy remains a product gap."
+      "detail": "24h idle and 72h three-member autonomy require explicit authorization and a qualified real-model/host environment. The idle entry point is available but formal duration is not run. The autonomy entry point fails closed because the runner does not automatically enable the Owner native-autonomy policy or manufacture bounded Goal/Task work; the persisted supervised admission policy exists as an engineering entry, while formal real-model and host qualification remain open."
     },
     "production_migration": {
       "status": "development_only",
@@ -178,7 +178,7 @@
     "A25": {
       "status": "engineering_pass",
       "evidence": "docs/evidence/v3-p0-autonomy-loop-supervision.json",
-      "remaining": "Short watchdog/backoff and paused-group race checks passed; the 72-hour runner correctly fails closed while native Group background CreateJob/ClaimJob is gated, so the formal faulted organization run and 72-hour autonomy remain open"
+      "remaining": "Short watchdog/backoff and paused-group race checks passed; the 72-hour runner correctly fails closed until the normal Owner policy entry, bounded Goal/Task workload, real-model authorization and host supervisor evidence are prepared, so the formal faulted organization run and 72-hour autonomy remain open"
     },
     "A26": {
       "status": "partial",
@@ -208,7 +208,7 @@
     "A31": {
       "status": "not_run",
       "evidence": "docs/evidence/v3-real-native-group-routing.json; docs/evidence/v3-qualification.json",
-      "remaining": "Short manual three-member routing passed. The 72-hour runner fails closed while native Group background CreateJob/ClaimJob is gated, even with the real-model authorization flag. The gate is intentional for current manual mode, but normal supervised native-autonomy admission is not implemented; autonomous execution and fault injection remain pending."
+      "remaining": "Short manual three-member routing passed. The 72-hour runner fails closed because it does not automatically enable the Owner native-autonomy policy or create bounded Goal/Task work, even with the real-model authorization flag. The normal supervised admission entry is implemented and engineering-qualified; autonomous execution and fault injection remain pending."
     },
     "A32": {
       "status": "development_pass",

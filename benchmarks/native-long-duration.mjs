@@ -37,8 +37,9 @@ const usage = `Usage:
 Modes:
   idle       Run the real 24-hour no-event observation. No model credential is
              needed; a local observer records any unexpected model request.
-  autonomy   Fail closed with a qualification report while native background
-             dispatch is gated. This mode never starts a model request.
+  autonomy   Fail closed with a qualification report until the normal Owner
+             policy entry, bounded Goal/Task work and model gates are prepared.
+             This mode never starts a model request.
 
 Options:
   --duration-seconds N   Override the duration only with --allow-short-run.
@@ -49,7 +50,7 @@ Options:
   --authorize-long-duration Required acknowledgement before a full 24h idle run;
                          short self-checks do not need this flag.
   --authorize-real-model Required acknowledgement for a future autonomy run;
-                         it does not override the current product gate.
+                         it does not enable the Owner policy or override product gates.
 `;
 
 function printHelp() {
@@ -156,13 +157,17 @@ function missingBenchmarkCredentials() {
 if (mode === "autonomy") {
   report.phase = "blocked_before_start";
   report.capability_gap =
-    "native background CreateJob/ClaimJob is currently gated for native Groups; an external owner-event loop would not prove product autonomy";
+    "the runner does not automatically enable the Owner native-autonomy policy or manufacture a bounded Goal/Task workload; an external owner-event loop would not prove product autonomy";
+  report.policy_entry =
+    "GET/PATCH /api/v1/groups/{id}/native-autonomy; disabled by default and requires Owner revision CAS";
   report.required_product_evidence = [
+    "Owner-enabled native-autonomy policy through the normal product entry",
     "authorized native background dispatch for a bounded Goal/Task workload",
     "supervisor ownership and release evidence on the qualified host",
     "real-model request authorization and usage/cost observation",
     "durable fault injection and reconciliation without uncertain replay",
   ];
+  report.native_policy_auto_enabled = false;
   report.real_model_authorization_flag = Boolean(args["authorize-real-model"]);
   report.missing_benchmark_credentials = missingBenchmarkCredentials();
   report.acceptance_eligible = false;

@@ -127,7 +127,7 @@ npm run benchmark:long-duration -- --mode idle \
 ```
 
 
-`autonomy` 当前只执行 fail-closed 资格报告：native Group 的后台 `CreateJob`/`ClaimJob` 仍受产品门禁，外部脚本自行发消息不能证明产品自治，因此 runner 不绕过该门禁，也不启动模型调用。只有产品后台派发、监督释放、授权真实模型和故障核对边界具备后，才可把该模式接入 72 小时实验。
+`autonomy` 当前只执行 fail-closed 资格报告：runner 不会自动开启 Group 的 `native_autonomy` Owner policy，也不会自行制造 Goal/Task 工作；外部脚本自行发消息不能证明产品自治，因此 runner 不绕过正常产品入口，也不启动模型调用。只有 Owner 通过产品入口开启策略、产品后台派发、监督释放、授权真实模型和故障核对边界具备后，才可把该模式接入 72 小时实验。
 
 报告保留模式、实际/请求时长、主机 supervisor 前置、轮询 checkpoint、observer 请求和失败原因；默认不保存原始模型 payload。长时场景仍须结合 `plan-v3/BENCHMARKS.md`、成本/用量、故障注入和人工介入记录完成正式验收。
 
