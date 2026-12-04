@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 )
@@ -83,6 +84,63 @@ func TestNativeAutonomyPolicyIsOwnerControlledAndGatesBackgroundJobs(t *testing.
 	}
 	if _, err = s.FinishJob(ctx, claimed.ID, "native-supervisor", claimed.Fence, "completed", "", ""); err != nil {
 		t.Fatalf("finish leased Job after policy disable: %v", err)
+	}
+}
+
+func TestNativeAutonomyPolicyRevisionCASHasOneConcurrentWinner(t *testing.T) {
+	s, _, agent, _ := nativeFixture(t)
+	ctx := context.Background()
+	group, err := s.CreateNativeGroup(ctx, "owner", "concurrent policy group", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const attempts = 8
+	results := make(chan error, attempts)
+	var wait sync.WaitGroup
+	for range attempts {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			_, updateErr := s.SetNativeAutonomyPolicy(ctx, "owner", group.ID, true, 0)
+			results <- updateErr
+		}()
+	}
+	wait.Wait()
+	close(results)
+	var winners, conflicts int
+	for updateErr := range results {
+		switch {
+		case updateErr == nil:
+			winners++
+		case errors.Is(updateErr, ErrConflict):
+			conflicts++
+		default:
+			t.Fatalf("unexpected concurrent policy update error: %v", updateErr)
+		}
+	}
+	if winners != 1 || conflicts != attempts-1 {
+		t.Fatalf("concurrent policy CAS results: winners=%d conflicts=%d", winners, conflicts)
+	}
+	policy, err := s.NativeAutonomyPolicy(ctx, "owner", group.ID)
+	if err != nil || !policy.Enabled || policy.Revision != 1 {
+		t.Fatalf("concurrent policy final state: %+v %v", policy, err)
+	}
+	conversation, err := s.Group(ctx, "owner", group.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	events, err := s.Events(ctx, "owner", conversation.MainConversationID, 0, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var policyEvents int
+	for _, event := range events {
+		if event.Type == "native.autonomy_policy_updated" {
+			policyEvents++
+		}
+	}
+	if policyEvents != 1 {
+		t.Fatalf("concurrent policy audit events=%d, want 1", policyEvents)
 	}
 }
 
