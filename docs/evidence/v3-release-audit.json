@@ -21,10 +21,10 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "content_baseline_commit": "d4537e4",
-    "content_baseline_origin_main": "d4537e4",
-    "verification_commit": "d4537e4",
-    "working_tree": "Qualification checks were run from the clean working tree at verification_commit d4537e4; this audit metadata is synchronized in a subsequent commit to avoid a self-referential hash.",
+    "content_baseline_commit": "1df2052",
+    "content_baseline_origin_main": "1df2052",
+    "verification_commit": "1df2052",
+    "working_tree": "Qualification checks passed on the clean working tree at verification_commit 1df2052; this audit metadata is synchronized in a subsequent commit to avoid a self-referential hash.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
