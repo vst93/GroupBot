@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T04:51:13Z",
+  "generatedAt": "2026-12-04T05:22:48Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -364,6 +364,12 @@
       "command": "GROUPBOT_TEST_ACP_PREFIX=\"$acp_dir\" go test -race -count=3 -v ./internal/execution/acp -run '^TestCodexACPBridgeUnauthenticatedSession$'",
       "result": "codex_acp_offline_handshake_and_auth_gate_verified",
       "observed": "The installed Codex ACP bridge 2.13.0 returned numeric ACP v1. The previous decoder failed on the numeric version. The fixed client completed initialize in all three offline runs and reached the session/new authentication gate. Zero prompts were sent. Authenticated configuration, session recovery and native Pi/ACP mixed groups remain open.",
+      "evidence": "docs/evidence/v3-p1-acp.json"
+    },
+    {
+      "command": "go test -race -p 1 -count=3 -v ./internal/api -run '^TestGroupAdmissionSeparatesNativePiAndACP$'",
+      "result": "native_pi_acp_group_admission_boundary_verified",
+      "observed": "Owner group creation and member addition refused ACP in a Native Group and Pi-native in a legacy Group. Rejections preserved groups, conversations, memberships and events. The three race repetitions passed. The Native Development config regression also rejected acp_path. No model requests were made.",
       "evidence": "docs/evidence/v3-p1-acp.json"
     }
   ],

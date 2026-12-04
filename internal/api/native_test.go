@@ -189,6 +189,79 @@ func TestNativeHistoryWorksForACPConversations(t *testing.T) {
 	}
 }
 
+func TestGroupAdmissionSeparatesNativePiAndACP(t *testing.T) {
+	f := setupNativeReferences(t)
+	ctx := t.Context()
+	profile, err := f.store.SaveNativeProfile(ctx, owner, "", 0, storage.NativeProfile{
+		Name: "Pi Profile", BinaryPath: "/usr/bin/pi", CWD: t.TempDir(), TrustMode: "personal_trusted_local", MaxRunSeconds: 30,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	piAgent, err := f.store.CreateNativeAgent(ctx, owner, "Pi member", "", profile.ID, profile.Generation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Seed an ACP row to test membership independently of runtime configuration.
+	acpAgent, err := f.store.CreateAgent(ctx, owner, "ACP member", "", "acp", "fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name             string
+		native           bool
+		allowed, refused storage.Agent
+	}{
+		{"native_group", true, piAgent, acpAgent},
+		{"legacy_group", false, acpAgent, piAgent},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			groups, err := f.store.Groups(ctx, owner)
+			if err != nil {
+				t.Fatal(err)
+			}
+			conversations, err := f.store.Conversations(ctx, owner)
+			if err != nil {
+				t.Fatal(err)
+			}
+			status, body := f.request(t, "POST", "/api/v1/groups", map[string]any{
+				"name": "Rejected group", "native": tc.native, "member_ids": []string{tc.allowed.ID, tc.refused.ID},
+			}, "")
+			if status != http.StatusNotFound {
+				t.Fatalf("mixed group creation: %d %s", status, body)
+			}
+			if after, err := f.store.Groups(ctx, owner); err != nil || len(after) != len(groups) {
+				t.Fatalf("failed create persisted a group: %+v %v", after, err)
+			}
+			if after, err := f.store.Conversations(ctx, owner); err != nil || len(after) != len(conversations) {
+				t.Fatalf("failed create persisted a conversation: %+v %v", after, err)
+			}
+			status, body = f.request(t, "POST", "/api/v1/groups", map[string]any{
+				"name": "Allowed group", "native": tc.native, "member_ids": []string{tc.allowed.ID},
+			}, "")
+			if status != http.StatusCreated {
+				t.Fatalf("single-runtime group creation: %d %s", status, body)
+			}
+			group := decodeInto[storage.Group](t, body)
+			if group.Native != tc.native {
+				t.Fatalf("group mode: got %t, want %t", group.Native, tc.native)
+			}
+			status, body = f.request(t, "PUT", "/api/v1/groups/"+group.ID+"/members/"+tc.refused.ID, nil, "")
+			if status != http.StatusNotFound {
+				t.Fatalf("mixed group membership: %d %s", status, body)
+			}
+			members, err := f.store.Members(ctx, owner, group.ID)
+			if err != nil || len(members) != 1 || members[0].AgentID != tc.allowed.ID {
+				t.Fatalf("failed add changed membership: %+v %v", members, err)
+			}
+			events, err := f.store.Events(ctx, owner, group.MainConversationID, 0, 10)
+			if err != nil || len(events) != 1 || events[0].Type != "group.created" {
+				t.Fatalf("failed add changed group events: %+v %v", events, err)
+			}
+		})
+	}
+}
+
 func TestNativeProfileConversationAndVersionAPIWithoutModelExecution(t *testing.T) {
 	f := setupNativeReferences(t)
 	body := map[string]any{"name": "Selected Profile", "binary_path": "/usr/bin/pi", "cwd": "/work", "trust_mode": "personal_trusted_local", "trust_acknowledged": true, "max_run_seconds": 120}

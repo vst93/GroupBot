@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T04:51:13Z",
+  "generatedAt": "2026-12-04T05:22:48Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -231,7 +231,7 @@
     "A35": {
       "status": "engineering_pass",
       "evidence": "docs/evidence/v3-p1-acp.json",
-      "remaining": "Pi/ACP mixed group and third-party compatibility"
+      "remaining": "Native Development rejects acp_path. The Owner API also rejects incompatible Pi-native or ACP group membership. A supported native mixed-group product path and third-party compatibility still need verification."
     },
     "A36": {
       "status": "engineering_pass",

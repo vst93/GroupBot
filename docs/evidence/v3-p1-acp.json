@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T04:51:13Z",
+  "generatedAt": "2026-12-04T05:22:48Z",
   "scope": "P1 ACP/Codex engineering qualification: capability-negotiated ACP JSON-RPC client port and opt-in runtime adapter.",
   "environment": {
     "platform": "linux/amd64",
@@ -99,6 +99,15 @@
       "The first isolated initialize returned bridge error 1001 with an absent CODEX_HOME directory. The subsequent run precreated the directory, isolated the PID namespace and completed the handshake."
     ],
     "remaining": "Authorized Codex authentication, session creation, native configuration, persistence and restore. The existing Pi/Codex mixed-group tests exercise the legacy Pi Worker and Codex App Server fixture. Product Native Development config rejects acp_path, so a native Pi/ACP deployment route also requires a product change."
+  },
+  "mixed_group_admission_retest": {
+    "environment": "Linux amd64 with a temporary Native Development SQLite database and loopback Owner API",
+    "command": "go test -race -p 1 -count=3 -v ./internal/api -run '^TestGroupAdmissionSeparatesNativePiAndACP$'",
+    "result": "Three repetitions passed, with nine pass events including subtests.",
+    "observed": "The fixture seeded independent Pi-native and ACP Agent records. The Owner API accepted Pi-native membership in a Native Group and ACP membership in a legacy Group. Both group creation and membership addition returned 404 for the incompatible member in either direction. Refused creation left group and conversation counts unchanged. Refused addition preserved the existing members and group events.",
+    "regression": "The Native Development config test again rejected acp_path under race. The API and config packages passed with opt-in browser and MCP SDK tests disabled. Vet and diff checks passed.",
+    "model_requests": 0,
+    "remaining": "The configuration and membership gates must be addressed together for a native mixed-group product path. Authenticated Codex ACP continuity and mixed-group quality and cost are still open."
   },
   "limits": [
     "The fixture is a protocol and lifecycle test, not a real model or quality test.",

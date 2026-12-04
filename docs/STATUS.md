@@ -80,6 +80,8 @@ Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发
 
 Linux 上使用 Codex 0.172.0 和 ACP 桥接器 2.13.0 完成断网握手。桥接器返回数字 `protocolVersion: 1`，带旧解码器的回归用例复现了协议错误。修复后的 Client 接受数字 `1` 和旧版字符串 `"1"`，在创建会话前拒绝缺失或不支持的版本。实际桥接器专项三轮 race 均完成 `initialize`，随后 `session/new` 返回 `Authentication required`。模型请求为零。Native Development 配置当前仍拒绝 `acp_path`。认证后的创建与恢复、原生 Pi/ACP 混合组和 A33–A35 正式验收待完成。[复现命令与证据](evidence/v3-p1-acp.json)
 
+Owner API 复验确认当前群组成员边界。Native Group 拒绝 ACP 成员，legacy 群组拒绝 `pi-native` 成员。创建混合群组与向现有群组添加另一运行时成员都返回 404。失败的创建未留下群组或主会话，失败的添加未改变成员和事件。专项 race 连续三轮通过，API 和配置包回归通过。原生混合组验收需要先交付受控的成员准入与执行路径。[复验命令与证据](evidence/v3-p1-acp.json)
+
 ## 反思派发与恢复（A38）
 
 反思消息、Run 和反思请求的关联在同一事务中提交。绑定故障会一并回滚消息、事件和 Run。服务重启时，可用原群、会话、幂等键和消息内容找到旧版本已创建的 Run 并补齐关联。故障注入验证了原 Run 保持 `interrupted`，反思请求可以据此结算，领取次数保持一次。首次全量和 race 命令超过 58 秒时限，完整串行复跑通过 314 项、跳过 45 项，race 专项通过 18 项。[回归记录](evidence/v3-p1-reflection-dispatch-atomicity.json)
