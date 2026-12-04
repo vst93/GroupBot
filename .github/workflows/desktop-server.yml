@@ -31,6 +31,39 @@ jobs:
       - run: go build -o groupbot-smoke.exe ./cmd/groupbot
       - run: node scripts/smoke-server.mjs ./groupbot-smoke.exe
 
+  windows-native-chat:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Verify native Pi with a loopback provider
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'pi-windows-x64.zip'
+          $destination = Join-Path $env:RUNNER_TEMP 'pi-v1.7.0'
+          Invoke-WebRequest -Uri 'https://github.com/earendil-works/pi/releases/download/v1.7.0/pi-windows-x64.zip' -OutFile $archive -TimeoutSec 120
+          $expected = 'e98bb945fb7f6917a4bea1956759ce9faf07cf6bdd8c42bfef521eccf2276a17'
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+            throw 'Pi archive SHA-256 mismatch'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $destination
+          $pi = @(Get-ChildItem -LiteralPath $destination -Recurse -File -Filter 'pi.exe')
+          if ($pi.Count -ne 1) { throw 'Expected one Pi executable in the archive' }
+          $env:GROUPBOT_PI_RPC_BINARY = $pi[0].FullName
+          $env:GROUPBOT_NATIVE_CHAT_TEST = '1'
+          $result = & go test -json -count=1 -timeout=4m -run '^TestNativeProduct(PortContinuity|PortCancelAndToolDenial|APIStreamingAndRestart)$' ./probes/pirpc
+          $exitCode = $LASTEXITCODE
+          $result | Write-Output
+          if ($exitCode -ne 0) { exit $exitCode }
+          $events = $result | ForEach-Object { $_ | ConvertFrom-Json }
+          $tests = @($events | Where-Object { $_.Action -eq 'pass' -and $_.Test -match '^TestNativeProduct[^/]+$' })
+          if ($tests.Count -ne 3) { throw 'Expected all three native product tests to run and pass' }
+
   mac-native-chat:
     runs-on: macos-15
     timeout-minutes: 12

@@ -206,6 +206,8 @@ Windows x64 交叉构建通过。服务创建私有 NTFS 数据目录，读取 O
 
 修正浏览器选择器并限制运行历史面板高度后，Linux Chromium 和 macOS Chrome 均通过 11 项原生私聊检查，包含实际点击移动端停止按钮及沿用原会话续聊。Windows 基础服务脚本也已更新旧模式工作区的不可用原因断言。`ca98cea` 的手动工作流四个任务全部通过，Windows 实机确认 Job Object 中的父子进程均退出。Windows 上的完整 Pi CLI 生命周期和生产监督仍待验收。[平台复验报告](evidence/v3-platform-supervision-retest.json)
 
+Windows 原生 CLI 专项复用现有 Pi 产品测试。手动工作流下载并校验 Pi 1.7.0 Windows x64 发行包，再使用独立 Profile 与本地合成 Provider 执行三项测试。Linux 复验和 Windows amd64 测试交叉编译通过，Windows 主机结果待记录。
+
 ## 桌面本机与远端服务切换
 
 桌面 Web 在登录页和设置中支持往返本机与 HTTPS 服务，移动 Web 使用相同入口。两份独立开发库、真实 Go 服务与 Chromium 已验证工作区切换和凭证隔离。Linux 上的基础服务冒烟与 23 项 Web 测试通过。macOS 基础服务已有 Apple Silicon 构建与用户反馈。macOS 原生 Pi 监督与 API 私聊的实测见上文。Windows 的启动问题由上述基础服务切片修复。[验证记录](evidence/v3-service-switch.json)

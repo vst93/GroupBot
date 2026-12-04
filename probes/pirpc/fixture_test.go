@@ -1,4 +1,4 @@
-//go:build linux || darwin
+//go:build linux || darwin || windows
 
 package pirpc
 
@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -213,5 +214,8 @@ func fixture(t *testing.T) (Spec, *providerFixture, string) {
 	put(t, filepath.Join(agent, "package/index.ts"), `export default function(pi) { pi.registerCommand("fixture-package", {handler: async(_a,ctx)=>ctx.ui.notify("fixture-package")}); }`)
 	put(t, filepath.Join(cwd, "AGENTS.md"), "Fixture instruction marker: native-context-canary.\n")
 	env := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + root, "LANG=C.UTF-8", "PI_CODING_AGENT_DIR=" + agent, "PI_OFFLINE=1"}
+	if runtime.GOOS == "windows" {
+		env = append(env, "USERPROFILE="+root, "APPDATA="+root, "LOCALAPPDATA="+root, "TEMP="+root, "TMP="+root)
+	}
 	return Spec{Binary: binary, CWD: cwd, SessionFile: filepath.Join(root, "session.jsonl"), Extension: extensionPath(t), Env: env, Create: true}, f, agent
 }

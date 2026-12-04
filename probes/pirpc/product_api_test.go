@@ -1,4 +1,4 @@
-//go:build linux || darwin
+//go:build linux || darwin || windows
 
 package pirpc
 
@@ -26,7 +26,7 @@ import (
 
 func TestNativeProductAPIStreamingAndRestart(t *testing.T) {
 	if os.Getenv("GROUPBOT_NATIVE_CHAT_TEST") != "1" {
-		t.Skip("explicit native product test opt-in requires systemd user manager")
+		t.Skip("set GROUPBOT_NATIVE_CHAT_TEST=1 to enable the native product test")
 	}
 	spec, f, _ := fixture(t)
 	for _, key := range []string{"XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"} {
