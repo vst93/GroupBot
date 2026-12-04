@@ -159,11 +159,12 @@ func (s *Store) executeWriteTool(ctx context.Context, runID string, call runtime
 		return s.auditDeniedWrite(dbctx, tx, plan, toolError("resource_unavailable"))
 	}
 	defer root.Close()
-	rootInfo, err := root.Stat(".")
+	rootFile, err := root.Open(".")
 	if err != nil {
 		return s.auditDeniedWrite(dbctx, tx, plan, toolError("resource_root_changed"))
 	}
-	device, inode, identified := fileIdentity(rootInfo)
+	device, inode, identified := fileIdentityFile(rootFile)
+	_ = rootFile.Close()
 	if !identified || device != plan.rootDevice || inode != plan.rootInode {
 		return s.auditDeniedWrite(dbctx, tx, plan, toolError("resource_root_changed"))
 	}

@@ -127,7 +127,7 @@ func nativeResourceKeys(ctx context.Context, tx *sql.Tx, r Run, cfg *NativeResou
 				info, statErr := os.Stat(root)
 				currentDevice, currentInode, identified := "", "", false
 				if statErr == nil && info.IsDir() {
-					currentDevice, currentInode, identified = fileIdentity(info)
+					currentDevice, currentInode, identified = fileIdentityPath(root)
 				}
 				if !identified || device == "" || inode == "" || currentDevice != device || currentInode != inode {
 					unknown = true
@@ -251,14 +251,11 @@ func canonicalNativePath(path string) (string, bool) {
 }
 
 func nativePathIdentityAvailable(path string) bool {
-	info, err := os.Stat(path)
-	if err != nil {
-		info, err = os.Stat(filepath.Dir(path))
+	_, _, identified := fileIdentityPath(path)
+	if identified {
+		return true
 	}
-	if err != nil {
-		return false
-	}
-	_, _, identified := fileIdentity(info)
+	_, _, identified = fileIdentityPath(filepath.Dir(path))
 	return identified
 }
 

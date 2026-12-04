@@ -113,7 +113,7 @@ func (s *Store) CreateWorkspaceRoot(ctx context.Context, owner, group, name, pat
 	if err != nil || !info.IsDir() || pathWithin(resolved, s.privateRoot) || pathWithin(s.privateRoot, resolved) {
 		return WorkspaceRoot{}, ErrConflict
 	}
-	device, inode, identified := fileIdentity(info)
+	device, inode, identified := fileIdentityPath(resolved)
 	if !identified {
 		return WorkspaceRoot{}, ErrConflict
 	}
