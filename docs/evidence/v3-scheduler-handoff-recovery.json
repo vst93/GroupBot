@@ -1,0 +1,53 @@
+{
+  "verified_at_utc": "2026-12-04T12:20:11Z",
+  "tested_commit": "e2c772c9fce318bd84c32d366c0b11d219015752",
+  "environment": "Linux amd64, Go 1.26.3, disposable SQLite databases. The two product probes used Pi 1.8.0 and loopback synthetic Providers.",
+  "before": {
+    "baseline": "236a3785d1bec5f614c6132b376f639303c25155",
+    "test": "TestSchedulerHandoffFailureRollsBackRun",
+    "result": "The injected scheduler.job_handoff event failure left an extra executable Run. The fixture observed two Runs and two execution calls with only one successful Job handoff."
+  },
+  "after": {
+    "dispatcher": "The current lease, earlier idempotent delivery, message and Run creation, Job binding, and the audit event are handled in one transaction.",
+    "fault_test": "The injected event failure left the Job leased with no Run. The control Job executed. After service restart and lease expiry, Owner reconciliation advanced the fence and allowed exactly one execution for the recovered Job.",
+    "compatibility_test": "TestDispatchJobReusesRunFromSplitHandoff",
+    "older_queued_run": "The Run stayed unclaimable until Owner reconciliation linked it to the Job. The next successful claim used the original Run ID.",
+    "older_interrupted_run": "The original Run remained interrupted and the delivery remained unknown at attempt one. Reconciliation linked that Run and ClaimAvailable returned ErrNotFound. Expired leases, incorrect Owner or worker, stale fences and duplicate dispatch were refused."
+  },
+  "tests": [
+    {
+      "command": "go test -json -p 1 -race -count=3 -timeout=200s -run 'Test(DispatchJobReusesRunFromSplitHandoff|SchedulerHandoffFailureRollsBackRun|SchedulerWaitingJob|SchedulerFailureBackoff|DurableJobIdempotencyLeaseFencingAndWatchdog|NativeAutonomyPolicy|GoalBudgetBlocksDailyLimitAndUnknownCost|GroupPauseIsRevisioned)' ./internal/storage ./internal/service ./internal/api",
+      "exit_code": 0,
+      "pass_events_by_package": {
+        "internal/storage": 27,
+        "internal/service": 18,
+        "internal/api": 3
+      }
+    },
+    {
+      "command": "go test -json -p 1 -count=1 -timeout=220s ./internal/storage ./internal/service ./internal/api ./internal/backup",
+      "exit_code": 0,
+      "pass_events_by_package": {
+        "internal/storage": 170,
+        "internal/service": 26,
+        "internal/api": 47,
+        "internal/backup": 8
+      },
+      "skip_events": 2
+    },
+    {
+      "command": "With GROUPBOT_NATIVE_CHAT_TEST=1 and GROUPBOT_PI_RPC_BINARY set to the installed CLI, run go test -v -count=1 -timeout=44s -run '^TestNativeProduct(SchedulerRespectsUnknownCost|GroupPauseReleasesResources)$' ./probes/pirpc",
+      "exit_code": 0,
+      "pass_events": 2
+    }
+  ],
+  "intermediate_failures": [
+    "The first compatibility fixture skipped NativeInput, so NativeDeliverySubmitted refused the unprepared group delivery. The corrected fixture uses the normal native input and submission sequence.",
+    "The initial concurrent race selection exceeded the 59-second outer limit. At cutoff, the captured output contained 20 pass events and one completed package. The serial rerun completed all three packages."
+  ],
+  "remote_model_requests": 0,
+  "remaining": [
+    "Production snapshots and representative supervisor faults",
+    "Authorized 72-hour three-member autonomy and fault injection"
+  ]
+}

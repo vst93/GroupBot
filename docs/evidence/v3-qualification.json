@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T11:02:10Z",
+  "generatedAt": "2026-12-04T12:20:11Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -413,6 +413,12 @@
       "result": "native_goal_job_settlement_and_cost_guard_passed_on_three_hosts",
       "observed": "Linux passed three race repetitions and the Windows and macOS hosted tests passed at 51fae21. After Owner opt-in, the scheduler settled a native Pi Run. Unknown cost blocked the next Job for the same Goal while work for another Goal completed.",
       "evidence": "docs/evidence/v3-native-scheduler-unknown-cost.json"
+    },
+    {
+      "command": "Inject a scheduler Job handoff audit failure and exercise Owner reconciliation in a disposable SQLite database.",
+      "result": "scheduler_handoff_rollback_and_split_commit_recovery_passed",
+      "observed": "The original service executed an extra Run after the Job handoff failed. At e2c772c the failed handoff rolled back. Recovery held earlier unbound Runs and associated the original Run on Owner reconciliation. An interrupted native delivery kept its unknown state at attempt one. Serial race checks recorded 48 pass events. The four package regression recorded 251 pass events and two skips. Both local Pi product probes passed.",
+      "evidence": "docs/evidence/v3-scheduler-handoff-recovery.json"
     }
   ],
   "formal_acceptance": {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T11:02:10Z",
+  "generatedAt": "2026-12-04T12:20:11Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -21,10 +21,10 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "content_baseline_commit": "51fae21",
-    "content_baseline_origin_main": "51fae21",
-    "verification_commit": "51fae21",
-    "working_tree": "The cross-platform native scheduler and cost guard tests passed at 51fae21. A detached worktree of 8540b01 passed the Phase 0 engineering checks with formatting and runner changes. The cross-platform Native Group pause tests passed at 48c87ed. The Windows Owner API workspace refusal test passed at 7d920d5. The manual platform workflow with Windows native Pi backup and restore passed at dbbce8e. The Windows private-chat lifecycle passed at 91a8670. The earlier platform supervision workflow passed at ca98cea. The group admission race check passed at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
+    "content_baseline_commit": "e2c772c",
+    "content_baseline_origin_main": "e2c772c",
+    "verification_commit": "e2c772c",
+    "working_tree": "Scheduler handoff recovery and package regression passed at e2c772c. The cross-platform native scheduler and cost guard tests passed at 51fae21. A detached worktree of 8540b01 passed the Phase 0 engineering checks with formatting and runner changes. The cross-platform Native Group pause tests passed at 48c87ed. The Windows Owner API workspace refusal test passed at 7d920d5. The manual platform workflow with Windows native Pi backup and restore passed at dbbce8e. The Windows private-chat lifecycle passed at 91a8670. The earlier platform supervision workflow passed at ca98cea. The group admission race check passed at efe2721. The Codex ACP bridge race check passed at 2a6310e. The MCP SDK race check passed at f745743. The development migration and recovery checks ran at e9506a7. The Phase 0 report used the runner committed in 564a5f9.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
@@ -135,8 +135,8 @@
     },
     "A16": {
       "status": "partial",
-      "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-service-crash.json; docs/evidence/v3-development-migration-recovery.json",
-      "remaining": "The Linux service crash preserved the original Run. In the development group case, reopening the store after a Pi child crash preserved the unknown delivery and blocked re-claim. Resource reconciliation and representative organization fault scenarios remain open."
+      "evidence": "docs/evidence/v3-p0-native-settlement-barrier.json; docs/evidence/v3-real-native-service-crash.json; docs/evidence/v3-development-migration-recovery.json; docs/evidence/v3-scheduler-handoff-recovery.json",
+      "remaining": "The Linux service crash and development Pi child crash preserved the original Run. Scheduler handoff faults now roll back the dispatch. Owner reconciliation of old unbound Runs preserves interrupted delivery as unknown. Resource reconciliation and representative organization fault scenarios remain open."
     },
     "A17": {
       "status": "partial",
@@ -210,8 +210,8 @@
     },
     "A31": {
       "status": "not_run",
-      "evidence": "docs/evidence/v3-real-native-group-routing.json; docs/evidence/v3-native-scheduler-unknown-cost.json; docs/evidence/v3-qualification.json",
-      "remaining": "Short manual three-member routing passed. Owner-enabled native Goal Job dispatch and settlement passed with loopback Providers on three hosts. The 72-hour runner remains closed pending a supervised workload, model authorization and fault scenarios."
+      "evidence": "docs/evidence/v3-real-native-group-routing.json; docs/evidence/v3-native-scheduler-unknown-cost.json; docs/evidence/v3-scheduler-handoff-recovery.json; docs/evidence/v3-qualification.json",
+      "remaining": "Manual three-member routing and supervised Goal Job dispatch passed short tests. The service passed scheduler handoff fault injection and Owner reconciliation. The 72-hour run still requires a supervised workload, model authorization and representative fault scenarios."
     },
     "A32": {
       "status": "development_pass",
