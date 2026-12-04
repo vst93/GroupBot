@@ -21,10 +21,10 @@
       "BENCHMARKS.md",
       "MIGRATION.md"
     ],
-    "content_baseline_commit": "bf17e34",
-    "content_baseline_origin_main": "bf17e34",
-    "verification_commit": "bf17e34",
-    "working_tree": "The clean verification commit passed five ACP package race repetitions. The Phase 0 report and complete Go race suite record the earlier revisions they exercised. This audit metadata was synchronized in a subsequent commit.",
+    "content_baseline_commit": "564a5f9",
+    "content_baseline_origin_main": "564a5f9",
+    "verification_commit": "564a5f9",
+    "working_tree": "The Phase 0 run used the runner committed in 564a5f9. After pushing that commit, the working tree was clean and the runner syntax, formatting and report counts were rechecked. Prettier debug-check also passed on the six Web sources without writing them.",
     "formal_release_status": "blocked"
   },
   "release_gates": {
