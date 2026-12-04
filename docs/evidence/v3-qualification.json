@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T04:21:53Z",
+  "generatedAt": "2026-12-04T04:51:13Z",
   "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
   "environment": {
     "platform": "linux/amd64",
@@ -359,6 +359,12 @@
       "result": "official_mcp_sdk_loopback_passed",
       "observed": "Official MCP SDK 1.32.1 passed all three runs. The client read its Group checkpoint with a Run credential. The Owner bearer and the revoked Run credential each returned 401. Each successful call added exactly one matching audit entry. Zero model requests were made.",
       "evidence": "docs/evidence/v3-p1-mcp.json"
+    },
+    {
+      "command": "GROUPBOT_TEST_ACP_PREFIX=\"$acp_dir\" go test -race -count=3 -v ./internal/execution/acp -run '^TestCodexACPBridgeUnauthenticatedSession$'",
+      "result": "codex_acp_offline_handshake_and_auth_gate_verified",
+      "observed": "The installed Codex ACP bridge 2.13.0 returned numeric ACP v1. The previous decoder failed on the numeric version. The fixed client completed initialize in all three offline runs and reached the session/new authentication gate. Zero prompts were sent. Authenticated configuration, session recovery and native Pi/ACP mixed groups remain open.",
+      "evidence": "docs/evidence/v3-p1-acp.json"
     }
   ],
   "formal_acceptance": {
@@ -369,7 +375,7 @@
     "A32": "Development restore passed with a Session from the real gateway. The Linux Pi 1.8.0 backup and restore test with a loopback synthetic Provider and the temporary SQLite migration and rollback checks also passed. Production snapshot, cutover and rollback remain open.",
     "A22": "Linux Owner group pause passed with atomic admission stop, active Run cancellation and cgroup removal. Windows and macOS execution and production supervisor faults still need qualification. See docs/evidence/v3-p0-group-pause-atomic.json.",
     "A23": "partial. Short Drive idle and watchdog no-call checks passed under race, the deterministic context benchmark passed, and the runner passed a default ten-group 2-second startup/zero-request self-check. Full 24-hour idle now requires explicit --authorize-long-duration and remains not_run.",
-    "A33_A35": "engineering ACP client/runtime qualified; no real Codex ACP bridge or mixed Pi/ACP Agent",
+    "A33_A35": "Codex ACP passed an offline v1 handshake and refused unauthenticated session creation. Authenticated native configuration, real ACP history and recovery, and native Pi/ACP mixed groups remain open.",
     "A36": "The official MCP SDK passed loopback transport, scoped checkpoint and credential-revocation checks. Real MCP Agent and formal qualification remain open.",
     "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; A38 claim budgets, atomic dispatch and settlement of expired linked leases verified in development tests; A38 real native scheduling and one-claim ceiling passed in a short trial. Representative reflection quality, actual cost and net benefit remain open"
   },

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T20:24:00Z",
+  "generatedAt": "2026-12-04T04:51:13Z",
   "scope": "P1 ACP/Codex engineering qualification: capability-negotiated ACP JSON-RPC client port and opt-in runtime adapter.",
   "environment": {
     "platform": "linux/amd64",
@@ -81,9 +81,27 @@
     "observed": "codex app-server --help exposes experimental App Server commands (daemon, proxy, generate-ts, generate-json-schema); no ACP endpoint was advertised",
     "decision": "Do not relabel the existing ephemeral App Server adapter as ACP. A real Codex ACP bridge must be supplied through acp_path and pass the same handshake and recovery gates."
   },
+  "offline_bridge_retest": {
+    "environment": {
+      "platform": "linux/amd64",
+      "codex_version": "0.172.0",
+      "bridge": "@agentclientprotocol/codex-acp@2.13.0",
+      "node": "v26.2.0",
+      "bubblewrap": "0.11.2",
+      "remote_model_requests": 0
+    },
+    "install": "acp_dir=$(mktemp -d); npm install --prefix \"$acp_dir\" --omit=optional --ignore-scripts --no-audit --no-fund --save-exact @agentclientprotocol/codex-acp@2.13.0",
+    "probe": "GROUPBOT_TEST_ACP_PREFIX=\"$acp_dir\" go test -race -count=3 -v ./internal/execution/acp -run '^TestCodexACPBridgeUnauthenticatedSession$'",
+    "observed": "The bridge advertised numeric ACP v1 and loadSession. GroupBot previously rejected numeric versions. The numeric regression reproduced ErrProtocol when run against the old decoder. The fixed client accepted number 1 and legacy string 1, and rejected unsupported or missing versions before creating a session. Three isolated runs against the installed bridge completed initialize and received Authentication required from session/new. No session/prompt was sent.",
+    "regression": "go test -race -p 1 -count=5 ./internal/execution/acp (45 pass events). The ACP and mixed-runtime race selection across runtime, service and API passed 7 tests. A config race test verified that Native Development rejects acp_path. The first full serial Go run reported 325 pass events, 47 skips and four failures in the legacy Pi Worker tests. After npm run build:worker, the isolated runtime package passed 20 tests and go test -p 1 -count=1 -json ./... reported 329 pass events and 47 skips. go vet ./... passed.",
+    "setup_failures": [
+      "The initial installation attempts hit deadlines. The Zed package also reported deprecation. The current package installed with optional binaries omitted and used the installed Codex executable.",
+      "The first isolated initialize returned bridge error 1001 with an absent CODEX_HOME directory. The subsequent run precreated the directory, isolated the PID namespace and completed the handshake."
+    ],
+    "remaining": "Authorized Codex authentication, session creation, native configuration, persistence and restore. The existing Pi/Codex mixed-group tests exercise the legacy Pi Worker and Codex App Server fixture. Product Native Development config rejects acp_path, so a native Pi/ACP deployment route also requires a product change."
+  },
   "limits": [
     "The fixture is a protocol and lifecycle test, not a real model or quality test.",
-    "No real Codex ACP process was available on this host, so Codex ACP native configuration and external Agent compatibility remain formally unverified.",
     "A dedicated UI-only history panel now displays only GroupBot Run/status projection for Pi-native and ACP conversations; the adapter still enforces no history injection and checkpoint/blackboard UI/API semantics remain separate. See v3-p1-acp-ui-history.json.",
     "Mixed Pi/ACP Group operation, third-party client interoperability, cost/quality, long-duration and formal A33–A35 acceptance remain pending."
   ],

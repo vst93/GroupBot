@@ -173,7 +173,7 @@ func TestNativeDevelopmentRejectsLegacyExecutorAndModelOverrides(t *testing.T) {
 	if cfg, err := Load(root); err != nil || !cfg.NativeDevelopment {
 		t.Fatalf("native mode: %+v %v", cfg, err)
 	}
-	for _, field := range []string{"pi_worker", "codex_path", "models"} {
+	for _, field := range []string{"pi_worker", "codex_path", "acp_path", "models"} {
 		if field == "models" {
 			value[field] = []any{map[string]any{"id": "platform-model"}}
 		} else {

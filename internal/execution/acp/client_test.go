@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -77,6 +78,36 @@ func TestACPClientCancelsAndDeniesPermission(t *testing.T) {
 	}
 }
 
+func TestACPClientNegotiatesVersionOne(t *testing.T) {
+	for _, tc := range []struct {
+		name, version string
+		wantError     bool
+	}{
+		{"numeric", `1`, false},
+		{"legacy_string", `"1"`, false},
+		{"unsupported", `2`, true},
+		{"unsupported_string", `"2"`, true},
+		{"missing", ``, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GROUPBOT_ACP_FIXTURE_PROTOCOL_VERSION", tc.version)
+			marker := filepath.Join(t.TempDir(), "events.log")
+			client := fixtureClient(marker)
+			defer client.Close()
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			result, err := client.Run(ctx, Request{SessionKey: "version", CWD: t.TempDir(), Prompt: "first"}, nil)
+			if tc.wantError {
+				if !errors.Is(err, ErrProtocol) || readMarker(t, marker) != "" {
+					t.Fatalf("unsupported version must fail before session creation, got %v", err)
+				}
+			} else if err != nil || result.Text != "hello" {
+				t.Fatalf("v1 result: %+v, error: %v", result, err)
+			}
+		})
+	}
+}
+
 func fixtureClient(marker string) *Client {
 	return &Client{
 		Command:         os.Args[0],
@@ -129,7 +160,13 @@ func TestACPFixtureProcess(t *testing.T) {
 		}
 		switch request.Method {
 		case "initialize":
-			write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(request.ID), "result": map[string]any{"protocolVersion": "1", "agentCapabilities": map[string]any{"loadSession": true, "promptCapabilities": map[string]any{"text": true}}}})
+			result := map[string]any{"agentCapabilities": map[string]any{"loadSession": true, "promptCapabilities": map[string]any{"text": true}}}
+			if version, specified := os.LookupEnv("GROUPBOT_ACP_FIXTURE_PROTOCOL_VERSION"); !specified {
+				result["protocolVersion"] = 1
+			} else if version != "" {
+				result["protocolVersion"] = json.RawMessage(version)
+			}
+			write(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(request.ID), "result": result})
 		case "initialized":
 		case "session/new":
 			appendEvent("new")

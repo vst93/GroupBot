@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T04:21:53Z",
+  "generatedAt": "2026-12-04T04:51:13Z",
   "scope": "plan-v3 release audit with A06 durable native resource fencing engineering slice",
   "baseline": {
     "spec_directory": "plan-v3",
@@ -53,7 +53,7 @@
     },
     "external_integrations": {
       "status": "conditional_or_not_run",
-      "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. The official MCP SDK passed a loopback development check. Real ACP bridge and MCP Agent qualification remain open."
+      "detail": "Feishu webhook is token-gated and synthetic-binding tested; no real tenant, outbound credential or tenant qualification. The official MCP SDK passed a loopback development check. The Codex ACP bridge passed an offline handshake. Authenticated Codex ACP and MCP Agent qualification remain open."
     },
     "release_decision": "blocked; Linux real-model private chat and orderly restart passed using a temporary Profile. User Profile qualification, matched A/B, actual cost, long-duration autonomy, production migration and remaining protocol/platform gates are still open; the supervised native-autonomy admission entry now has an engineering implementation but has not passed formal real-model qualification."
   },
@@ -224,9 +224,9 @@
       "remaining": "real ACP Agent, real ACP history/recovery and formal acceptance"
     },
     "A34": {
-      "status": "not_available",
+      "status": "partial",
       "evidence": "docs/evidence/v3-p1-acp.json; docs/evidence/v3-qualification.json",
-      "remaining": "real Codex ACP bridge, native configuration and recovery"
+      "remaining": "Codex ACP 2.13.0 completed the offline ACP v1 handshake and refused unauthenticated session creation. Authorized configuration, session creation and recovery remain open."
     },
     "A35": {
       "status": "engineering_pass",
@@ -263,7 +263,7 @@
     "Native background Job dispatch is opt-in per Group through the persisted supervised admission policy; evidence-wait wakeup remains rule-only, and unbound or disabled native Jobs remain rejected.",
     "Docker image build was not verified because Docker Hub registry access was unavailable.",
     "No production data snapshot, migration cutover or rollback rehearsal was performed.",
-    "Real ACP endpoint, real MCP Agent, real Feishu tenant, 24h idle and 72h autonomy remain open.",
+    "Authenticated ACP sessions, real MCP Agent, real Feishu tenant, 24h idle and 72h autonomy remain open.",
     "A06 resource claims are durable and conservative, but fine-grained production parallelism remains disabled until supervisor ownership/release qualification; cross-platform compile evidence does not qualify native execution on those hosts."
   ],
   "final_status": "release_blocked. Mandatory formal qualification remains incomplete.",

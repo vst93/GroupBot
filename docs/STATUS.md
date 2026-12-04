@@ -78,7 +78,7 @@ Codex 0.172.0 主机实际帮助仍只提供 experimental App Server，没有发
 
 **T**：ACP fixture 通过连续同一 Session、persisted `load`、prompt/update、取消和权限拒绝；runtime/API 适配通过；新增 legacy `013_acp_runtime` 与 native `030_acp_runtime` 迁移回归通过；该切片当时 Go 全量 290 项、vet/build/diff check 通过。[脱敏证据](evidence/v3-p1-acp.json)
 
-限制：本机 `/home/tar/.local/bin/codex` 版本 0.172.0 的 `codex app-server --help` 只显示 experimental App Server，没有 ACP 原生入口。因此没有把旧 ephemeral Codex App Server adapter 改名为 ACP；真实 Codex ACP bridge、第三方兼容、Pi/ACP 混合组、真实模型和 A33–A35 正式验收仍待完成。A33 的 UI-only GroupBot 历史投影已交付，仍不等于真实 ACP Agent 或正式验收。
+Linux 上使用 Codex 0.172.0 和 ACP 桥接器 2.13.0 完成断网握手。桥接器返回数字 `protocolVersion: 1`，带旧解码器的回归用例复现了协议错误。修复后的 Client 接受数字 `1` 和旧版字符串 `"1"`，在创建会话前拒绝缺失或不支持的版本。实际桥接器专项三轮 race 均完成 `initialize`，随后 `session/new` 返回 `Authentication required`。模型请求为零。Native Development 配置当前仍拒绝 `acp_path`。认证后的创建与恢复、原生 Pi/ACP 混合组和 A33–A35 正式验收待完成。[复现命令与证据](evidence/v3-p1-acp.json)
 
 ## 反思派发与恢复（A38）
 

@@ -221,7 +221,7 @@ func (s *session) initialize(ctx context.Context) error {
 		return err
 	}
 	var result struct {
-		ProtocolVersion   string `json:"protocolVersion"`
+		ProtocolVersion   json.RawMessage `json:"protocolVersion"`
 		AgentCapabilities struct {
 			LoadSession        bool `json:"loadSession"`
 			PromptCapabilities struct {
@@ -229,7 +229,13 @@ func (s *session) initialize(ctx context.Context) error {
 			} `json:"promptCapabilities"`
 		} `json:"agentCapabilities"`
 	}
-	if json.Unmarshal(response.Result, &result) != nil || result.ProtocolVersion == "" {
+	if json.Unmarshal(response.Result, &result) != nil {
+		return ErrProtocol
+	}
+	// ACP v1 sends a number. Also accept the string form used by older bridges.
+	switch string(result.ProtocolVersion) {
+	case `1`, `"1"`:
+	default:
 		return ErrProtocol
 	}
 	textSupported := result.AgentCapabilities.PromptCapabilities.Text == nil || *result.AgentCapabilities.PromptCapabilities.Text
@@ -237,7 +243,7 @@ func (s *session) initialize(ctx context.Context) error {
 		return ErrProtocol
 	}
 	s.capabilities = Capabilities{
-		ProtocolVersion: result.ProtocolVersion,
+		ProtocolVersion: "1",
 		LoadSession:     result.AgentCapabilities.LoadSession,
 		PromptText:      textSupported,
 		Cancel:          true,
