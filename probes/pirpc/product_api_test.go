@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 	"time"
@@ -108,7 +109,44 @@ func TestNativeProductAPIStreamingAndRestart(t *testing.T) {
 		return *result.Blocked
 	}
 	var p storage.NativeProfile
-	decode(request("POST", "/profiles", map[string]any{"name": "Synthetic native profile", "binary_path": spec.Binary, "cwd": spec.CWD, "trust_mode": "personal_trusted_local", "trust_acknowledged": true, "max_run_seconds": 30}, "", 201), &p)
+	profileBody := map[string]any{"name": "Synthetic native profile", "binary_path": spec.Binary, "cwd": spec.CWD, "trust_mode": "personal_trusted_local", "trust_acknowledged": true, "max_run_seconds": 30}
+	if goruntime.GOOS != "windows" {
+		// The executable works in its project, but fails in the saved CWD.
+		// Never echo the potentially sensitive startup stderr in the response.
+		shim := filepath.Join(root, "pi-shim")
+		if err := os.WriteFile(shim, []byte(`#!/bin/sh
+[ "$1" = "--version" ] || exit 2
+if [ -f .pi-installed ]; then
+  printf '1.8.0\n'
+else
+  printf 'private-launcher-detail\n' >&2
+  exit 1
+fi
+`), 0700); err != nil {
+			t.Fatal(err)
+		}
+		profileBody["binary_path"] = shim
+		bad := request("POST", "/profiles", profileBody, "", 422)
+		if !bytes.Contains(bad, []byte(`"code":"native_cli_start_failed"`)) || bytes.Contains(bad, []byte("private-launcher-detail")) {
+			t.Fatalf("unexpected launcher diagnostic: %s", bad)
+		}
+		items, err := store.NativeProfiles(t.Context(), "owner")
+		if err != nil || len(items) != 0 {
+			t.Fatalf("failed check persisted a Profile: count=%d, err=%v", len(items), err)
+		}
+		if err := os.WriteFile(filepath.Join(spec.CWD, ".pi-installed"), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		// Passing in exactly the same CWD proves the failed check exercised
+		// the wrapper rather than just rejecting its path or file type.
+		decode(request("POST", "/profiles", profileBody, "", 201), &p)
+		request("DELETE", "/profiles/"+p.ID, nil, "", 204)
+		profileBody["binary_path"] = spec.Binary
+	}
+	decode(request("POST", "/profiles", profileBody, "", 201), &p)
+	if f.count() != 0 {
+		t.Fatal("Profile registration called the provider")
+	}
 	var a storage.Agent
 	decode(request("POST", "/agents", map[string]any{"name": "Native API assistant", "runtime": "pi-native", "profile_id": p.ID, "profile_generation": 1}, "", 201), &a)
 	var conversation storage.Conversation

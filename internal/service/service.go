@@ -40,6 +40,7 @@ type Service struct {
 	mu                             sync.Mutex
 	controlMu                      sync.Mutex
 	active                         map[string]execution
+	checkingNativeCLI              bool // guarded by mu
 	wg                             sync.WaitGroup
 	eventMu                        sync.Mutex
 	eventChanged                   chan struct{}
@@ -88,7 +89,9 @@ func start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxConte
 	return s, nil
 }
 func (s *Service) Close() {
+	s.mu.Lock()
 	s.cancel()
+	s.mu.Unlock()
 	<-s.done
 	if closer, ok := s.runtime.(interface{ Close() error }); ok {
 		_ = closer.Close()
@@ -188,7 +191,7 @@ func (s *Service) loop() {
 					groups[run.groupID]++
 				}
 			}
-			nativeAvailable := s.NativeChatEnabled()
+			nativeAvailable := s.NativeChatEnabled() && !s.checkingNativeCLI
 			// Native resource ownership is durable and is checked transactionally
 			// by ClaimAvailable. Same-Session FIFO is still represented in blocked;
 			// independent Sessions may proceed when their resolved resources do not

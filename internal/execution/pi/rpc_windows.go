@@ -205,19 +205,21 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 	go func() { readDone <- c.read(stdout) }()
 	go c.reap(stdout, readDone)
 	state, err := c.Call(ctx, "get_state", nil)
+	if err != nil {
+		c.Close()
+		return nil, withOpenDiagnostic("open_rpc_state", err)
+	}
 	var actual struct {
 		SessionFile string `json:"sessionFile"`
 		SessionID   string `json:"sessionId"`
 	}
-	if err == nil {
-		err = json.Unmarshal(state["data"], &actual)
-		if !validSessionState(spec.SessionFile, actual.SessionFile, header.ID, actual.SessionID, spec.Create) {
-			err = errors.New("session degraded: native reference changed")
-		}
-	}
-	if err != nil {
+	if err = json.Unmarshal(state["data"], &actual); err != nil {
 		c.Close()
 		return nil, withOpenDiagnostic("open_rpc_state", err)
+	}
+	if !validSessionState(spec.SessionFile, actual.SessionFile, header.ID, actual.SessionID, spec.Create) {
+		c.Close()
+		return nil, withOpenDiagnostic("open_session_identity", errors.New("session degraded: native reference changed"))
 	}
 	return c, nil
 }

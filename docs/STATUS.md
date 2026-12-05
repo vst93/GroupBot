@@ -209,6 +209,12 @@ Owner 在 Web 创建任务时可要求文件通过 UTF-8 JSON 语法检查，并
 
 Linux 与 macOS 新桌面工作区使用内置扩展，创建 Agent 默认引用服务账号的 Pi。创建表单支持自定义 Profile、未安装引导和重新检测。Linux 已通过完整 CLI、Chromium、停止后同 Session 续聊及安装引导测试。macOS 15.8.2 arm64 使用自带 Chrome 通过同一套测试。上轮浏览器下载超时，本轮首次排队缺少 runner，重跑通过。[验证记录](evidence/v3-system-pi-profile.json)
 
+## Pi CLI 入口校验
+
+原生执行端接通后，Profile 创建或修订先在配置的工作目录下，用服务账号环境和平台进程监督执行 `--version`。失败不会保存新版本，原生执行或资源仍待核对时也不会发起版本检查。系统 Pi 发现保留只读行为，优先使用 PATH 中 Volta shim 之外的入口。仅发现 Volta shim 时，表单会提示工作目录依赖。运行时在建立 RPC 连接前的失败和 Session 引用错误使用单独的诊断。`native_chat_ready` 表示服务已接通原生执行端，登录和模型仍须另外验证。
+
+Linux Pi 1.8.0 与本机合成 Provider 通过原生 API 和 Chromium 回归。API 测试覆盖依赖工作目录的转发入口、失败后不保存配置、实际 Pi 版本探测、原 Session 冷启动续聊及损坏引用拒绝。Chromium 通过 11 项检查，包括桌面和移动宽度的登记失败状态、修正路径后保存。Web 类型检查和生产构建通过。完整 Go 和 Web 测试首轮仍有旧 Pi Worker 失败及 Web 时序失败，其中 `TestPiBridgeAuthenticatesAndRecordsProviderUsage` 在修复前的基线上也失败。本轮未进行 macOS Volta 实装和真实模型验证。
+
 ## macOS 本机 Pi 手动聊天
 
 Mac 执行端已接入共用的 Pi RPC 私聊链路，使用固定的单进程策略、独立时限和子进程回收确认。macOS 15.8.2 (24H232) arm64 已通过监督、完整 Pi CLI、Owner API 私聊与服务重启续聊专项。Linux 上的嵌入 Web 浏览器测试已验证停止后仍可在原 Session 收到下一条回复。macOS 正式二进制的浏览器联测也已通过，涵盖系统 Profile 选择、首条回复、停止和原 Session 续聊。[实测记录](evidence/v3-macos-native-chat.json)

@@ -54,7 +54,8 @@ func scanNativeProfile(row interface{ Scan(...any) error }) (NativeProfile, erro
 	return p, mapped(err)
 }
 
-func validNativeProfile(p NativeProfile) bool {
+// ValidReference reports whether the stored configuration fields are valid.
+func (p NativeProfile) ValidReference() bool {
 	validPath := func(path string) bool {
 		return filepath.IsAbs(path) && filepath.Clean(path) == path && len(path) <= 4096 && !strings.ContainsAny(path, "\x00\r\n") && utf8.ValidString(path)
 	}
@@ -65,7 +66,7 @@ func validNativeProfile(p NativeProfile) bool {
 // CLI, copy configurations, authorize autonomy or change existing Agent bindings.
 // profileID="", expectedGeneration=0 creates a profile; other calls are CAS revisions.
 func (s *Store) SaveNativeProfile(ctx context.Context, owner, profileID string, expectedGeneration int, p NativeProfile) (NativeProfile, error) {
-	if !s.nativeDevelopment || owner == "" || !validNativeProfile(p) {
+	if !s.nativeDevelopment || owner == "" || !p.ValidReference() {
 		return NativeProfile{}, ErrConflict
 	}
 	tx, err := s.db.BeginTx(ctx, nil)

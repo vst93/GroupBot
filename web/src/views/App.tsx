@@ -48,6 +48,7 @@ import {
   NativeProfileBinding,
   ProfileManager,
   nativeError,
+  nativeRequestError,
 } from "./NativeChat";
 import { ServiceSwitch } from "./ServiceSwitch";
 import { GoalsManager } from "./GoalsManager";
@@ -2635,6 +2636,7 @@ function CreateModal({
   const [discovery, setDiscovery] = useState<{
     binary_path: string;
     cwd: string;
+    launcher?: "volta";
   }>();
   const [discoveryFailed, setDiscoveryFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -2816,7 +2818,7 @@ function CreateModal({
         await onCreateThread(groupId, name.trim() || "新讨论");
       else await onCreateConversation(agentId, name.trim() || "新会话");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "创建失败");
+      setError(nativeRequestError(reason));
       setPending(false);
     }
   };
@@ -2959,6 +2961,11 @@ function CreateModal({
                         <code>{discovery.binary_path}</code>，工作目录{" "}
                         <code>{discovery.cwd}</code>。
                       </p>
+                      {discovery.launcher === "volta" && (
+                        <p className="field-hint">
+                          此 Volta 入口依赖工作目录。创建前会检查 Pi CLI 是否能启动，也可登记实际安装路径。
+                        </p>
+                      )}
                       <label className="native-confirm">
                         <input
                           type="checkbox"
@@ -3507,6 +3514,7 @@ function SectionOverlay({
           {serviceStatus?.native_development && (
             <ProfileManager
               profiles={profiles}
+              verifyCLI={Boolean(serviceStatus.native_chat_ready)}
               onSaved={onProfileSaved}
               onRefresh={onRefreshProfiles}
             />
@@ -3576,7 +3584,7 @@ function SectionOverlay({
                 "native_platform_unsupported" && (
                 <p className="native-boundary">
                   {serviceStatus.native_chat_ready
-                    ? "执行端已接通，运行时仍会校验 Profile、监督及原生引用。"
+                    ? "原生执行端已接通。请在 Profile 登记时验证 CLI 入口。"
                     : "执行端未接通，请配置 native_extension 后重启服务。"}{" "}
                   当前仅可信本地手动聊天；原生进程串行，群聊可查询成员/任务，并维护
                   Owner

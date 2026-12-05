@@ -3,12 +3,27 @@ import { CircleAlert, RefreshCw, ShieldCheck } from "lucide-react";
 import { api, ApiError } from "../lib/api";
 import type { NativeBinding, NativeProfile, NativeSession } from "../lib/types";
 
+const cliErrors: Record<string, string> = {
+  native_cli_path_unavailable:
+    "Pi CLI 路径不可用。请输入服务账号可执行的 Pi CLI 绝对路径。",
+  native_cwd_unavailable:
+    "工作目录不可访问。请检查目录是否存在，以及服务账号是否有权限访问。",
+  native_agent_dir_unavailable:
+    "Pi 配置目录不可访问。请检查路径和服务账号权限。",
+  native_cli_start_failed:
+    "Pi CLI 在此工作目录下未能启动。若填写的是 Volta 转发入口，请改用实际安装的 Pi CLI 路径。",
+  native_cli_check_timeout:
+    "Pi CLI 版本检查超时。请核对入口和工作目录后再保存。",
+  native_cli_version_invalid:
+    "此入口未返回 Pi 版本。请检查路径是否指向 Pi CLI。",
+};
+
 export function nativeError(code?: string | null) {
   const explanations: Record<string, string> = {
     native_configuration_unavailable:
       "原生路径不可用。请检查服务账号可访问的 CLI、工作目录和 Profile 目录。",
     native_open_failed:
-      "无法打开原生会话。请核对文件、Profile 和原生版本；系统没有重建历史。",
+      "无法打开原生会话。请检查 Session 文件和引用，系统会保留原有历史。",
     native_extension_unavailable:
       "产品扩展未能加载。请检查 native_extension 与原生扩展兼容性。",
     native_supervision_unavailable:
@@ -39,13 +54,20 @@ export function nativeError(code?: string | null) {
   if (!code) return "";
   const [base, diagnostic] = code.split(":", 2);
   const explanation =
-    explanations[base] ?? `原生执行异常（${base}）。请检查服务与会话状态。`;
+    cliErrors[base] ??
+    explanations[base] ??
+    `原生执行异常（${base}）。请检查服务与会话状态。`;
   return diagnostic ? `${explanation}（诊断阶段：${diagnostic}）` : explanation;
 }
 
 export function nativeRequestError(error: unknown) {
-  if (error instanceof ApiError && error.code === "conflict")
-    return "配置或状态已变化，或存在排队/运行/未知工作。请刷新后核对；不要重复提交未知指令。";
+  if (error instanceof ApiError) {
+    if (cliErrors[error.code]) return cliErrors[error.code];
+    if (error.code === "native_cli_check_busy")
+      return "Pi 正在运行、检查或等待资源核对。请待当前操作结束后再保存。";
+    if (error.code === "conflict")
+      return "配置或状态已变化，或存在排队/运行/未知工作。请刷新后核对；不要重复提交未知指令。";
+  }
   return error instanceof Error
     ? error.message
     : "请求失败，请检查连接后重试。";
@@ -55,8 +77,10 @@ export function ProfileManager({
   profiles,
   onSaved,
   onRefresh,
+  verifyCLI = false,
 }: {
   profiles: NativeProfile[];
+  verifyCLI?: boolean;
   onSaved: (profile: NativeProfile) => void;
   onRefresh: () => Promise<void>;
 }) {
@@ -162,7 +186,10 @@ export function ProfileManager({
         </ul>
       )}
       <p className="native-boundary">
-        可信本地模式，不是沙箱。扩展拥有服务账号权限；当前模型工具执行被拒绝，费用未知。保存引用不验证登录，也不调用模型。
+        可信本地模式，扩展拥有服务账号权限。{" "}
+        {verifyCLI
+          ? "保存时会在所填工作目录检查 Pi CLI 版本。登录需要另外验证。"
+          : "当前执行端未接通，保存时只登记路径。"}
       </p>
       {!editing ? (
         <button
@@ -281,7 +308,11 @@ export function ProfileManager({
               取消登记
             </button>
             <button className="primary-button" disabled={pending} type="submit">
-              {pending ? "保存中…" : "保存 Profile"}
+              {pending
+                ? verifyCLI
+                  ? "正在检查 Pi CLI…"
+                  : "保存中…"
+                : "保存 Profile"}
             </button>
           </div>
         </form>
@@ -456,6 +487,9 @@ export function NativeSessionStatus({
   const current = [...sessions].reverse().find((s) => s.state !== "retired");
   const blocked =
     current?.state === "degraded" || current?.state === "quarantined";
+  const cliFailed =
+    current?.state === "degraded" &&
+    Boolean(current.error_code && cliErrors[current.error_code.split(":", 1)[0]]);
   return (
     <section
       className={`native-session-status ${blocked || error || !ready || globallyBlocked ? "native-session-warning" : ""}`}
@@ -475,7 +509,9 @@ export function NativeSessionStatus({
                 : loading && !current
                   ? "正在读取状态…"
                   : current
-                    ? states[current.state][0]
+                    ? cliFailed
+                      ? "Pi CLI 检查失败"
+                      : states[current.state][0]
                     : sessions.some((s) => s.state === "retired")
                       ? "新上下文待启动"
                       : "等待会话引用"}
@@ -504,7 +540,7 @@ export function NativeSessionStatus({
           <CircleAlert size={14} /> {error}。无法确认状态时暂停发送，请刷新。
         </p>
       ) : (
-        current && <p role="status">{states[current.state][1]}</p>
+        current && !cliFailed && <p role="status">{states[current.state][1]}</p>
       )}
       {!current && !loading && sessions.some((s) => s.state === "retired") && (
         <p>

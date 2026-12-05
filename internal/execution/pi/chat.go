@@ -26,20 +26,21 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 	}
 	// Saved references are not capabilities. In particular, an absent agent-dir
 	// must not silently create a new empty Profile and inherit another model.
-	if !existingPath(spec.Binary, false, true) || !existingPath(spec.CWD, true, false) ||
-		!existingPath(p.Extension, false, false) || (spec.AgentDir != "" && !existingPath(spec.AgentDir, true, false)) {
-		result.Code = "native_configuration_unavailable"
-		result.Stopped = true // Nothing was launched.
+	cwd, code := cliPaths(spec)
+	if code != "" {
+		result.Code, result.Stopped = code, true
 		return
 	}
-	canonicalCWD, err := filepath.EvalSymlinks(spec.CWD)
-	parent, parentErr := filepath.EvalSymlinks(filepath.Dir(spec.SessionFile))
-	if err != nil || parentErr != nil {
-		result.Code = "native_configuration_unavailable"
-		result.Stopped = true
+	if !existingPath(p.Extension, false, false) {
+		result.Code, result.Stopped = "native_configuration_unavailable", true
 		return
 	}
-	spec.CWD = canonicalCWD
+	parent, err := filepath.EvalSymlinks(filepath.Dir(spec.SessionFile))
+	if err != nil {
+		result.Code, result.Diagnostic, result.Stopped = "native_open_failed", "open_session_parent", true
+		return
+	}
+	spec.CWD = cwd
 	spec.SessionFile = filepath.Join(parent, filepath.Base(spec.SessionFile))
 	env := spec.Env
 	if env == nil {
@@ -70,8 +71,7 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 		}
 	}()
 	if err != nil {
-		result.Code = "native_open_failed"
-		result.Diagnostic = openDiagnosticStage(err)
+		result.Code, result.Diagnostic = chatOpenFailure(err)
 		return
 	}
 	if err = supervisor.pin(runCtx); err != nil {

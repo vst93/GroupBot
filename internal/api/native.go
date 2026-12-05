@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"groupbot/internal/storage"
 )
@@ -73,7 +74,37 @@ func (a *API) saveNativeProfile(w http.ResponseWriter, r *http.Request, profile 
 		problem(w, 400, "invalid_generation", "A Profile revision requires its current generation")
 		return
 	}
-	p, err := a.service.Store.SaveNativeProfile(r.Context(), owner, profile, body.ExpectedGeneration, storage.NativeProfile{Name: body.Name, BinaryPath: body.BinaryPath, CWD: body.CWD, AgentDir: body.AgentDir, TrustMode: body.TrustMode, MaxRunSeconds: body.MaxRunSeconds})
+	p := storage.NativeProfile{Name: body.Name, BinaryPath: body.BinaryPath, CWD: body.CWD, AgentDir: body.AgentDir, TrustMode: body.TrustMode, MaxRunSeconds: body.MaxRunSeconds}
+	if !p.ValidReference() {
+		failure(w, storage.ErrConflict)
+		return
+	}
+	if a.service.NativeChatEnabled() {
+		code, err := a.service.CheckNativeProfile(r.Context(), p)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		if code == "native_cli_check_busy" {
+			problem(w, 409, code, "Finish or reconcile active Pi execution before checking this CLI.")
+			return
+		}
+		if code != "" {
+			message := map[string]string{
+				"native_cli_path_unavailable":  "The Pi CLI path is missing or not executable by the service account.",
+				"native_cwd_unavailable":       "The Profile working directory is not accessible to the service account.",
+				"native_agent_dir_unavailable": "The Pi configuration directory is not accessible to the service account.",
+				"native_cli_check_timeout":     "The Pi CLI version check did not finish in time.",
+				"native_cli_version_invalid":   "The configured entry point did not return a Pi version.",
+			}[code]
+			if message == "" {
+				message = "Pi CLI failed to start in the Profile working directory under the service's execution restrictions. For a Volta shim, specify the installed Pi CLI path instead."
+			}
+			problem(w, 422, code, message)
+			return
+		}
+	}
+	p, err := a.service.Store.SaveNativeProfile(r.Context(), owner, profile, body.ExpectedGeneration, p)
 	if err != nil {
 		failure(w, err)
 		return
@@ -170,19 +201,50 @@ func (a *API) nativeMessageDeliveries(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, map[string]any{"items": items, "next_cursor": next, "has_more": hasMore})
 }
 
-// Discovery is owner-only and read-only. Model metadata is read from Pi's
-// public configuration files; credentials and session history are never read.
+// Discovery is owner-only and does not execute candidates. When PATH selects a
+// Volta shim first, prefer another Pi entry outside Volta's shim directory.
 func (a *API) discoverPi(w http.ResponseWriter, r *http.Request) {
 	binary, err := exec.LookPath("pi")
 	if err != nil || !filepath.IsAbs(binary) {
 		binary = ""
+	}
+	if isVoltaShim(binary) {
+		for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+			if !filepath.IsAbs(dir) {
+				continue
+			}
+			candidate, err := exec.LookPath(filepath.Join(dir, "pi"))
+			if err == nil && !isVoltaShim(candidate) {
+				binary = candidate
+				break
+			}
+		}
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		problem(w, 500, "cwd_unavailable", "Cannot determine the server working directory")
 		return
 	}
-	write(w, 200, map[string]string{"binary_path": binary, "cwd": cwd})
+	result := map[string]string{"binary_path": binary, "cwd": cwd}
+	if isVoltaShim(binary) {
+		result["launcher"] = "volta"
+	}
+	write(w, 200, result)
+}
+
+func isVoltaShim(path string) bool {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		// Check the original path too. Volta's shims may be links to volta-shim.
+		if voltaBin(filepath.Dir(resolved)) {
+			return true
+		}
+	}
+	return voltaBin(filepath.Dir(path))
+}
+
+func voltaBin(dir string) bool {
+	return (strings.EqualFold(filepath.Base(dir), "bin") && strings.EqualFold(filepath.Base(filepath.Dir(dir)), ".volta")) ||
+		(filepath.IsAbs(os.Getenv("VOLTA_HOME")) && dir == filepath.Join(os.Getenv("VOLTA_HOME"), "bin"))
 }
 
 func (a *API) discoverPiModels(w http.ResponseWriter, r *http.Request) {

@@ -84,10 +84,29 @@ try {
   await page.getByLabel("每次运行时限（秒）").fill("30");
   await page.getByLabel(/我信任该 Profile/).check();
   await shot("desktop-profile-form");
+  await page.getByLabel("Pi CLI 绝对路径").fill("/usr/bin/false");
+  await page.getByRole("button", { name: "保存 Profile", exact: true }).click();
+  const cliError = page
+    .getByRole("alert")
+    .filter({ hasText: "Pi CLI 在此工作目录下未能启动" });
+  await cliError.waitFor();
+  assert.equal(
+    await page.getByLabel("Pi CLI 绝对路径").inputValue(),
+    "/usr/bin/false",
+  );
+  assert.equal((await request("/api/v1/profiles")).items.length, 0);
+  await shot("desktop-profile-cli-error");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await cliError.scrollIntoViewIfNeeded();
+  await shot("mobile-profile-cli-error");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page
+    .getByLabel("Pi CLI 绝对路径")
+    .fill(process.env.GROUPBOT_WEB_FIXTURE_BINARY);
   await page.getByRole("button", { name: "保存 Profile", exact: true }).click();
   await page.getByText("浏览器原生 Profile", { exact: true }).waitFor();
   checks.push(
-    "Profile registration through owner Web, explicit trust and existing native references",
+    "Profile registration rejects a failed CLI launch, preserves inputs and saves after correction",
   );
 
   await section("2");

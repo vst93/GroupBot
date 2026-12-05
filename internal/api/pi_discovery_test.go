@@ -35,8 +35,27 @@ func TestPiDiscoveryUsesServicePATHWithoutLaunchingCLIOrCreatingProfile(t *testi
 	}
 	got := discover()
 	cwd, err := os.Getwd()
-	if err != nil || got["binary_path"] != pi || got["cwd"] != cwd {
+	if err != nil || got["binary_path"] != pi || got["cwd"] != cwd || got["launcher"] != "" {
 		t.Fatal("wrong default")
+	}
+
+	// A shim alone is a candidate, not proof that Pi can run here. An
+	// independent PATH entry takes precedence over a known Volta shim.
+	shimDir := filepath.Join(t.TempDir(), ".volta", "bin")
+	if err := os.MkdirAll(shimDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	shim := filepath.Join(shimDir, "pi")
+	if err := os.WriteFile(shim, []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", shimDir)
+	if got := discover(); got["binary_path"] != shim || got["launcher"] != "volta" {
+		t.Fatalf("shim candidate: %v", got)
+	}
+	t.Setenv("PATH", shimDir+string(os.PathListSeparator)+dir)
+	if got := discover(); got["binary_path"] != pi || got["launcher"] != "" {
+		t.Fatalf("independent candidate: %v", got)
 	}
 	items, err := f.store.NativeProfiles(t.Context(), owner)
 	if err != nil || len(items) != 0 {

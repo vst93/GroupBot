@@ -136,7 +136,7 @@ export const api = {
   status: () => request<ServiceStatus>("/api/v1/status"),
   humanInbox: () => list<HumanInboxItem>("/api/v1/human-inbox"),
   discoverPi: () =>
-    request<{ binary_path: string; cwd: string }>(
+    request<{ binary_path: string; cwd: string; launcher?: "volta" }>(
       "/api/v1/profiles/discover-pi",
     ),
   discoverPiModels: () =>

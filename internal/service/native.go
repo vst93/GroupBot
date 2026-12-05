@@ -36,6 +36,61 @@ func (s *Service) NativeChatUnavailableReason() string {
 	}
 	return ""
 }
+
+// CheckNativeProfile checks a trusted Profile with the same execution environment
+// as chat, before opening a Session or issuing any Run capability.
+func (s *Service) CheckNativeProfile(ctx context.Context, p storage.NativeProfile) (string, error) {
+	if !s.NativeChatEnabled() {
+		return s.NativeChatUnavailableReason(), nil
+	}
+	// A version check uses no Session, but still starts the configured CLI.
+	// Serialize it with native claims and honor durable quarantine.
+	s.mu.Lock()
+	if s.checkingNativeCLI || s.ctx.Err() != nil {
+		s.mu.Unlock()
+		return "native_cli_check_busy", nil
+	}
+	blocked, err := s.Store.NativeExecutionBlocked(ctx, "")
+	if err != nil || blocked {
+		s.mu.Unlock()
+		return "native_cli_check_busy", err
+	}
+	s.checkingNativeCLI = true
+	s.wg.Add(1)
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.checkingNativeCLI = false
+		s.mu.Unlock()
+		s.wg.Done()
+		s.Changed()
+	}()
+	checkCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(s.ctx, cancel)
+	defer stop()
+	return s.native.CheckCLI(checkCtx, native.ChatSpec{
+		Binary: p.BinaryPath, CWD: p.CWD, AgentDir: p.AgentDir, Env: s.nativeEnv(),
+	}), nil
+}
+
+func (s *Service) nativeEnv() []string {
+	env := s.native.Env
+	if env == nil {
+		env = os.Environ()
+	} else {
+		env = append([]string{}, env...)
+	}
+	clean := env[:0]
+	for _, entry := range env {
+		key, _, _ := strings.Cut(entry, "=")
+		if key != "GROUPBOT_NATIVE_API_URL" && key != "GROUPBOT_NATIVE_CAPABILITY" && key != "GROUPBOT_NATIVE_GROUP_ID" {
+			clean = append(clean, entry)
+		}
+	}
+	return clean
+}
+
 func (s *Service) executeNative(ctx context.Context, r storage.Run) {
 	outcome := storage.NativeOutcome{Code: "native_input_unavailable", Stopped: true}
 	defer func() {
@@ -57,20 +112,7 @@ func (s *Service) executeNative(ctx context.Context, r storage.Run) {
 		return
 	}
 	profile := input.Profile
-	env := s.native.Env
-	if env == nil {
-		env = os.Environ()
-	} else {
-		env = append([]string(nil), env...)
-	}
-	cleanEnv := env[:0]
-	for _, entry := range env {
-		key, _, _ := strings.Cut(entry, "=")
-		if key != "GROUPBOT_NATIVE_API_URL" && key != "GROUPBOT_NATIVE_CAPABILITY" && key != "GROUPBOT_NATIVE_GROUP_ID" {
-			cleanEnv = append(cleanEnv, entry)
-		}
-	}
-	env = cleanEnv
+	env := s.nativeEnv()
 	if s.native.APIURL != "" {
 		credential, revoke, issueErr := s.IssueNativeCapability(r)
 		if issueErr != nil {
