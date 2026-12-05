@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-04T19:17:24Z",
-  "scope": "v3 qualification checkpoint with engineering, authorized real-model and release-gate evidence",
+  "generatedAt": "2026-12-05T05:52:49Z",
+  "scope": "v3 qualification checkpoint including safe resource archival and native Session identity engineering slice",
   "environment": {
     "platform": "linux/amd64",
     "go": "go1.26.3",
@@ -449,25 +449,51 @@
       "evidence": "internal/storage/storage_test.go; internal/storage/work_test.go; command output",
       "tested_commit": "e18701ee4240f46af41d640e789d8cf4a060df2b",
       "limitations": "No remote model request, hosted run, or second-process database bypass was used."
+    },
+    {
+      "command": "node benchmarks/native-long-duration.mjs --mode autonomy --report .tmp/qualification-run/autonomy.json; npm run benchmark:long-duration -- --mode idle --duration-seconds 2 --allow-short-run --pi \"$(command -v pi)\" --groupbot .tmp/qualification-run/groupbot --groups 2 --poll-seconds 1 --report .tmp/qualification-run/idle.json",
+      "result": "autonomy_fail_closed_and_short_idle_self_check_passed",
+      "observed": "The 72-hour autonomy entry exited before service or model startup with exit 2, acceptance_eligible=false, and the required normal Owner native-autonomy policy, bounded Goal/Task workload, supervisor ownership, real-model authorization and fault-reconciliation gaps. The 2-second Linux idle self-check passed with cgroup_v2=true and user_systemd=true, created two temporary native Groups with Drive enabled, recorded two checkpoints, observed zero local observer requests, and cleaned up. The report remained candidate_evidence_only and acceptance_eligible=false.",
+      "evidence": "benchmarks/native-long-duration.mjs; .tmp/qualification-run/autonomy.json; .tmp/qualification-run/idle.json; command output",
+      "tested_commit": "cbbafa225f1fcb9a7ab68d195cf9039c8a005a52",
+      "limitations": "This does not qualify the required 24-hour idle or 72-hour autonomy runs and used no upstream credential or remote model request."
+    },
+    {
+      "command": "go test ./...; focused storage/API/Pi and race tests; npm run typecheck:web; npm run build:web; go vet ./...; cross-builds",
+      "result": "resource_lifecycle_slice_passed",
+      "observed": "Safe archival retains durable history and blocks active or uncertain work; Profile archival uses the Service lock; Web controls require confirmation and refresh; native Session validation accepts only the same resolved file with the persisted Session ID. The committed slice recorded 350 Go tests passed with 49 skipped, focused storage/API/Pi 241 passed, focused race 11 passed, vet/build/cross-build/typecheck/build-web passed. The normal Web suite recorded 28 passed and two default 5-second timeout failures; both passed individually with a 20-second timeout.",
+      "evidence": "docs/evidence/v3-resource-lifecycle.json",
+      "tested_commit": "cbbafa225f1fcb9a7ab68d195cf9039c8a005a52",
+      "limitations": "The ordinary Web suite retains its default-timeout limitation; cross-builds were not runtime executions on Darwin or Windows."
     }
   ],
   "formal_acceptance": {
     "A01_A29": "Linux real-model tests cover private chat, orderly restart, group routing, pause, backup and restore, private memory retrieval, project isolation, and membership revocation for synthetic records. The user's Profile, other runtimes, production scenarios and measured quality and costs remain open.",
     "A26": "Development real-model task gate passed with separate signed fail/pass test receipts on a fixture commit. Real project handoff remains open. See docs/evidence/v3-real-native-task-receipt.json.",
     "A30": "Inconclusive. Three rerun pairs matched tool declarations and exact replies, with sampled Pi and GroupBot process metrics. Gateway caching remains uncontrolled, billing is unknown, and quality coverage is limited to short no-tool turns. See docs/evidence/v3-native-private-chat-matched-tools.json.",
-    "A31": "not_run. The three-member manual routing check passed. Owner-enabled Goal Job dispatch and settlement passed with loopback Providers on Linux, Windows and macOS. The 72-hour runner and real-model fault injection remain pending; no runner bypass is permitted.",
+    "A31": "not_run. The autonomy runner fails closed before service/model startup unless the normal Owner native-autonomy entry and a bounded Goal/Task workload are prepared. The 72-hour three-member autonomy and representative fault injection remain pending.",
     "A32": "Development restore passed with a Session from the real gateway. The Linux Pi 1.8.0 and Windows Pi 1.7.0 backup and restore probes with loopback Providers passed. The development SQLite migration and rollback checks passed. Production snapshot, cutover and rollback remain open.",
     "A20": "Windows hosted job evidence now covers actual write_resource output, canonical physical locking, idempotent replay, sequential and bounded concurrent registered-root replacement fencing, and service-level single-owner alias claim/release. Windows ACL policy, online egress, credential controls, production resource ownership/isolation, broader filesystem interleavings and formal A20 acceptance remain open.",
     "A22": "Linux real-model group pause passed with cgroup removal. Linux, Windows and macOS passed Owner group pause and global claim release with loopback Providers. Production supervisor faults remain open. See docs/evidence/v3-native-group-pause-cross-platform.json.",
-    "A23": "partial. Short Drive idle and watchdog no-call checks passed under race, the deterministic context benchmark passed, and the runner passed a default ten-group 2-second startup/zero-request self-check. Full 24-hour idle now requires explicit --authorize-long-duration and remains not_run.",
+    "A23": "partial. Short Drive idle, watchdog and budget no-call checks passed, and the 2-second two-group runner self-check passed with two checkpoints and zero observer requests. The runner is explicitly ineligible for acceptance; full 24-hour idle remains not_run.",
     "A33_A35": "Codex ACP passed an offline v1 handshake and refused unauthenticated session creation. Authenticated native configuration, real ACP history and recovery, and native Pi/ACP mixed groups remain open.",
     "A36": "The official MCP SDK passed loopback transport, scoped checkpoint and credential-revocation checks. Real MCP Agent and formal qualification remain open.",
     "A37_A38": "engineering governance/reflection/budget and P2 strategy rollback slices qualified; A37 normal-memory content and post-revocation search boundaries strengthened; A38 claim budgets, atomic dispatch and settlement of expired linked leases verified in development tests; A38 real native scheduling and one-claim ceiling passed in a short trial. Representative reflection quality, actual cost and net benefit remain open"
   },
   "long_duration": {
-    "24h_idle": "not_run; executable idle runner available, formal duration not started",
-    "72h_three_member_autonomy": "not_run; runner intentionally fail-closed pending real-model and supervisor qualification",
-    "reason": "The specifications require real 24-hour idle and 72-hour three-member/nine-member operation. The idle runner passed only shortened engineering self-checks and requires explicit --authorize-long-duration for the formal duration. The autonomy runner refuses to bypass the normal Owner policy entry or manufacture Goal/Task work even when --authorize-real-model is supplied. A persisted Owner-enabled native-autonomy admission policy now binds native background admission to Goal/Task attribution and retains budgets, pause/stop, supervision, fencing, settlement and audit. The 72-hour run still requires qualified real-model/host authorization and supervisor evidence; no runner bypass is allowed."
+    "24h_idle": "not_run; the 2-second two-group Linux self-check passed with zero observer requests, but full duration was not started",
+    "72h_three_member_autonomy": "not_run; the runner exited before startup with the normal Owner policy, bounded Goal/Task, supervisor, real-model and fault-reconciliation gates unsatisfied",
+    "reason": "The specifications require real 24-hour idle and 72-hour three-member/nine-member operation. The idle runner passed only shortened engineering self-checks and requires explicit --authorize-long-duration for the formal duration. The autonomy runner refuses to bypass the normal Owner policy entry or manufacture Goal/Task work even when --authorize-real-model is supplied. A persisted Owner-enabled native-autonomy admission policy now binds native background admission to Goal/Task attribution and retains budgets, pause/stop, supervision, fencing, settlement and audit. The 72-hour run still requires qualified real-model/host authorization and supervisor evidence; no runner bypass is allowed.",
+    "last_self_check": {
+      "tested_commit": "cbbafa225f1fcb9a7ab68d195cf9039c8a005a52",
+      "autonomy_exit": 2,
+      "idle_exit": 0,
+      "idle_duration_seconds": 2,
+      "idle_groups": 2,
+      "idle_checkpoints": 2,
+      "idle_model_requests": 0,
+      "acceptance_eligible": false
+    }
   },
   "failures_and_limits": [
     "One earlier prompt was sent without explicit model-call authorization. It remains excluded from qualification; later user authorization permits subsequent tests only and does not retroactively authorize that event. Actual route/request count, usage, and cost for that earlier event remain unknown.",
@@ -480,7 +506,9 @@
     "The repository now contains an executable 24-hour idle runner and a fail-closed 72-hour autonomy entry; only the idle runner's 2-second engineering self-check ran, and benchmarks/README.md explicitly says short experiments do not qualify the long-duration gates.",
     "The latest benchmark credential preflight found GROUPBOT_BENCHMARK_GATEWAY_KEY, GROUPBOT_GATEWAY_KEY, GROUPBOT_TEST_PROVIDER and GROUPBOT_NATIVE_CHAT_TEST absent; no remote model request was started.",
     "Full idle execution now has an explicit --authorize-long-duration gate; the no-authorization path was verified to stop before service startup, while short self-checks remain marked acceptance_eligible=false.",
-    "Native Group supervised admission slice: migration 037 and the Owner Web/API switch provide a disabled-by-default Group policy. Native CreateJob requires the enabled policy plus explicit Goal/Task attribution; ClaimJob repeats the enabled-policy and attribution gate while retaining existing supervision/budget/fencing/settlement controls. Engineering tests passed, but absent real-model/long-duration and cross-host supervisor authorization keep A31 unrun; the benchmark runner must not bypass those gates."
+    "Native Group supervised admission slice: migration 037 and the Owner Web/API switch provide a disabled-by-default Group policy. Native CreateJob requires the enabled policy plus explicit Goal/Task attribution; ClaimJob repeats the enabled-policy and attribution gate while retaining existing supervision/budget/fencing/settlement controls. Engineering tests passed, but absent real-model/long-duration and cross-host supervisor authorization keep A31 unrun; the benchmark runner must not bypass those gates.",
+    "The 2026-12-05 long-duration self-check was intentionally short: autonomy exited fail closed before startup, and idle ran for 2 seconds with two Groups. These results are candidate engineering evidence only, not 24-hour or 72-hour qualification.",
+    "The safe resource archival and native Session identity slice was tested at cbbafa2. It retains durable history and blocks active or uncertain work, but macOS runtime reproduction of open_rpc_state and production migration qualification remain open."
   ],
-  "acceptance_status": "qualification_partial; native supervised admission engineering slice passed, authorized gateway and Linux two-turn GroupBot private-chat tests passed; formal phase/P0/P1/P2 acceptance and release audit remain incomplete"
+  "acceptance_status": "qualification_partial; resource archival and Session identity engineering slice passed, long-duration self-checks are recorded as ineligible, formal phase/P0/P1/P2 acceptance and release audit remain incomplete"
 }

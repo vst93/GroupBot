@@ -59,6 +59,7 @@
 - `v3-native-private-chat-pilot.json`：三组终端 Pi 和 GroupBot Owner API 两轮试测，12 个回复精确通过。记录工具声明、网关用量、缓存字段和延迟。A30 为 `inconclusive`，实际费用未知。
 - `v3-real-model-smoke.json`：早期未授权 prompt 的事件记录，不作为 qualification evidence。后续另有用户授权的测试（见 `v3-authorized-gateway.json`），不追认早期事件。
 - `v3-release-audit.json`：完整 15 份 plan-v3 规范、A01–A38、基准、条件性决定、迁移与发布门槛的逐项审计；记录 origin/main、工作区、每项剩余缺口及 release_blocked 结论。
+- `v3-resource-lifecycle.json`：cbbafa2 的安全 Profile/Agent/Conversation/Group 归档、持久历史保留、活动/不确定副作用 fail-closed、原生 Session 路径与 ID 身份验证，以及 Web/Go 回归。短时 idle 与 fail-closed autonomy 自检仅作工程候选证据，正式 24h/72h、真实成本和发布仍未通过。
 - [v3-p0-drive-selection.json](v3-p0-drive-selection.json)：按需 Drive 工作选择的原生组 HTTP 测试、SQLite 门控和 Go 回归，含旧 Pi Bridge 失败及分包重跑记录。
 - `phase-0-*`、`p0-*`、`p1-*`（包括截图）：**旧 v2 阶段证据**。其 A/E 编号、SDK/Context Engine、Codex App Server 或旧模拟长期门槛不映射成 v3 完成状态。参考 [STATUS-v2.md](../STATUS-v2.md) 和 [ACCEPTANCE-MAP-v2.md](../ACCEPTANCE-MAP-v2.md)。保留历史，不抹去失败，不复用为新版真实质量/成本结论。
 - 新回归可能重跑旧测试；报告必须明确“旧实现复用基础”，不改写其架构含义。旧脚本仍会写旧报告路径，使用时应审查差异而非覆盖原验收结论。

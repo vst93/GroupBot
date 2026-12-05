@@ -1,6 +1,6 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-04。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
+更新时间：2026-12-05。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
@@ -160,6 +160,14 @@ A38 反思 dispatch 的 lease 生命周期已加强：已绑定 dispatch Run 的
 本轮补充验证了真实 Pi CLI 驱动的证据型任务交接。前置 Agent 在本地合成 Provider 下依次完成认领、Artifact 登记、无 Owner 证据时被拒绝完成、检查通过后的完成；Owner 批准后只唤醒一条后继 Job，并按后继 Task 的显式 `native_agent_id` 路由给 reviewer。重复审核返回 409，reviewer 使用独立 Native Session 完成后继 Task。Pi 产品探针在 race 下连续 3 次通过；每轮两个 Session 完成七次有审计的协作工具调用并发起九次本地 Provider 请求。存储 race 专项 13 项通过，并覆盖旧稳定事件键但非规范 payload 的 Job：尚未尝试的 Job 可修正指派，已有尝试的 Job 保持不可盲目重试。该轮是工程/合成 Provider 交接证据，不改变 A24/A26 的 partial、A31 的 not_run、真实成本未知或 release blocked 状态。[交接复验证据](evidence/v3-qualification.json)
 
 Windows Workspace 身份切片已在 hosted workflow `47379286840` 复验通过。Owner API 使用 Windows volume serial + file index 登记现有 Native Group 目录，规范化重复路径返回 409 且不产生第二条 grant；Windows supervisor、Windows Native Pi loopback、macOS Native Pi/Web 和 Linux 基础检查同轮通过。前一轮失败仅是测试把 schema 规定的重复目录冲突误写成 201，已在 `1181e61` 修正。随后 `573739f` 在 Windows hosted runner 实际执行 `write_resource`，通过物理路径锁、写入内容与幂等重放检查，并在登记根目录被移走、原路径创建新目录后返回 `resource_root_changed`，替换目录没有收到输出。`8c921a7` 的完整 hosted workflow `47392397733` 又通过有界并发替换检查：Windows 在根句柄活跃时返回预期 sharing violation，或替换成功但新根没有收到输出。`7138823` 的 hosted workflow `47395021758` 进一步验证外层/嵌套 Workspace 别名竞争时并发 claim 只有一个 owner，另一个得到 `resource_locked`，释放后才能重新认领并完成真实写入。该 workflow 的 Windows base-service、Windows Native Pi 和 Linux base-service jobs 成功，两个 macOS jobs 后续因 runner 可用性被取消，因此本轮只保留 Windows job 级证据。alias claim 测试受 `Store.resourceMu` 串行化，且 `Open` 会持有数据目录 `.lock` 拒绝第二个 Store 打开同一数据库；新增 `TestOpenRefusesSecondStoreForDataDirectory` 已在 Linux race 下验证拒绝与释放后重开，因此不构成 SQLite 多实例事务压力证据。Windows 发布路径仍保留文件 `Sync`，目录句柄同步按平台处理，因为 Windows 不支持目录句柄 `FlushFileBuffers`。该证据仍不覆盖 ACL、在线出口、凭证控制、生产资源释放、全量 filesystem stress 或正式 A20。[Windows 身份证据](evidence/v3-windows-workspace-identity.json) · [Windows 写入证据](evidence/v3-windows-workspace-writes.json)
+
+## 本次切片：安全资源归档与原生 Session 身份（工程交付，正式资格仍 blocked）
+
+Profile、Agent、Conversation 和 Group 现在通过明确的 Web/API 生命周期入口归档。归档使用 `resource_archives` 生命周期账本，保留消息、Runs、Sessions、Tasks、Artifacts、Memories、成员关系和审计历史；活动或状态不确定的 Run、Task、scheduler Job、原生 Session 以及 `prepared/uncertain` resource write 会阻止归档。Group 归档保留子 Conversation 图，Profile 归档保留不可变 generations，并通过 Service 生命周期锁检查活动绑定。Native Session RPC 状态只接受绝对路径、同一 clean 或 symlink-resolved 文件和匹配的持久 Session ID，不能因路径拼写差异重建历史。
+
+**T**：提交 `cbbafa2` 的 `go test ./...` 通过 350 项、跳过 49 项；storage/API/Pi 定向回归 241 项、归档/身份 race 定向回归 11 项，`go vet`、Go build、Darwin arm64/Windows amd64 cross-build、Web typecheck 和 production build 通过。Web 默认测试为 28 项通过、2 项超过既有 5 秒时限；两项单独以 20 秒时限通过，默认套件限制仍保留。[生命周期证据](evidence/v3-resource-lifecycle.json)
+
+本轮同时复跑长时入口：autonomy 在服务和模型启动前 fail closed，报告 `acceptance_eligible=false`；2 秒 idle 工程自检在 Linux cgroup v2/user systemd 上创建 2 个临时 Group、记录 2 个 checkpoint、观察到 0 次 observer 模型请求并清理。该自检明确不构成 24h idle 或 72h autonomy 证据。A23 仍为 `partial`，A31 仍为 `not_run`；真实用户 Profile、匹配条件 A/B、实际费用、正式 24h/72h、生产迁移和 release 仍待完成。
 
 ## Release audit 当前结论：blocked
 

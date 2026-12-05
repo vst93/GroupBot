@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2026-12-05T05:52:49Z",
+  "scope": "Safe archival lifecycle and native Session path identity engineering slice",
+  "tested_commit": "cbbafa225f1fcb9a7ab68d195cf9039c8a005a52",
+  "environment": {
+    "host": "Linux development workspace",
+    "branch": "main",
+    "remote": "origin",
+    "real_model_requests": 0,
+    "provider": "No model provider was requested for this slice"
+  },
+  "implemented": [
+    "resource_archives retains Profile, Group, and Conversation history while filtering archived resources from active product reads",
+    "Agent, Profile, Conversation, and Group archival uses explicit lifecycle routes and confirmation in the Web UI",
+    "Archival fails closed for active or uncertain Runs, Tasks, scheduler Jobs, native Sessions, and prepared or uncertain resource writes",
+    "Group archival retains child Conversations, messages, Runs, Sessions, tasks, artifacts, memories, and audit events",
+    "Native Session state validation accepts clean or symlink-equivalent spelling only when the resolved file and persisted Session ID match",
+    "Profile archival is routed through the Service lifecycle lock and retains immutable Profile generations"
+  ],
+  "verification": [
+    {
+      "command": "go test ./...",
+      "result": "350 passed, 49 skipped, 0 failed",
+      "classification": "engineering regression"
+    },
+    {
+      "command": "go test ./internal/storage ./internal/api ./internal/execution/pi -count=1",
+      "result": "241 passed, 0 failed",
+      "classification": "focused storage/API/Pi regression"
+    },
+    {
+      "command": "go test -race ./internal/storage ./internal/api ./internal/service ./internal/execution/pi -run 'TestArchive|TestLifecycleArchive|TestNativeProfileAPIRequiresExplicitModeAndTrust|TestSameSessionFile|TestValidSessionState' -count=1",
+      "result": "11 passed, 0 failed",
+      "classification": "focused race regression"
+    },
+    {
+      "command": "go vet ./... && go build ./...",
+      "result": "passed",
+      "classification": "static and build verification"
+    },
+    {
+      "command": "GOOS=darwin GOARCH=arm64 go build -trimpath ./... && GOOS=windows GOARCH=amd64 go build -trimpath ./...",
+      "result": "both builds passed; runtime was not executed on those operating systems",
+      "classification": "cross-build only"
+    },
+    {
+      "command": "npm run typecheck:web && npm run build:web",
+      "result": "both passed",
+      "classification": "Web engineering verification"
+    },
+    {
+      "command": "npm run test:web",
+      "result": "28 passed; 2 existing tests exceeded the default 5 second timeout",
+      "classification": "Web regression with known timing limitation",
+      "rerun": "The two timeout cases passed individually with a 20 second timeout; the default suite result remains recorded as a limitation"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed before commit; working tree clean after commit",
+      "classification": "diff hygiene"
+    }
+  ],
+  "formal_status": {
+    "engineering_slice": "delivered",
+    "real_model_quality": "not tested; no new model request",
+    "cost": "unknown",
+    "long_duration": "not tested",
+    "production_migration": "not tested",
+    "release": "blocked"
+  },
+  "limitations": [
+    "This evidence proves implementation and synthetic or local regression behavior only; it does not prove real-model quality, billing, A/B quality, 24-hour idle, 72-hour autonomy, production migration, or OS isolation.",
+    "The full Go run retains the previously known mixed Pi/Codex timing-sensitive failures only when those packages are exercised in the broader unstable scenario; the ordinary complete run recorded for this commit passed.",
+    "macOS open_rpc_state reproduction still requires an actual macOS runtime."
+  ]
+}
