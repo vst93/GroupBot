@@ -30,6 +30,114 @@ func fixture(t *testing.T) (*Store, Conversation) {
 	return s, c
 }
 
+func TestArchiveConversationRetainsHistoryAndBlocksWrites(t *testing.T) {
+	s, c := fixture(t)
+	ctx := context.Background()
+	run := send(t, s, c, "before-archive", "retained history")
+	if _, err := s.ClaimAvailable(ctx, ClaimLimits{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Fail(ctx, run, "test_settled"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ArchiveConversation(ctx, "owner", c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Conversation(ctx, "owner", c.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("archived conversation remained visible: %v", err)
+	}
+	messages, err := s.Messages(ctx, "owner", c.ID, 0, 20)
+	if err == nil || len(messages) != 0 {
+		t.Fatalf("archived conversation exposed messages: %+v %v", messages, err)
+	}
+	if _, _, _, err = s.SendMessage(ctx, "owner", c.ID, "after-archive", "must be refused", nil); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("archived conversation accepted new work: %v", err)
+	}
+	var count int
+	if err = s.db.QueryRow("SELECT count(*) FROM messages WHERE conversation_id=?", c.ID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("history was deleted: %d %v", count, err)
+	}
+	if err = s.db.QueryRow("SELECT count(*) FROM events WHERE conversation_id=? AND type='conversation.archived'", c.ID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("archive event was not retained: %d %v", count, err)
+	}
+	if err = s.ArchiveConversation(ctx, "other-owner", c.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-owner archive returned %v", err)
+	}
+}
+
+func TestArchiveGroupRejectsActiveWork(t *testing.T) {
+	t.Run("active run", func(t *testing.T) {
+		s, group, agents := groupFixture(t)
+		defer s.Close()
+		_ = groupSend(t, s, group.MainConversationID, "active-run", "must settle first", agents[0].ID)
+		if err := s.ArchiveGroup(context.Background(), "owner", group.ID); !errors.Is(err, ErrConflict) {
+			t.Fatalf("active Run archive returned %v", err)
+		}
+	})
+	t.Run("pending task", func(t *testing.T) {
+		s, group, _ := groupFixture(t)
+		defer s.Close()
+		if _, err := s.CreateTask(context.Background(), "owner", group.ID, "", TaskSpec{Title: "pending task", WorkType: "test", Target: "target", TargetVersion: "v1", Lane: "execute"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.ArchiveGroup(context.Background(), "owner", group.ID); !errors.Is(err, ErrConflict) {
+			t.Fatalf("pending Task archive returned %v", err)
+		}
+	})
+	t.Run("queued job", func(t *testing.T) {
+		s, group, agents := groupFixture(t)
+		defer s.Close()
+		task, err := s.CreateTask(context.Background(), "owner", group.ID, "", TaskSpec{Title: "queued job task", WorkType: "test", Target: "target", TargetVersion: "v1", Lane: "execute"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = s.CreateJob(context.Background(), "owner", JobSpec{GroupID: group.ID, TaskID: task.ID, AgentID: agents[0].ID, EventKey: "archive-guard"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.ArchiveGroup(context.Background(), "owner", group.ID); !errors.Is(err, ErrConflict) {
+			t.Fatalf("queued Job archive returned %v", err)
+		}
+	})
+}
+
+func TestArchiveGroupRetainsGraphAndRejectsMainConversationArchive(t *testing.T) {
+	s, group, agents := groupFixture(t)
+	ctx := context.Background()
+	thread, err := s.CreateThread(ctx, "owner", group.ID, "Retained topic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := groupSend(t, s, thread.ID, "history", "retained group history", agents[0].ID)
+	if len(runs) != 1 {
+		t.Fatalf("expected one group run, got %d", len(runs))
+	}
+	if _, err = s.ClaimAvailable(ctx, ClaimLimits{}); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.Fail(ctx, runs[0], "test_settled"); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.ArchiveConversation(ctx, "owner", group.MainConversationID); !errors.Is(err, ErrConflict) {
+		t.Fatalf("main conversation archive returned %v", err)
+	}
+	if err = s.ArchiveGroup(ctx, "owner", group.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Group(ctx, "owner", group.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("archived group remained visible: %v", err)
+	}
+	if _, err = s.Conversation(ctx, "owner", thread.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("archived group conversation remained visible: %v", err)
+	}
+	var count int
+	if err = s.db.QueryRow("SELECT count(*) FROM messages WHERE conversation_id=?", thread.ID).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("group history was deleted: %d %v", count, err)
+	}
+	if _, _, _, err = s.SendMessage(ctx, "owner", group.MainConversationID, "after-group", "must be refused", nil); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("archived group accepted new work: %v", err)
+	}
+}
+
 func TestOpenRefusesSecondStoreForDataDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
 	first, err := Open(path)

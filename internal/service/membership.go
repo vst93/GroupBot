@@ -59,6 +59,60 @@ func (s *Service) ArchiveAgent(ctx context.Context, owner, agent string) error {
 	return nil
 }
 
+func (s *Service) ArchiveNativeProfile(ctx context.Context, owner, profile string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, active := range s.active {
+		binding, err := s.Store.NativeBinding(ctx, owner, active.agentID)
+		if err == nil && binding.ProfileID == profile {
+			return storage.ErrConflict
+		}
+	}
+	if err := s.Store.ArchiveNativeProfile(ctx, owner, profile); err != nil {
+		return err
+	}
+	s.Changed()
+	return nil
+}
+
+func (s *Service) ArchiveConversation(ctx context.Context, owner, conversation string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, active := range s.active {
+		if active.sessionID != "" {
+			current, err := s.Store.Conversation(ctx, owner, conversation)
+			if err != nil {
+				return err
+			}
+			for _, session := range current.SessionIDs {
+				if session == active.sessionID {
+					return storage.ErrConflict
+				}
+			}
+		}
+	}
+	if err := s.Store.ArchiveConversation(ctx, owner, conversation); err != nil {
+		return err
+	}
+	s.Changed()
+	return nil
+}
+
+func (s *Service) ArchiveGroup(ctx context.Context, owner, group string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, active := range s.active {
+		if active.groupID == group {
+			return storage.ErrConflict
+		}
+	}
+	if err := s.Store.ArchiveGroup(ctx, owner, group); err != nil {
+		return err
+	}
+	s.Changed()
+	return nil
+}
+
 // Serialize an explicit Profile change with queue claims. A cancelled but still
 // draining execution and durable unknown ownership both block context changes.
 func (s *Service) RebindNativeAgent(ctx context.Context, owner, agent, profile string, profileGeneration, expectedGeneration int) (storage.NativeBinding, error) {

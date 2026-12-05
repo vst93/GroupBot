@@ -124,6 +124,26 @@ export function ProfileManager({
                 </span>
               </div>
               <code>{p.cwd}</code>
+              <button
+                className="text-button"
+                type="button"
+                onClick={async () => {
+                  if (!window.confirm("归档此 Profile？已绑定 Agent 的 Profile 会被拒绝。")) return;
+                  setPending(true);
+                  setError("");
+                  try {
+                    await api.archiveProfile(p.id);
+                    await onRefresh();
+                  } catch (e) {
+                    setError(nativeRequestError(e));
+                  } finally {
+                    setPending(false);
+                  }
+                }}
+                disabled={pending}
+              >
+                归档 Profile
+              </button>
               <details>
                 <summary>查看引用</summary>
                 <dl>

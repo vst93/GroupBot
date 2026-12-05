@@ -80,6 +80,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/profiles/{id}/models", a.nativeProfileModels)
 	mux.HandleFunc("POST /api/v1/profiles", a.createNativeProfile)
 	mux.HandleFunc("PUT /api/v1/profiles/{id}", a.reviseNativeProfile)
+	mux.HandleFunc("DELETE /api/v1/profiles/{id}", a.archiveNativeProfile)
 	mux.HandleFunc("GET /api/v1/agents/{id}/native-profile", a.nativeBinding)
 	mux.HandleFunc("PUT /api/v1/agents/{id}/native-profile", a.rebindNativeAgent)
 	mux.HandleFunc("GET /api/v1/conversations/{id}/native-sessions", a.nativeSessions)
@@ -95,6 +96,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/groups", a.createGroup)
 	mux.HandleFunc("GET /api/v1/groups/{id}", a.group)
 	mux.HandleFunc("PATCH /api/v1/groups/{id}", a.updateGroup)
+	mux.HandleFunc("DELETE /api/v1/groups/{id}", a.archiveGroup)
 	mux.HandleFunc("GET /api/v1/groups/{id}/control", a.groupControl)
 	mux.HandleFunc("PATCH /api/v1/groups/{id}/control", a.setGroupControl)
 	mux.HandleFunc("GET /api/v1/groups/{id}/native-autonomy", a.nativeAutonomyPolicy)
@@ -187,6 +189,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/conversations", a.conversations)
 	mux.HandleFunc("POST /api/v1/conversations", a.createConversation)
 	mux.HandleFunc("GET /api/v1/conversations/{id}", a.conversation)
+	mux.HandleFunc("DELETE /api/v1/conversations/{id}", a.archiveConversation)
 	mux.HandleFunc("GET /api/v1/conversations/{id}/messages", a.messages)
 	mux.HandleFunc("POST /api/v1/conversations/{id}/messages", a.send)
 	mux.HandleFunc("GET /api/v1/conversations/{id}/events", a.events)
@@ -473,6 +476,13 @@ func (a *API) conversation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	write(w, 200, item)
+}
+func (a *API) archiveConversation(w http.ResponseWriter, r *http.Request) {
+	if err := a.service.ArchiveConversation(r.Context(), owner, r.PathValue("id")); err != nil {
+		failure(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 func (a *API) createConversation(w http.ResponseWriter, r *http.Request) {
 	var body struct {

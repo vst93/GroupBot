@@ -157,6 +157,12 @@ func open(path string, nativeDevelopment bool) (_ *Store, err error) {
 	if err = s.migrate(); err != nil {
 		return nil, err
 	}
+	// Legacy deployments stay on their qualified migration line, but still
+	// receive the small lifecycle ledger needed by the safe archive APIs. This
+	// table contains no user history and is created idempotently for old data.
+	if err = s.ensureResourceArchives(context.Background()); err != nil {
+		return nil, err
+	}
 	if err = s.ensureAgentDetails(context.Background()); err != nil {
 		return nil, err
 	}
@@ -167,6 +173,25 @@ func (s *Store) Close() error {
 	if e := s.lock.Close(); err == nil {
 		err = e
 	}
+	return err
+}
+
+const resourceArchivesSchema = `CREATE TABLE IF NOT EXISTS resource_archives (
+	resource_type TEXT NOT NULL CHECK(resource_type IN ('conversation','group','profile')),
+	resource_id TEXT NOT NULL,
+	owner_id TEXT NOT NULL,
+	archived_at TEXT NOT NULL,
+	PRIMARY KEY(resource_type, resource_id)
+);
+CREATE INDEX IF NOT EXISTS resource_archives_owner ON resource_archives(owner_id, resource_type, archived_at)`
+
+func (s *Store) ensureResourceArchives(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, resourceArchivesSchema)
+	return err
+}
+
+func ensureResourceArchivesTx(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, resourceArchivesSchema)
 	return err
 }
 
@@ -308,6 +333,112 @@ func scanAgent(row interface{ Scan(...any) error }) (Agent, error) {
 func (s *Store) Agent(ctx context.Context, owner, id string) (Agent, error) {
 	return scanAgent(s.db.QueryRowContext(ctx, "SELECT a.id,a.name,a.instructions,COALESCE((SELECT personality FROM agent_details WHERE agent_id=a.id),''),a.runtime,a.created_at,COALESCE(NULLIF(a.model_id,''),(SELECT model_id FROM agent_details WHERE agent_id=a.id),'') FROM agents a WHERE a.id=? AND a.owner_id=? AND a.archived=0", id, owner))
 }
+
+// ArchiveConversation hides a conversation while retaining every message,
+// Session, Run, task and event row. An active or uncertain execution must be
+// settled first so archival cannot hide work that still has an owner.
+func (s *Store) ArchiveConversation(ctx context.Context, owner, conversation string) error {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var groupID, mainID string
+	if err = tx.QueryRowContext(ctx, "SELECT COALESCE(group_id,''),COALESCE((SELECT main_conversation_id FROM groups WHERE id=conversations.group_id),'') FROM conversations WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='conversation' AND a.resource_id=conversations.id)", conversation, owner).Scan(&groupID, &mainID); err != nil {
+		return mapped(err)
+	}
+	if groupID != "" && conversation == mainID {
+		return ErrConflict
+	}
+	var busy int
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM runs WHERE conversation_id=? AND status IN ('queued','running','interrupted')", conversation).Scan(&busy); err != nil {
+		return err
+	}
+	if busy > 0 {
+		return ErrConflict
+	}
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM tasks WHERE conversation_id=? AND status IN ('pending','claimed','needs_review')", conversation).Scan(&busy); err != nil {
+		return err
+	}
+	if busy > 0 {
+		return ErrConflict
+	}
+	if s.nativeDevelopment {
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM native_sessions n JOIN sessions s ON s.id=n.session_id WHERE s.conversation_id=? AND n.state IN ('busy','quarantined')", conversation).Scan(&busy); err != nil {
+			return err
+		}
+		if busy > 0 {
+			return ErrConflict
+		}
+		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM resource_writes w JOIN tasks t ON t.id=w.task_id WHERE t.conversation_id=? AND w.status IN ('prepared','uncertain')", conversation).Scan(&busy); err != nil {
+			return err
+		}
+		if busy > 0 {
+			return ErrConflict
+		}
+	}
+	if err = event(ctx, tx, conversation, "conversation.archived", map[string]any{"conversation_id": conversation}); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO resource_archives(resource_type,resource_id,owner_id,archived_at) VALUES('conversation',?,?,?)", conversation, owner, now()); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ArchiveGroup hides a Group and all of its conversations from active product
+// entry points. Its durable graph remains intact for audit and backup.
+func (s *Store) ArchiveGroup(ctx context.Context, owner, group string) error {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var main string
+	if err = tx.QueryRowContext(ctx, "SELECT main_conversation_id FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", group, owner).Scan(&main); err != nil {
+		return mapped(err)
+	}
+	var busy int
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM runs WHERE group_id=? AND status IN ('queued','running','interrupted')", group).Scan(&busy); err != nil {
+		return err
+	}
+	if busy > 0 {
+		return ErrConflict
+	}
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM tasks WHERE group_id=? AND status IN ('pending','claimed','needs_review')", group).Scan(&busy); err != nil {
+		return err
+	}
+	if busy > 0 {
+		return ErrConflict
+	}
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM scheduler_jobs WHERE group_id=? AND status IN ('queued','leased','waiting')", group).Scan(&busy); err != nil {
+		return err
+	}
+	if busy > 0 {
+		return ErrConflict
+	}
+	if s.nativeDevelopment {
+		if err = tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM native_sessions n JOIN sessions s ON s.id=n.session_id JOIN conversations c ON c.id=s.conversation_id WHERE c.group_id=? AND n.state IN ('busy','quarantined')) + (SELECT count(*) FROM resource_writes w JOIN tasks t ON t.id=w.task_id WHERE t.group_id=? AND w.status IN ('prepared','uncertain'))", group, group).Scan(&busy); err != nil {
+			return err
+		}
+		if busy > 0 {
+			return ErrConflict
+		}
+	}
+	if err = event(ctx, tx, main, "group.archived", map[string]any{"group_id": group}); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO resource_archives(resource_type,resource_id,owner_id,archived_at) VALUES('group',?,?,?)", group, owner, now()); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 func (s *Store) Agents(ctx context.Context, owner string) ([]Agent, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT a.id,a.name,a.instructions,COALESCE((SELECT personality FROM agent_details WHERE agent_id=a.id),''),a.runtime,a.created_at,COALESCE(NULLIF(a.model_id,''),(SELECT model_id FROM agent_details WHERE agent_id=a.id),'') FROM agents a WHERE a.owner_id=? AND a.archived=0 ORDER BY a.created_at,a.id LIMIT 500", owner)
 	if err != nil {
@@ -426,10 +557,16 @@ func scanConversation(row interface{ Scan(...any) error }) (Conversation, error)
 	return c, mapped(err)
 }
 func (s *Store) Conversation(ctx context.Context, owner, id string) (Conversation, error) {
-	return scanConversation(s.db.QueryRowContext(ctx, "SELECT "+conversationColumns+" FROM conversations WHERE id=? AND owner_id=?", id, owner))
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Conversation{}, err
+	}
+	return scanConversation(s.db.QueryRowContext(ctx, "SELECT "+conversationColumns+" FROM conversations WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='conversation' AND a.resource_id=conversations.id) AND (group_id IS NULL OR NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=conversations.group_id))", id, owner))
 }
 func (s *Store) Conversations(ctx context.Context, owner string) ([]Conversation, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+conversationColumns+" FROM conversations WHERE owner_id=? ORDER BY created_at DESC,id LIMIT 500", owner)
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT "+conversationColumns+" FROM conversations WHERE owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='conversation' AND a.resource_id=conversations.id) AND (group_id IS NULL OR NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=conversations.group_id)) ORDER BY created_at DESC,id LIMIT 500", owner)
 	if err != nil {
 		return nil, err
 	}

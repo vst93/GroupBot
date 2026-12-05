@@ -67,6 +67,12 @@ func TestNativeProfileAPIRequiresExplicitModeAndTrust(t *testing.T) {
 	if status != 200 || !strings.Contains(string(reply), `"login_verified":false`) || !strings.Contains(string(reply), `"autonomous":false`) {
 		t.Fatalf("false capability claims: %d %s", status, reply)
 	}
+	if status, reply = f.request(t, "DELETE", "/api/v1/profiles/"+p.ID, nil, ""); status != http.StatusNoContent {
+		t.Fatalf("archive Profile: %d %s", status, reply)
+	}
+	if status, reply = f.request(t, "GET", "/api/v1/profiles", nil, ""); status != http.StatusOK || strings.Contains(string(reply), p.ID) {
+		t.Fatalf("archived Profile remained in API list: %d %s", status, reply)
+	}
 	// Every new endpoint is behind the existing owner/Origin middleware.
 	for _, path := range []string{"/api/v1/profiles", "/api/v1/agents/missing/native-profile", "/api/v1/conversations/missing/native-sessions"} {
 		resp, err := f.server.Client().Get(f.server.URL + path)

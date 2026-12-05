@@ -98,6 +98,40 @@ func (f *fixture) conversation(t *testing.T) (storage.Agent, storage.Conversatio
 	}
 	return a, decodeInto[storage.Conversation](t, body)
 }
+func TestLifecycleArchiveAPIHidesResourcesAndPreservesGraph(t *testing.T) {
+	f := setup(t, runtime.Mock{})
+	agent, conversation := f.conversation(t)
+	status, body := f.request(t, "POST", "/api/v1/groups", map[string]any{"name": "Archive group", "member_ids": []string{agent.ID}}, "")
+	if status != http.StatusCreated {
+		t.Fatalf("create group: %d %s", status, body)
+	}
+	group := decodeInto[storage.Group](t, body)
+	status, _ = f.request(t, "DELETE", "/api/v1/conversations/"+conversation.ID, nil, "")
+	if status != http.StatusNoContent {
+		t.Fatalf("archive conversation: %d", status)
+	}
+	status, _ = f.request(t, "GET", "/api/v1/conversations/"+conversation.ID, nil, "")
+	if status != http.StatusNotFound {
+		t.Fatalf("archived conversation visible: %d", status)
+	}
+	status, _ = f.request(t, "DELETE", "/api/v1/groups/"+group.ID, nil, "")
+	if status != http.StatusNoContent {
+		t.Fatalf("archive group: %d", status)
+	}
+	status, _ = f.request(t, "GET", "/api/v1/groups/"+group.ID, nil, "")
+	if status != http.StatusNotFound {
+		t.Fatalf("archived group visible: %d", status)
+	}
+	status, _ = f.request(t, "DELETE", "/api/v1/agents/"+agent.ID, nil, "")
+	if status != http.StatusNoContent {
+		t.Fatalf("archive agent: %d", status)
+	}
+	status, _ = f.request(t, "GET", "/api/v1/agents/"+agent.ID, nil, "")
+	if status != http.StatusNotFound {
+		t.Fatalf("archived agent visible: %d", status)
+	}
+}
+
 func (f *fixture) wait(t *testing.T, id, status string) {
 	t.Helper()
 	timer := time.NewTimer(3 * time.Second)

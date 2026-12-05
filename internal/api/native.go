@@ -47,6 +47,16 @@ func (a *API) createNativeProfile(w http.ResponseWriter, r *http.Request) {
 func (a *API) reviseNativeProfile(w http.ResponseWriter, r *http.Request) {
 	a.saveNativeProfile(w, r, r.PathValue("id"))
 }
+func (a *API) archiveNativeProfile(w http.ResponseWriter, r *http.Request) {
+	if !a.nativeMode(w) {
+		return
+	}
+	if err := a.service.ArchiveNativeProfile(r.Context(), owner, r.PathValue("id")); err != nil {
+		failure(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
 func (a *API) saveNativeProfile(w http.ResponseWriter, r *http.Request, profile string) {
 	if !a.nativeMode(w) {
 		return

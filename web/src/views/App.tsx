@@ -376,6 +376,23 @@ export function App() {
     if (authenticated) void loadWorkspace();
   }, [authenticated, loadWorkspace]);
 
+  const archiveResource = useCallback(
+    async (kind: "agent" | "group" | "conversation", id: string) => {
+      const labels = { agent: "Agent", group: "小组", conversation: "会话" };
+      if (!window.confirm(`归档此${labels[kind]}？历史消息、运行和审计记录会保留。`)) return;
+      try {
+        if (kind === "agent") await api.archiveAgent(id);
+        else if (kind === "group") await api.archiveGroup(id);
+        else await api.archiveConversation(id);
+        await loadWorkspace();
+        setNotice(`${labels[kind]}已归档。历史记录仍保留。`);
+      } catch (error) {
+        setPageError(error instanceof Error ? error.message : `归档${labels[kind]}失败`);
+      }
+    },
+    [loadWorkspace],
+  );
+
   const active = useMemo(
     () => conversations.find((item) => item.id === activeId),
     [activeId, conversations],
@@ -1548,6 +1565,16 @@ export function App() {
           </button>
           <button
             className="icon-button toolbar-more"
+            aria-label="归档当前会话"
+            onClick={() => {
+              if (active) void archiveResource("conversation", active.id);
+            }}
+            disabled={!active}
+          >
+            <Archive size={19} />
+          </button>
+          <button
+            className="icon-button toolbar-more"
             aria-label="更多会话选项"
           >
             <MoreHorizontal size={19} />
@@ -2213,6 +2240,7 @@ export function App() {
             setModal("conversation");
           }}
           onSelectConversation={selectConversation}
+          onArchiveResource={archiveResource}
           onInstall={installPrompt ? handleInstall : undefined}
           onSignOut={signOut}
           onRefresh={loadWorkspace}
@@ -3264,6 +3292,7 @@ function SectionOverlay({
   onCreateGroup,
   onNewConversation,
   onSelectConversation,
+  onArchiveResource,
   onInstall,
   onSignOut,
   onRefresh,
@@ -3286,6 +3315,7 @@ function SectionOverlay({
   onCreateGroup: () => void;
   onNewConversation: (agentId?: string) => void;
   onSelectConversation: (id: string) => void;
+  onArchiveResource: (kind: "agent" | "group" | "conversation", id: string) => Promise<void>;
   onInstall?: () => void;
   onSignOut: () => void;
   onRefresh: () => void;
@@ -3369,6 +3399,12 @@ function SectionOverlay({
                   >
                     <MessageCircle size={14} /> 新建私聊
                   </button>
+                  <button
+                    className="text-button entity-action"
+                    onClick={() => void onArchiveResource("agent", agent.id)}
+                  >
+                    <Archive size={14} /> 归档 Agent
+                  </button>
                   {agent.runtime === "pi-native" && (
                     <NativeProfileBinding
                       agentId={agent.id}
@@ -3427,6 +3463,12 @@ function SectionOverlay({
                     }}
                   >
                     <MessageCircle size={14} /> 开始讨论
+                  </button>
+                  <button
+                    className="text-button entity-action"
+                    onClick={() => void onArchiveResource("group", group.id)}
+                  >
+                    <Archive size={14} /> 归档小组
                   </button>
                 </article>
               ))}

@@ -23,8 +23,11 @@ func (s *Store) ConversationRunState(ctx context.Context, owner, conversation st
 		return out, err
 	}
 	defer tx.Rollback()
+	if err = ensureResourceArchivesTx(ctx, tx); err != nil {
+		return out, err
+	}
 	var authorized int
-	if err = tx.QueryRowContext(ctx, "SELECT 1 FROM conversations WHERE id=? AND owner_id=?", conversation, owner).Scan(&authorized); err != nil {
+	if err = tx.QueryRowContext(ctx, "SELECT 1 FROM conversations WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='conversation' AND a.resource_id=conversations.id) AND (group_id IS NULL OR NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=conversations.group_id))", conversation, owner).Scan(&authorized); err != nil {
 		return out, mapped(err)
 	}
 	if err = tx.QueryRowContext(ctx, "SELECT COALESCE(MAX(cursor),0) FROM events WHERE conversation_id=?", conversation).Scan(&out.Cursor); err != nil {

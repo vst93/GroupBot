@@ -160,7 +160,7 @@ func createTaskTx(ctx context.Context, tx *sql.Tx, owner, group, conversation, c
 		return Task{}, ErrConflict
 	}
 	var main string
-	if err := tx.QueryRowContext(ctx, "SELECT main_conversation_id FROM groups WHERE id=? AND owner_id=?", group, owner).Scan(&main); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT main_conversation_id FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", group, owner).Scan(&main); err != nil {
 		return Task{}, mapped(err)
 	}
 	if conversation == "" {
@@ -255,6 +255,9 @@ func createTaskTx(ctx context.Context, tx *sql.Tx, owner, group, conversation, c
 	return task, nil
 }
 func (s *Store) CreateTask(ctx context.Context, owner, group, conversation string, spec TaskSpec) (Task, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Task{}, err
+	}
 	if spec.RequiredCheck != "" && (spec.RequiredCheck != jsonChecker || !s.nativeDevelopment) {
 		return Task{}, ErrConflict
 	}
@@ -307,7 +310,10 @@ func (s *Store) Tasks(ctx context.Context, owner, group string, after int64, lim
 	return items, nil
 }
 func (s *Store) Task(ctx context.Context, owner, id string) (Task, error) {
-	item, err := scanTask(s.db.QueryRowContext(ctx, "SELECT "+s.taskColumns()+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=?", id, owner))
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Task{}, err
+	}
+	item, err := scanTask(s.db.QueryRowContext(ctx, "SELECT "+s.taskColumns()+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=g.id)", id, owner))
 	if err != nil {
 		return item, err
 	}
@@ -340,7 +346,7 @@ func (s *Store) ResolveTask(ctx context.Context, owner, id, action string) (Task
 		return Task{}, err
 	}
 	defer tx.Rollback()
-	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+s.taskColumns()+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=?", id, owner))
+	task, err := scanTask(tx.QueryRowContext(ctx, "SELECT "+s.taskColumns()+" FROM tasks t JOIN groups g ON g.id=t.group_id WHERE t.id=? AND g.owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=g.id)", id, owner))
 	if err != nil {
 		return task, err
 	}

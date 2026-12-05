@@ -174,6 +174,27 @@ func TestRecoverCancelsPreviouslyQueuedRunOnMemoryRetiredSession(t *testing.T) {
 	}
 }
 
+func TestArchiveNativeProfileRejectsBoundAgentAndRetainsGenerations(t *testing.T) {
+	s, profile, agent, _ := nativeFixture(t)
+	ctx := context.Background()
+	if err := s.ArchiveNativeProfile(ctx, "owner", profile.ID); !errors.Is(err, ErrConflict) {
+		t.Fatalf("bound Profile archive returned %v", err)
+	}
+	if err := s.ArchiveAgent(ctx, "owner", agent.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ArchiveNativeProfile(ctx, "owner", profile.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.NativeProfile(ctx, "owner", profile.ID, profile.Generation); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("archived Profile remained visible: %v", err)
+	}
+	var generations int
+	if err := s.db.QueryRow("SELECT count(*) FROM native_profiles WHERE id=?", profile.ID).Scan(&generations); err != nil || generations != 1 {
+		t.Fatalf("Profile generation was deleted: %d %v", generations, err)
+	}
+}
+
 func TestNativeProfilesAreImmutableReferencesAndOwnerScoped(t *testing.T) {
 	s, p, a, _ := nativeFixture(t)
 	ctx := context.Background()

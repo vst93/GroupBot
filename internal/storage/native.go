@@ -95,19 +95,59 @@ func (s *Store) SaveNativeProfile(ctx context.Context, owner, profileID string, 
 	return p, tx.Commit()
 }
 
+// ArchiveNativeProfile removes a Profile reference from active selection while
+// retaining every immutable generation. A bound Profile remains visible until
+// its Agent is explicitly rebound or archived.
+func (s *Store) ArchiveNativeProfile(ctx context.Context, owner, profileID string) error {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return err
+	}
+	if !s.nativeDevelopment {
+		return ErrConflict
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var count int
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM native_profiles WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='profile' AND a.resource_id=native_profiles.id)", profileID, owner).Scan(&count); err != nil {
+		return err
+	}
+	if count == 0 {
+		return ErrNotFound
+	}
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM native_agent_profiles b JOIN agents a ON a.id=b.agent_id WHERE b.profile_id=? AND a.owner_id=? AND a.archived=0", profileID, owner).Scan(&count); err != nil {
+		return err
+	}
+	if count > 0 {
+		return ErrConflict
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO resource_archives(resource_type,resource_id,owner_id,archived_at) VALUES('profile',?,?,?)", profileID, owner, now()); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *Store) NativeProfile(ctx context.Context, owner, profileID string, generation int) (NativeProfile, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return NativeProfile{}, err
+	}
 	if !s.nativeDevelopment {
 		return NativeProfile{}, ErrNotFound
 	}
-	return scanNativeProfile(s.db.QueryRowContext(ctx, "SELECT "+nativeProfileColumns+" FROM native_profiles WHERE id=? AND generation=? AND owner_id=?", profileID, generation, owner))
+	return scanNativeProfile(s.db.QueryRowContext(ctx, "SELECT "+nativeProfileColumns+" FROM native_profiles WHERE id=? AND generation=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='profile' AND a.resource_id=native_profiles.id)", profileID, generation, owner))
 }
 
 func (s *Store) NativeProfiles(ctx context.Context, owner string) ([]NativeProfile, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return nil, err
+	}
 	out := []NativeProfile{}
 	if !s.nativeDevelopment {
 		return out, nil
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT "+nativeProfileColumns+" FROM native_profiles p WHERE owner_id=? AND generation=(SELECT MAX(generation) FROM native_profiles WHERE id=p.id) ORDER BY created_at,id LIMIT 500", owner)
+	rows, err := s.db.QueryContext(ctx, "SELECT "+nativeProfileColumns+" FROM native_profiles p WHERE owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='profile' AND a.resource_id=p.id) AND generation=(SELECT MAX(generation) FROM native_profiles WHERE id=p.id) ORDER BY created_at,id LIMIT 500", owner)
 	if err != nil {
 		return nil, err
 	}

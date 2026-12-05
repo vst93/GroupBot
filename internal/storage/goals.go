@@ -114,6 +114,9 @@ func normalizeCriteria(input []string) ([]string, error) {
 }
 
 func (s *Store) CreateMission(ctx context.Context, owner, group string, spec MissionSpec) (Mission, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Mission{}, err
+	}
 	spec.Title = strings.TrimSpace(spec.Title)
 	if !validGoalText(spec.Title, 160) || !utf8.ValidString(spec.Description) || len(spec.Description) > 4000 {
 		return Mission{}, ErrConflict
@@ -123,7 +126,7 @@ func (s *Store) CreateMission(ctx context.Context, owner, group string, spec Mis
 		return Mission{}, err
 	}
 	defer tx.Rollback()
-	g, err := scanGroup(tx.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=?", group, owner))
+	g, err := scanGroup(tx.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", group, owner))
 	if err != nil {
 		return Mission{}, err
 	}
@@ -139,15 +142,21 @@ func (s *Store) CreateMission(ctx context.Context, owner, group string, spec Mis
 	return item, tx.Commit()
 }
 func (s *Store) Mission(ctx context.Context, owner, group string) (Mission, error) {
-	return scanMission(s.db.QueryRowContext(ctx, "SELECT "+missionColumns+" FROM missions WHERE owner_id=? AND group_id=?", owner, group))
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Mission{}, err
+	}
+	return scanMission(s.db.QueryRowContext(ctx, "SELECT "+missionColumns+" FROM missions m WHERE m.owner_id=? AND m.group_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=m.group_id)", owner, group))
 }
 func (s *Store) UpdateMission(ctx context.Context, owner, group string, patch MissionPatch) (Mission, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Mission{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Mission{}, err
 	}
 	defer tx.Rollback()
-	item, err := scanMission(tx.QueryRowContext(ctx, "SELECT "+missionColumns+" FROM missions WHERE owner_id=? AND group_id=?", owner, group))
+	item, err := scanMission(tx.QueryRowContext(ctx, "SELECT "+missionColumns+" FROM missions m WHERE m.owner_id=? AND m.group_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=m.group_id)", owner, group))
 	if err != nil {
 		return item, err
 	}
@@ -213,6 +222,9 @@ func mainConversation(ctx context.Context, tx *sql.Tx, group string) (string, er
 }
 
 func (s *Store) CreateGoal(ctx context.Context, owner, group string, spec GoalSpec) (Goal, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Goal{}, err
+	}
 	spec.Title = strings.TrimSpace(spec.Title)
 	spec.Objective = strings.TrimSpace(spec.Objective)
 	if !validGoalText(spec.Title, 200) || !validGoalText(spec.Objective, 4000) {
@@ -227,7 +239,7 @@ func (s *Store) CreateGoal(ctx context.Context, owner, group string, spec GoalSp
 		return Goal{}, err
 	}
 	defer tx.Rollback()
-	g, err := scanGroup(tx.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=?", group, owner))
+	g, err := scanGroup(tx.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", group, owner))
 	if err != nil {
 		return Goal{}, err
 	}
@@ -272,15 +284,21 @@ func (s *Store) Goals(ctx context.Context, owner, group string) ([]Goal, error) 
 	return items, rows.Err()
 }
 func (s *Store) Goal(ctx context.Context, owner, id string) (Goal, error) {
-	return scanGoal(s.db.QueryRowContext(ctx, "SELECT "+goalColumns+" FROM goals WHERE id=? AND owner_id=?", id, owner))
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Goal{}, err
+	}
+	return scanGoal(s.db.QueryRowContext(ctx, "SELECT "+goalColumns+" FROM goals g WHERE g.id=? AND g.owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=g.group_id)", id, owner))
 }
 func (s *Store) UpdateGoal(ctx context.Context, owner, id string, patch GoalPatch) (Goal, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Goal{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Goal{}, err
 	}
 	defer tx.Rollback()
-	item, err := scanGoal(tx.QueryRowContext(ctx, "SELECT "+goalColumns+" FROM goals WHERE id=? AND owner_id=?", id, owner))
+	item, err := scanGoal(tx.QueryRowContext(ctx, "SELECT "+goalColumns+" FROM goals g WHERE g.id=? AND g.owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=g.group_id)", id, owner))
 	if err != nil {
 		return item, err
 	}
@@ -338,12 +356,15 @@ func (s *Store) UpdateGoal(ctx context.Context, owner, id string, patch GoalPatc
 	return item, tx.Commit()
 }
 func (s *Store) TransitionGoal(ctx context.Context, owner, id, action string, expectedRevision int64) (Goal, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Goal{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Goal{}, err
 	}
 	defer tx.Rollback()
-	item, err := scanGoal(tx.QueryRowContext(ctx, "SELECT "+goalColumns+" FROM goals WHERE id=? AND owner_id=?", id, owner))
+	item, err := scanGoal(tx.QueryRowContext(ctx, "SELECT "+goalColumns+" FROM goals g WHERE g.id=? AND g.owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=g.group_id)", id, owner))
 	if err != nil {
 		return item, err
 	}

@@ -302,7 +302,7 @@ func verifyExtension(ctx context.Context, c *Client, path, sessionID, sessionFil
 			SessionID   string `json:"sessionId"`
 			SessionFile string `json:"sessionFile"`
 		}
-		return json.Unmarshal([]byte(r.String("message")), &note) == nil && note.Groupbot == "native-status-v1" && note.Mode == "rpc" && note.Tools == "owner-bearer-not-exposed-v1" && note.SessionID == sessionID && filepath.Clean(note.SessionFile) == filepath.Clean(sessionFile)
+		return json.Unmarshal([]byte(r.String("message")), &note) == nil && note.Groupbot == "native-status-v1" && note.Mode == "rpc" && note.Tools == "owner-bearer-not-exposed-v1" && note.SessionID == sessionID && sameSessionFile(sessionFile, note.SessionFile)
 	})
 	return err
 }

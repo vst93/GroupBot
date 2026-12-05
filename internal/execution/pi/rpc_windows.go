@@ -211,7 +211,7 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 	}
 	if err == nil {
 		err = json.Unmarshal(state["data"], &actual)
-		if actual.SessionID == "" || actual.SessionFile != spec.SessionFile || (!spec.Create && actual.SessionID != header.ID) {
+		if !validSessionState(spec.SessionFile, actual.SessionFile, header.ID, actual.SessionID, spec.Create) {
 			err = errors.New("session degraded: native reference changed")
 		}
 	}

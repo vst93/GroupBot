@@ -65,6 +65,13 @@ func (a *API) createGroup(w http.ResponseWriter, r *http.Request) {
 	a.service.Changed()
 	write(w, 201, item)
 }
+func (a *API) archiveGroup(w http.ResponseWriter, r *http.Request) {
+	if err := a.service.ArchiveGroup(r.Context(), owner, r.PathValue("id")); err != nil {
+		failure(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
 func (a *API) updateGroup(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name   *string `json:"name"`

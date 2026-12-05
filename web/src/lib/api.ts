@@ -142,6 +142,8 @@ export const api = {
   discoverPiModels: () =>
     request<NativeModelCatalog>("/api/v1/profiles/discover-pi/models"),
   profiles: () => list<NativeProfile>("/api/v1/profiles"),
+  archiveProfile: (id: string) =>
+    request<void>(`/api/v1/profiles/${encodeURIComponent(id)}`, { method: "DELETE" }),
   tools: () => list<AgentTool>("/api/v1/tools"),
   profileModels: (id: string, generation?: number) =>
     request<NativeModelCatalog>(
@@ -191,10 +193,16 @@ export const api = {
     ),
   models: () => list<Model>("/api/v1/models"),
   agents: () => list<Agent>("/api/v1/agents"),
+  archiveAgent: (id: string) =>
+    request<void>(`/api/v1/agents/${encodeURIComponent(id)}`, { method: "DELETE" }),
   groups: () => list<Group>("/api/v1/groups"),
+  archiveGroup: (id: string) =>
+    request<void>(`/api/v1/groups/${encodeURIComponent(id)}`, { method: "DELETE" }),
   conversations: () => list<Conversation>("/api/v1/conversations"),
   conversation: (id: string) =>
     request<Conversation>(`/api/v1/conversations/${encodeURIComponent(id)}`),
+  archiveConversation: (id: string) =>
+    request<void>(`/api/v1/conversations/${encodeURIComponent(id)}`, { method: "DELETE" }),
   messages: (id: string, before: number | "latest" = "latest") =>
     request<Page<Message>>(
       `/api/v1/conversations/${encodeURIComponent(id)}/messages?before=${before}&limit=200`,

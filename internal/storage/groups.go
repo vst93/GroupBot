@@ -31,10 +31,16 @@ func scanGroup(row interface{ Scan(...any) error }) (Group, error) {
 	return g, mapped(err)
 }
 func (s *Store) Group(ctx context.Context, owner, id string) (Group, error) {
-	return scanGroup(s.db.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=?", id, owner))
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Group{}, err
+	}
+	return scanGroup(s.db.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", id, owner))
 }
 func (s *Store) Groups(ctx context.Context, owner string) ([]Group, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE owner_id=? ORDER BY created_at,id LIMIT 500", owner)
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id) ORDER BY created_at,id LIMIT 500", owner)
 	if err != nil {
 		return nil, err
 	}
@@ -144,12 +150,15 @@ func (s *Store) Members(ctx context.Context, owner, group string) ([]Member, err
 	return items, rows.Err()
 }
 func (s *Store) SetMember(ctx context.Context, owner, group, agent string, present bool) error {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	g, err := scanGroup(tx.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=?", group, owner))
+	g, err := scanGroup(tx.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", group, owner))
 	if err != nil {
 		return err
 	}
@@ -204,12 +213,15 @@ func (s *Store) SetMember(ctx context.Context, owner, group, agent string, prese
 	return tx.Commit()
 }
 func (s *Store) UpdateGroup(ctx context.Context, owner, group string, name, leader *string) (Group, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Group{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Group{}, err
 	}
 	defer tx.Rollback()
-	g, err := scanGroup(tx.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=?", group, owner))
+	g, err := scanGroup(tx.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", group, owner))
 	if err != nil {
 		return g, err
 	}
@@ -234,12 +246,15 @@ func (s *Store) UpdateGroup(ctx context.Context, owner, group string, name, lead
 	return g, tx.Commit()
 }
 func (s *Store) CreateThread(ctx context.Context, owner, group, title string) (Conversation, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Conversation{}, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Conversation{}, err
 	}
 	defer tx.Rollback()
-	g, err := scanGroup(tx.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=?", group, owner))
+	g, err := scanGroup(tx.QueryRowContext(ctx, "SELECT "+groupColumns+" FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", group, owner))
 	if err != nil {
 		return Conversation{}, err
 	}
@@ -346,6 +361,12 @@ func deliverReply(ctx context.Context, tx *sql.Tx, r Run, m Message) error {
 	return nil
 }
 func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, content string, mentions []string) (Message, []Run, bool, error) {
+	// Some migration and recovery callers construct a Store around an already
+	// migrated database. Keep the lifecycle ledger lazy and idempotent without
+	// adding a schema migration or requiring that caller to use Open.
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Message{}, nil, false, err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Message{}, nil, false, err
@@ -365,7 +386,7 @@ func (s *Store) sendMessageTx(ctx context.Context, tx *sql.Tx, owner, conversati
 		return Message{}, nil, false, ErrConflict
 	}
 	mentions = canonicalMentions(mentions)
-	c, err := scanConversation(tx.QueryRowContext(ctx, "SELECT "+conversationColumns+" FROM conversations WHERE id=? AND owner_id=?", conversation, owner))
+	c, err := scanConversation(tx.QueryRowContext(ctx, "SELECT "+conversationColumns+" FROM conversations WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='conversation' AND a.resource_id=conversations.id) AND (group_id IS NULL OR NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=conversations.group_id))", conversation, owner))
 	if err != nil {
 		return Message{}, nil, false, err
 	}

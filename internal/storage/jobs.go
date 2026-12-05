@@ -154,11 +154,17 @@ func (s *Store) SetGoalBudget(ctx context.Context, owner, goalID string, expecte
 }
 
 func (s *Store) GroupControl(ctx context.Context, owner, group string) (GroupControl, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return GroupControl{}, err
+	}
 	var c GroupControl
-	err := s.db.QueryRowContext(ctx, "SELECT id,execution_state,control_revision,stop_reason FROM groups WHERE id=? AND owner_id=?", group, owner).Scan(&c.GroupID, &c.ExecutionState, &c.Revision, &c.StopReason)
+	err := s.db.QueryRowContext(ctx, "SELECT id,execution_state,control_revision,stop_reason FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", group, owner).Scan(&c.GroupID, &c.ExecutionState, &c.Revision, &c.StopReason)
 	return c, mapped(err)
 }
 func (s *Store) SetGroupControl(ctx context.Context, owner, group, state, reason string, expected int64) (GroupControl, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return GroupControl{}, err
+	}
 	if state != "running" && state != "paused" && state != "stopped" || len(reason) > 1000 {
 		return GroupControl{}, ErrConflict
 	}
@@ -173,7 +179,7 @@ func (s *Store) SetGroupControl(ctx context.Context, owner, group, state, reason
 	}
 	defer tx.Rollback()
 	var current GroupControl
-	err = tx.QueryRowContext(ctx, "SELECT id,execution_state,control_revision,stop_reason FROM groups WHERE id=? AND owner_id=?", group, owner).Scan(&current.GroupID, &current.ExecutionState, &current.Revision, &current.StopReason)
+	err = tx.QueryRowContext(ctx, "SELECT id,execution_state,control_revision,stop_reason FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", group, owner).Scan(&current.GroupID, &current.ExecutionState, &current.Revision, &current.StopReason)
 	if err != nil {
 		return current, mapped(err)
 	}
@@ -231,6 +237,9 @@ func (s *Store) SetGroupControl(ctx context.Context, owner, group, state, reason
 	return current, tx.Commit()
 }
 func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (SchedulerJob, error) {
+	if err := s.ensureResourceArchives(ctx); err != nil {
+		return SchedulerJob{}, err
+	}
 	if spec.GroupID == "" || spec.AgentID == "" || !validWorkText(spec.EventKey, 200) {
 		return SchedulerJob{}, ErrConflict
 	}
@@ -263,7 +272,7 @@ func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (Sche
 		}
 	}
 	var state string
-	if err = tx.QueryRowContext(ctx, "SELECT execution_state FROM groups WHERE id=? AND owner_id=?", spec.GroupID, owner).Scan(&state); err != nil {
+	if err = tx.QueryRowContext(ctx, "SELECT execution_state FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", spec.GroupID, owner).Scan(&state); err != nil {
 		return SchedulerJob{}, mapped(err)
 	}
 	if state != "running" {
@@ -351,7 +360,7 @@ func (s *Store) ClaimJob(ctx context.Context, worker string, lease time.Duration
 	}
 	defer tx.Rollback()
 	var id string
-	query := "SELECT j.id,COALESCE(j.goal_id,linked_task.goal_id,'') FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id LEFT JOIN tasks linked_task ON linked_task.id=j.task_id WHERE j.status='queued' AND g.execution_state='running' AND (COALESCE(j.goal_id,linked_task.goal_id) IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=COALESCE(j.goal_id,linked_task.goal_id) AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active'))) AND (j.task_id IS NULL OR EXISTS(SELECT 1 FROM tasks task WHERE task.id=j.task_id AND task.group_id=j.group_id AND task.status='pending'))"
+	query := "SELECT j.id,COALESCE(j.goal_id,linked_task.goal_id,'') FROM scheduler_jobs j JOIN groups g ON g.id=j.group_id LEFT JOIN tasks linked_task ON linked_task.id=j.task_id WHERE j.status='queued' AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=g.id) AND g.execution_state='running' AND (COALESCE(j.goal_id,linked_task.goal_id) IS NULL OR EXISTS(SELECT 1 FROM goals goal LEFT JOIN missions mission ON mission.id=goal.mission_id WHERE goal.id=COALESCE(j.goal_id,linked_task.goal_id) AND goal.status='active' AND (goal.mission_id IS NULL OR mission.status='active'))) AND (j.task_id IS NULL OR EXISTS(SELECT 1 FROM tasks task WHERE task.id=j.task_id AND task.group_id=j.group_id AND task.status='pending'))"
 	if s.nativeDevelopment {
 		query += ` AND (NOT EXISTS(SELECT 1 FROM native_groups ng WHERE ng.group_id=j.group_id) OR (EXISTS(SELECT 1 FROM native_autonomy_policies nap WHERE nap.group_id=j.group_id AND nap.enabled=1) AND (j.goal_id IS NOT NULL OR j.task_id IS NOT NULL)))
 			AND (linked_task.native_agent_id IS NULL OR j.event_key<>'task-dependency/'||j.task_id OR (
