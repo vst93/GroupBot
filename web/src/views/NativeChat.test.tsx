@@ -40,7 +40,10 @@ const json = (value: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 beforeEach(() => {
   history.replaceState(null, "", "/");
   localStorage.setItem("groupbot.owner-token", "fixture-token");
@@ -107,6 +110,69 @@ it("keeps Profile input and focuses the error on save failure", async () => {
   await user.click(screen.getByRole("button", { name: "保存 Profile" }));
   expect(await screen.findByRole("alert")).toHaveFocus();
   expect(screen.getByLabelText("Profile 名称")).toHaveValue("保持草稿");
+});
+
+it("requires confirmation before archiving a Profile", async () => {
+  const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetch);
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  const refresh = vi.fn(async () => {});
+  const user = userEvent.setup();
+  render(
+    <ProfileManager
+      profiles={[profile]}
+      onSaved={() => {}}
+      onRefresh={refresh}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "归档 Profile" }));
+  expect(fetch).not.toHaveBeenCalled();
+  expect(refresh).not.toHaveBeenCalled();
+  expect(screen.getByText(profile.name)).toBeInTheDocument();
+});
+
+it("archives a Profile on 204 and refreshes the list", async () => {
+  const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetch);
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const refresh = vi.fn(async () => {});
+  const user = userEvent.setup();
+  render(
+    <ProfileManager
+      profiles={[profile]}
+      onSaved={() => {}}
+      onRefresh={refresh}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "归档 Profile" }));
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  expect(fetch).toHaveBeenCalledWith(
+    "/api/v1/profiles/profile-1",
+    expect.objectContaining({ method: "DELETE" }),
+  );
+});
+
+it("keeps a Profile visible and explains an archival conflict", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      json({ error: { code: "conflict", message: "Profile 仍被 Agent 使用" } }, 409),
+    ),
+  );
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const user = userEvent.setup();
+  render(
+    <ProfileManager
+      profiles={[profile]}
+      onSaved={() => {}}
+      onRefresh={async () => {}}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "归档 Profile" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "配置或状态已变化，或存在排队/运行/未知工作",
+  );
+  expect(screen.getByText(profile.name)).toBeInTheDocument();
 });
 
 it("renders GroupBot run history without native transcript replay", () => {

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-05T05:52:49Z",
+  "generatedAt": "2026-12-05T06:29:23Z",
   "scope": "Safe archival lifecycle and native Session path identity engineering slice",
-  "tested_commit": "cbbafa225f1fcb9a7ab68d195cf9039c8a005a52",
+  "tested_commit": "pending follow-up commit on main",
   "environment": {
     "host": "Linux development workspace",
     "branch": "main",
@@ -49,10 +49,16 @@
       "classification": "Web engineering verification"
     },
     {
+      "command": "npm run test:web -- --no-file-parallelism --testTimeout=20000",
+      "result": "35 passed, 0 failed",
+      "classification": "Web regression and lifecycle UI coverage",
+      "coverage": "Archive confirmation, 204 No Content handling, refresh after Profile and Conversation archival, and conflict error retention passed; the full serial suite passed."
+    },
+    {
       "command": "npm run test:web",
-      "result": "28 passed; 2 existing tests exceeded the default 5 second timeout",
-      "classification": "Web regression with known timing limitation",
-      "rerun": "The two timeout cases passed individually with a 20 second timeout; the default suite result remains recorded as a limitation"
+      "result": "parallel suite retains one existing NativeChat timing timeout; the other 34 tests passed",
+      "classification": "Web regression with known parallel timing limitation",
+      "rerun": "The timeout is the pre-existing uncertain-send NativeChat case; it passes when run alone with a 20 second timeout and is not caused by the lifecycle tests."
     },
     {
       "command": "git diff --check",
@@ -70,6 +76,7 @@
   },
   "limitations": [
     "This evidence proves implementation and synthetic or local regression behavior only; it does not prove real-model quality, billing, A/B quality, 24-hour idle, 72-hour autonomy, production migration, or OS isolation.",
+    "The parallel Web suite retains one pre-existing NativeChat timing timeout; the serial suite with a 20 second test timeout passed all 35 tests. Six existing Web formatting differences remain outside this focused test change.",
     "The full Go run retains the previously known mixed Pi/Codex timing-sensitive failures only when those packages are exercised in the broader unstable scenario; the ordinary complete run recorded for this commit passed.",
     "macOS open_rpc_state reproduction still requires an actual macOS runtime."
   ]

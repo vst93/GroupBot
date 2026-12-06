@@ -87,7 +87,10 @@ function installApi() {
   return fetchMock;
 }
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 beforeEach(() => {
   history.replaceState(null, "", "/");
@@ -307,6 +310,95 @@ describe("GroupBot web shell", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Agent1/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /小组0/ })).toBeInTheDocument();
+  });
+
+  it("confirms conversation archival, accepts 204, and refreshes active resources", async () => {
+    let archived = false;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        if (path.endsWith("/api/v1/status"))
+          return json({
+            version: "test",
+            runtimes: ["mock"],
+            event_transport: "sse",
+          });
+        if (path.endsWith("/api/v1/models")) return json({ items: [] });
+        if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
+        if (path.endsWith("/api/v1/groups")) return json({ items: [] });
+        if (path.endsWith("/api/v1/conversations"))
+          return json({ items: archived ? [] : [conversation] });
+        if (
+          path.endsWith(`/api/v1/conversations/${conversation.id}`) &&
+          init?.method === "DELETE"
+        ) {
+          archived = true;
+          return new Response(null, { status: 204 });
+        }
+        if (path.includes("/messages?"))
+          return json({ items: [message], next_cursor: 1 });
+        if (path.includes("/events?after=latest"))
+          return json({ items: [], next_cursor: 0 });
+        if (path.includes("/events"))
+          return new Response(new ReadableStream(), {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          });
+        return json({ items: [] });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    render(<App />);
+    expect(await screen.findByText("先确认目标")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "归档当前会话" }));
+    expect(confirm).toHaveBeenCalledWith(
+      "归档此会话？历史消息、运行和审计记录会保留。",
+    );
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([input, init]) =>
+            String(input).endsWith(`/api/v1/conversations/${conversation.id}`) &&
+            init?.method === "DELETE",
+        ),
+      ).toBe(true),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("先确认目标")).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getAllByRole("status").some((element) =>
+        element.textContent?.includes("会话已归档"),
+      ),
+    ).toBe(true);
+  });
+
+  it("shows a conversation archival conflict without hiding the active history", async () => {
+    const fetchMock = installApi();
+    const base = fetchMock.getMockImplementation();
+    if (!base) throw new Error("missing fetch fixture");
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (
+          String(input).endsWith(`/api/v1/conversations/${conversation.id}`) &&
+          init?.method === "DELETE"
+        )
+          return json(
+            { error: { code: "conflict", message: "存在活动工作" } },
+            409,
+          );
+        return base(input);
+      },
+    );
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    render(<App />);
+    expect(await screen.findByText("先确认目标")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "归档当前会话" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("存在活动工作");
+    expect(screen.getByText("先确认目标")).toBeInTheDocument();
   });
 
   it("opens the create-agent dialog and submits through the API", async () => {
