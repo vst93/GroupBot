@@ -1,7 +1,7 @@
 {
   "generatedAt": "2026-12-05T06:29:23Z",
   "scope": "Safe archival lifecycle and native Session path identity engineering slice",
-  "tested_commit": "pending follow-up commit on main",
+  "tested_commit": "1acfe9f",
   "environment": {
     "host": "Linux development workspace",
     "branch": "main",
