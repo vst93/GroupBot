@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"syscall"
@@ -43,10 +42,6 @@ func run(args []string) error {
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.StringVar(&root, "data-dir", root, "private configuration and data directory")
 	var input, output, remote string
-	var legacy bool
-	if args[0] == "init" {
-		flags.BoolVar(&legacy, "legacy", false, "initialize a legacy workspace for compatibility testing")
-	}
 	if args[0] == "desktop" {
 		flags.StringVar(&remote, "remote", "", "open a remote GroupBot HTTPS origin")
 	}
@@ -68,11 +63,7 @@ func run(args []string) error {
 	}
 	switch args[0] {
 	case "init":
-		initialize := config.InitDesktop
-		if legacy {
-			initialize = config.Init
-		}
-		if err := initialize(root); err != nil {
+		if err := config.InitDesktop(root); err != nil {
 			return err
 		}
 		if _, err := config.Load(root); err != nil {
@@ -123,16 +114,6 @@ func serve(root string, onReady func(*net.TCPAddr)) error {
 	}
 	defer store.Close()
 	router := &runtime.Router{Models: cfg.Models, Mock: runtime.Mock{ChunkDelay: 10 * time.Millisecond}}
-	if cfg.PiWorker != "" {
-		node, err := exec.LookPath("node")
-		if err != nil {
-			return errors.New("Pi worker requires Node.js on PATH")
-		}
-		router.Pi = &runtime.Pi{NodePath: node, WorkerPath: cfg.PiWorker, DataDir: filepath.Join(root, "runtimes", "pi")}
-	}
-	if cfg.CodexPath != "" {
-		router.Codex = &runtime.Codex{BinaryPath: cfg.CodexPath, DataDir: filepath.Join(root, "runtimes", "codex")}
-	}
 	if cfg.ACPPath != "" {
 		router.ACP = &runtime.ACP{Client: &acp.Client{Command: cfg.ACPPath, SessionRefsPath: filepath.Join(root, "runtimes", "acp", "sessions.json")}, CWD: root}
 	}
@@ -156,9 +137,9 @@ func serve(root string, onReady func(*net.TCPAddr)) error {
 		if splitErr != nil {
 			return splitErr
 		}
-		worker, err = service.StartNative(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes, &native.ChatPort{Extension: cfg.NativeExtension, APIURL: "http://127.0.0.1:" + port}, filepath.Join(root, "runtimes", "pi-native"), limits)
+		worker, err = service.StartNative(store, router, cfg.MaxConcurrentRuns, &native.ChatPort{Extension: cfg.NativeExtension, APIURL: "http://127.0.0.1:" + port}, filepath.Join(root, "runtimes", "pi-native"), limits)
 	} else {
-		worker, err = service.Start(store, router, cfg.MaxConcurrentRuns, cfg.ContextMaxBytes, limits)
+		worker, err = service.Start(store, router, cfg.MaxConcurrentRuns, limits)
 	}
 	if err != nil {
 		return err
@@ -166,21 +147,16 @@ func serve(root string, onReady func(*net.TCPAddr)) error {
 	defer worker.Close()
 	models := runtime.ModelViews(cfg.Models)
 	for i := range models {
-		if models[i].Runtime == "codex" {
-			// Configured means the CLI path is set; it does not imply valid login or connectivity.
-			models[i].Configured = router.Codex != nil
-		}
 		if models[i].Runtime == "acp" {
-			// Configured means an ACP bridge path is set; handshake and model access remain runtime facts.
 			models[i].Configured = router.ACP != nil
 		}
 	}
-	server := &http.Server{Handler: api.New(worker, cfg.Token, api.Options{TestReceiptPublicKey: cfg.TestReceiptPublicKey, Models: models, PiEnabled: router.Pi != nil, CodexEnabled: router.Codex != nil, ACPEnabled: router.ACP != nil, NativeDevelopment: cfg.NativeDevelopment, FeishuVerificationToken: cfg.FeishuVerificationToken}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
+	server := &http.Server{Handler: api.New(worker, cfg.Token, api.Options{TestReceiptPublicKey: cfg.TestReceiptPublicKey, Models: models, ACPEnabled: router.ACP != nil, NativeDevelopment: cfg.NativeDevelopment, FeishuVerificationToken: cfg.FeishuVerificationToken}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	result := make(chan error, 1)
 	go func() { result <- server.Serve(listener) }()
-	slog.Info("groupbot listening", "address", listener.Addr().String(), "pi_enabled", router.Pi != nil)
+	slog.Info("groupbot listening", "address", listener.Addr().String(), "native_pi_enabled", worker.NativeChatEnabled(), "acp_enabled", router.ACP != nil)
 	if onReady != nil {
 		onReady(listener.Addr().(*net.TCPAddr))
 	}

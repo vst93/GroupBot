@@ -185,9 +185,9 @@ Web Agent 创建现在以工具载体为执行选择，支持 Agent 性格、职
 
 ## Linux/macOS 普通 init 的 Pi 原生入口
 
-修复 Linux/macOS 用户按 README 执行 `groupbot init` 后无法选择 Pi 原生 Profile 的问题。此前只有 `groupbot desktop` 使用原生初始化，普通 `init` 创建的配置仍把 `native_development` 留空，Web 因而隐藏 Pi 原生选项。现在新工作区的普通 `init` 与 `desktop` 一样启用原生开发模式和内置 Extension；已有目录配置保持不变。旧路径只由显式的 `init --legacy` 测试选项生成。Web 对旧目录仍显示 Pi 原生选项，但禁用提交并说明检测到的 CLI 与新目录启动方法。
+修复 Linux/macOS 用户按 README 执行 `groupbot init` 后无法选择 Pi 原生 Profile 的问题。此前只有 `groupbot desktop` 使用原生初始化，普通 `init` 创建的配置仍把 `native_development` 留空，Web 因而隐藏 Pi 原生选项。现在新工作区的普通 `init` 与 `desktop` 一样启用原生开发模式和内置 Extension；已有目录配置保持不变。该段记录的是当时的兼容测试行为；当前 CLI 已删除旧初始化选项，旧数据库仍按迁移线保留并拒绝静默切换。
 
-测试覆盖普通 init 配置、旧配置不被二次 init 改写、Web 旧模式引导及 27 项 Web 回归。通用 server smoke 显式使用 `init --legacy` 保持旧执行器覆盖；原生产品测试继续使用普通 init 并强制断言 native 开关开启。[证据](evidence/v3-linux-pi-selection.json)
+测试覆盖普通 init 配置、旧配置不被二次 init 改写、Web 引导及 27 项 Web 回归；这条历史证据中的旧 server smoke/执行器覆盖不再是当前入口。[证据](evidence/v3-linux-pi-selection.json)
 
 ## 原生群聊任务与成果工具（A18/A26）
 
@@ -397,7 +397,7 @@ Owner 在显式开发库中用 `GET /api/v1/goals/{goal_id}/drive-candidate/{age
 | 真实登录、常用扩展、真实连续性/摘要质量/故障、完整 usage/后台来源与 A/B | 后置真实验收；需 Profile/模型与有限额度，未授权不调用；费用 unknown 不补零，5% 仅目标、当前 inconclusive |
 | 72h 三成员自治、24h 空闲及后续混合组/竞品 | 功能、安全、授权满足后真实运行；不以模拟或加速替代，仍为最终验收待办 |
 
-已知硬边界继续有效：父 PID/连接退出不证明后代停止；Agent abort 不覆盖独立 RPC bash；新建返回 ref 不代表已持久；原生缺失 usage 归零不是零费用。旧部署默认执行链仍是 `internal/service → Context Assembler → SDK Worker / Codex ephemeral`，尚未切换。新开发模式原生路径已经绕过该链；薄产品 Extension 提供受限生命周期及 native Group Run-scoped 只读成员/组状态查询，但没有组织写操作或通用权限，也不是沙箱。
+已知硬边界继续有效：父 PID/连接退出不证明后代停止；Agent abort 不覆盖独立 RPC bash；新建返回 ref 不代表已持久；原生缺失 usage 归零不是零费用。上段旧部署执行链是迁移审计中的历史事实，当前源码已移除 Context Assembler、SDK Worker、旧 Pi Runtime 和 Codex Runtime；新开发模式通过原生 Pi RPC 与薄产品 Extension 工作。薄产品 Extension 提供受限生命周期及 native Group Run-scoped 只读成员/组状态查询，但没有组织写操作或通用权限，也不是沙箱。
 
 ## Git 交付
 
@@ -419,6 +419,12 @@ Owner 在显式开发库中用 `GET /api/v1/goals/{goal_id}/drive-candidate/{age
 - 本次有界收口、隔离实验和用户授权时序调整：**`467afa12b7fd63a1875b07d99f948a740893c27e`**（`test: close native preparation and prioritize product integration`）已成功推送 `origin/main`，随后 `git ls-remote` 返回同一完整 SHA。19/19 检查及历史失败已入库；技术准备任务可完成，真实整体验收仍待补，下一工作为 `v3-p0-chat`。本状态记录的提交同步以 Git 日志为准。
 
 历史迁移审计、原始失败和阶段快照保留为证据；活动产品说明以本文件及 `plan-v3/` 为准。
+
+## 旧兼容执行链清理（工程切片，正式验收未完成）
+
+已删除 `internal/contextengine`、旧 Pi/Codex Runtime、Node SDK Worker、旧 Worker/协议探针、旧构建入口及其专属依赖。当前 `Service` 只把当前用户 turn 交给 Runtime；原生 Pi 通过 `internal/execution/pi` 独立接入，ACP 继续由 ACP Session 管理，Router 只保留 mock/ACP。保留的历史迁移文件和审计证据只用于升级事实核对，不是当前执行入口。
+
+本轮 `npm run typecheck:web`、`npm run build:web` 和 `git diff --check` 通过。Go 定向测试未能进入编译阶段，环境在下载 `modernc.org/sqlite v1.63.0` 时超时；Web 默认测试仍有既有 NativeChat 不确定发送用例超时，尚未重新证明全绿。格式检查报告了用户已有 Web 修改文件，未用自动格式化覆盖。
 
 ## 本次收尾：P0 Human Inbox 工程切片（非 P0 验收）
 

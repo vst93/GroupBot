@@ -36,7 +36,7 @@ func TestServiceDispatchesOwnerEnabledReflectionWithinBudget(t *testing.T) {
 		}
 		return runtime.Result{Text: "reflection result", Usage: runtime.Usage{Source: "mock"}}, nil
 	})
-	service, err := Start(store, worker, 1, 16384)
+	service, err := Start(store, worker, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestACPServiceSendsOnlyCurrentTurnToRuntime(t *testing.T) {
 		}
 		return runtime.Result{Text: "bounded reply", Usage: runtime.Usage{Source: "fixture"}}, nil
 	})
-	service, err := Start(store, worker, 1, 16384)
+	service, err := Start(store, worker, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,8 +94,8 @@ func TestACPServiceSendsOnlyCurrentTurnToRuntime(t *testing.T) {
 	wait(t, service, first.ID, "completed")
 	second := submit(t, service, conversation, "acp-second", "second turn")
 	request := next(t, requests)
-	if request.SessionID == "" || len(request.Context.Messages) != 1 || request.Context.Messages[0].Content != "second turn" {
-		t.Fatalf("ACP received reconstructed history: %+v", request.Context)
+	if request.SessionID == "" || request.Prompt != "second turn" {
+		t.Fatalf("ACP received unexpected prompt: %+v", request)
 	}
 	wait(t, service, second.ID, "completed")
 }

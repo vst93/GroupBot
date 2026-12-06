@@ -26,7 +26,7 @@ go build -o .tmp/groupbot ./cmd/groupbot
 .tmp/groupbot serve --data-dir "$HOME/.groupbot"
 ```
 
-在 Linux/macOS 上，普通 `init` 会创建可使用原生 Pi 的新开发工作区；`init --legacy` 仅用于旧执行器兼容测试。已有数据目录不会被重新初始化或自动切换。
+在 Linux/macOS 上，`init` 会创建可使用原生 Pi 的新开发工作区。已有数据目录不会被重新初始化或自动切换；原生开发模式需要单独的新目录。
 
 首次初始化会生成 `$HOME/.groupbot/owner.token`。在浏览器打开 `http://127.0.0.1:8080`，使用文件中的 token 登录。默认仅本机监听。妥善保管数据目录与凭证，不要提交 token、数据库、原生 Session 或运行数据。默认配置不等于原生 Agent /自治运行授权。
 

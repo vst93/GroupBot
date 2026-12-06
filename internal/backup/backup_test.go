@@ -63,7 +63,7 @@ func TestBackupRestorePreservesAuthorityAndExcludesWorkspaces(t *testing.T) {
 	if err = store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	runtimePath := filepath.Join(root, "runtimes", "pi", "session", "receipt.json")
+	runtimePath := filepath.Join(root, "runtimes", "pi-native", "session", "receipt.json")
 	if err = os.MkdirAll(filepath.Dir(runtimePath), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestBackupRestorePreservesAuthorityAndExcludesWorkspaces(t *testing.T) {
 	if info, err := os.Stat(filepath.Join(restored, "owner.token")); err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("token mode: %v %v", info, err)
 	}
-	if body, err := os.ReadFile(filepath.Join(restored, "runtimes", "pi", "session", "receipt.json")); err != nil || !strings.Contains(string(body), "committed") {
+	if body, err := os.ReadFile(filepath.Join(restored, "runtimes", "pi-native", "session", "receipt.json")); err != nil || !strings.Contains(string(body), "committed") {
 		t.Fatalf("runtime state: %q %v", body, err)
 	}
 	restoredStore, err := storage.Open(filepath.Join(restored, "data", "groupbot.db"))
@@ -217,7 +217,7 @@ type archiveFile struct {
 }
 
 func minimalFiles() []archiveFile {
-	configBody := `{"max_agent_runs":3,"max_group_runs":4,"listen":"127.0.0.1:8080","max_concurrent_runs":4,"context_max_bytes":16384}`
+	configBody := `{"max_agent_runs":3,"max_group_runs":4,"listen":"127.0.0.1:8080","max_concurrent_runs":4}`
 	return []archiveFile{{name: "config.json", body: []byte(configBody)}, {name: "owner.token", body: []byte(strings.Repeat("a", 64) + "\n")}, {name: "data/groupbot.db", body: []byte("not a sqlite database")}}
 }
 func emptyHash() string { sum := sha256.Sum256(nil); return hex.EncodeToString(sum[:]) }

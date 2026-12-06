@@ -86,7 +86,7 @@ func TestCancellationWaitsForExecutionExitBeforeReusingSession(t *testing.T) {
 	var once sync.Once
 	worker := runtimeFunc(func(ctx context.Context, r runtime.Request, emit func(string) error) (runtime.Result, error) {
 		started <- r
-		if r.Context.Messages[len(r.Context.Messages)-1].Content == "first" {
+		if r.Prompt == "first" {
 			<-ctx.Done()
 			<-drained
 			return runtime.Result{}, ctx.Err()
@@ -96,7 +96,7 @@ func TestCancellationWaitsForExecutionExitBeforeReusingSession(t *testing.T) {
 		}
 		return runtime.Result{Text: "reply", Usage: runtime.Usage{Source: "mock"}}, nil
 	})
-	s, err := Start(store, worker, 2, 16384)
+	s, err := Start(store, worker, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,29 +132,6 @@ func TestCancellationWaitsForExecutionExitBeforeReusingSession(t *testing.T) {
 	}
 }
 
-func TestContextBudgetFailureDoesNotCallRuntime(t *testing.T) {
-	store, _, c := setup(t)
-	calls := make(chan struct{}, 1)
-	s, err := Start(store, runtimeFunc(func(context.Context, runtime.Request, func(string) error) (runtime.Result, error) {
-		calls <- struct{}{}
-		return runtime.Result{Text: "unexpected", Usage: runtime.Usage{Source: "mock"}}, nil
-	}), 1, 1024)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close(); store.Close() })
-	r := submit(t, s, c, "large", strings.Repeat("necessary", 300))
-	failed := wait(t, s, r.ID, "failed")
-	if failed.ErrorCode == nil || *failed.ErrorCode != "context_budget_exceeded" {
-		t.Fatalf("unexpected failure: %+v", failed)
-	}
-	select {
-	case <-calls:
-		t.Fatal("runtime called despite required context not fitting")
-	default:
-	}
-}
-
 func TestGracefulShutdownPersistsInterruptedRun(t *testing.T) {
 	store, _, c := setup(t)
 	started := make(chan runtime.Request, 1)
@@ -162,7 +139,7 @@ func TestGracefulShutdownPersistsInterruptedRun(t *testing.T) {
 		started <- r
 		<-ctx.Done()
 		return runtime.Result{}, ctx.Err()
-	}), 1, 16384)
+	}), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +177,7 @@ func TestAgentAndGroupCapsSkipBlockedQueues(t *testing.T) {
 	started := make(chan runtime.Request, 8)
 	s, err := Start(store, runtimeFunc(func(ctx context.Context, r runtime.Request, emit func(string) error) (runtime.Result, error) {
 		started <- r
-		if r.Context.Messages[len(r.Context.Messages)-1].Content != "parallel" {
+		if r.Prompt != "parallel" {
 			select {
 			case <-release:
 			case <-ctx.Done():
@@ -208,7 +185,7 @@ func TestAgentAndGroupCapsSkipBlockedQueues(t *testing.T) {
 			}
 		}
 		return runtime.Result{Text: "reply", Usage: runtime.Usage{Source: "mock"}}, nil
-	}), 4, 16384, Limits{PerAgent: 1, PerGroup: 1})
+	}), 4, Limits{PerAgent: 1, PerGroup: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,64 +218,6 @@ func TestAgentAndGroupCapsSkipBlockedQueues(t *testing.T) {
 	wait(t, s, third.ID, "completed")
 }
 
-func TestSameAgentRunsInTwoGroupsAndPrivateWithIsolatedContext(t *testing.T) {
-	store, a, private := setup(t)
-	ctx := context.Background()
-	started := make(chan runtime.Request, 3)
-	release := make(chan struct{})
-	var once sync.Once
-	worker := runtimeFunc(func(ctx context.Context, r runtime.Request, _ func(string) error) (runtime.Result, error) {
-		started <- r
-		select {
-		case <-release:
-			return runtime.Result{Text: "done", Usage: runtime.Usage{Source: "mock"}}, nil
-		case <-ctx.Done():
-			return runtime.Result{}, ctx.Err()
-		}
-	})
-	s, err := Start(store, worker, 4, 16384)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { once.Do(func() { close(release) }); s.Close(); store.Close() })
-	runs := []storage.Run{}
-	for _, marker := range []string{"GROUP_ONE_ONLY", "GROUP_TWO_ONLY"} {
-		g, err := store.CreateGroup(ctx, "owner", marker, []string{a.ID})
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, rs, _, err := store.SendMessage(ctx, "owner", g.MainConversationID, marker, marker, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		runs = append(runs, rs[0])
-		s.Changed()
-	}
-	runs = append(runs, submit(t, s, private, "private", "PRIVATE_ONLY"))
-	sessions := map[string]bool{}
-	for range 3 {
-		r := next(t, started)
-		if sessions[r.SessionID] {
-			t.Fatal("shared Session")
-		}
-		sessions[r.SessionID] = true
-		current := r.Context.Messages[len(r.Context.Messages)-1].Content
-		body := r.Context.System
-		for _, m := range r.Context.Messages {
-			body += m.Content
-		}
-		for _, marker := range []string{"GROUP_ONE_ONLY", "GROUP_TWO_ONLY", "PRIVATE_ONLY"} {
-			if marker != current && strings.Contains(body, marker) {
-				t.Fatal("context crossed scope")
-			}
-		}
-	}
-	once.Do(func() { close(release) })
-	for _, r := range runs {
-		wait(t, s, r.ID, "completed")
-	}
-}
-
 func TestFiveMemberMessagesInvokeOnlyTheirRoutedRuntime(t *testing.T) {
 	store, a, _ := setup(t)
 	ctx := context.Background()
@@ -318,7 +237,7 @@ func TestFiveMemberMessagesInvokeOnlyTheirRoutedRuntime(t *testing.T) {
 	s, err := Start(store, runtimeFunc(func(ctx context.Context, r runtime.Request, emit func(string) error) (runtime.Result, error) {
 		calls.Add(1)
 		return runtime.Result{Text: "reply", Usage: runtime.Usage{Source: "mock"}}, nil
-	}), 4, 16384)
+	}), 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -362,7 +281,7 @@ func TestRevocationWaitsForCancelledWorkerExit(t *testing.T) {
 		<-ctx.Done()
 		<-drained
 		return runtime.Result{}, ctx.Err()
-	}), 1, 16384)
+	}), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,7 +332,7 @@ func TestTaskResolutionWaitsForCancelledWorkerExit(t *testing.T) {
 		<-ctx.Done()
 		<-drained
 		return runtime.Result{}, ctx.Err()
-	}), 1, 16384)
+	}), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -468,7 +387,7 @@ func TestGroupEmergencyStopCancelsRunAndWaitsForWorkerExit(t *testing.T) {
 		<-drained
 		return runtime.Result{}, ctx.Err()
 	})
-	svc, err := Start(store, worker, 1, 4096)
+	svc, err := Start(store, worker, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -569,7 +488,7 @@ func TestGroupPauseStaysInEffectWhenCallerStopsWaiting(t *testing.T) {
 		<-drain
 		return runtime.Result{}, ctx.Err()
 	})
-	svc, err := Start(store, worker, 1, 4096)
+	svc, err := Start(store, worker, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -650,7 +569,7 @@ func TestPeriodicWatchdogReapsExpiredSchedulerLeaseWithoutNewEvents(t *testing.T
 	if _, err = store.TransitionGoal(ctx, "owner", goal.ID, "pause", goal.Revision); err != nil {
 		t.Fatal(err)
 	}
-	svc, err := Start(store, runtime.Mock{}, 1, 4096)
+	svc, err := Start(store, runtime.Mock{}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -681,69 +600,4 @@ func TestPeriodicWatchdogReapsExpiredSchedulerLeaseWithoutNewEvents(t *testing.T
 	}
 	current, _ := store.Job(ctx, "owner", job.ID)
 	t.Fatalf("periodic watchdog did not reap an expired lease without a new wake event: %+v", current)
-}
-
-func TestCodexRuntimeRoutesAsIndependentGroupMemberWithLocalAppServer(t *testing.T) {
-	store, err := storage.Open(filepath.Join(t.TempDir(), "codex-group.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	ctx := context.Background()
-	binary := filepath.Join(t.TempDir(), "codex-fake.mjs")
-	script := `#!/usr/bin/env node
-import { createInterface } from "node:readline";
-const rl = createInterface({ input: process.stdin });
-const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
-const threadId = "thread-independent-member";
-rl.on("line", (line) => {
-  const req = JSON.parse(line);
-  if (req.method === "initialize") send({ id: req.id, result: { userAgent: "fake-codex" } });
-  if (req.method === "thread/start") send({ id: req.id, result: {
-    thread: { id: threadId }, activePermissionProfile: { id: ":read-only" },
-    sandbox: { type: "readOnly", networkAccess: false },
-    runtimeWorkspaceRoots: [req.params.cwd]
-  }});
-  if (req.method === "turn/start") {
-    send({ id: req.id, result: { turn: { id: "turn-independent-member", status: "inProgress" } } });
-    send({ method: "item/agentMessage/delta", params: {
-      threadId, turnId: "turn-independent-member", itemId: "answer", delta: "Codex member reply"
-    }});
-    send({ method: "turn/completed", params: {
-      threadId, turn: { id: "turn-independent-member", status: "completed", items: [] }
-    }});
-  }
-});
-`
-	if err = os.WriteFile(binary, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	agent, err := store.CreateAgent(ctx, "owner", "Codex reviewer", "Review independently.", "codex", "codex-model")
-	if err != nil {
-		t.Fatal(err)
-	}
-	group, err := store.CreateGroup(ctx, "owner", "Runtime isolated group", []string{agent.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	model := runtime.Model{Runtime: "codex", ID: "codex-model", Name: "Local fake", Provider: "codex-cli", Model: "model-under-test", TimeoutMS: 5000}
-	router := &runtime.Router{Models: []runtime.Model{model}, Codex: &runtime.Codex{BinaryPath: binary, DataDir: filepath.Join(t.TempDir(), "codex-data")}}
-	svc, err := Start(store, router, 2, 4096)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer svc.Close()
-	_, runs, _, err := store.SendMessage(ctx, "owner", group.MainConversationID, "codex-member-request", "Please review this result", []string{agent.ID})
-	if err != nil || len(runs) != 1 || runs[0].AgentID != agent.ID || runs[0].Runtime != "codex" || runs[0].ModelID != model.ID {
-		t.Fatalf("Codex member identity not bound: %+v %v", runs, err)
-	}
-	svc.Changed()
-	completed := wait(t, svc, runs[0].ID, "completed")
-	if completed.Runtime != "codex" || completed.AgentID != agent.ID {
-		t.Fatalf("Run identity changed: %+v", completed)
-	}
-	messages, err := store.Messages(ctx, "owner", group.MainConversationID, 0, 20)
-	if err != nil || len(messages) != 2 || messages[1].Content != "Codex member reply" || messages[1].AuthorAgentID != agent.ID {
-		t.Fatalf("Codex member reply not isolated and persisted: %+v %v", messages, err)
-	}
 }

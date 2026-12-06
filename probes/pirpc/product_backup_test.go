@@ -58,7 +58,7 @@ func TestNativeProductBackupRestoreActualReference(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		worker, err = service.StartNative(store, runtime.Mock{}, 2, 16384, &port, filepath.Join(directory, "runtimes", "pi-native"))
+		worker, err = service.StartNative(store, runtime.Mock{}, 2, &port, filepath.Join(directory, "runtimes", "pi-native"))
 		if err != nil {
 			store.Close()
 			t.Fatal(err)

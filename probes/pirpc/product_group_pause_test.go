@@ -55,7 +55,7 @@ func TestNativeProductGroupPauseReleasesResources(t *testing.T) {
 	first := createGroup("Paused project")
 	second := createGroup("Waiting project")
 
-	worker, err := service.StartNative(store, runtime.Mock{}, 2, 16384, &port, filepath.Join(root, "runtimes", "pi-native"))
+	worker, err := service.StartNative(store, runtime.Mock{}, 2, &port, filepath.Join(root, "runtimes", "pi-native"))
 	if err != nil {
 		t.Fatal(err)
 	}

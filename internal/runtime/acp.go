@@ -19,10 +19,7 @@ func (a *ACP) Run(ctx context.Context, request Request, model Model, emit func(s
 	if a == nil || a.Client == nil {
 		return Result{}, &Failure{Code: "runtime_unavailable"}
 	}
-	prompt := ""
-	if len(request.Context.Messages) > 0 {
-		prompt = request.Context.Messages[len(request.Context.Messages)-1].Content
-	}
+	prompt := request.Prompt
 	if prompt == "" {
 		return Result{}, &Failure{Code: "input_unavailable"}
 	}

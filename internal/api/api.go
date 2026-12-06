@@ -31,8 +31,6 @@ type Options struct {
 	TestReceiptPublicKey    ed25519.PublicKey
 	NativeDevelopment       bool
 	Models                  []runtime.ModelView
-	PiEnabled               bool
-	CodexEnabled            bool
 	ACPEnabled              bool
 	FeishuVerificationToken string
 }
@@ -60,14 +58,6 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 		runtimes := []string{"mock"}
 		if a.service.NativeChatEnabled() {
 			runtimes = append(runtimes, "pi-native")
-		}
-		// Keep the legacy capability fields for API compatibility. Product Agent
-		// creation uses /tools and does not expose these unfinished carriers.
-		if a.options.PiEnabled {
-			runtimes = append(runtimes, "pi")
-		}
-		if a.options.CodexEnabled {
-			runtimes = append(runtimes, "codex")
 		}
 		if a.options.ACPEnabled {
 			runtimes = append(runtimes, "acp")
@@ -402,7 +392,7 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_profile", "Native Profiles can only be attached to the Pi native tool")
 		return
 	}
-	if body.Runtime != "mock" && body.Runtime != "pi" && body.Runtime != "codex" && body.Runtime != "acp" || body.Runtime == "pi" && !a.options.PiEnabled || body.Runtime == "codex" && !a.options.CodexEnabled || body.Runtime == "acp" && !a.options.ACPEnabled {
+	if body.Runtime != "mock" && body.Runtime != "acp" || body.Runtime == "acp" && !a.options.ACPEnabled {
 		problem(w, 422, "tool_unavailable", "Requested tool carrier is not available")
 		return
 	}
@@ -410,7 +400,7 @@ func (a *API) createAgent(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "invalid_model", "The local test tool does not use a model")
 		return
 	}
-	if body.Runtime == "pi" || body.Runtime == "codex" || body.Runtime == "acp" {
+	if body.Runtime == "acp" {
 		found := false
 		for _, m := range a.options.Models {
 			if m.ID == body.ModelID && m.Runtime == body.Runtime && m.Configured {

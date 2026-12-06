@@ -56,15 +56,12 @@ func TestNativeCurrentInputAndDurableDeliveryBarrier(t *testing.T) {
 		t.Fatal("duplicate completion accepted")
 	}
 	var state string
-	var attempt, acknowledged, assembled int
+	var attempt, acknowledged int
 	if err = s.db.QueryRow("SELECT state,attempt FROM native_deliveries WHERE run_id=?", r.ID).Scan(&state, &attempt); err != nil || state != "settled" || attempt != 1 {
 		t.Fatalf("delivery: %s %d %v", state, attempt, err)
 	}
 	if err = s.db.QueryRow("SELECT acknowledged FROM inbox WHERE run_id=?", r.ID).Scan(&acknowledged); err != nil || acknowledged != 1 {
 		t.Fatal("inbox not settled")
-	}
-	if err = s.db.QueryRow("SELECT count(*) FROM context_batches WHERE run_id=?", r.ID).Scan(&assembled); err != nil || assembled != 0 {
-		t.Fatal("native run entered Assembler")
 	}
 	usage, err := s.Usage(ctx, "owner", r.ID)
 	if err != nil || usage.Source != "unknown" || usage.CostUSD != nil || usage.InputTokens != nil || usage.OutputTokens != nil || usage.NetworkAttempts != nil {

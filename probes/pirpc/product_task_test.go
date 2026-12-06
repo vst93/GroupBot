@@ -43,7 +43,7 @@ func TestNativeProductTaskArtifactEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	port := &native.ChatPort{Extension: extension, Env: spec.Env}
-	worker, err := service.StartNative(store, runtime.Mock{}, 2, 16384, port, filepath.Join(root, "sessions"))
+	worker, err := service.StartNative(store, runtime.Mock{}, 2, port, filepath.Join(root, "sessions"))
 	if err != nil {
 		t.Fatal(err)
 	}

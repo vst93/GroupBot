@@ -36,12 +36,11 @@ npm run smoke:web     # 本机 Go mock 服务 + Chromium；不访问远程模型
   "listen": "127.0.0.1:8080",
   "max_concurrent_runs": 4,
   "max_agent_runs": 3,
-  "max_group_runs": 4,
-  "context_max_bytes": 16384
+  "max_group_runs": 4
 }
 ```
 
-`GROUPBOT_LISTEN`、`GROUPBOT_MAX_CONCURRENT_RUNS`、`GROUPBOT_PI_WORKER` 和 `GROUPBOT_CODEX_PATH` 可覆盖对应配置。`codex_path` 可选；配置它只启用 Codex adapter，不验证 CLI 登录、服务连通性或可用额度。Codex 的本地模型项须指定 `"runtime":"codex"`，不得配置 `api`、`base_url` 或 `api_key_env`；这些配置使用运行服务进程的 Codex CLI 登录态。全局、Agent、Group 并发范围均为 1–32，上下文范围 1024–1048576 字节。当前外部访问需要用户自行提供 HTTPS 反向代理；本轮没有生产部署承诺。
+`GROUPBOT_LISTEN` 和 `GROUPBOT_MAX_CONCURRENT_RUNS` 可覆盖对应配置。全局、Agent、Group 并发范围均为 1–32。原生 Pi 使用主机上用户安装的完整 CLI、Profile 和薄 Extension；ACP 是可选的协议 Runtime。模型凭证、Session 和模型上下文不由 GroupBot 重组或注入。当前外部访问需要用户自行提供 HTTPS 反向代理；本轮没有生产部署承诺。
 
 ## P1：Mission / Goal / Drive、Owner 控制、Artifact 与调度
 
@@ -58,75 +57,15 @@ P1 功能尚在逐切片开发；下述 API 是有限能力，不代表持续自
 
 Job lease 带 attempt、单调 fence、owner、heartbeat/deadline；只有正确 owner/fence 才能 heartbeat/finish。Watchdog 将过期 lease 标为 `interrupted`，不自动重放可能已产生副作用的工作。Owner 可 `POST /api/v1/jobs/{id}/resolve` 提交 `{ "action":"reconcile", "expected_fence": n }`；只对 `lease_expired` 状态有效，将原 Job 排队复核。调度器在同一事务写入消息与 Run、关联 Job 并记录审计事件。旧版本留下的未关联排队 Run 要等 Owner 核对并恢复关联后才能认领。核对复用 `scheduler/<jobID>` 消息键。已有 Run 时关联原记录，保留其投递与执行状态。该确认不是外部副作用 exactly-once 保证，仍须复核 Run/Artifact。服务把显式 Job 投递给指定 Agent，并依据 Run 终态完成 Job；这不是定时器或无人值守的持续自主循环。详细边界见 [ADR 0010](adr/0010-p1-goals-leases-and-user-control.md) 与 [STATUS.md](STATUS.md)。
 
-## 启用原生 Pi
+## 原生 Pi 与 ACP
 
-先安装依赖并编译 Worker：
+原生 Pi 不通过 Node SDK Worker 或 GroupBot 模型配置接入。Linux/macOS 开发库使用服务主机上安装的完整 Pi CLI、已登记 Profile 和薄 Extension；Pi 自己拥有模型配置、登录态、Session、上下文、Compaction、缓存和工具循环。请按[原生手动私聊开发入口](NATIVE-CHAT-DEVELOPMENT.md)创建独立开发目录、登记 Profile 并创建“系统 Pi” Agent。GroupBot 只保存组织身份、Run、权限、记忆、Goal、Task、Artifact、审批、投递和审计状态。
 
-```sh
-npm ci --ignore-scripts
-npm run build:worker
-export GROUPBOT_PI_WORKER="$PWD/workers/pi/dist/worker.js"
-read -r -s -p 'Provider API key: ' GROUPBOT_MODEL_CHAT_KEY
-export GROUPBOT_MODEL_CHAT_KEY
-```
+原生 Pi Agent 的创建请求使用 `runtime: "pi-native"`，并引用已登记的 `profile_id` 与 `profile_generation`；不接受已删除的旧执行器 runtime，也不读取旧 Worker、CLI adapter 或平台模型 endpoint/API key 配置。原生执行通过 `internal/execution/pi` 的 RPC 和用户完整 CLI 进行，未知执行状态保持隔离并要求人工核对。
 
-将模型追加到数据目录 config.json 的 models 数组。下面的 YOUR_MODEL_ID 必须替换为 Provider 实际提供的模型 ID；endpoint/API 也应与目标服务一致。该配置示例不代表已经验证此远程模型。
+ACP 是独立的可选 Runtime。它只接收当前用户 turn，并由 ACP 端维护自己的 Session；GroupBot 不保存或重放 ACP transcript。ACP 模型须使用 `runtime: "acp"`，可用性取决于服务端配置和协议 Client 的能力协商。ACP 不是原生 Pi Session 的替代品。
 
-```json
-{
-  "listen": "127.0.0.1:8080",
-  "max_concurrent_runs": 4,
-  "max_agent_runs": 3,
-  "max_group_runs": 4,
-  "context_max_bytes": 16384,
-  "models": [{
-    "id": "chat",
-    "name": "私聊模型",
-    "provider": "configured-provider",
-    "model": "YOUR_MODEL_ID",
-    "api": "openai-completions",
-    "base_url": "https://api.openai.com/v1",
-    "api_key_env": "GROUPBOT_MODEL_CHAT_KEY",
-    "context_window": 16384,
-    "max_output_tokens": 512,
-    "timeout_ms": 30000,
-    "max_requests_per_run": 2
-  }]
-}
-```
-
-重新运行服务。也可在 config.json 中设置绝对路径 pi_worker；模型配置在启动时读取，当前没有写入模型/凭证的 HTTP 路由。支持 openai-completions、openai-responses、anthropic-messages；仅允许 HTTPS 或 loopback HTTP，不允许带凭证/query/fragment 的 URL。context_window 为实际模型容量，不能随意高估。
-
-凭证环境变量必须以 GROUPBOT_MODEL_ 开头；服务不会读取宿主 Pi、Codex 或通用 OPENAI_API_KEY。GET /api/v1/models 返回非敏感元数据，configured 仅表示专用变量非空，不是连通性或余额验证。未配置 Worker 时保持 mock 可用，创建 Pi Agent 返回 runtime_unavailable。
-
-创建 Pi Agent 请求：`{ "name": "助手", "runtime": "pi", "model_id": "chat" }`，其余会话/消息/停止接口与 mock 相同。`max_requests_per_run` 默认为 1、范围 1–8；默认不注册团队工具。显式设为至少 2 后，群聊可使用 Go 授权团队工具，每次请求仍禁止重定向和自动重试。最大输出 Token 为 1–4096，整体超时为 100–120000ms（包含 Worker 启动和工具循环）。请求次数和 Token 限制不是金额硬上限。
-
-当前原生对话不暴露 shell、文件工具、隐式扩展或技能。只有数据库确认过的原生快照能恢复；授权历史保留原确认前缀时只追加新消息，前缀裁剪或配置改变时有界重建。`GET /api/v1/conversations/{id}/native-history` 只返回 GroupBot 的 Run/状态事件投影，并明确 `native_transcript: not_available`；它不读取或回灌 Pi/ACP 原生历史。该模式不是 OS 文件沙箱。
-
-## Codex App Server（实验性 P1 adapter）
-
-Codex 使用运行服务的本机 Codex CLI 登录态；不读取 `GROUPBOT_MODEL_*`、通用 `OPENAI_API_KEY`，也不向浏览器暴露凭证。配置绝对 CLI 路径并在模型清单中添加 runtime 为 `codex` 的项目：
-
-```json
-{
-  "codex_path": "/usr/local/bin/codex",
-  "models": [{
-    "runtime": "codex",
-    "id": "codex-main",
-    "name": "Codex CLI model",
-    "provider": "codex-cli",
-    "model": "MODEL_ID_FROM_CODEX_CLI",
-    "max_requests_per_run": 1,
-    "timeout_ms": 120000
-  }]
-}
-```
-
-创建 Agent：`{ "name":"Codex teammate", "runtime":"codex", "model_id":"codex-main" }`。需要当前 Codex CLI 支持 App Server v2 的实验性协议；本次实现按独立进程、单次 Run 启动临时 ephemeral thread，将服务端组装上下文作为一次 turn 交给 Codex。上下文 SQLite 仍是业务历史权威，不宣称 Codex 原生 thread 可恢复；usage 与费用保持 unknown/null。App Server 内部模型调用次数与 token usage 未被 GroupBot 暴露/限制，不能把 `max_requests_per_run` 解释为 Codex 真实请求数或费用硬上限。
-
-每个 thread 要求 Codex `:read-only` permission profile、无网络 read-only sandbox 和仅临时 Run 目录的 `runtimeWorkspaceRoots`。Go 仅注册 Run 当前获准的动态工具，所有回调仍经 Go 端身份/Task/组授权校验；没有列入本次 tools 的调用会被拒绝。取消/进程退出发生于 turn/start 后按不确定副作用处理，不自动重试。**这不是完整 OS 沙箱，也未证明 read-only profile 对宿主所有路径的隔离**；服务账号仍应使用专用低权限账户与独立主机/容器策略。
-
-本地假 App Server 测试覆盖 stdio 协议、动态工具回调、流式文本、策略降级拒绝、取消不确定状态和 usage unknown；完整本地结果见 `docs/evidence/p1-codex-runtime-local.json`。真实 CLI 探测见 `docs/evidence/p1-codex-protocol.json`，未启动模型 turn；真实模型调用、活跃 turn 中断、持久恢复、Pi/Codex 同组协作质量与费用尚未验收。当前 App Server 实验性且协议按版本变化，升级 CLI 必须重新探测；未设置可执行 `codex_path` 时 mock/Pi 保持可用，Codex Agent 创建拒绝。
+`GET /api/v1/models` 返回 ACP 模型及非敏感状态；不返回凭证。没有可用模型时 mock 仍可用于工程回归。真实模型、费用、长期运行和正式验收必须单独记录，工程 fixture 或静态扫描不能替代这些证据。
 
 ## 容器与 systemd 自托管
 

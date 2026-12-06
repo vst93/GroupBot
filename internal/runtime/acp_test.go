@@ -35,13 +35,13 @@ rl.on("line",line=>{const m=JSON.parse(line);
 		ACP:    &ACP{Client: &acp.Client{Command: node, Args: []string{script}}, CWD: dir},
 	}
 	defer router.Close()
-	request := Request{Runtime: "acp", ModelID: "acp-fixture", SessionID: "stable-session", Context: Context{Messages: []Message{{Role: "user", Content: "one"}, {Role: "user", Content: "current"}}}}
+	request := Request{Runtime: "acp", ModelID: "acp-fixture", SessionID: "stable-session", Prompt: "current"}
 	var output strings.Builder
 	first, err := router.Run(context.Background(), request, func(chunk string) error { output.WriteString(chunk); return nil })
 	if err != nil || first.Text != "reply:current" || output.String() != first.Text {
 		t.Fatalf("first ACP run: %+v %v output=%q", first, err, output.String())
 	}
-	request.Context.Messages = []Message{{Role: "user", Content: "next"}}
+	request.Prompt = "next"
 	second, err := router.Run(context.Background(), request, nil)
 	if err != nil || second.Text != "reply:next" {
 		t.Fatalf("second ACP run: %+v %v", second, err)

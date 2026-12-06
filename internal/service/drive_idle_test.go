@@ -48,7 +48,7 @@ func TestServiceWatchdogPausesStalledConfiguredGoalWithoutModelCall(t *testing.T
 	svc, err := Start(store, runtimeFunc(func(context.Context, runtime.Request, func(string) error) (runtime.Result, error) {
 		calls.Add(1)
 		return runtime.Result{Usage: runtime.Usage{Source: "fixture"}}, nil
-	}), 1, 4096)
+	}), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestEnabledDriveDoesNotManufactureModelWorkWhenIdle(t *testing.T) {
 	svc, err := Start(store, runtimeFunc(func(context.Context, runtime.Request, func(string) error) (runtime.Result, error) {
 		calls.Add(1)
 		return runtime.Result{Usage: runtime.Usage{Source: "fixture"}}, nil
-	}), 1, 4096)
+	}), 1)
 	if err != nil {
 		t.Fatal(err)
 	}

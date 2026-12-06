@@ -401,13 +401,9 @@ func (s *Store) UpdateMemory(ctx context.Context, owner, id string, patch Memory
 	if m.Sensitivity == "normal" && !normalMemoryContentSafe(m.Content) {
 		return m, ErrConflict
 	}
-	if wasInjectable && (m.Status != "active" || m.Sensitivity != "normal") {
-		var running int
-		if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM context_batch_memories cbm JOIN runs r ON r.id=cbm.run_id WHERE cbm.memory_id=? AND cbm.revision=? AND r.status='running'", m.ID, m.Revision).Scan(&running); err != nil {
+	if wasInjectable && (m.Status != "active" || m.Sensitivity != "normal") && s.nativeDevelopment {
+		if err = invalidateNativeMemorySessions(ctx, tx, m.ID); err != nil {
 			return m, err
-		}
-		if running > 0 {
-			return m, ErrConflict
 		}
 	}
 	from := m.Revision
@@ -456,13 +452,6 @@ func (s *Store) DeleteMemory(ctx context.Context, owner, id string, revision int
 		return err
 	}
 	if m.Revision != revision {
-		return ErrConflict
-	}
-	var running int
-	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM context_batch_memories cbm JOIN runs r ON r.id=cbm.run_id WHERE cbm.memory_id=? AND cbm.revision=? AND r.status='running'", id, revision).Scan(&running); err != nil {
-		return err
-	}
-	if running > 0 {
 		return ErrConflict
 	}
 	var dependents int

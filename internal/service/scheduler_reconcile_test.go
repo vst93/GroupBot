@@ -73,7 +73,7 @@ func waitSchedulerJob(t *testing.T, store *storage.Store, id, status string) sto
 func TestSchedulerWaitingJobReconcilesRunTerminalState(t *testing.T) {
 	ctx := context.Background()
 	store, _, _, job := schedulerFixture(t)
-	mockSvc, err := Start(store, runtime.Mock{}, 1, 4096)
+	mockSvc, err := Start(store, runtime.Mock{}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestSchedulerHandoffFailureRollsBackRun(t *testing.T) {
 	})
 	start := func() *Service {
 		t.Helper()
-		svc, err := Start(store, worker, 1, 4096)
+		svc, err := Start(store, worker, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,7 +163,7 @@ func TestSchedulerWaitingJobReconcilesFailedRun(t *testing.T) {
 	failedRuntime := runtimeFunc(func(context.Context, runtime.Request, func(string) error) (runtime.Result, error) {
 		return runtime.Result{}, errors.New("fixture runtime failure")
 	})
-	svc, err := Start(store, failedRuntime, 1, 4096)
+	svc, err := Start(store, failedRuntime, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestSchedulerWaitingJobReconcilesCancelledRun(t *testing.T) {
 		<-release
 		return runtime.Result{}, ctx.Err()
 	})
-	svc, err := Start(store, blocking, 1, 4096)
+	svc, err := Start(store, blocking, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestSchedulerFailureBackoffPreventsImmediateModelRedispatch(t *testing.T) {
 		calls.Add(1)
 		return runtime.Result{}, errors.New("fixture provider failure")
 	})
-	svc, err := Start(store, failedRuntime, 1, 4096)
+	svc, err := Start(store, failedRuntime, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +277,7 @@ func TestSchedulerWaitingJobReconcilesInterruptedRun(t *testing.T) {
 		<-release
 		return runtime.Result{}, ctx.Err()
 	})
-	svc, err := Start(store, blocking, 1, 4096)
+	svc, err := Start(store, blocking, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

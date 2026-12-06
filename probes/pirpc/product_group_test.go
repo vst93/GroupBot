@@ -51,7 +51,7 @@ func TestNativeProductGroupPiCrashPreservesUnknownDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	sessionsDir := filepath.Join(root, "runtimes", "pi-native")
-	worker, err := service.StartNative(store, runtime.Mock{}, 2, 16384, &port, sessionsDir)
+	worker, err := service.StartNative(store, runtime.Mock{}, 2, &port, sessionsDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestNativeProductGroupAndSubtopicDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	chatPort := &native.ChatPort{Extension: extension, Env: spec.Env}
-	worker, err := service.StartNative(store, runtime.Mock{}, 2, 16384, chatPort, filepath.Join(root, "runtimes", "pi-native"))
+	worker, err := service.StartNative(store, runtime.Mock{}, 2, chatPort, filepath.Join(root, "runtimes", "pi-native"))
 	if err != nil {
 		t.Fatal(err)
 	}

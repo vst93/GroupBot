@@ -2,7 +2,6 @@
 .pi
 .tmp
 node_modules
-workers/pi/dist
 internal/webui/dist
 .env
 .env.*

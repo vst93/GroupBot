@@ -233,45 +233,6 @@ func TestMemorySourcesDeleteAndMarkdownExportStayScoped(t *testing.T) {
 		t.Fatal(err)
 	}
 }
-func TestMemoryContextBatchPinsRevision(t *testing.T) {
-	s, g, agents := groupFixture(t)
-	ctx := context.Background()
-	run := groupSend(t, s, g.MainConversationID, "run", "current", agents[0].ID)[0]
-	run = claimed(t, s)
-	m := createMemory(t, s, MemorySpec{ScopeType: "group", GroupID: g.ID, Kind: "fact", Content: "PINNED", Status: "active", Sensitivity: "normal"})
-	input, err := s.Input(ctx, run)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(input.Memories) != 1 || input.Memories[0].ID != m.ID {
-		t.Fatal("memory not loaded")
-	}
-	content := "changed"
-	if _, err = s.UpdateMemory(ctx, "owner", m.ID, MemoryPatch{ExpectedRevision: 1, Content: &content}); err != nil {
-		t.Fatal(err)
-	}
-	if err = s.PrepareContextWithMemories(ctx, run, 100, 0, 0, input.Memories); !errors.Is(err, ErrConflict) {
-		t.Fatalf("stale memory batch committed: %v", err)
-	}
-	input, err = s.Input(ctx, run)
-	if err != nil {
-		t.Fatal(err)
-	}
-	current := runtime.Message{Role: input.Current.Role, Content: input.Current.Content, SourceID: input.Current.ID}
-	if err = s.PrepareContextWithMemories(ctx, run, 100, 0, 0, input.Memories, current); err != nil {
-		t.Fatal(err)
-	}
-	archived := "archived"
-	if _, err = s.UpdateMemory(ctx, "owner", m.ID, MemoryPatch{ExpectedRevision: 2, Status: &archived}); !errors.Is(err, ErrConflict) {
-		t.Fatalf("active run allowed memory revocation with transmitted context: %v", err)
-	}
-	if err = s.Fail(ctx, run, "test_complete"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.UpdateMemory(ctx, "owner", m.ID, MemoryPatch{ExpectedRevision: 2, Status: &archived}); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func TestNormalMemoryRejectsCredentialShapedContentAcrossGovernanceEntrypoints(t *testing.T) {
 	s, _, agent, _ := nativeFixture(t)

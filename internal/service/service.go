@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"groupbot/internal/contextengine"
 	native "groupbot/internal/execution/pi"
 	"groupbot/internal/runtime"
 	"groupbot/internal/storage"
@@ -26,26 +25,26 @@ type execution struct {
 // Service owns execution lifetime independently of HTTP clients.
 type Limits struct{ PerAgent, PerGroup int }
 type Service struct {
-	limits                         Limits
-	Store                          *storage.Store
-	runtime                        runtime.Runtime
-	native                         *native.ChatPort
-	nativeDir                      string
-	nativeResources                *storage.NativeResourceConfig
-	maxConcurrent, maxContextBytes int
-	ctx                            context.Context
-	cancel                         context.CancelFunc
-	wake                           chan struct{}
-	done                           chan struct{}
-	mu                             sync.Mutex
-	controlMu                      sync.Mutex
-	active                         map[string]execution
-	checkingNativeCLI              bool // guarded by mu
-	wg                             sync.WaitGroup
-	eventMu                        sync.Mutex
-	eventChanged                   chan struct{}
-	capabilityMu                   sync.Mutex
-	capabilities                   map[string]NativeCapability
+	limits            Limits
+	Store             *storage.Store
+	runtime           runtime.Runtime
+	native            *native.ChatPort
+	nativeDir         string
+	nativeResources   *storage.NativeResourceConfig
+	maxConcurrent     int
+	ctx               context.Context
+	cancel            context.CancelFunc
+	wake              chan struct{}
+	done              chan struct{}
+	mu                sync.Mutex
+	controlMu         sync.Mutex
+	active            map[string]execution
+	checkingNativeCLI bool // guarded by mu
+	wg                sync.WaitGroup
+	eventMu           sync.Mutex
+	eventChanged      chan struct{}
+	capabilityMu      sync.Mutex
+	capabilities      map[string]NativeCapability
 }
 
 type NativeCapability struct {
@@ -54,16 +53,16 @@ type NativeCapability struct {
 	ExpiresAt                          time.Time
 }
 
-func Start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxContextBytes int, limits ...Limits) (*Service, error) {
-	return start(store, worker, maxConcurrent, maxContextBytes, nil, "", limits...)
+func Start(store *storage.Store, worker runtime.Runtime, maxConcurrent int, limits ...Limits) (*Service, error) {
+	return start(store, worker, maxConcurrent, nil, "", limits...)
 }
-func StartNative(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxContextBytes int, port *native.ChatPort, sessionDir string, limits ...Limits) (*Service, error) {
+func StartNative(store *storage.Store, worker runtime.Runtime, maxConcurrent int, port *native.ChatPort, sessionDir string, limits ...Limits) (*Service, error) {
 	if !native.PlatformSupported {
 		return nil, errors.New(native.UnsupportedPlatformMessage)
 	}
-	return start(store, worker, maxConcurrent, maxContextBytes, port, sessionDir, limits...)
+	return start(store, worker, maxConcurrent, port, sessionDir, limits...)
 }
-func start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxContextBytes int, port *native.ChatPort, sessionDir string, limits ...Limits) (*Service, error) {
+func start(store *storage.Store, worker runtime.Runtime, maxConcurrent int, port *native.ChatPort, sessionDir string, limits ...Limits) (*Service, error) {
 	if maxConcurrent < 1 {
 		return nil, errors.New("max concurrency must be positive")
 	}
@@ -71,7 +70,7 @@ func start(store *storage.Store, worker runtime.Runtime, maxConcurrent, maxConte
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &Service{Store: store, runtime: worker, maxConcurrent: maxConcurrent, maxContextBytes: maxContextBytes, ctx: ctx, cancel: cancel, wake: make(chan struct{}, 1), done: make(chan struct{}), active: map[string]execution{}, eventChanged: make(chan struct{}), capabilities: map[string]NativeCapability{}}
+	s := &Service{Store: store, runtime: worker, maxConcurrent: maxConcurrent, ctx: ctx, cancel: cancel, wake: make(chan struct{}, 1), done: make(chan struct{}), active: map[string]execution{}, eventChanged: make(chan struct{}), capabilities: map[string]NativeCapability{}}
 	s.native, s.nativeDir = port, sessionDir
 	if port != nil {
 		s.nativeResources = &storage.NativeResourceConfig{NativeDir: sessionDir, Extension: port.Extension, APIURL: port.APIURL, Env: port.Env}
@@ -415,30 +414,7 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 		return
 	}
 	input, err := s.Store.Input(ctx, r)
-	var assembly contextengine.Assembly
-	if err == nil {
-		if r.Runtime == "acp" {
-			// ACP owns the native session context. GroupBot records only the
-			// current turn needed for durable settlement; it never assembles or
-			// replays legacy transcript history into the ACP prompt.
-			assembly.Context = runtime.Context{Messages: []runtime.Message{{Role: input.Current.Role, Content: input.Current.Content, SourceID: input.Current.ID}}}
-			assembly.Bytes = len(input.Current.Content)
-		} else {
-			budget := s.maxContextBytes
-			if r.Runtime == "pi" {
-				if policy, ok := s.runtime.(interface{ ContextBudget(string, int) int }); ok {
-					budget = policy.ContextBudget(r.ModelID, budget)
-				}
-			}
-			assembly, err = contextengine.Assemble(input, budget)
-			if errors.Is(err, contextengine.ErrBudget) {
-				code = "context_budget_exceeded"
-			}
-		}
-	}
-	if err == nil {
-		err = s.Store.PrepareContextWithMemories(ctx, r, assembly.Bytes, assembly.Omitted, assembly.OmittedMemories, assembly.Memories, assembly.Context.Messages...)
-	}
+	inputBytes := len(input.Current.Content)
 	if err == nil {
 		var output runtime.Result
 		tools := []string{"memory_propose", "memory_read", "memory_revise", "memory_search", "read_message", "search_messages"}
@@ -450,7 +426,7 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 			s.Changed()
 			return result
 		}
-		output, err = s.runtime.Run(ctx, runtime.Request{Tools: tools, HandleTool: handleTool, RunID: r.ID, SessionID: r.SessionID, Runtime: r.Runtime, ModelID: r.ModelID, LastCommittedRunID: input.LastCommittedRunID, Context: assembly.Context}, func(chunk string) error {
+		output, err = s.runtime.Run(ctx, runtime.Request{Tools: tools, HandleTool: handleTool, RunID: r.ID, SessionID: r.SessionID, Runtime: r.Runtime, ModelID: r.ModelID, LastCommittedRunID: input.LastCommittedRunID, Prompt: input.Current.Content}, func(chunk string) error {
 			if len(chunk) > 64*1024 {
 				return errors.New("runtime chunk exceeds limit")
 			}
@@ -461,10 +437,10 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 			return nil
 		})
 		if err == nil {
-			err = s.Store.Finish(ctx, r, output, assembly.Bytes)
+			err = s.Store.Finish(ctx, r, output, inputBytes)
 		}
 		if err != nil {
-			if usageErr := s.Store.RecordUsage(context.Background(), r, output, assembly.Bytes); usageErr != nil {
+			if usageErr := s.Store.RecordUsage(context.Background(), r, output, inputBytes); usageErr != nil {
 				slog.Error("usage persistence failed", "run_id", r.ID, "error", usageErr)
 			}
 		}

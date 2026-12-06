@@ -29,7 +29,7 @@
    }
    ```
 
-   这是**增补字段**，保留原监听、并发等配置，不是覆盖整个文件。不要配置旧 `pi_worker`、`codex_path` 或平台 `models`；不要指向已有部署库。不填 `native_extension` 时仍为 Profile/API-only 模式，不启动原生聊天。
+   这是**增补字段**，保留原监听、并发等配置，不是覆盖整个文件。不要配置已删除的旧执行器字段或平台 `models`；不要指向已有部署库。不填 `native_extension` 时仍为 Profile/API-only 模式，不启动原生聊天。
 3. `go run ./cmd/groupbot serve --data-dir /absolute/new-development-directory`。
 4. 所有 API 使用该目录 `owner.token` 的 Bearer 鉴权，不把 token 放到 URL、聊天、文档或提交。默认只监听 loopback，远程访问另需 TLS/可信网络配置。
 5. `GET /api/v1/status` 的 `native_chat_ready=true` 表示服务已连接执行端，**不是 Profile/登录/systemd/真实模型/UI 验证成功**。具体 Profile 的路径、扩展、监督与原生引用在运行时验证，不能满足则失败且不裸启动。

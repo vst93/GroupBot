@@ -2,8 +2,6 @@ FROM node:22-bookworm-slim AS web-build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
-COPY workers/pi ./workers/pi
-RUN npm run build:worker
 COPY web ./web
 RUN npm run build:web
 
@@ -22,11 +20,9 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/groupbot ./cmd/gro
 
 FROM node:22-bookworm-slim AS runtime
 ENV GROUPBOT_DATA_DIR=/data \
-    GROUPBOT_PI_WORKER=/app/workers/pi/dist/worker.js \
     GROUPBOT_LISTEN=0.0.0.0:8080
 WORKDIR /app
 COPY --from=production-deps --chown=node:node /app/node_modules ./node_modules
-COPY --from=web-build --chown=node:node /src/workers/pi/dist ./workers/pi/dist
 COPY --from=go-build --chown=node:node /out/groupbot ./groupbot
 RUN mkdir -p /data && chown node:node /data
 USER node

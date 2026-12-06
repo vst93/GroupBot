@@ -316,8 +316,8 @@ func TestNativeConversationGenerationAndAtomicCurrentTurnQueue(t *testing.T) {
 	if _, err = s.Claim(ctx); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("legacy service claimed native work: %v", err)
 	}
-	if _, err = s.Input(ctx, r1); !errors.Is(err, ErrConflict) {
-		t.Fatalf("legacy history assembler input: %v", err)
+	if _, err = s.NativeInput(ctx, r1); err != nil {
+		t.Fatalf("native input was not available through the native path: %v", err)
 	}
 	if _, err = s.RebindNativeAgent(ctx, "owner", a.ID, p.ID, 1, 1); !errors.Is(err, ErrConflict) {
 		t.Fatalf("no-op bind accepted: %v", err)
@@ -359,10 +359,6 @@ func TestNativeConversationGenerationAndAtomicCurrentTurnQueue(t *testing.T) {
 	sessions, err := s.NativeSessions(ctx, "owner", c.ID)
 	if err != nil || len(sessions) != 2 || sessions[0].State != "retired" || sessions[0].Reference != first.Reference {
 		t.Fatalf("old reference lost: %+v %v", sessions, err)
-	}
-	var history int
-	if err = s.db.QueryRow("SELECT count(*) FROM context_batches").Scan(&history); err != nil || history != 0 {
-		t.Fatalf("platform model history created: %d %v", history, err)
 	}
 	var count int
 	if err = s.db.QueryRow("SELECT count(*) FROM messages WHERE conversation_id=?", c.ID).Scan(&count); err != nil || count != 3 {
@@ -691,10 +687,6 @@ func TestNativeRestartKeepsUnknownWorkAndDoesNotAssembleHistory(t *testing.T) {
 	}
 	if _, err = s.ClaimAvailable(ctx, ClaimLimits{Native: true}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown replay: %v", err)
-	}
-	var history int
-	if err = s.db.QueryRow("SELECT count(*) FROM context_batches").Scan(&history); err != nil || history != 0 {
-		t.Fatalf("history recreated: %d %v", history, err)
 	}
 	events, err := s.Events(ctx, "owner", c.ID, 0, 100)
 	if err != nil {

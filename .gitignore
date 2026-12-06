@@ -6,4 +6,3 @@ node_modules/
 coverage/
 .tmp/
 *.test
-workers/pi/dist/

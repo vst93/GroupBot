@@ -25,7 +25,7 @@ func setupNativeReferences(t *testing.T) *fixture {
 	s, err := service.Start(store, runtimeFunc(func(context.Context, runtime.Request, func(string) error) (runtime.Result, error) {
 		t.Error("native data reached legacy executor")
 		return runtime.Result{}, storage.ErrConflict
-	}), 2, 16384)
+	}), 2)
 	if err != nil {
 		t.Fatal(err)
 	}

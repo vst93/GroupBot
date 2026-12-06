@@ -12,7 +12,7 @@ import (
 func claimNativeExecution(ctx context.Context, tx *sql.Tx, r *Run, cfg *NativeResourceConfig) error {
 	// A missing pre-resolved configuration is an unknown identity. The resource
 	// resolver turns it into the global serial fallback; it is never treated as
-	// an isolated Profile by legacy callers.
+	// an isolated Profile when identity is unavailable.
 	resources, err := nativeResourceKeys(ctx, tx, *r, cfg)
 	if err != nil {
 		return err
@@ -58,8 +58,7 @@ func verifyNativeExecution(ctx context.Context, tx *sql.Tx, r Run, finishing boo
 	return status, delivery, nil
 }
 
-// nativeRun is used by legacy mutation paths. The durable runtime, not a copied
-// Run struct, decides whether the old Assembler/Finish APIs may touch this run.
+// nativeRun identifies a native Run from durable state and the callback identity.
 func nativeRun(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }, r Run) (bool, error) {

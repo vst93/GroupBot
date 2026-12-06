@@ -6,15 +6,6 @@ import (
 	"time"
 )
 
-type Message struct {
-	Role     string `json:"role"`
-	Content  string `json:"content"`
-	SourceID string `json:"source_id"`
-}
-type Context struct {
-	System   string    `json:"system"`
-	Messages []Message `json:"messages"`
-}
 type Request struct {
 	Tools              []string    `json:"tools,omitempty"`
 	HandleTool         ToolHandler `json:"-"`
@@ -23,8 +14,7 @@ type Request struct {
 	Runtime            string      `json:"-"`
 	ModelID            string      `json:"-"`
 	LastCommittedRunID string      `json:"last_committed_run_id"`
-	ContextHash        string      `json:"context_hash"`
-	Context            Context     `json:"context"`
+	Prompt             string      `json:"prompt"`
 }
 type Runtime interface {
 	Run(context.Context, Request, func(string) error) (Result, error)
@@ -37,8 +27,7 @@ func (m Mock) Run(ctx context.Context, request Request, emit func(string) error)
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	last := request.Context.Messages[len(request.Context.Messages)-1]
-	text := []rune("Mock reply: " + last.Content)
+	text := []rune("Mock reply: " + request.Prompt)
 	var result strings.Builder
 	for start := 0; start < len(text); start += 32 {
 		if m.ChunkDelay > 0 {

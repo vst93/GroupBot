@@ -5,7 +5,6 @@ services:
     environment:
       GROUPBOT_DATA_DIR: /data
       GROUPBOT_LISTEN: 0.0.0.0:8080
-      GROUPBOT_PI_WORKER: /app/workers/pi/dist/worker.js
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

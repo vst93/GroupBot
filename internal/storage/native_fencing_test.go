@@ -175,34 +175,6 @@ func TestNativeFenceAdvancesWithoutReplacingContext(t *testing.T) {
 	}
 }
 
-func TestNativeClaimsCannotUseLegacyMutationPaths(t *testing.T) {
-	s, _, _, c := nativeFixture(t)
-	ctx := context.Background()
-	send(t, s, c, "one", "current")
-	r := claimNative(t, s)
-	r.Runtime = "mock" // Do not trust the caller's discriminator.
-	if _, err := s.Input(ctx, r); !errors.Is(err, ErrConflict) {
-		t.Fatalf("legacy input: %v", err)
-	}
-	if err := s.PrepareContext(ctx, r, 0, 0); !errors.Is(err, ErrConflict) {
-		t.Fatalf("legacy assembler: %v", err)
-	}
-	if err := s.Finish(ctx, r, runtime.Result{Text: "bypass"}, 0); !errors.Is(err, ErrConflict) {
-		t.Fatalf("legacy completion: %v", err)
-	}
-	if err := s.Fail(ctx, r, "bypass"); !errors.Is(err, ErrConflict) {
-		t.Fatalf("legacy failure: %v", err)
-	}
-	if err := s.RecordUsage(ctx, r, runtime.Result{Usage: runtime.Usage{Source: "provider"}}, 0); !errors.Is(err, ErrConflict) {
-		t.Fatalf("legacy usage: %v", err)
-	}
-	for _, name := range []string{"memory_propose", "read_message", "write_resource"} {
-		if result := s.ExecuteTool(ctx, r.ID, runtime.ToolCall{Name: name, CallID: "bypass", Arguments: []byte(`{}`)}); result.Error != "tool_denied" {
-			t.Fatalf("unscoped native tool %s: %+v", name, result)
-		}
-	}
-}
-
 func TestNativeSettlementHasOneTransactionalWinner(t *testing.T) {
 	s, _, _, c := nativeFixture(t)
 	ctx := context.Background()

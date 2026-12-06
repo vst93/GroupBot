@@ -27,14 +27,11 @@ type Config struct {
 	NativeDevelopment       bool            `json:"native_development,omitempty"`
 	MaxAgentRuns            int             `json:"max_agent_runs"`
 	MaxGroupRuns            int             `json:"max_group_runs"`
-	PiWorker                string          `json:"pi_worker,omitempty"`
-	CodexPath               string          `json:"codex_path,omitempty"`
 	ACPPath                 string          `json:"acp_path,omitempty"`
 	FeishuVerificationToken string          `json:"-"`
 	Models                  []runtime.Model `json:"models,omitempty"`
 	Listen                  string          `json:"listen"`
 	MaxConcurrentRuns       int             `json:"max_concurrent_runs"`
-	ContextMaxBytes         int             `json:"context_max_bytes"`
 	DataDir                 string          `json:"-"`
 	Token                   string          `json:"-"`
 }
@@ -62,7 +59,7 @@ func initConfig(root string, desktopNative bool) error {
 	if err := privatefs.InitRoot(root); err != nil {
 		return err
 	}
-	c := Config{NativeDevelopment: desktopNative, BuiltinNativeExtension: desktopNative, MaxAgentRuns: 3, MaxGroupRuns: 4, Listen: "127.0.0.1:8080", MaxConcurrentRuns: 4, ContextMaxBytes: 16384}
+	c := Config{NativeDevelopment: desktopNative, BuiltinNativeExtension: desktopNative, MaxAgentRuns: 3, MaxGroupRuns: 4, Listen: "127.0.0.1:8080", MaxConcurrentRuns: 4}
 	body, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
@@ -105,7 +102,7 @@ func ValidateRestore(root string) error {
 // machine-local executable checks. It never authorizes live execution.
 func LoadPersisted(root string) (Config, error) { return load(root, false, false) }
 
-func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
+func load(root string, applyEnvironment, requireExtension bool) (Config, error) {
 	c := Config{DataDir: root, MaxAgentRuns: 3, MaxGroupRuns: 4}
 	if err := privatefs.CheckRoot(root); err != nil {
 		return c, err
@@ -140,17 +137,7 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 	if c.MaxConcurrentRuns < 1 || c.MaxConcurrentRuns > 32 {
 		return c, errors.New("max_concurrent_runs must be 1..32")
 	}
-	if c.ContextMaxBytes < 1024 || c.ContextMaxBytes > 1024*1024 {
-		return c, errors.New("context_max_bytes must be 1024..1048576")
-	}
-
 	if applyEnvironment {
-		if value := os.Getenv("GROUPBOT_PI_WORKER"); value != "" {
-			c.PiWorker = value
-		}
-		if value := os.Getenv("GROUPBOT_CODEX_PATH"); value != "" {
-			c.CodexPath = value
-		}
 		if value := os.Getenv("GROUPBOT_FEISHU_VERIFICATION_TOKEN"); value != "" {
 			c.FeishuVerificationToken = value
 		}
@@ -165,49 +152,22 @@ func load(root string, applyEnvironment, requireWorker bool) (Config, error) {
 		if !c.NativeDevelopment || !filepath.IsAbs(c.NativeExtension) {
 			return c, errors.New("native_extension requires native development mode and an absolute path")
 		}
-		if requireWorker {
+		if requireExtension {
 			info, err := os.Stat(c.NativeExtension)
 			if err != nil || !info.Mode().IsRegular() {
 				return c, errors.New("native_extension must reference the product Extension file")
 			}
 		}
 	}
-	if requireWorker && host.GOOS == "windows" && (c.PiWorker != "" || c.CodexPath != "") {
-		return c, errors.New("legacy Pi and Codex worker supervision requires Unix")
-	}
-	if c.NativeDevelopment && (c.PiWorker != "" || c.CodexPath != "" || c.ACPPath != "" || len(c.Models) != 0) {
-		return c, errors.New("native_development cannot enable legacy workers or platform model configuration")
-	}
-	if c.PiWorker != "" {
-		c.PiWorker, err = filepath.Abs(c.PiWorker)
-		if err != nil {
-			return c, errors.New("invalid pi_worker path")
-		}
-		if requireWorker {
-			info, statErr := os.Stat(c.PiWorker)
-			if statErr != nil || !info.Mode().IsRegular() {
-				return c, errors.New("pi_worker must be a built regular worker file")
-			}
-		}
-	}
-	if c.CodexPath != "" {
-		c.CodexPath, err = filepath.Abs(c.CodexPath)
-		if err != nil {
-			return c, errors.New("invalid codex_path")
-		}
-		if requireWorker {
-			info, statErr := os.Stat(c.CodexPath)
-			if statErr != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
-				return c, errors.New("codex_path must be an executable regular file")
-			}
-		}
+	if c.NativeDevelopment && (c.ACPPath != "" || len(c.Models) != 0) {
+		return c, errors.New("native_development cannot enable ACP or platform model configuration")
 	}
 	if c.ACPPath != "" {
 		c.ACPPath, err = filepath.Abs(c.ACPPath)
 		if err != nil {
 			return c, errors.New("invalid acp_path")
 		}
-		if requireWorker {
+		if requireExtension {
 			info, statErr := os.Stat(c.ACPPath)
 			if statErr != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
 				return c, errors.New("acp_path must be an executable regular file")
