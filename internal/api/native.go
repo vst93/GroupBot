@@ -38,6 +38,7 @@ type nativeProfileBody struct {
 	AgentDir           string `json:"agent_dir"`
 	TrustMode          string `json:"trust_mode"`
 	MaxRunSeconds      int    `json:"max_run_seconds"`
+	InheritExtensions  bool   `json:"inherit_extensions"`
 	ExpectedGeneration int    `json:"expected_generation"`
 	TrustAcknowledged  bool   `json:"trust_acknowledged"`
 }
@@ -74,7 +75,7 @@ func (a *API) saveNativeProfile(w http.ResponseWriter, r *http.Request, profile 
 		problem(w, 400, "invalid_generation", "A Profile revision requires its current generation")
 		return
 	}
-	p := storage.NativeProfile{Name: body.Name, BinaryPath: body.BinaryPath, CWD: body.CWD, AgentDir: body.AgentDir, TrustMode: body.TrustMode, MaxRunSeconds: body.MaxRunSeconds}
+	p := storage.NativeProfile{Name: body.Name, BinaryPath: body.BinaryPath, CWD: body.CWD, AgentDir: body.AgentDir, TrustMode: body.TrustMode, MaxRunSeconds: body.MaxRunSeconds, InheritExtensions: body.InheritExtensions}
 	if !p.ValidReference() {
 		failure(w, storage.ErrConflict)
 		return
@@ -91,14 +92,15 @@ func (a *API) saveNativeProfile(w http.ResponseWriter, r *http.Request, profile 
 		}
 		if code != "" {
 			message := map[string]string{
-				"native_cli_path_unavailable":  "The Pi CLI path is missing or not executable by the service account.",
-				"native_cwd_unavailable":       "The Profile working directory is not accessible to the service account.",
-				"native_agent_dir_unavailable": "The Pi configuration directory is not accessible to the service account.",
-				"native_cli_check_timeout":     "The Pi CLI version check did not finish in time.",
-				"native_cli_version_invalid":   "The configured entry point did not return a Pi version.",
+				"native_cli_path_unavailable":      "The Pi CLI path is missing or not executable by the service account.",
+				"native_cwd_unavailable":           "The Profile working directory is not accessible to the service account.",
+				"native_agent_dir_unavailable":     "The Pi configuration directory is not accessible to the service account.",
+				"native_cli_check_timeout":         "The Pi CLI did not answer the startup check in time.",
+				"native_cli_startup_failed":        "Pi started but exited before answering the RPC handshake. A Profile extension, package install or stdio MCP server that spawns child processes cannot run under this supervisor; disable extension inheritance or fix the extension.",
+				"native_configuration_unavailable": "The product extension or the selected paths are unavailable to the service account.",
 			}[code]
 			if message == "" {
-				message = "Pi CLI failed to start in the Profile working directory under the service's execution restrictions. For a Volta shim, specify the installed Pi CLI path instead."
+				message = "Pi CLI failed to start in the Profile working directory under the service's execution restrictions."
 			}
 			problem(w, 422, code, message)
 			return

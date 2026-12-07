@@ -2,6 +2,14 @@
 
 更新时间：2026-12-05。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
+## 本次切片：Profile 扩展继承开关与真实启动探测（工程交付，macOS 实机未复验）
+
+macOS 手动聊天在 `open_rpc_state` 阶段失败：Pi 进程已启动但不应答握手。原因是监督器的 seatbelt 策略禁止派生子进程，而 Profile 的扩展（如加载时调用 `pi.exec` 的 `rtk.ts`）、settings 中的 npm/git 包安装和 stdio MCP 都会在加载期 fork，导致 Pi 在回答 `get_state` 前退出。保存时的检查只跑 `--version`，因此放过了这些注定失败的 Profile，UI 还给出误导性的 Volta 提示。
+
+新增 migration 038 的 `native_profiles.inherit_extensions`（默认 0，即只加载 GroupBot 扩展）。关闭时 Pi 以 `--no-extensions --no-mcp -e <groupbot.ts>` 启动，技能、模型、登录、AGENTS.md 仍继承；打开后沿用完整继承。保存检查改为真实的 RPC 启动探测（`--no-session`，不发 prompt，20 秒预算），失败返回 `native_cli_startup_failed` 且不落库，并区分启动失败与静默超时。Web 表单增加默认关闭的勾选框、提示和 Profile 模式展示，移除误导性 Volta 文案。
+
+**T**：`internal/execution/pi` 24 项、API/service 包 89 项通过；`go build ./...`、`go vet ./...`、`gofmt` 通过；Web 类型检查与 `NativeChat.test.tsx` 19 项通过。Linux 上用 `LD_PRELOAD` 拒绝 `fork`/`posix_spawn` 复现 macOS 单进程策略：限制模式在 1.1 秒内完成握手，继承含 `rtk.ts` 的配置被判定为 `probe_rpc` 并映射为 `native_cli_startup_failed`。**该复现只等价于 fork 禁令，不是 macOS 实机验收**；macOS 15.8.2 上仍需重跑原生私聊与浏览器联测。基线 `internal/storage` 有 4 个既有失败（成员上下文、记忆作用域、native 输入、handoff），本次未新增失败；`NativeChat.test.tsx` 的「uncertain sends」用例在基线上也按 5000ms 超时抖动。
+
 用户已明确确认“真实模型后补，先接通产品”，见 [ADR 0016](adr/0016-v3-bounded-phase0-and-product-first.md)。该授权调整开发时序，不降低原生所有权、数据安全、运行权限或最终验收要求；也不是模型调用/费用授权。唯一产品架构基线仍为 `plan-v3/` 的 15 份文档，原文未修改。历史材料只作为审计/证据留档，不是当前产品逻辑或验收依据。
 
 **获授权的真实模型私聊**：Linux 上通过正常 GroupBot Owner API 和 systemd 监督运行两轮 `group/dsv41` 私聊。服务重启后原生 Session ID、文件引用和代次不变，第二轮精确取回第一轮的随机值。两轮均结算，执行 fence 为 1、2；第二轮 HTTP 幂等重放未触发额外模型请求。网关报告 3,667 / 3,612 tokens，GroupBot 用量来源和实际费用仍未知。[两轮产品实测](evidence/v3-real-native-chat.json) · [独立 Pi 网关检查](evidence/v3-authorized-gateway.json)。这不是用户个人 Profile、A/B 或正式发布验收。

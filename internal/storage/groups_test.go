@@ -7,8 +7,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"groupbot/internal/runtime"
 )
 
 func groupFixture(t *testing.T) (*Store, Group, []Agent) {

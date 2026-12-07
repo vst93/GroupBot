@@ -5,6 +5,8 @@
 ## 模式与前提
 
 - macOS 手动聊天使用系统 `/usr/bin/sandbox-exec` 限制 Pi 派生子进程。独立监督进程负责超时、服务退出时停止以及回收确认。Profile 选择完整 Pi CLI 的可执行入口，以下开发目录和 Web 步骤适用。
+- Profile 表单的「继承该 Profile 的扩展、包和 MCP 服务」默认关闭。关闭时只加载 GroupBot 扩展，技能、模型、登录、项目说明仍照常继承；打开后 Pi 会加载该配置自己的扩展、包和 MCP。macOS 的单进程策略禁止子进程，任何在加载期派生子进程的扩展、包安装或 stdio MCP 都会让 Pi 在应答握手前退出，因此该选项在 macOS 上通常必须关闭。
+- 保存 Profile 时会实际启动一次 Pi 并等待 RPC 握手（不使用 Session、不发 prompt）。启动失败返回 `native_cli_startup_failed` 且不保存配置；这比只看 `--version` 更接近真实聊天，但登录和模型仍需另行验证。
 - Linux 需要用户安装的完整 Pi CLI（已测 1.7.0），可用的 **user systemd manager + cgroup v2**。没有监督能力就拒绝执行，不回退裸 CLI。服务账号须能使用自己的 user manager；其他系统/容器布局未验。
 - Personal Profile 直接继承所选目录/cwd/账号环境与原生模型、登录、Skills、Packages、Extensions。**这是信任本地代码，不是沙箱**。原生扩展仍能以账号权限操作 OS；user manager 的额外环境变量也可能被继承，不提供环境 allowlist 隔离。不要装载不可信扩展、挂载生产秘密或把此模式开放给不可信用户。
 - 当前所有模型工具调用被拒绝并终止本次工具循环；不自动批准 RPC UI 问询，不提供组织工具或扩大权限。原生 Session switch/fork/tree 被取消。群聊、隔离配置和自治尚未开放。

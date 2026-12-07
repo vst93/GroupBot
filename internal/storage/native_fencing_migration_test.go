@@ -57,9 +57,11 @@ func TestNativeFencingMigrationDryRunRollbackAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Seed only generated old development state, without running the new claimer.
+	// The Profile row is written with the v15 column set: current SaveNativeProfile
+	// also writes columns that only exist in later migrations.
 	old := &Store{db: db, nativeDevelopment: true}
-	p, err := old.SaveNativeProfile(ctx, "owner", "", 0, NativeProfile{Name: "v14 reference", BinaryPath: "/usr/bin/pi", CWD: "/work", TrustMode: "personal_trusted_local", MaxRunSeconds: 30})
-	if err != nil {
+	p := NativeProfile{ID: "profile-v15", Generation: 1, Name: "v14 reference", BinaryPath: "/usr/bin/pi", CWD: "/work", TrustMode: "personal_trusted_local", MaxRunSeconds: 30, CreatedAt: now()}
+	if _, err = db.Exec("INSERT INTO native_profiles(id,generation,owner_id,name,binary_path,cwd,agent_dir,trust_mode,max_run_seconds,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", p.ID, p.Generation, "owner", p.Name, p.BinaryPath, p.CWD, p.AgentDir, p.TrustMode, p.MaxRunSeconds, p.CreatedAt); err != nil {
 		t.Fatal(err)
 	}
 	a, err := old.CreateNativeAgent(ctx, "owner", "Preserved native identity", "", p.ID, 1)
@@ -156,7 +158,7 @@ func TestNativeFencingMigrationDryRunRollbackAndRecovery(t *testing.T) {
 	if _, err = store.ClaimAvailable(ctx, ClaimLimits{Native: true}); err == nil {
 		t.Fatal("upgraded unknown resource was reused")
 	}
-	for table, want := range map[string]int{"agents": 1, "messages": 2, "runs": 2, "native_profiles": 1, "native_sessions": 1, "native_deliveries": 2, "native_execution_claims": 0, "schema_migrations": 38} {
+	for table, want := range map[string]int{"agents": 1, "messages": 2, "runs": 2, "native_profiles": 1, "native_sessions": 1, "native_deliveries": 2, "native_execution_claims": 0, "schema_migrations": 39} {
 		if err = store.db.QueryRow("SELECT count(*) FROM " + table).Scan(&count); err != nil || count != want {
 			t.Fatalf("%s count=%d want=%d err=%v", table, count, want, err)
 		}

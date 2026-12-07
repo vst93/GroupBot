@@ -22,6 +22,7 @@ const profile: NativeProfile = {
   agent_dir: "",
   trust_mode: "personal_trusted_local",
   max_run_seconds: 120,
+  inherit_extensions: false,
 };
 const session: NativeSession = {
   session_id: "session-1",
@@ -78,7 +79,55 @@ it("saves only explicit trusted Profile references without model or credential f
     trust_mode: "personal_trusted_local",
     trust_acknowledged: true,
     max_run_seconds: 120,
+    inherit_extensions: false,
   });
+});
+
+it("sends extension inheritance only when the operator opts in", async () => {
+  const saved = vi.fn();
+  const fetch = vi.fn(async () => json({ ...profile, inherit_extensions: true }, 201));
+  vi.stubGlobal("fetch", fetch);
+  const user = userEvent.setup();
+  render(
+    <ProfileManager profiles={[]} onSaved={saved} onRefresh={async () => {}} />,
+  );
+  await user.click(screen.getByRole("button", { name: "登记 Profile" }));
+  await user.type(screen.getByLabelText("Profile 名称"), profile.name);
+  await user.type(
+    screen.getByLabelText("Pi CLI 绝对路径"),
+    profile.binary_path,
+  );
+  await user.type(screen.getByLabelText("工作目录绝对路径"), profile.cwd);
+  await user.click(
+    screen.getByLabelText(/继承该 Profile 的扩展、包和 MCP 服务/),
+  );
+  await user.click(screen.getByLabelText(/我信任该 Profile/));
+  await user.click(screen.getByRole("button", { name: "保存 Profile" }));
+  await waitFor(() => expect(saved).toHaveBeenCalled());
+  const body = JSON.parse(
+    String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body),
+  );
+  expect(body.inherit_extensions).toBe(true);
+});
+
+it("shows which extension mode a saved Profile uses", () => {
+  render(
+    <ProfileManager
+      profiles={[
+        profile,
+        {
+          ...profile,
+          id: "profile-2",
+          name: "全量 Pi",
+          inherit_extensions: true,
+        },
+      ]}
+      onSaved={() => {}}
+      onRefresh={async () => {}}
+    />,
+  );
+  expect(screen.getByText(/仅 GroupBot 扩展/)).toBeInTheDocument();
+  expect(screen.getByText(/继承扩展/)).toBeInTheDocument();
 });
 
 it("keeps Profile input and focuses the error on save failure", async () => {
@@ -156,7 +205,10 @@ it("keeps a Profile visible and explains an archival conflict", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async () =>
-      json({ error: { code: "conflict", message: "Profile 仍被 Agent 使用" } }, 409),
+      json(
+        { error: { code: "conflict", message: "Profile 仍被 Agent 使用" } },
+        409,
+      ),
     ),
   );
   vi.spyOn(window, "confirm").mockReturnValue(true);

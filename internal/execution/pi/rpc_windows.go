@@ -29,6 +29,11 @@ type Spec struct {
 	Binary, CWD, SessionFile, Extension string
 	AgentDir                            string
 	ExpectedID                          string
+	// InheritExtensions loads the Profile's own extensions, packages and MCP
+	// servers instead of only the GroupBot extension.
+	InheritExtensions bool
+	// NoSession runs an ephemeral startup probe: no Session file is opened.
+	NoSession bool
 	// Launch wraps argv for an explicitly selected supervisor; nil is direct CLI.
 	Launch       func(binary string, args []string) (string, []string)
 	startProcess func(*exec.Cmd) error
@@ -154,10 +159,7 @@ func Open(ctx context.Context, spec Spec) (*Client, error) {
 			return nil, withOpenDiagnostic("open_session_reference", errors.New("session degraded: invalid format or cwd; no automatic rebuild"))
 		}
 	}
-	args := []string{"--mode", "rpc", "-e", spec.Extension, "--session", spec.SessionFile}
-	if spec.AgentDir != "" {
-		args = append(args, "--agent-dir", spec.AgentDir)
-	}
+	args := nativeArgs(spec)
 	binary := spec.Binary
 	if spec.Launch != nil {
 		binary, args = spec.Launch(binary, args)

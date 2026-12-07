@@ -11,11 +11,15 @@ const cliErrors: Record<string, string> = {
   native_agent_dir_unavailable:
     "Pi 配置目录不可访问。请检查路径和服务账号权限。",
   native_cli_start_failed:
-    "Pi CLI 在此工作目录下未能启动。若填写的是 Volta 转发入口，请改用实际安装的 Pi CLI 路径。",
+    "Pi CLI 在此工作目录下未能启动。请核对入口路径、工作目录和服务账号权限。",
+  native_cli_startup_failed:
+    "Pi 启动后未应答握手。通常是该 Profile 的扩展、包或 MCP 在加载时派生子进程；请取消勾选「继承扩展」或改用不派生子进程的配置。",
   native_cli_check_timeout:
-    "Pi CLI 版本检查超时。请核对入口和工作目录后再保存。",
+    "Pi 未在时限内应答启动检查。请核对入口和工作目录后再保存。",
   native_cli_version_invalid:
     "此入口未返回 Pi 版本。请检查路径是否指向 Pi CLI。",
+  native_configuration_unavailable:
+    "原生扩展或所选路径对服务账号不可用。请核对扩展与目录。",
 };
 
 export function nativeError(code?: string | null) {
@@ -92,6 +96,7 @@ export function ProfileManager({
   const [cwd, setCwd] = useState("");
   const [agentDir, setAgentDir] = useState("");
   const [seconds, setSeconds] = useState(120);
+  const [inheritExtensions, setInheritExtensions] = useState(false);
   const [trusted, setTrusted] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -144,7 +149,8 @@ export function ProfileManager({
               <div>
                 <strong>{p.name}</strong>
                 <span>
-                  版本 {p.generation} · 每次 {p.max_run_seconds} 秒
+                  版本 {p.generation} · 每次 {p.max_run_seconds} 秒 ·{" "}
+                  {p.inherit_extensions ? "继承扩展" : "仅 GroupBot 扩展"}
                 </span>
               </div>
               <code>{p.cwd}</code>
@@ -179,6 +185,12 @@ export function ProfileManager({
                   <dd>
                     <code>{p.agent_dir || "继承原生默认目录"}</code>
                   </dd>
+                  <dt>扩展加载</dt>
+                  <dd>
+                    {p.inherit_extensions
+                      ? "继承该配置的扩展、包和 MCP 服务"
+                      : "仅加载 GroupBot 扩展"}
+                  </dd>
                 </dl>
               </details>
             </li>
@@ -188,7 +200,7 @@ export function ProfileManager({
       <p className="native-boundary">
         可信本地模式，扩展拥有服务账号权限。{" "}
         {verifyCLI
-          ? "保存时会在所填工作目录检查 Pi CLI 版本。登录需要另外验证。"
+          ? "保存时会在所填工作目录实际启动一次 Pi 并等待握手。登录需要另外验证。"
           : "当前执行端未接通，保存时只登记路径。"}
       </p>
       {!editing ? (
@@ -218,12 +230,14 @@ export function ProfileManager({
                 trust_mode: "personal_trusted_local",
                 trust_acknowledged: trusted,
                 max_run_seconds: seconds,
+                inherit_extensions: inheritExtensions,
               });
               onSaved(p);
               setName("");
               setBinary("");
               setCwd("");
               setAgentDir("");
+              setInheritExtensions(false);
               setTrusted(false);
               setEditing(false);
               window.setTimeout(() => addRef.current?.focus(), 0);
@@ -275,6 +289,22 @@ export function ProfileManager({
           <p id="profile-dir-hint" className="field-hint">
             这些是服务主机上的已有路径，不是浏览器文件。留空继承 Pi
             默认目录；不填写密钥。
+          </p>
+          <label className="native-confirm">
+            <input
+              type="checkbox"
+              checked={inheritExtensions}
+              aria-describedby="profile-extensions-hint"
+              onChange={(e) => setInheritExtensions(e.target.checked)}
+            />
+            <span>继承该 Profile 的扩展、包和 MCP 服务</span>
+          </label>
+          <p id="profile-extensions-hint" className="field-hint">
+            默认只加载 GroupBot
+            扩展：技能、模型、登录和项目说明仍照常继承。勾选后 Pi
+            会加载该配置里的扩展、包与 MCP；macOS
+            的手动聊天禁止子进程，加载时会派生子进程的扩展将导致启动失败。保存时会实际启动一次
+            Pi 来验证，失败则不保存。
           </p>
           <label htmlFor="profile-seconds">每次运行时限（秒）</label>
           <input
@@ -489,7 +519,9 @@ export function NativeSessionStatus({
     current?.state === "degraded" || current?.state === "quarantined";
   const cliFailed =
     current?.state === "degraded" &&
-    Boolean(current.error_code && cliErrors[current.error_code.split(":", 1)[0]]);
+    Boolean(
+      current.error_code && cliErrors[current.error_code.split(":", 1)[0]],
+    );
   return (
     <section
       className={`native-session-status ${blocked || error || !ready || globallyBlocked ? "native-session-warning" : ""}`}

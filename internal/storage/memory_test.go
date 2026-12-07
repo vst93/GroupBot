@@ -6,8 +6,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"groupbot/internal/runtime"
 )
 
 func createMemory(t *testing.T, s *Store, spec MemorySpec) Memory {

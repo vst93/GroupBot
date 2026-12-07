@@ -2797,6 +2797,9 @@ function CreateModal({
             trust_mode: "personal_trusted_local",
             trust_acknowledged: true,
             max_run_seconds: 120,
+            // System Pi keeps the form's conservative default: a Profile
+            // extension that spawns cannot start under the macOS supervisor.
+            inherit_extensions: false,
           });
           onProfileSaved(profile);
           setProfileId(profile.id);

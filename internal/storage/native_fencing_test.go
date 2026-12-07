@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-
-	"groupbot/internal/runtime"
 )
 
 func TestNativeCallbacksRejectMismatchedRunIdentity(t *testing.T) {

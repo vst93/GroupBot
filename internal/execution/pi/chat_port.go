@@ -17,6 +17,10 @@ type ChatSpec struct {
 	Binary, CWD, AgentDir, SessionFile, NativeID, ModelID string
 	Create                                                bool
 	MaxSeconds                                            int
+	// InheritExtensions loads the Profile's own extensions, packages and MCP
+	// servers. The product extension alone is the default: the macOS supervisor
+	// denies child processes, so a spawning extension fails before RPC start.
+	InheritExtensions bool
 	// Nil inherits the server account environment; explicit env is for tests.
 	Env []string
 }

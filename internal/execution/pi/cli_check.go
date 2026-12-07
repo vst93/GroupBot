@@ -4,26 +4,26 @@ package pi
 
 import (
 	"context"
-	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"regexp"
-	"strings"
-	"time"
 )
 
-var versionLine = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$`)
-
-// CheckCLI runs Pi's version command with the chat supervisor. It does not
-// open RPC, load the GroupBot extension, or pass a Session or Run credential.
+// CheckCLI proves that this Profile can actually start native chat: it launches
+// Pi with the same supervisor, working directory, agent directory and extension
+// set as a real run, then waits for the RPC handshake. It opens no Session,
+// sends no prompt and passes no Run credential.
+//
+// This replaces a `--version` probe, which passed for Profiles that Pi could
+// never serve: a spawning extension or stdio MCP server aborts Pi at load time
+// under the macOS single-process supervisor, after the version check succeeded.
 // Only fixed diagnostic codes leave this function.
 func (p ChatPort) CheckCLI(ctx context.Context, spec ChatSpec) string {
-	cwd, code := cliPaths(spec)
-	if code != "" {
+	if _, code := cliPaths(spec); code != "" {
 		return code
 	}
-	var err error
+	if !existingPath(p.Extension, false, false) {
+		return "native_configuration_unavailable"
+	}
 	env := spec.Env
 	if env == nil {
 		env = p.Env
@@ -31,53 +31,32 @@ func (p ChatPort) CheckCLI(ctx context.Context, spec ChatSpec) string {
 	if env == nil {
 		env = os.Environ()
 	}
-	s := newSupervisor(env)
-	defer s.close()
-	const seconds = 8
-	launch := Spec{CWD: cwd}
-	s.configure(&launch, seconds)
-	args := []string{"--version"}
-	if spec.AgentDir != "" {
-		args = append(args, "--agent-dir", spec.AgentDir)
+	err := Probe(ctx, Spec{
+		Binary:            spec.Binary,
+		CWD:               spec.CWD,
+		AgentDir:          spec.AgentDir,
+		Extension:         p.Extension,
+		InheritExtensions: spec.InheritExtensions,
+		Env:               env,
+	})
+	if err == nil {
+		return ""
 	}
-	binary := spec.Binary
-	if launch.Launch != nil {
-		binary, args = launch.Launch(binary, args)
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if ctx.Err() != nil {
+	switch openDiagnosticStage(err) {
+	case "probe_paths":
+		return "native_configuration_unavailable"
+	case "probe_timeout":
 		return "native_cli_check_timeout"
-	}
-	cmd := exec.CommandContext(ctx, binary, args...)
-	cmd.Dir, cmd.Env = cwd, env
-	var output versionOutput
-	cmd.Stdout, cmd.Stderr = &output, io.Discard
-	cmd.WaitDelay = time.Second
-	if launch.requestStop != nil {
-		cmd.Cancel = func() error { launch.requestStop(); return nil }
-	}
-	if launch.startProcess == nil {
-		err = cmd.Run()
-	} else if err = launch.startProcess(cmd); err == nil {
-		err = cmd.Wait()
-	}
-	if err != nil {
-		// The supervisor owns an independent deadline on Unix. Stop explicitly
-		// too, in case cancellation ended the waiter before the CLI exited.
-		s.stop()
-		if ctx.Err() != nil {
-			return "native_cli_check_timeout"
-		}
+	case "probe_start", "probe_supervisor":
 		return "native_cli_start_failed"
+	default:
+		// Pi started but never answered the handshake: the extension set,
+		// package install or MCP server aborted startup.
+		return "native_cli_startup_failed"
 	}
-	if output.full || !versionLine.MatchString(strings.TrimSpace(string(output.data[:output.n]))) {
-		return "native_cli_version_invalid"
-	}
-	return ""
 }
 
+// cliPaths validates the Profile references shared by the check and a real run.
 func cliPaths(spec ChatSpec) (cwd, code string) {
 	if !existingPath(spec.Binary, false, true) {
 		return "", "native_cli_path_unavailable"
@@ -105,17 +84,4 @@ func chatOpenFailure(err error) (code, stage string) {
 	default:
 		return "native_open_failed", stage
 	}
-}
-
-type versionOutput struct {
-	data [256]byte
-	n    int
-	full bool
-}
-
-func (v *versionOutput) Write(p []byte) (int, error) {
-	copied := copy(v.data[v.n:], p)
-	v.n += copied
-	v.full = v.full || copied < len(p)
-	return len(p), nil
 }

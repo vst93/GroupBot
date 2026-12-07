@@ -35,6 +35,7 @@ export type NativeProfile = {
   agent_dir: string;
   trust_mode: "personal_trusted_local";
   max_run_seconds: number;
+  inherit_extensions: boolean;
 };
 export type NativeBinding = {
   agent_id: string;
