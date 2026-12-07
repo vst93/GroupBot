@@ -3371,6 +3371,391 @@ function CreateModal({
   );
 }
 
+// Agent configuration was create-only in the Web shell: the API has accepted
+// PATCH /agents/{id} all along. The editor stays collapsed so the entity grid
+// keeps its density.
+function AgentEditor({
+  agent,
+  onSaved,
+}: {
+  agent: Agent;
+  onSaved: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(agent.name);
+  const [instructions, setInstructions] = useState(agent.instructions);
+  const [personality, setPersonality] = useState(agent.personality);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  const dirty =
+    name.trim() !== agent.name ||
+    instructions !== agent.instructions ||
+    personality !== agent.personality;
+
+  const close = () => {
+    if (pending) return;
+    setName(agent.name);
+    setInstructions(agent.instructions);
+    setPersonality(agent.personality);
+    setError("");
+    setOpen(false);
+  };
+
+  if (!open)
+    return (
+      <button
+        className="text-button entity-action"
+        onClick={() => setOpen(true)}
+        aria-expanded={false}
+      >
+        <Settings2 size={14} /> 编辑 Agent
+      </button>
+    );
+
+  return (
+    <form
+      className="entity-editor"
+      aria-label={`编辑 ${agent.name}`}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (!name.trim()) {
+          setError("Agent 名称不能为空。");
+          return;
+        }
+        setPending(true);
+        setError("");
+        try {
+          await api.updateAgent(agent.id, {
+            name: name.trim(),
+            instructions,
+            personality,
+          });
+          setOpen(false);
+          onSaved();
+        } catch (e) {
+          setError(nativeRequestError(e));
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <label htmlFor={`agent-name-${agent.id}`}>名称</label>
+      <input
+        id={`agent-name-${agent.id}`}
+        required
+        maxLength={80}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <label htmlFor={`agent-personality-${agent.id}`}>风格（可选）</label>
+      <textarea
+        id={`agent-personality-${agent.id}`}
+        rows={2}
+        maxLength={8000}
+        value={personality}
+        onChange={(e) => setPersonality(e.target.value)}
+      />
+      <label htmlFor={`agent-instructions-${agent.id}`}>工作说明（可选）</label>
+      <textarea
+        id={`agent-instructions-${agent.id}`}
+        rows={3}
+        maxLength={8000}
+        value={instructions}
+        onChange={(e) => setInstructions(e.target.value)}
+      />
+      <p className="field-hint">
+        说明与风格属于组织数据；原生模型的系统提示、历史与压缩仍由 Pi 持有。
+      </p>
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="entity-editor-actions">
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={close}
+          disabled={pending}
+        >
+          取消
+        </button>
+        <button
+          className="primary-button"
+          type="submit"
+          disabled={pending || !dirty}
+        >
+          {pending ? "保存中…" : "保存修改"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// Group membership was fixed at creation time. The API already exposes
+// PUT/DELETE /groups/{id}/members/{agent}; this surfaces it with the server's
+// own constraints spelled out: a native group only admits native Agents, and a
+// member with active work cannot be removed.
+function GroupMembersEditor({
+  group,
+  agents,
+  onSaved,
+}: {
+  group: Group;
+  agents: Agent[];
+  onSaved: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [pendingAgent, setPendingAgent] = useState("");
+  const [error, setError] = useState("");
+
+  const load = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setMembers(await api.members(group.id));
+    } catch (e) {
+      setError(nativeRequestError(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!open)
+    return (
+      <button
+        className="text-button entity-action"
+        onClick={() => {
+          setOpen(true);
+          void load();
+        }}
+        aria-expanded={false}
+      >
+        <Users size={14} /> 成员管理
+      </button>
+    );
+
+  const memberIDs = new Set(members.map((m) => m.agent_id));
+  // A native group rejects non-native Agents, so only offer what the server
+  // would accept instead of letting the request fail after the click.
+  const addable = agents.filter(
+    (a) =>
+      !memberIDs.has(a.id) &&
+      (group.native ? a.runtime === "pi-native" : a.runtime !== "pi-native"),
+  );
+
+  const toggle = async (agentId: string, present: boolean) => {
+    setPendingAgent(agentId);
+    setError("");
+    try {
+      await api.setGroupMember(group.id, agentId, present);
+      await load();
+      onSaved();
+    } catch (e) {
+      setError(nativeRequestError(e));
+    } finally {
+      setPendingAgent("");
+    }
+  };
+
+  return (
+    <section className="entity-editor" aria-label={`${group.name} 成员管理`}>
+      {loading && members.length === 0 ? (
+        <p role="status">正在读取成员…</p>
+      ) : (
+        <ul className="member-editor-list">
+          {members.length === 0 && <li>暂无成员。</li>}
+          {members.map((member) => (
+            <li key={member.agent_id}>
+              <span>
+                {member.name}
+                {group.leader_id === member.agent_id && (
+                  <span className="owner-tag">负责人</span>
+                )}
+              </span>
+              <button
+                className="text-button"
+                disabled={pendingAgent === member.agent_id}
+                onClick={() => void toggle(member.agent_id, false)}
+              >
+                {pendingAgent === member.agent_id ? "移除中…" : "移出小组"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {addable.length > 0 && (
+        <>
+          <p className="field-hint">
+            {group.native
+              ? "原生小组只接受 Pi 原生 Agent。"
+              : "本地测试小组只接受 Mock Agent。"}
+          </p>
+          <ul className="member-editor-list">
+            {addable.map((agent) => (
+              <li key={agent.id}>
+                <span>{agent.name}</span>
+                <button
+                  className="text-button"
+                  disabled={pendingAgent === agent.id}
+                  onClick={() => void toggle(agent.id, true)}
+                >
+                  {pendingAgent === agent.id ? "加入中…" : "加入小组"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="field-hint">
+        正在运行或有待审任务的成员无法移出；移除负责人会同时清空负责人。
+      </p>
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="entity-editor-actions">
+        <button
+          className="text-button"
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setError("");
+          }}
+          disabled={Boolean(pendingAgent)}
+        >
+          收起
+        </button>
+      </div>
+    </section>
+  );
+}
+
+
+// The group name and leader were fixed at creation; PATCH /groups/{id} already
+// supports both. The leader list is limited to current members because the
+// server rejects a leader who is not an active member.
+function GroupEditor({
+  group,
+  onSaved,
+}: {
+  group: Group;
+  onSaved: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(group.name);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [leader, setLeader] = useState(group.leader_id);
+  const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!open)
+    return (
+      <button
+        className="text-button entity-action"
+        onClick={() => {
+          setOpen(true);
+          setLoading(true);
+          void api
+            .members(group.id)
+            .then(setMembers)
+            .catch((e) => setError(nativeRequestError(e)))
+            .finally(() => setLoading(false));
+        }}
+        aria-expanded={false}
+      >
+        <Settings2 size={14} /> 编辑小组
+      </button>
+    );
+
+  const dirty = name.trim() !== group.name || leader !== group.leader_id;
+
+  return (
+    <form
+      className="entity-editor"
+      aria-label={`编辑 ${group.name}`}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (!name.trim()) {
+          setError("小组名称不能为空。");
+          return;
+        }
+        setPending(true);
+        setError("");
+        try {
+          await api.updateGroup(group.id, {
+            name: name.trim(),
+            leader_id: leader,
+          });
+          setOpen(false);
+          onSaved();
+        } catch (e) {
+          setError(nativeRequestError(e));
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <label htmlFor={`group-name-${group.id}`}>名称</label>
+      <input
+        id={`group-name-${group.id}`}
+        required
+        maxLength={120}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <label htmlFor={`group-leader-${group.id}`}>负责人</label>
+      <select
+        id={`group-leader-${group.id}`}
+        value={leader}
+        disabled={loading}
+        onChange={(e) => setLeader(e.target.value)}
+      >
+        <option value="">未指定</option>
+        {members.map((member) => (
+          <option key={member.agent_id} value={member.agent_id}>
+            {member.name}
+          </option>
+        ))}
+      </select>
+      <p className="field-hint">负责人必须是当前成员；清空即取消负责人。</p>
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="entity-editor-actions">
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={() => {
+            setName(group.name);
+            setLeader(group.leader_id);
+            setError("");
+            setOpen(false);
+          }}
+          disabled={pending}
+        >
+          取消
+        </button>
+        <button
+          className="primary-button"
+          type="submit"
+          disabled={pending || !dirty}
+        >
+          {pending ? "保存中…" : "保存修改"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+
 function SectionOverlay({
   section,
   modalOpen,
@@ -3500,6 +3885,7 @@ function SectionOverlay({
                   >
                     <Archive size={14} /> 归档 Agent
                   </button>
+                  <AgentEditor agent={agent} onSaved={onRefresh} />
                   {agent.runtime === "pi-native" && (
                     <NativeProfileBinding
                       agentId={agent.id}
@@ -3565,6 +3951,12 @@ function SectionOverlay({
                   >
                     <Archive size={14} /> 归档小组
                   </button>
+                  <GroupEditor group={group} onSaved={onRefresh} />
+                  <GroupMembersEditor
+                    group={group}
+                    agents={agents}
+                    onSaved={onRefresh}
+                  />
                 </article>
               ))}
             </div>

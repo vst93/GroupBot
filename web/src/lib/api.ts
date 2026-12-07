@@ -193,9 +193,27 @@ export const api = {
     ),
   models: () => list<Model>("/api/v1/models"),
   agents: () => list<Agent>("/api/v1/agents"),
+  updateAgent: (
+    id: string,
+    body: { name?: string; instructions?: string; personality?: string },
+  ) =>
+    request<Agent>(`/api/v1/agents/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
   archiveAgent: (id: string) =>
     request<void>(`/api/v1/agents/${encodeURIComponent(id)}`, { method: "DELETE" }),
   groups: () => list<Group>("/api/v1/groups"),
+  updateGroup: (id: string, body: { name?: string; leader_id?: string }) =>
+    request<Group>(`/api/v1/groups/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  setGroupMember: (id: string, agentId: string, member: boolean) =>
+    request<void>(
+      `/api/v1/groups/${encodeURIComponent(id)}/members/${encodeURIComponent(agentId)}`,
+      { method: member ? "PUT" : "DELETE" },
+    ),
   archiveGroup: (id: string) =>
     request<void>(`/api/v1/groups/${encodeURIComponent(id)}`, { method: "DELETE" }),
   conversations: () => list<Conversation>("/api/v1/conversations"),

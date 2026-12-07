@@ -4482,3 +4482,92 @@ kbd {
   color: #7a4a13;
   white-space: nowrap;
 }
+/* Inline entity editor: the card keeps its grid, the editor spans the full row
+   so name/description fields stay readable inside a 265px minimum column. */
+.entity-editor {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 5px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #edf1f5;
+}
+.entity-editor label {
+  color: #62707e;
+  font-size: 10px;
+  font-weight: 550;
+}
+.entity-editor input,
+.entity-editor textarea,
+.entity-editor select {
+  width: 100%;
+  min-height: 30px;
+  padding: 6px 8px;
+  border: 1px solid #dfe6ec;
+  border-radius: 6px;
+  background: #fff;
+  color: #2f3b47;
+  font: inherit;
+  font-size: 11px;
+}
+.entity-editor textarea {
+  min-height: 52px;
+  resize: vertical;
+  line-height: 1.45;
+}
+.entity-editor input:focus-visible,
+.entity-editor textarea:focus-visible,
+.entity-editor select:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
+.entity-editor .field-hint {
+  margin: 2px 0 0;
+  color: #8a97a3;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.entity-editor .field-error {
+  margin: 2px 0 0;
+  font-size: 10.5px;
+}
+.entity-editor-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.entity-editor-actions .primary-button,
+.entity-editor-actions .secondary-button {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 10.5px;
+}
+.member-editor-list {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 2px 0 0;
+  list-style: none;
+}
+.member-editor-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid #f0f3f6;
+  color: #3b4855;
+  font-size: 11px;
+}
+.member-editor-list li:last-child {
+  border-bottom: 0;
+}
+.member-editor-list .owner-tag {
+  margin-left: 6px;
+  font-size: 9px;
+}
+.member-editor-list .text-button {
+  flex: none;
+  font-size: 10px;
+}

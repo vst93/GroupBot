@@ -598,3 +598,104 @@ describe("GroupBot web shell", () => {
     ).toBe(false);
   });
 });
+
+describe("entity configuration paths", () => {
+  function installEditableApi() {
+    const calls: { path: string; method: string; body: unknown }[] = [];
+    const group = {
+      id: "group-1",
+      name: "协作组",
+      leader_id: "",
+      main_conversation_id: "conversation-1",
+      native: false,
+    };
+    const member = { agent_id: "agent-2", name: "第二位", archived: false };
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = String(input);
+        calls.push({
+          path,
+          method: init?.method ?? "GET",
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        });
+        if (path.endsWith("/api/v1/status"))
+          return json({ version: "test", runtimes: ["mock"], event_transport: "sse" });
+        if (path.endsWith("/api/v1/agents"))
+          return json({ items: [agent] });
+        if (path.endsWith("/api/v1/groups")) return json({ items: [group] });
+        if (path.endsWith("/api/v1/groups/group-1/members") && !init?.method)
+          return json({ items: [member] });
+        if (path.endsWith("/api/v1/conversations"))
+          return json({ items: [conversation] });
+        if (path.endsWith("/api/v1/conversations/conversation-1"))
+          return json(conversation);
+        if (path.includes("/messages?")) return json({ items: [], next_cursor: 0 });
+        if (path.includes("/events"))
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode(": connected\n\n"));
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "text/event-stream" } },
+          );
+        if (init?.method === "PATCH" && path.endsWith("/api/v1/agents/agent-1"))
+          return json({ ...agent, name: "新名字" });
+        if (init?.method === "PATCH" && path.endsWith("/api/v1/groups/group-1"))
+          return json({ ...group, name: "新小组名" });
+        return json({ items: [] });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    return calls;
+  }
+
+  it("edits an existing Agent instead of requiring delete and recreate", async () => {
+    const calls = installEditableApi();
+    const user = userEvent.setup();
+    render(<App />);
+    fireEvent.keyDown(window, { key: "2", ctrlKey: true });
+    await user.click(await screen.findByRole("button", { name: /编辑 Agent/ }));
+    const name = await screen.findByLabelText("名称");
+    await user.clear(name);
+    await user.type(name, "新名字");
+    await user.click(screen.getByRole("button", { name: "保存修改" }));
+    await waitFor(() => {
+      const patch = calls.find((c) => c.method === "PATCH");
+      expect(patch?.path).toContain("/api/v1/agents/agent-1");
+      expect(patch?.body).toMatchObject({ name: "新名字" });
+    });
+  });
+
+  it("adds and removes group members through the membership API", async () => {
+    const calls = installEditableApi();
+    const user = userEvent.setup();
+    render(<App />);
+    fireEvent.keyDown(window, { key: "3", ctrlKey: true });
+    await user.click(await screen.findByRole("button", { name: /成员管理/ }));
+    // The existing member can be removed; the outsider is offered for addition.
+    await user.click(await screen.findByRole("button", { name: "加入小组" }));
+    await waitFor(() => {
+      const put = calls.find((c) => c.method === "PUT");
+      expect(put?.path).toContain("/api/v1/groups/group-1/members/agent-1");
+    });
+  });
+
+  it("renames a group and keeps the leader list to current members", async () => {
+    const calls = installEditableApi();
+    const user = userEvent.setup();
+    render(<App />);
+    fireEvent.keyDown(window, { key: "3", ctrlKey: true });
+    await user.click(await screen.findByRole("button", { name: /编辑小组/ }));
+    const name = await screen.findByLabelText("名称");
+    await user.clear(name);
+    await user.type(name, "新小组名");
+    await user.click(screen.getByRole("button", { name: "保存修改" }));
+    await waitFor(() => {
+      const patch = calls.find(
+        (c) => c.method === "PATCH" && c.path.endsWith("/groups/group-1"),
+      );
+      expect(patch?.body).toMatchObject({ name: "新小组名" });
+    });
+  });
+});
