@@ -91,6 +91,63 @@ export default function (pi: ExtensionAPI) {
       },
     });
   }
+  // Built-in read-only directory tool. It is registered in private chats too:
+  // there is no group id, yet the Agent still has to answer "which groups am I
+  // in and who is there". It reads GroupBot's own organization state and never
+  // touches the OS, so it is available regardless of the tool-execution policy.
+  if (apiURL && capability) {
+    pi.registerTool({
+      name: "groupbot_directory",
+      label: "Groups and members of this Agent",
+      description:
+        "Read this Agent's own Groups and their members. Use it to answer who is in a group, who leads it and which groups you belong to. Read-only organizational data; it grants no permissions.",
+      parameters: Type.Object({}),
+      async execute(_toolCallId, _params, signal) {
+        try {
+          const response = await fetch(
+            new URL("/api/v1/native/directory", apiURL),
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${capability}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({}),
+              signal,
+            },
+          );
+          if (!response.ok)
+            return {
+              content: [
+                {
+                  type: "text",
+                  text: "GroupBot could not read this Agent's groups.",
+                },
+              ],
+              details: {},
+              isError: true,
+            };
+          const result: unknown = await response.json();
+          return {
+            content: [{ type: "text", text: JSON.stringify(result) }],
+            details: {},
+            isError: false,
+          };
+        } catch {
+          return {
+            content: [
+              {
+                type: "text",
+                text: "GroupBot directory query failed closed.",
+              },
+            ],
+            details: {},
+            isError: true,
+          };
+        }
+      },
+    });
+  }
   if (apiURL && capability && groupID) {
     pi.registerTool({
       name: "groupbot_collaborate",
@@ -209,6 +266,7 @@ export default function (pi: ExtensionAPI) {
   pi.on("tool_call", (event) => {
     if (
       (event.toolName === "groupbot_memory" && apiURL && capability) ||
+      (event.toolName === "groupbot_directory" && apiURL && capability) ||
       (event.toolName === "groupbot_collaborate" &&
         apiURL &&
         capability &&

@@ -346,3 +346,65 @@ func (s *Store) NativeCollaboration(ctx context.Context, runID, sessionID, agent
 	}
 	return encoded, nil
 }
+
+// NativeAgentDirectory is the read-only organizational view available to an
+// Agent regardless of conversation scope. A private chat has no group, so the
+// model still needs a way to answer "who is in my groups".
+type NativeAgentDirectory struct {
+	AgentID   string
+	AgentName string
+	Groups    []NativeDirectoryGroup
+}
+
+type NativeDirectoryGroup struct {
+	ID            string
+	Name          string
+	LeaderID      string
+	ExecutionMode string
+	Native        bool
+	Members       []Member
+}
+
+// NativeDirectory returns the Agent's own groups and their members. It is bound
+// to the capability's Agent, never to caller-supplied identity.
+func (s *Store) NativeDirectory(ctx context.Context, owner, agent string) (NativeAgentDirectory, error) {
+	out := NativeAgentDirectory{AgentID: agent}
+	if !s.nativeDevelopment {
+		return out, ErrConflict
+	}
+	if err := s.db.QueryRowContext(ctx, "SELECT name FROM agents WHERE id=? AND owner_id=? AND archived=0", agent, owner).Scan(&out.AgentName); err != nil {
+		return out, mapped(err)
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT g.id,g.name,COALESCE(g.leader_id,''),COALESCE(g.execution_state,'idle'),EXISTS(SELECT 1 FROM native_groups ng WHERE ng.group_id=g.id)
+		FROM memberships m JOIN groups g ON g.id=m.group_id JOIN agents a ON a.id=m.agent_id
+		WHERE m.agent_id=? AND a.owner_id=? AND a.archived=0
+		  AND NOT EXISTS (SELECT 1 FROM resource_archives ar WHERE ar.resource_type='group' AND ar.resource_id=g.id)
+		ORDER BY g.created_at,g.id`, agent, owner)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var item NativeDirectoryGroup
+		var native int
+		if err = rows.Scan(&item.ID, &item.Name, &item.LeaderID, &item.ExecutionMode, &native); err != nil {
+			return out, err
+		}
+		item.Native = native == 1
+		out.Groups = append(out.Groups, item)
+	}
+	if err = rows.Err(); err != nil {
+		return out, err
+	}
+	rows.Close()
+	// Members are read per group after the outer cursor is closed: SQLite allows
+	// one active statement per connection.
+	for i := range out.Groups {
+		members, memberErr := s.Members(ctx, owner, out.Groups[i].ID)
+		if memberErr != nil {
+			return out, memberErr
+		}
+		out.Groups[i].Members = members
+	}
+	return out, nil
+}

@@ -15,7 +15,8 @@
     "smoke:web": "npm run build:web && mkdir -p .tmp && go build -o .tmp/groupbot ./cmd/groupbot && node scripts/smoke-web.mjs",
     "format": "prettier --write \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" \"web/**/*.{ts,tsx,css,json,html}\" package.json",
     "format:check": "prettier --check \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" \"web/**/*.{ts,tsx,css,json,html}\" package.json",
-    "benchmark:long-duration": "node benchmarks/native-long-duration.mjs"
+    "benchmark:long-duration": "node benchmarks/native-long-duration.mjs",
+    "test:extension": "node --test extensions/pi/*.test.ts"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

@@ -140,3 +140,88 @@ func TestNativeScopedCredentialCannotBecomeOwnerAPI(t *testing.T) {
 		t.Fatalf("revoked credential accepted: %d", status)
 	}
 }
+
+// The directory must work from a private chat, where no group id exists, and it
+// must always describe the capability's own Agent.
+func TestNativeDirectoryAnswersFromAPrivateChat(t *testing.T) {
+	f := setupNativeReferences(t)
+	ctx := context.Background()
+	profile := map[string]any{"name": "Selected", "binary_path": "/usr/bin/pi", "cwd": "/work", "trust_mode": "personal_trusted_local", "trust_acknowledged": true, "max_run_seconds": 60}
+	status, body := f.request(t, "POST", "/api/v1/profiles", profile, "")
+	if status != 201 {
+		t.Fatalf("profile: %d %s", status, body)
+	}
+	p := decodeInto[storage.NativeProfile](t, body)
+	makeAgent := func(name string) storage.Agent {
+		status, body := f.request(t, "POST", "/api/v1/agents", map[string]any{"name": name, "runtime": "pi-native", "profile_id": p.ID, "profile_generation": p.Generation}, "")
+		if status != 201 {
+			t.Fatalf("agent: %d %s", status, body)
+		}
+		return decodeInto[storage.Agent](t, body)
+	}
+	me := makeAgent("Me")
+	peer := makeAgent("Peer")
+	status, body = f.request(t, "POST", "/api/v1/groups", map[string]any{"name": "Directory", "native": true, "member_ids": []string{me.ID, peer.ID}, "leader_id": peer.ID}, "")
+	if status != 201 {
+		t.Fatalf("group: %d %s", status, body)
+	}
+	group := decodeInto[storage.Group](t, body)
+	// A private conversation: the Run carries no GroupID.
+	status, body = f.request(t, "POST", "/api/v1/conversations", map[string]any{"agent_id": me.ID, "title": "Private"}, "")
+	if status != 201 {
+		t.Fatalf("conversation: %d %s", status, body)
+	}
+	conversation := decodeInto[storage.Conversation](t, body)
+	if _, _, _, err := f.store.SendMessage(ctx, "owner", conversation.ID, "private-directory", "who is in my groups", nil); err != nil {
+		t.Fatal(err)
+	}
+	run, err := f.store.ClaimAvailable(ctx, storage.ClaimLimits{Native: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.GroupID != "" {
+		t.Fatalf("fixture is not a private run: %q", run.GroupID)
+	}
+	capability, revoke, err := f.service.IssueNativeCapability(run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer revoke()
+	read := func(credential string) (int, []byte) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodPost, f.server.URL+"/api/v1/native/directory", strings.NewReader(`{}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+credential)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := f.server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out []byte
+		buf := make([]byte, 8192)
+		for {
+			n, readErr := resp.Body.Read(buf)
+			out = append(out, buf[:n]...)
+			if readErr != nil {
+				break
+			}
+		}
+		return resp.StatusCode, out
+	}
+	if status, _ := read(testToken); status != 401 {
+		t.Fatalf("owner token accepted by directory: %d", status)
+	}
+	status, directory := read(capability)
+	if status != 200 {
+		t.Fatalf("directory: %d %s", status, directory)
+	}
+	text := string(directory)
+	for _, want := range []string{me.ID, group.ID, "Directory", peer.ID, peer.Name} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("directory missing %q: %s", want, text)
+		}
+	}
+}

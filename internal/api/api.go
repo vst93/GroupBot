@@ -80,6 +80,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/conversations/{id}/native-deliveries", a.nativeMessageDeliveries)
 	mux.HandleFunc("POST /api/v1/native/collaboration", a.nativeCollaboration)
 	mux.HandleFunc("POST /api/v1/native/memory", a.nativeMemory)
+	mux.HandleFunc("POST /api/v1/native/directory", a.nativeDirectory)
 	mux.HandleFunc("GET /api/v1/groups/{id}/native-collaboration-audit", a.nativeCollaborationAudit)
 	mux.HandleFunc("GET /api/v1/tools", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.agentTools()}) })
 	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
@@ -236,6 +237,10 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 		}
 		if r.URL.Path == "/api/v1/native/memory" && r.Method == http.MethodPost {
 			a.nativeMemory(w, r)
+			return
+		}
+		if r.URL.Path == "/api/v1/native/directory" && r.Method == http.MethodPost {
+			a.nativeDirectory(w, r)
 			return
 		}
 		if r.URL.Path == "/api/v1/native/mcp" && r.Method == http.MethodPost {

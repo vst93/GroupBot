@@ -114,3 +114,30 @@ func (a *API) nativeCollaboration(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(append(result, '\n'))
 }
+
+// nativeDirectory is the read-only organizational view for the current Agent.
+// It is deliberately available in a private chat too: a private Agent still has
+// to answer "which groups am I in and who is there". Identity comes from the
+// capability, so the caller cannot read another Agent's memberships.
+func (a *API) nativeDirectory(w http.ResponseWriter, r *http.Request) {
+	if !a.options.NativeDevelopment {
+		problem(w, 409, "native_development_required", "Native directory is unavailable")
+		return
+	}
+	header := r.Header.Get("Authorization")
+	if !strings.HasPrefix(header, "Bearer ") {
+		problem(w, 401, "unauthorized", "A run-scoped credential is required")
+		return
+	}
+	capability, ok := a.service.ValidateNativeCapability(strings.TrimPrefix(header, "Bearer "))
+	if !ok {
+		problem(w, 401, "unauthorized", "The run-scoped credential is invalid or expired")
+		return
+	}
+	directory, err := a.service.Store.NativeDirectory(r.Context(), owner, capability.AgentID)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, http.StatusOK, directory)
+}

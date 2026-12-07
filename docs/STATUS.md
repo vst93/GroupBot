@@ -2,6 +2,14 @@
 
 更新时间：2026-12-05。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
+## 本次切片：内置只读目录工具（工程交付，真实模型未复验）
+
+Agent 在私聊里不知道群里有谁。原因是 `groupbot_collaborate` 的注册条件是 `apiURL && capability && groupID`：私聊没有 `GROUPBOT_NATIVE_GROUP_ID`，该工具完全不注册，模型没有任何组织查询入口。既有的 `list_members`、`get_group_state` 也都以 groupID 为前提。
+
+新增 `groupbot_directory` 内置工具与 `POST /api/v1/native/directory`。它绑定 capability 里的 Agent，只返回该 Agent 自己所属的小组及其成员、负责人和执行状态，私聊与群聊都注册。因为读的是 GroupBot 自身组织数据、不触碰 OS，它不受工具执行策略开关约束——否则查成员也得先授予 shell 权限。身份完全来自 capability，调用方无法指定 Agent 读取他人成员关系。
+
+**T**：新增 2 项存储测试（目录只列本 Agent 的小组与成员、不泄漏未加入的小组；跨 Owner 与已归档 Agent 被拒）、1 项 API 测试（私聊 Run 的 `GroupID` 为空时目录仍可用，Owner token 被拒 401）、2 项 Extension 测试（私聊注册目录工具且不注册组工具、端点拒绝时失败闭合）。Extension 测试改用既有的 `node:test` 运行方式并新增 `npm run test:extension`，因为该目录原本的 `usage-observation.test.ts` 就是 `node:test`，此前没有对应脚本。`internal/storage`/`api`/`service`/`pi` 共 271 项通过、4 项既有失败不变；`go build`/`go vet`/`gofmt`、Extension 与 Web 类型检查通过；`npm run test:web` 44 项、`npm run test:extension` 5 项通过。**真实模型下工具是否被正确调用、以及目录内容在真实群组中的准确性仍待复验**。
+
 ## 本次切片：修复小组工具权限无法调整（工程交付，真实模型未复验）
 
 上一片切的「允许本小组成员执行工具」在小组配置里无法勾选。根因是 `ToolPolicyRevisions` 无论调用方是否需要 Agent，都先校验 Agent 存在性：小组页面传入空 Agent，查询返回 not found，策略读取因此失败，复选框停在不可用状态。同一个函数在 Agent 分支里提前 return，使小组 revision 永远返回 0，首次保存后 CAS 期望值与实际不符，取消再勾选会被判为冲突。
