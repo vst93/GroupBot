@@ -506,6 +506,7 @@ export type Memory = {
 export type ScheduledTask = {
   id: string;
   name: string;
+  scope: "group" | "agent";
   group_id: string;
   agent_id: string;
   goal_id: string;

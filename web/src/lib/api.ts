@@ -194,13 +194,19 @@ export const api = {
     ),
   models: () => list<Model>("/api/v1/models"),
   agents: () => list<Agent>("/api/v1/agents"),
-  schedules: (group = "") =>
-    list<ScheduledTask>(
-      `/api/v1/schedules${group ? `?group=${encodeURIComponent(group)}` : ""}`,
-    ),
+  schedules: (filter: { group?: string; agent?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (filter.group) query.set("group", filter.group);
+    if (filter.agent) query.set("agent", filter.agent);
+    const suffix = query.toString();
+    return list<ScheduledTask>(
+      `/api/v1/schedules${suffix ? `?${suffix}` : ""}`,
+    );
+  },
   createSchedule: (body: {
     name: string;
-    group_id: string;
+    scope?: "group" | "agent";
+    group_id?: string;
     agent_id?: string;
     goal_id?: string;
     task_id?: string;

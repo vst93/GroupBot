@@ -252,3 +252,71 @@ func TestScheduleTaskToolGates(t *testing.T) {
 		t.Fatalf("schedule not created: %s", ok)
 	}
 }
+
+// An Agent schedule targets that Agent's private conversation, needs no Group
+// and no autonomy switch, and still fires through the normal message path.
+func TestAgentScopedScheduleFiresIntoPrivateConversation(t *testing.T) {
+	s, _, agent, private := nativeFixture(t)
+	ctx := context.Background()
+	item, err := s.CreateScheduledTask(ctx, "owner", ScheduledTaskSpec{
+		Name:            "private digest",
+		Scope:           "agent",
+		AgentID:         agent.ID,
+		Prompt:          "summarize my inbox",
+		IntervalMinutes: 30,
+		Enabled:         true,
+		CreatedBy:       "owner",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.Scope != "agent" || item.GroupID != "" || item.AgentID != agent.ID {
+		t.Fatalf("unexpected agent schedule: %+v", item)
+	}
+	due := time.Now().UTC().Add(-time.Minute).Format(time.RFC3339)
+	if _, err = s.db.Exec("UPDATE scheduled_tasks SET next_run_at=? WHERE id=?", due, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	fired, err := s.MaterializeDueSchedules(ctx)
+	if err != nil || fired != 1 {
+		t.Fatalf("fired=%d err=%v", fired, err)
+	}
+	// The run lands in the Agent's private conversation, not a group thread.
+	var conversationID, groupID string
+	if err = s.db.QueryRow(`SELECT r.conversation_id,COALESCE(r.group_id,'') FROM runs r JOIN scheduled_task_firings f ON f.job_id=r.id WHERE f.scheduled_task_id=?`, item.ID).Scan(&conversationID, &groupID); err != nil {
+		t.Fatal(err)
+	}
+	if conversationID != private.ID || groupID != "" {
+		t.Fatalf("wrong target: conversation=%s group=%q", conversationID, groupID)
+	}
+	// A second pass at the same instant stays idempotent.
+	if again, err := s.MaterializeDueSchedules(ctx); err != nil || again != 0 {
+		t.Fatalf("duplicate firing: %d %v", again, err)
+	}
+}
+
+// An Agent schedule must name exactly one target; mixing them is rejected.
+func TestAgentScheduleRejectsGroupOrMissingAgent(t *testing.T) {
+	s, _, agent, _ := nativeFixture(t)
+	ctx := context.Background()
+	group, err := s.CreateNativeGroup(ctx, "owner", "Mixed", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := ScheduledTaskSpec{Name: "bad", Scope: "agent", AgentID: agent.ID, Prompt: "p", IntervalMinutes: 30, Enabled: true, CreatedBy: "owner"}
+	mixed := base
+	mixed.GroupID = group.ID
+	if _, err := s.CreateScheduledTask(ctx, "owner", mixed); !errors.Is(err, ErrConflict) {
+		t.Fatalf("mixed target accepted: %v", err)
+	}
+	missing := base
+	missing.AgentID = ""
+	if _, err := s.CreateScheduledTask(ctx, "owner", missing); !errors.Is(err, ErrConflict) {
+		t.Fatalf("agent schedule without agent accepted: %v", err)
+	}
+	unknown := base
+	unknown.AgentID = "absent"
+	if _, err := s.CreateScheduledTask(ctx, "owner", unknown); err == nil {
+		t.Fatal("unknown agent accepted")
+	}
+}

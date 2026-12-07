@@ -8,6 +8,7 @@ import (
 
 type scheduledTaskBody struct {
 	Name             string `json:"name"`
+	Scope            string `json:"scope"`
 	GroupID          string `json:"group_id"`
 	AgentID          string `json:"agent_id"`
 	GoalID           string `json:"goal_id"`
@@ -23,8 +24,10 @@ func (a *API) scheduledTasks(w http.ResponseWriter, r *http.Request) {
 	if !a.nativeMode(w) {
 		return
 	}
+	// One list endpoint serves the overview page and per-target views: an Agent
+	// filter narrows to that Agent's private schedules.
 	group := r.URL.Query().Get("group")
-	items, err := a.service.Store.ScheduledTasks(r.Context(), owner, group)
+	items, err := a.service.Store.ScheduledTasksFiltered(r.Context(), owner, group, r.URL.Query().Get("agent"))
 	if err != nil {
 		failure(w, err)
 		return
@@ -46,6 +49,7 @@ func (a *API) createScheduledTask(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := a.service.Store.CreateScheduledTask(r.Context(), owner, storage.ScheduledTaskSpec{
 		Name:            body.Name,
+		Scope:           body.Scope,
 		GroupID:         body.GroupID,
 		AgentID:         body.AgentID,
 		GoalID:          body.GoalID,

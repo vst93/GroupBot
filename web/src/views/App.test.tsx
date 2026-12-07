@@ -470,13 +470,13 @@ describe("GroupBot web shell", () => {
     await screen.findByText("先确认目标");
     // Tasks and goals are group-scoped, so they no longer occupy a global
     // shortcut; the rail keeps messages, agents, groups, inbox, memories, settings.
-    fireEvent.keyDown(window, { key: "5", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "6", ctrlKey: true });
     expect(
       await screen.findByRole("heading", { name: "五作用域记忆" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "成员" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "会话" })).toBeInTheDocument();
-    fireEvent.keyDown(window, { key: "6", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "7", ctrlKey: true });
     expect(
       await screen.findByRole("heading", { name: "服务状态" }),
     ).toBeInTheDocument();
@@ -490,8 +490,12 @@ describe("GroupBot web shell", () => {
     render(<App />);
     await screen.findByText("先确认目标");
     const rail = screen.getByRole("navigation", { name: "工作区" });
-    expect(within(rail).queryByRole("button", { name: /任务/ })).toBeNull();
-    expect(within(rail).queryByRole("button", { name: /目标/ })).toBeNull();
+    expect(within(rail).queryByRole("button", { name: /^任务$/ })).toBeNull();
+    expect(within(rail).queryByRole("button", { name: /^目标$/ })).toBeNull();
+    // Scheduled work is a system capability, so it earns a rail entry.
+    expect(
+      within(rail).getByRole("button", { name: /定时任务/ }),
+    ).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "3", ctrlKey: true });
     // With no group yet the surface explains the prerequisite.
     expect(await screen.findByText("还没有小组")).toBeInTheDocument();
@@ -560,7 +564,7 @@ describe("GroupBot web shell", () => {
     const user = userEvent.setup();
     render(<App />);
     await screen.findByText("先确认目标");
-    fireEvent.keyDown(window, { key: "5", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "6", ctrlKey: true });
     expect(
       await screen.findByText("Approved memory canary"),
     ).toBeInTheDocument();

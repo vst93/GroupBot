@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowDown,
+  CalendarClock,
   ArrowLeft,
   ArrowRight,
   Archive,
@@ -56,6 +57,7 @@ import { HumanInbox } from "./HumanInbox";
 import { NativeHistoryPanel } from "./NativeHistoryPanel";
 import { ToolPolicyCard } from "./ToolPolicy";
 import { ScheduleManager } from "./ScheduleManager";
+import { ScheduleOverview } from "./ScheduleOverview";
 import type {
   Agent,
   NativeProfile,
@@ -85,6 +87,7 @@ type Section =
   | "chats"
   | "agents"
   | "groups"
+  | "schedules"
   | "inbox"
   | "memories"
   | "settings";
@@ -144,6 +147,7 @@ export function App() {
     return [
       "agents",
       "groups",
+      "schedules",
       "inbox",
       "memories",
       "settings",
@@ -310,9 +314,10 @@ export function App() {
         "1": "chats",
         "2": "agents",
         "3": "groups",
-        "4": "inbox",
-        "5": "memories",
-        "6": "settings",
+        "4": "schedules",
+        "5": "inbox",
+        "6": "memories",
+        "7": "settings",
       };
       if (sections[key]) {
         event.preventDefault();
@@ -1333,6 +1338,13 @@ export function App() {
             <Users size={17} />
             <span>小组</span>
             <span className="nav-count">{groups.length}</span>
+          </button>
+          <button
+            className={section === "schedules" ? "nav-item active" : "nav-item"}
+            onClick={() => setSection("schedules")}
+          >
+            <CalendarClock size={17} />
+            <span>定时任务</span>
           </button>
           <button
             className={section === "inbox" ? "nav-item active" : "nav-item"}
@@ -3464,6 +3476,9 @@ function AgentEditor({
       {agent.runtime === "pi-native" && (
         <ToolPolicyCard kind="agent" id={agent.id} name={agent.name} />
       )}
+      {agent.runtime === "pi-native" && (
+        <ScheduleManager agent={agent} onError={setError} />
+      )}
       {error && (
         <p className="field-error" role="alert">
           {error}
@@ -4121,7 +4136,9 @@ function SectionOverlay({
       ? "Agent"
       : section === "groups"
         ? "小组"
-        : section === "inbox"
+        : section === "schedules"
+          ? "定时任务"
+          : section === "inbox"
               ? "人工收件箱"
               : section === "memories"
                 ? "记忆"
@@ -4224,6 +4241,9 @@ function SectionOverlay({
         />
       ) : null}
 
+      {section === "schedules" && (
+        <ScheduleOverview groups={groups} agents={agents} onError={onError} />
+      )}
       {section === "inbox" && (
         <HumanInbox onError={onError} onOpenItem={onOpenInboxItem} />
       )}

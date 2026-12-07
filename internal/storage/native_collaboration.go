@@ -476,8 +476,8 @@ func scheduleTaskTool(ctx context.Context, tx *sql.Tx, r Run, groupID, operation
 	stamp := now()
 	id := id()
 	next := time.Now().UTC().Add(time.Duration(args.IntervalMinutes) * time.Minute).Format(time.RFC3339)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO scheduled_tasks(id,owner_id,name,group_id,agent_id,goal_id,task_id,prompt,interval_minutes,enabled,revision,next_run_at,last_run_at,created_by,created_at,updated_at)
-		VALUES(?,?,?,?,?,?,?,?,?,1,1,?,'',?,?,?)`,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO scheduled_tasks(id,owner_id,name,scope,group_id,agent_id,goal_id,task_id,prompt,interval_minutes,enabled,revision,next_run_at,last_run_at,created_by,created_at,updated_at)
+		VALUES(?,?,?,'group',?,?,?,?,?,?,1,1,?,'',?,?,?)`,
 		id, owner, strings.TrimSpace(args.Name), groupID, r.AgentID, args.GoalID, args.TaskID, args.Prompt, args.IntervalMinutes, next, r.AgentID, stamp, stamp); err != nil {
 		return nil, mapToolError(err)
 	}

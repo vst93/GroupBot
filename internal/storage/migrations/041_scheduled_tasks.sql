@@ -5,9 +5,12 @@ CREATE TABLE scheduled_tasks (
  id TEXT PRIMARY KEY,
  owner_id TEXT NOT NULL,
  name TEXT NOT NULL,
- -- A schedule targets exactly one Group. Agent is optional: empty means the
- -- Group's leader resolves at dispatch time, like reflections do.
- group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+-- A schedule targets either a Group or a single Agent. A Group schedule
+-- dispatches into the Group's main conversation and leaves agent_id empty to
+-- mean "the Group's leader, resolved at dispatch time" like reflections do.
+-- An Agent schedule dispatches into that Agent's private conversation.
+ scope TEXT NOT NULL CHECK(scope IN ('group','agent')),
+ group_id TEXT REFERENCES groups(id) ON DELETE CASCADE,
  agent_id TEXT NOT NULL DEFAULT '',
  -- Optional attribution so native groups can satisfy the autonomy gate.
  goal_id TEXT NOT NULL DEFAULT '',
@@ -25,10 +28,14 @@ CREATE TABLE scheduled_tasks (
  -- Set when the Owner or an Agent created it, so audit can tell them apart.
  created_by TEXT NOT NULL DEFAULT 'owner',
  created_at TEXT NOT NULL,
- updated_at TEXT NOT NULL
+ updated_at TEXT NOT NULL,
+ -- Exactly one target: a Group schedule names a Group, an Agent schedule names
+ -- an Agent and no Group.
+ CHECK((scope='group' AND group_id IS NOT NULL) OR (scope='agent' AND agent_id<>'' AND group_id IS NULL))
 );
 CREATE INDEX scheduled_tasks_due ON scheduled_tasks(enabled,next_run_at);
 CREATE INDEX scheduled_tasks_owner ON scheduled_tasks(owner_id,group_id);
+CREATE INDEX scheduled_tasks_agent ON scheduled_tasks(owner_id,agent_id);
 
 -- Every materialization is recorded so a schedule cannot silently double-fire
 -- and so the Owner can see what it actually produced.

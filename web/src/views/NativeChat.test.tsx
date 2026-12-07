@@ -432,7 +432,7 @@ it("explains why a server without native supervision disables native sends and s
   render(<App />);
   expect(await screen.findByText(/运行原生 Pi 需要 Linux/)).toBeInTheDocument();
   expect(screen.getByLabelText("撰写消息")).toBeDisabled();
-  fireEvent.keyDown(window, { key: "6", ctrlKey: true });
+  fireEvent.keyDown(window, { key: "7", ctrlKey: true });
   const settings = (
     await screen.findByRole("heading", { name: "原生执行能力" })
   ).closest("section")!;

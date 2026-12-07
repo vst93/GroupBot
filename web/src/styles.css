@@ -4949,3 +4949,20 @@ kbd {
     justify-self: start;
   }
 }
+/* Workspace-level schedule overview. */
+.schedule-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 12px;
+  color: #5d6b79;
+  font-size: 11px;
+}
+.schedule-summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.schedule-manager .schedule-list li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}

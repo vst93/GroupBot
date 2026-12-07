@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, Play, Plus, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
-import type { Group, Member, ScheduledTask } from "../lib/types";
+import type { Agent, Group, Member, ScheduledTask } from "../lib/types";
 import { nativeRequestError } from "./NativeChat";
 
 // Recurring work is a time dimension on the existing scheduler: each firing
@@ -9,11 +9,16 @@ import { nativeRequestError } from "./NativeChat";
 // apply. The form only chooses when, not whether those gates exist.
 export function ScheduleManager({
   group,
+  agent,
   onError,
 }: {
-  group: Group;
+  // Exactly one target: a Group schedule or an Agent's private schedule.
+  group?: Group;
+  agent?: Agent;
   onError: (message: string) => void;
 }) {
+  const scope: "group" | "agent" = group ? "group" : "agent";
+  const targetName = group?.name ?? agent?.name ?? "";
   const [items, setItems] = useState<ScheduledTask[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,10 +33,12 @@ export function ScheduleManager({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [next, nextMembers] = await Promise.all([
-        api.schedules(group.id),
-        api.members(group.id),
-      ]);
+      const next = await api.schedules(
+        group ? { group: group.id } : { agent: agent?.id },
+      );
+      // Members are only meaningful for a Group schedule; an Agent schedule
+      // always runs as that Agent.
+      const nextMembers = group ? await api.members(group.id) : [];
       setItems(next);
       setMembers(nextMembers.filter((m) => !m.archived));
       setError("");
@@ -42,7 +49,7 @@ export function ScheduleManager({
     } finally {
       setLoading(false);
     }
-  }, [group.id, onError]);
+  }, [group, agent, onError]);
 
   useEffect(() => {
     void load();
@@ -55,10 +62,12 @@ export function ScheduleManager({
     try {
       await api.createSchedule({
         name: name.trim(),
-        group_id: group.id,
+        scope,
+        ...(group ? { group_id: group.id } : {}),
+        ...(agent ? { agent_id: agent.id } : {}),
         prompt: prompt.trim(),
         interval_minutes: interval,
-        ...(agentID ? { agent_id: agentID } : {}),
+        ...(group && agentID ? { agent_id: agentID } : {}),
       });
       setName("");
       setPrompt("");
@@ -115,12 +124,14 @@ export function ScheduleManager({
         : `每 ${minutes} 分钟`;
 
   return (
-    <section className="schedule-manager" aria-label={`${group.name} 定时任务`}>
+    <section className="schedule-manager" aria-label={`${targetName} 定时任务`}>
       <div className="schedule-heading">
         <div>
           <h3>定时任务</h3>
           <p>
-            按固定间隔向本组派发工作。每次触发都会成为普通调度作业，仍受自治开关、预算与归属门禁约束。
+            {group
+              ? "按固定间隔向本组派发工作。每次触发都会成为普通调度作业，仍受自治开关、预算与归属门禁约束。"
+              : "按固定间隔在该 Agent 的私聊里发起一次工作，不需要小组成员关系。"}
           </p>
         </div>
         <button
@@ -160,23 +171,27 @@ export function ScheduleManager({
             value={interval}
             onChange={(e) => setInterval(Number(e.target.value))}
           />
-          <label htmlFor="schedule-agent">执行成员（可选）</label>
-          <select
-            id="schedule-agent"
-            value={agentID}
-            onChange={(e) => setAgentID(e.target.value)}
-          >
-            <option value="">由小组负责人执行</option>
-            {members.map((member) => (
-              <option key={member.agent_id} value={member.agent_id}>
-                {member.name}
-              </option>
-            ))}
-          </select>
-          <p className="field-hint">
-            原生小组还需在小组设置里开启自治，并让任务归属某个 Goal 或 Task，
-            否则触发时会被门禁拒绝。
-          </p>
+          {group && (
+            <>
+              <label htmlFor="schedule-agent">执行成员（可选）</label>
+              <select
+                id="schedule-agent"
+                value={agentID}
+                onChange={(e) => setAgentID(e.target.value)}
+              >
+                <option value="">由小组负责人执行</option>
+                {members.map((member) => (
+                  <option key={member.agent_id} value={member.agent_id}>
+                    {member.name}
+                  </option>
+                ))}
+              </select>
+              <p className="field-hint">
+                原生小组还需在小组设置里开启自治，并让任务归属某个 Goal 或
+                Task，否则触发时会被门禁拒绝。
+              </p>
+            </>
+          )}
           <div className="schedule-form-actions">
             <button
               className="secondary-button"
@@ -221,6 +236,7 @@ export function ScheduleManager({
                   {item.enabled
                     ? `下次 ${new Date(item.next_run_at).toLocaleString("zh-CN")}`
                     : "已暂停"}
+                  {item.scope === "agent" ? " · Agent 私聊" : ""}
                   {item.created_by !== "owner" ? " · 由 Agent 创建" : ""}
                 </small>
                 <p>{item.prompt}</p>
