@@ -453,7 +453,7 @@ func TestNativeModeIsExplicitAndNeverMigratesLegacyDeployment(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if err = s.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&versions); err != nil || versions != 39 {
+	if err = s.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&versions); err != nil || versions != 40 {
 		t.Fatalf("native migrations=%d %v", versions, err)
 	}
 }

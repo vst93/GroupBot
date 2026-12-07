@@ -132,6 +132,11 @@ func (s *Service) executeNative(ctx context.Context, r storage.Run) {
 		if r.GroupID != "" {
 			env = append(env, "GROUPBOT_NATIVE_GROUP_ID="+r.GroupID)
 		}
+		// The Extension refuses every non-GroupBot tool unless this Run was
+		// explicitly allowed by both the Agent and, in a group, the group.
+		if input.ToolPolicy.Allowed() {
+			env = append(env, "GROUPBOT_NATIVE_TOOLS=allow")
+		}
 	}
 	result := s.native.Run(ctx, native.ChatSpec{Binary: profile.BinaryPath, CWD: profile.CWD, AgentDir: profile.AgentDir, SessionFile: filepath.Join(s.nativeDir, input.Session.Reference), NativeID: input.Session.NativeID, ModelID: input.AgentModelID, Create: input.Session.NativeID == "", MaxSeconds: profile.MaxRunSeconds, Mode: nativeMode(profile), Env: env}, input.Text, func(e native.ChatEvent) error {
 		var err error

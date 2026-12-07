@@ -17,6 +17,9 @@ type NativeInput struct {
 	AgentModelID string
 	Text         string
 	Memories     []Memory
+	// ToolPolicy is the effective Agent/Group decision for this Run. The
+	// Extension refuses every non-GroupBot tool unless it is explicitly allowed.
+	ToolPolicy NativeToolPolicy
 }
 
 func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
@@ -37,6 +40,9 @@ func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 	in.AgentModelID = modelID
 	if err != nil {
 		return in, mapped(err)
+	}
+	if in.ToolPolicy, err = nativeToolPolicyTx(ctx, tx, r.AgentID, r.GroupID); err != nil {
+		return in, err
 	}
 	_ = personality
 	n := &in.Session

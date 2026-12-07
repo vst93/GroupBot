@@ -2,6 +2,16 @@
 
 更新时间：2026-12-05。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
+## 本次切片：Agent/小组两级工具权限与面板内成员快捷操作（工程交付，真实模型未复验）
+
+此前所有模型工具一律拒绝，Agent 查日期这类操作直接以「本次工具操作已拒绝」失败且不说明原因。按 Owner 决策改为 Agent 与小组两级、默认关闭的策略（migration 040 的 `native_agent_tool_policies`、`native_group_tool_policies`）。生效值是两级取合：小组只能收紧、不能放宽 Agent 的拒绝；私聊只看 Agent。策略随 `NativeInput` 在同一事务解析，经 `GROUPBOT_NATIVE_TOOLS=allow` 传给 Extension，避免模型自行读取数据库。
+
+`extensions/pi/groupbot.ts` 的拒绝理由现在写明被拒的工具名与应去哪里开启；`chat.go` 的结算诊断带上受限长度的工具名，运行失败不再是无法定位的黑盒。**这不改变沙箱性质**：Pi 的 bash 工具没有命令白名单，开启即等于授予服务账号的 shell；UI 在两级开关旁都明确标注，接口返回 `is_sandbox=false`。
+
+会话右侧详情面板按常规 IM 习惯补了成员快捷操作：可直接移出成员、展开加人（原生组只列原生 Agent）、一键跳到完整小组管理。小组概览页与 Agent 编辑表单各增加工具权限卡片。
+
+**T**：新增 3 项存储测试覆盖默认关闭、两级合取（组不能放宽 Agent）、CAS revision 与跨 Owner 拒绝、`NativeInput` 携带策略。`internal/storage`/`api`/`service`/`pi` 共 267 项通过、4 项既有失败不变；`go build`/`go vet`/`gofmt` 通过。Web 类型检查通过，`npm run test:web` 7 文件 41 项通过。Chromium 实测：右侧面板可移出成员并只把原生 Agent 列为可加入；小组概览与 Agent 编辑均渲染策略卡；两级开关分别提交到 `/groups/{id}/tool-policy` 与 `/agents/{id}/tool-policy` 且带 `expected_revision`；零页面错误。**真实模型下的工具实际执行、命令范围控制与 macOS 实机仍待复验**；本次只放宽到「可信本地 + 显式开启」，不是 plan-v3 要求的操作绑定审批。
+
 ## 本次切片：按 IM 惯例重整导航与小组管理（工程交付，真实模型未复验）
 
 一级导航此前把「任务」「目标」与「小组」并列，但任务与目标都以小组为单位，属性和归属错位；小组管理又和会话侧栏里的分组入口重叠。现在一级菜单收敛为 消息 / Agent / 小组 / 人工收件箱 / 记忆 / 设置，任务与目标移入小组管理内部，作为「概览 / 成员 / 任务 / 目标」子分页。快捷键相应调整为 ⌘1–⌘6，收件箱获得独立入口；人工收件箱的深链会直接落到对应小组的相应分页。

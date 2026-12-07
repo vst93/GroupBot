@@ -4734,3 +4734,90 @@ kbd {
     flex: none;
   }
 }
+/* Tool permission card: shared by Agent configuration and group overview. */
+.tool-policy-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 11px;
+  border: 1px solid #e6ebf0;
+  border-radius: 8px;
+  background: #fbfcfd;
+}
+.tool-policy-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #3a4855;
+  font-size: 11.5px;
+}
+.tool-policy-heading strong {
+  font-weight: 600;
+}
+.tool-policy-on,
+.tool-policy-off {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+}
+.tool-policy-on {
+  color: #8a4b12;
+  background: #fdf1e3;
+}
+.tool-policy-off {
+  color: #5b6b79;
+  background: #eef2f6;
+}
+.tool-policy-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #3a4855;
+  font-size: 11px;
+  cursor: pointer;
+}
+.tool-policy-toggle input {
+  width: 14px;
+  height: 14px;
+  accent-color: #2563eb;
+}
+/* In-chat member shortcuts in the detail rail. */
+.member-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #98a4b0;
+  cursor: pointer;
+}
+.member-remove:hover {
+  color: #b4423a;
+  background: #fdf0ef;
+}
+.member-add-list {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed #e6ebf0;
+}
+.member-add-list .text-button {
+  margin-left: auto;
+  font-size: 10.5px;
+}
+.member-avatar.avatar-add {
+  color: #4a78ba;
+  background: #f1f6fd;
+}
+.context-manage {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 10.5px;
+}

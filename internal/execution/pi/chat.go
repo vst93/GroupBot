@@ -147,7 +147,7 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 		return
 	}
 	lastStop := ""
-	toolBlocked := false
+	toolBlocked := ""
 	var finalText string
 	for {
 		r, err := c.Next(runCtx, &cursor)
@@ -226,8 +226,11 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 		case "tool_execution_start", "tool_execution_end":
 			// Organization validation failures are returned to Pi for correction
 			// within this Run. They are not an OS/tool approval denial.
+			// Remember which tool failed so the settlement can name it. GroupBot's
+			// own collaboration tool reports validation errors that the model is
+			// expected to correct inside the same Run, so it is not a denial.
 			if r.String("type") == "tool_execution_end" && r.Bool("isError") && r.String("toolName") != "groupbot_collaborate" {
-				toolBlocked = true
+				toolBlocked = r.String("toolName")
 			}
 			// No tool arguments, results, hidden reasoning or raw notifications in UI.
 			if err = emit(ChatEvent{Kind: "tool", Name: r.String("toolName")}); err != nil {
@@ -245,8 +248,11 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 				result.Code = "native_cancelled"
 			} else if lastStop == "error" || lastStop == "aborted" || lastStop == "" {
 				result.Code = "native_model_failed"
-			} else if toolBlocked {
+			} else if toolBlocked != "" {
+				// The stage carries the tool name only; it is not model output and
+				// never includes arguments or results.
 				result.Code = "native_tool_approval_required"
+				result.Diagnostic = "tool:" + boundedToolName(toolBlocked)
 			} else {
 				result.Text = finalText
 				result.Code = ""
@@ -257,6 +263,23 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 			return
 		}
 	}
+}
+
+// boundedToolName keeps a diagnostic label inside the durable Run record without
+// trusting arbitrary model-supplied text.
+func boundedToolName(name string) string {
+	if len(name) > 64 {
+		name = name[:64]
+	}
+	for _, r := range name {
+		if r < 0x20 || r == 0x7f {
+			return "unknown"
+		}
+	}
+	if name == "" {
+		return "unknown"
+	}
+	return name
 }
 
 func verifyExtension(ctx context.Context, c *Client, path, sessionID, sessionFile string) error {

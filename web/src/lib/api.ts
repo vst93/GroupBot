@@ -193,6 +193,24 @@ export const api = {
     ),
   models: () => list<Model>("/api/v1/models"),
   agents: () => list<Agent>("/api/v1/agents"),
+  agentToolPolicy: (id: string) =>
+    request<{ agent_allow_tools: boolean; revision: number; is_sandbox: boolean }>(
+      `/api/v1/agents/${encodeURIComponent(id)}/tool-policy`,
+    ),
+  setAgentToolPolicy: (id: string, allow: boolean, revision: number) =>
+    request<{ agent_allow_tools: boolean; revision: number; is_sandbox: boolean }>(
+      `/api/v1/agents/${encodeURIComponent(id)}/tool-policy`,
+      { method: "PATCH", body: JSON.stringify({ allow_tools: allow, expected_revision: revision }) },
+    ),
+  groupToolPolicy: (id: string) =>
+    request<{ group_allow_tools: boolean; revision: number; is_sandbox: boolean }>(
+      `/api/v1/groups/${encodeURIComponent(id)}/tool-policy`,
+    ),
+  setGroupToolPolicy: (id: string, allow: boolean, revision: number) =>
+    request<{ group_allow_tools: boolean; revision: number; is_sandbox: boolean }>(
+      `/api/v1/groups/${encodeURIComponent(id)}/tool-policy`,
+      { method: "PATCH", body: JSON.stringify({ allow_tools: allow, expected_revision: revision }) },
+    ),
   updateAgent: (
     id: string,
     body: { name?: string; instructions?: string; personality?: string },

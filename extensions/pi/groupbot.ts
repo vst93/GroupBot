@@ -202,7 +202,10 @@ export default function (pi: ExtensionAPI) {
     });
   }
   // Personal trusted extensions still have account OS privileges; this policy
-  // is not a sandbox. Other model tools and unassigned task writes remain unauthorized.
+  // is not a sandbox. Tools run only when the Owner enabled them for this Agent
+  // and, inside a group, for that group too. The default is deny: Pi's bash tool
+  // has no command allowlist, so enabling it grants the service account's shell.
+  const toolsAllowed = process.env.GROUPBOT_NATIVE_TOOLS === "allow";
   pi.on("tool_call", (event) => {
     if (
       (event.toolName === "groupbot_memory" && apiURL && capability) ||
@@ -212,10 +215,12 @@ export default function (pi: ExtensionAPI) {
         groupID)
     )
       return;
+    if (toolsAllowed) return;
     return {
       block: true,
-      reason:
-        "GroupBot has no operation-bound approval for this tool; operation denied.",
+      // Say which tool and which policy refused it, so the failure is
+      // actionable instead of an unexplained run error.
+      reason: `GroupBot refused tool "${event.toolName}": tool execution is disabled for this ${groupID ? "group" : "Agent"}. Enable it in the Agent configuration${groupID ? " and the group configuration" : ""}; this runs commands with the service account's privileges.`,
       terminate: true,
     };
   });

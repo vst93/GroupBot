@@ -54,6 +54,7 @@ import { ServiceSwitch } from "./ServiceSwitch";
 import { GoalsManager } from "./GoalsManager";
 import { HumanInbox } from "./HumanInbox";
 import { NativeHistoryPanel } from "./NativeHistoryPanel";
+import { ToolPolicyCard } from "./ToolPolicy";
 import type {
   Agent,
   NativeProfile,
@@ -193,7 +194,6 @@ export function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
-  const [members, setMembers] = useState<Member[]>([]);
   const [draft, setDraft] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -968,12 +968,8 @@ export function App() {
     if (!activeId) return;
     let current = true;
     setLoadingMessages(true);
-    void Promise.all([
-      refreshMessages(activeId),
-      api.conversation(activeId).catch(() => undefined),
-      api.runState(activeId),
-    ])
-      .then(([, conversation, snapshot]) => {
+    void Promise.all([refreshMessages(activeId), api.runState(activeId)])
+      .then(([, snapshot]) => {
         if (current) {
           lastCursor.current = snapshot.cursor ?? 0;
           setRuns(snapshot.runs ?? []);
@@ -987,13 +983,6 @@ export function App() {
           void refreshMessages(activeId);
         }
         if (!current) return;
-        if (!conversation?.group_id) {
-          setMembers([]);
-          return;
-        }
-        return api.members(conversation.group_id).then((items) => {
-          if (current) setMembers(items);
-        });
       })
       .catch((error) => {
         if (current)
@@ -1942,32 +1931,20 @@ export function App() {
                           </div>
                         </dl>
                       </section>
-                      {active.group_id && (
-                        <section className="context-section">
-                          <div className="context-section-title">
-                            <h3>小组成员</h3>
-                            <span>{members.length}</span>
-                          </div>
-                          {members.length === 0 ? (
-                            <p className="context-muted">暂无成员信息</p>
-                          ) : (
-                            members.map((member, index) => (
-                              <div className="member-row" key={member.agent_id}>
-                                <span className={`member-avatar avatar-${index % 4}`}>
-                                  <Bot size={14} />
-                                </span>
-                                <span className="member-name">{member.name}</span>
-                                <span
-                                  className={`member-state ${member.archived ? "archived" : ""}`}
-                                />
-                                {groupForConversation(groups, active)?.leader_id ===
-                                  member.agent_id && (
-                                  <span className="owner-tag">负责人</span>
-                                )}
-                              </div>
-                            ))
-                          )}
-                        </section>
+                      {active.group_id && activeGroup && (
+                        <ContextMembers
+                          group={activeGroup}
+                          agents={agents}
+                          onChanged={() => {
+                            void refreshMessages(activeId);
+                            void loadWorkspace();
+                          }}
+                          onManage={() => {
+                            setManagementGroupId(activeGroup.id);
+                            setManagementGroupTab("members");
+                            setSection("groups");
+                          }}
+                        />
                       )}
                 </>
               )}
@@ -2432,12 +2409,6 @@ function connectionLabel(connection: Connection) {
       : connection === "reconnecting"
         ? "正在重连"
         : "离线";
-}
-function groupForConversation(
-  groups: Group[],
-  conversation: Conversation | undefined,
-) {
-  return groups.find((group) => group.id === conversation?.group_id);
 }
 
 function ConversationItem({
@@ -3489,6 +3460,9 @@ function AgentEditor({
       <p className="field-hint">
         说明与风格属于组织数据；原生模型的系统提示、历史与压缩仍由 Pi 持有。
       </p>
+      {agent.runtime === "pi-native" && (
+        <ToolPolicyCard kind="agent" id={agent.id} name={agent.name} />
+      )}
       {error && (
         <p className="field-error" role="alert">
           {error}
@@ -3903,6 +3877,14 @@ function GroupManagement({
             {tab === "overview" && (
               <div className="group-overview">
                 <GroupEditor group={selected} onSaved={onRefresh} />
+                {selected.native && (
+                  <ToolPolicyCard
+                    kind="group"
+                    id={selected.id}
+                    name={selected.name}
+                    onError={onError}
+                  />
+                )}
                 <p className="field-hint">
                   归档会保留历史消息、运行与审计记录，但小组不再出现在列表与
                   会话侧栏中。
@@ -3941,6 +3923,143 @@ function GroupManagement({
         </section>
       )}
     </div>
+  );
+}
+
+
+// Common IM behaviour: the conversation's own detail rail can add or remove
+// group members without leaving the chat. The full surface stays one click away
+// for leader, rename and tool policy.
+function ContextMembers({
+  group,
+  agents,
+  onChanged,
+  onManage,
+}: {
+  group: Group;
+  agents: Agent[];
+  onChanged: () => void;
+  onManage: () => void;
+}) {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState("");
+  const [error, setError] = useState("");
+  const [adding, setAdding] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      setMembers(await api.members(group.id));
+      setError("");
+    } catch (e) {
+      setError(nativeRequestError(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [group.id]);
+
+  const memberIDs = new Set(members.map((m) => m.agent_id));
+  // Native groups only admit native Agents; the server enforces the same rule.
+  const addable = agents.filter(
+    (a) =>
+      !memberIDs.has(a.id) &&
+      (group.native ? a.runtime === "pi-native" : a.runtime !== "pi-native"),
+  );
+
+  const toggle = async (agentId: string, present: boolean) => {
+    setPending(agentId);
+    setError("");
+    try {
+      await api.setGroupMember(group.id, agentId, present);
+      await load();
+      onChanged();
+    } catch (e) {
+      setError(nativeRequestError(e));
+    } finally {
+      setPending("");
+    }
+  };
+
+  return (
+    <section className="context-section">
+      <div className="context-section-title">
+        <h3>小组成员</h3>
+        <button
+          className="text-button"
+          onClick={() => setAdding((value) => !value)}
+          aria-expanded={adding}
+          disabled={addable.length === 0}
+        >
+          {adding ? "收起" : "添加"}
+        </button>
+      </div>
+      {loading && members.length === 0 ? (
+        <p className="context-muted">正在读取成员…</p>
+      ) : members.length === 0 ? (
+        <p className="context-muted">暂无成员信息</p>
+      ) : (
+        members.map((member, index) => (
+          <div className="member-row" key={member.agent_id}>
+            <span className={`member-avatar avatar-${index % 4}`}>
+              <Bot size={14} />
+            </span>
+            <span className="member-name">{member.name}</span>
+            {group.leader_id === member.agent_id && (
+              <span className="owner-tag">负责人</span>
+            )}
+            <button
+              className="member-remove"
+              aria-label={`将 ${member.name} 移出小组`}
+              title="移出小组"
+              disabled={pending === member.agent_id}
+              onClick={() => void toggle(member.agent_id, false)}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        ))
+      )}
+      {adding && addable.length > 0 && (
+        <div className="member-add-list">
+          {addable.map((agent) => (
+            <div className="member-row" key={agent.id}>
+              <span className="member-avatar avatar-add">
+                <Bot size={14} />
+              </span>
+              <span className="member-name">{agent.name}</span>
+              <button
+                className="text-button"
+                disabled={pending === agent.id}
+                onClick={() => void toggle(agent.id, true)}
+              >
+                {pending === agent.id ? "加入中…" : "加入"}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {addable.length === 0 && (
+        <p className="context-muted">
+          {group.native
+            ? "没有可加入的 Pi 原生 Agent。"
+            : "没有可加入的本地测试 Agent。"}
+        </p>
+      )}
+      {error && (
+        <p className="native-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="text-button context-manage" onClick={onManage}>
+        管理小组 <ArrowRight size={13} />
+      </button>
+    </section>
   );
 }
 
