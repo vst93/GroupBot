@@ -3877,14 +3877,12 @@ function GroupManagement({
             {tab === "overview" && (
               <div className="group-overview">
                 <GroupEditor group={selected} onSaved={onRefresh} />
-                {selected.native && (
-                  <ToolPolicyCard
-                    kind="group"
-                    id={selected.id}
-                    name={selected.name}
-                    onError={onError}
-                  />
-                )}
+                <ToolPolicyCard
+                  kind="group"
+                  id={selected.id}
+                  name={selected.name}
+                  onError={onError}
+                />
                 <p className="field-hint">
                   归档会保留历史消息、运行与审计记录，但小组不再出现在列表与
                   会话侧栏中。

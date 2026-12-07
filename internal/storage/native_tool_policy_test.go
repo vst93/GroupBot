@@ -111,3 +111,38 @@ func TestNativeInputCarriesToolPolicy(t *testing.T) {
 		t.Fatal("policy did not reflect the Agent decision")
 	}
 }
+
+// The group surface must be adjustable repeatedly without naming an Agent: the
+// revision lookup previously failed for an empty Agent, which left the Web
+// checkbox unable to load or toggle.
+func TestGroupToolPolicyTogglesRepeatedlyWithoutAgent(t *testing.T) {
+	s, _, agent, _ := nativeFixture(t)
+	ctx := context.Background()
+	group, err := s.CreateNativeGroup(ctx, "owner", "Toggle", []string{agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, revision, err := s.ToolPolicyRevisions(ctx, "owner", "", group.ID)
+	if err != nil {
+		t.Fatalf("revision lookup without an Agent: %v", err)
+	}
+	if revision != 0 {
+		t.Fatalf("first revision = %d, want 0", revision)
+	}
+	for _, want := range []bool{true, false, true} {
+		if _, err = s.SetGroupToolPolicy(ctx, "owner", group.ID, want, revision); err != nil {
+			t.Fatalf("set %v: %v", want, err)
+		}
+		_, revision, err = s.ToolPolicyRevisions(ctx, "owner", "", group.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.GroupToolPolicy(ctx, "owner", group.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Fatalf("round trip: got %v want %v", got, want)
+		}
+	}
+}

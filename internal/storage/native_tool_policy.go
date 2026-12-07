@@ -144,12 +144,16 @@ func (s *Store) ToolPolicyRevisions(ctx context.Context, owner, agent, group str
 	if !s.nativeDevelopment {
 		return 0, 0, ErrConflict
 	}
-	var exists int
-	if err = s.db.QueryRowContext(ctx, "SELECT 1 FROM agents WHERE id=? AND owner_id=?", agent, owner).Scan(&exists); err != nil {
-		return 0, 0, mapped(err)
-	}
-	if err = s.db.QueryRowContext(ctx, "SELECT revision FROM native_agent_tool_policies WHERE agent_id=?", agent).Scan(&agentRevision); err != nil && err != sql.ErrNoRows {
-		return 0, 0, err
+	// Either identifier may be omitted: a caller that only manages a group must
+	// not have to name an Agent, and vice versa.
+	if agent != "" {
+		var exists int
+		if err = s.db.QueryRowContext(ctx, "SELECT 1 FROM agents WHERE id=? AND owner_id=?", agent, owner).Scan(&exists); err != nil {
+			return 0, 0, mapped(err)
+		}
+		if err = s.db.QueryRowContext(ctx, "SELECT revision FROM native_agent_tool_policies WHERE agent_id=?", agent).Scan(&agentRevision); err != nil && err != sql.ErrNoRows {
+			return 0, 0, err
+		}
 	}
 	if group == "" {
 		return agentRevision, 0, nil

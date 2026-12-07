@@ -2,6 +2,14 @@
 
 更新时间：2026-12-05。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
+## 本次切片：修复小组工具权限无法调整（工程交付，真实模型未复验）
+
+上一片切的「允许本小组成员执行工具」在小组配置里无法勾选。根因是 `ToolPolicyRevisions` 无论调用方是否需要 Agent，都先校验 Agent 存在性：小组页面传入空 Agent，查询返回 not found，策略读取因此失败，复选框停在不可用状态。同一个函数在 Agent 分支里提前 return，使小组 revision 永远返回 0，首次保存后 CAS 期望值与实际不符，取消再勾选会被判为冲突。
+
+改为两个标识符都可省略：只有传入 Agent 时才校验并读取 Agent revision，小组分支不再提前返回。小组概览的工具策略卡也从「仅原生小组」改为所有小组都显示——策略本身与 runtime 无关，非原生小组同样需要可调整的入口。
+
+**T**：新增 1 项存储测试覆盖空 Agent 的 revision 查询与 true/false/true 连续往返；另加 3 项 Web 组件测试覆盖小组加载与勾选、服务端拒绝时回显冲突而非静默失败、Agent 与小组措辞和 revision 互不干扰。`internal/storage` 179 项通过、4 项既有失败不变；`go vet`/`gofmt` 通过。Web 类型检查通过，`npm run test:web` 8 文件 44 项通过。Chromium 实测：小组概览的复选框可勾选、取消、再勾选，revision 依次递增，无错误提示。**真实模型下工具实际执行仍待复验**。
+
 ## 本次切片：Agent/小组两级工具权限与面板内成员快捷操作（工程交付，真实模型未复验）
 
 此前所有模型工具一律拒绝，Agent 查日期这类操作直接以「本次工具操作已拒绝」失败且不说明原因。按 Owner 决策改为 Agent 与小组两级、默认关闭的策略（migration 040 的 `native_agent_tool_policies`、`native_group_tool_policies`）。生效值是两级取合：小组只能收紧、不能放宽 Agent 的拒绝；私聊只看 Agent。策略随 `NativeInput` 在同一事务解析，经 `GROUPBOT_NATIVE_TOOLS=allow` 传给 Extension，避免模型自行读取数据库。
