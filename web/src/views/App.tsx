@@ -9,7 +9,6 @@ import {
   Check,
   ChevronDown,
   CircleAlert,
-  CircleCheck,
   Command,
   Download,
   Hash,
@@ -84,11 +83,12 @@ type Section =
   | "chats"
   | "agents"
   | "groups"
-  | "tasks"
-  | "goals"
   | "inbox"
   | "memories"
   | "settings";
+// Tasks and goals are properties of one group, so they live inside the group
+// management surface instead of competing with it in the primary rail.
+type GroupTab = "overview" | "members" | "tasks" | "goals";
 type Modal = "agent" | "group" | "conversation" | null;
 
 function nativeCollaborationOperationLabel(operation: string) {
@@ -142,8 +142,6 @@ export function App() {
     return [
       "agents",
       "groups",
-      "tasks",
-      "goals",
       "inbox",
       "memories",
       "settings",
@@ -245,6 +243,9 @@ export function App() {
   const [contextTab, setContextTab] = useState<ContextTab>("overview");
   const [selectedGroup, setSelectedGroup] = useState("");
   const [managementGroupId, setManagementGroupId] = useState("");
+  // Which sub-surface of group management a deep link should open.
+  const [managementGroupTab, setManagementGroupTab] =
+    useState<GroupTab>("overview");
   const [selectedAgent, setSelectedAgent] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
   const [installPrompt, setInstallPrompt] =
@@ -308,10 +309,9 @@ export function App() {
         "1": "chats",
         "2": "agents",
         "3": "groups",
-        "4": "tasks",
+        "4": "inbox",
         "5": "memories",
-        "6": "goals",
-        "7": "settings",
+        "6": "settings",
       };
       if (sections[key]) {
         event.preventDefault();
@@ -1345,20 +1345,6 @@ export function App() {
             <span className="nav-count">{groups.length}</span>
           </button>
           <button
-            className={section === "tasks" ? "nav-item active" : "nav-item"}
-            onClick={() => setSection("tasks")}
-          >
-            <Check size={17} />
-            <span>任务</span>
-          </button>
-          <button
-            className={section === "goals" ? "nav-item active" : "nav-item"}
-            onClick={() => setSection("goals")}
-          >
-            <CircleCheck size={17} />
-            <span>目标</span>
-          </button>
-          <button
             className={section === "inbox" ? "nav-item active" : "nav-item"}
             onClick={() => setSection("inbox")}
           >
@@ -2330,9 +2316,11 @@ export function App() {
           onError={setPageError}
           onOpenInboxItem={(item) => {
             setManagementGroupId(item.group_id);
-            setSection(item.kind === "task" ? "tasks" : "goals");
+            setManagementGroupTab(item.kind === "task" ? "tasks" : "goals");
+            setSection("groups");
           }}
           managementGroupId={managementGroupId}
+          managementGroupTab={managementGroupTab}
         />
       )}
       {modal && (
@@ -2385,11 +2373,12 @@ export function App() {
             setSelectedAgent(agent.id);
             setModal("conversation");
           }}
-          onCreateGroup={async (name, memberIds, native) => {
+          onCreateGroup={async (name, memberIds, native, leaderId) => {
             const group = await api.createGroup({
               name,
               member_ids: memberIds,
               ...(native ? { native: true } : {}),
+              ...(leaderId ? { leader_id: leaderId } : {}),
             });
             setGroups((items) => [group, ...items]);
             const updated = await api.conversations();
@@ -2704,6 +2693,7 @@ function CreateModal({
     name: string,
     members: string[],
     native: boolean,
+    leaderId?: string,
   ) => Promise<void>;
   onCreateConversation: (agentId: string, title: string) => Promise<void>;
   onCreateThread: (groupId: string, title: string) => Promise<void>;
@@ -2846,6 +2836,9 @@ function CreateModal({
     initialGroupId ? ["__group__"] : [],
   );
   const [nativeGroup, setNativeGroup] = useState(false);
+  // A leader is optional, but when several members are picked the choice must be
+  // explicit here instead of being edited afterwards.
+  const [leaderId, setLeaderId] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const title =
@@ -2898,7 +2891,7 @@ function CreateModal({
           profile,
         );
       } else if (modal === "group")
-        await onCreateGroup(name.trim(), selected, nativeGroup);
+        await onCreateGroup(name.trim(), selected, nativeGroup, leaderId);
       else if (
         groups.length &&
         (selected.includes("__group__") || initialGroupId)
@@ -3229,11 +3222,17 @@ function CreateModal({
                           type="checkbox"
                           checked={selected.includes(agent.id)}
                           onChange={() =>
-                            setSelected((items) =>
-                              items.includes(agent.id)
+                            setSelected((items) => {
+                              const next = items.includes(agent.id)
                                 ? items.filter((item) => item !== agent.id)
-                                : [...items, agent.id],
-                            )
+                                : [...items, agent.id];
+                              // Dropping the leader from the member set must not
+                              // leave a leader who is not a member.
+                              setLeaderId((current) =>
+                                next.includes(current) ? current : "",
+                              );
+                              return next;
+                            })
                           }
                         />
                         <Bot size={15} />
@@ -3249,6 +3248,29 @@ function CreateModal({
                 <p className="field-hint native-group-hint">
                   至少选择一名原生 Agent，才能创建原生小组。
                 </p>
+              )}
+              {selected.length > 1 && (
+                <>
+                  <label htmlFor="new-group-leader">负责人（可选）</label>
+                  <select
+                    id="new-group-leader"
+                    value={selected.includes(leaderId) ? leaderId : ""}
+                    onChange={(event) => setLeaderId(event.target.value)}
+                  >
+                    <option value="">不指定</option>
+                    {selected.map((id) => {
+                      const member = agents.find((agent) => agent.id === id);
+                      return (
+                        <option key={id} value={id}>
+                          {member?.name ?? id}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <p className="field-hint">
+                    负责人须为所选成员；创建后仍可在小组管理的成员页调整。
+                  </p>
+                </>
               )}
             </>
           ) : (
@@ -3506,9 +3528,8 @@ function GroupMembersEditor({
   agents: Agent[];
   onSaved: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [pendingAgent, setPendingAgent] = useState("");
   const [error, setError] = useState("");
 
@@ -3524,19 +3545,10 @@ function GroupMembersEditor({
     }
   };
 
-  if (!open)
-    return (
-      <button
-        className="text-button entity-action"
-        onClick={() => {
-          setOpen(true);
-          void load();
-        }}
-        aria-expanded={false}
-      >
-        <Users size={14} /> 成员管理
-      </button>
-    );
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [group.id]);
 
   const memberIDs = new Set(members.map((m) => m.agent_id));
   // A native group rejects non-native Agents, so only offer what the server
@@ -3587,6 +3599,13 @@ function GroupMembersEditor({
           ))}
         </ul>
       )}
+      {addable.length === 0 && (
+        <p className="field-hint">
+          {group.native
+            ? "没有可加入的 Pi 原生 Agent；原生小组只接受原生成员。"
+            : "没有可加入的 Mock Agent；本地测试小组只接受本地成员。"}
+        </p>
+      )}
       {addable.length > 0 && (
         <>
           <p className="field-hint">
@@ -3618,19 +3637,6 @@ function GroupMembersEditor({
           {error}
         </p>
       )}
-      <div className="entity-editor-actions">
-        <button
-          className="text-button"
-          type="button"
-          onClick={() => {
-            setOpen(false);
-            setError("");
-          }}
-          disabled={Boolean(pendingAgent)}
-        >
-          收起
-        </button>
-      </div>
     </section>
   );
 }
@@ -3646,32 +3652,31 @@ function GroupEditor({
   group: Group;
   onSaved: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [name, setName] = useState(group.name);
   const [members, setMembers] = useState<Member[]>([]);
   const [leader, setLeader] = useState(group.leader_id);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
-  if (!open)
-    return (
-      <button
-        className="text-button entity-action"
-        onClick={() => {
-          setOpen(true);
-          setLoading(true);
-          void api
-            .members(group.id)
-            .then(setMembers)
-            .catch((e) => setError(nativeRequestError(e)))
-            .finally(() => setLoading(false));
-        }}
-        aria-expanded={false}
-      >
-        <Settings2 size={14} /> 编辑小组
-      </button>
-    );
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    void api
+      .members(group.id)
+      .then((items) => {
+        if (active) setMembers(items);
+      })
+      .catch((e) => {
+        if (active) setError(nativeRequestError(e));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [group.id]);
 
   const dirty = name.trim() !== group.name || leader !== group.leader_id;
 
@@ -3692,7 +3697,6 @@ function GroupEditor({
             name: name.trim(),
             leader_id: leader,
           });
-          setOpen(false);
           onSaved();
         } catch (e) {
           setError(nativeRequestError(e));
@@ -3737,11 +3741,10 @@ function GroupEditor({
             setName(group.name);
             setLeader(group.leader_id);
             setError("");
-            setOpen(false);
           }}
           disabled={pending}
         >
-          取消
+          还原
         </button>
         <button
           className="primary-button"
@@ -3752,6 +3755,192 @@ function GroupEditor({
         </button>
       </div>
     </form>
+  );
+}
+
+
+// Group management is one surface: pick a group on the left, then work inside
+// its overview, members, tasks and goals. Tasks and goals are group-scoped, so
+// they are tabs here rather than peers of "Messages" in the primary rail.
+function GroupManagement({
+  groups,
+  agents,
+  conversations,
+  checksEnabled,
+  initialGroupId,
+  initialTab,
+  onCreateGroup,
+  onSelectConversation,
+  onArchiveResource,
+  onRefresh,
+  onError,
+}: {
+  groups: Group[];
+  agents: Agent[];
+  conversations: Conversation[];
+  checksEnabled: boolean;
+  initialGroupId: string;
+  initialTab: GroupTab;
+  onCreateGroup: () => void;
+  onSelectConversation: (id: string) => void;
+  onArchiveResource: (kind: "group", id: string) => Promise<void>;
+  onRefresh: () => void;
+  onError: (message: string) => void;
+}) {
+  const [selectedID, setSelectedID] = useState(initialGroupId);
+  const [tab, setTab] = useState<GroupTab>(initialTab);
+  const selected =
+    groups.find((group) => group.id === selectedID) ?? groups[0] ?? null;
+
+  useEffect(() => {
+    if (initialGroupId) {
+      setSelectedID(initialGroupId);
+      setTab(initialTab);
+    }
+  }, [initialGroupId, initialTab]);
+
+  useEffect(() => {
+    if (groups.length && !groups.some((group) => group.id === selectedID))
+      setSelectedID(groups[0].id);
+  }, [groups, selectedID]);
+
+  if (groups.length === 0)
+    return (
+      <div className="management-empty">
+        <Users size={24} />
+        <b>还没有小组</b>
+        <span>邀请 Agent 加入一个小组，开启多方讨论。</span>
+        <button className="text-button" onClick={onCreateGroup}>
+          <Plus size={15} /> 创建小组
+        </button>
+      </div>
+    );
+
+  const tabs: [GroupTab, string][] = [
+    ["overview", "概览"],
+    ["members", "成员"],
+    ["tasks", "任务"],
+    ["goals", "目标"],
+  ];
+
+  return (
+    <div className="group-management">
+      <aside className="group-management-list" aria-label="小组列表">
+        <div className="group-list-heading">
+          <span>小组</span>
+          <button
+            className="icon-button"
+            aria-label="创建小组"
+            onClick={onCreateGroup}
+          >
+            <Plus size={16} />
+          </button>
+        </div>
+        <ul>
+          {groups.map((group) => (
+            <li key={group.id}>
+              <button
+                className={`group-list-item ${group.id === selected?.id ? "active" : ""}`}
+                aria-current={group.id === selected?.id ? "true" : undefined}
+                onClick={() => setSelectedID(group.id)}
+              >
+                <span className="group-list-avatar">
+                  <Users size={14} />
+                </span>
+                <span className="group-list-copy">
+                  <b>{group.name}</b>
+                  <small>
+                    {group.native ? "Pi 原生" : "本地测试"} ·{" "}
+                    {shortId(group.id)}
+                  </small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </aside>
+      {selected && (
+        <section className="group-management-detail" aria-label={selected.name}>
+          <header className="group-detail-heading">
+            <div>
+              <h2>{selected.name}</h2>
+              <p>
+                {selected.native ? "Pi 原生 · 手动触发" : "本地测试小组"} ·
+                Group ID {shortId(selected.id)}
+              </p>
+            </div>
+            <button
+              className="secondary-button"
+              onClick={() => {
+                const conversation = conversations.find(
+                  (item) => item.id === selected.main_conversation_id,
+                );
+                if (conversation) onSelectConversation(conversation.id);
+                else onError("找不到该小组的主会话，请刷新后重试。");
+              }}
+            >
+              <MessageCircle size={14} /> 开始讨论
+            </button>
+          </header>
+          <div
+            className="group-detail-tabs"
+            role="tablist"
+            aria-label="小组管理分类"
+          >
+            {tabs.map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={tab === id}
+                className={`context-tab ${tab === id ? "active" : ""}`}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="group-detail-body">
+            {tab === "overview" && (
+              <div className="group-overview">
+                <GroupEditor group={selected} onSaved={onRefresh} />
+                <p className="field-hint">
+                  归档会保留历史消息、运行与审计记录，但小组不再出现在列表与
+                  会话侧栏中。
+                </p>
+                <button
+                  className="text-button"
+                  onClick={() => void onArchiveResource("group", selected.id)}
+                >
+                  <Archive size={14} /> 归档小组
+                </button>
+              </div>
+            )}
+            {tab === "members" && (
+              <GroupMembersEditor
+                group={selected}
+                agents={agents}
+                onSaved={onRefresh}
+              />
+            )}
+            {tab === "tasks" && (
+              <TaskManager
+                groups={[selected]}
+                checksEnabled={checksEnabled}
+                onError={onError}
+                initialGroupId={selected.id}
+              />
+            )}
+            {tab === "goals" && (
+              <GoalsManager
+                groups={[selected]}
+                onError={onError}
+                initialGroupId={selected.id}
+              />
+            )}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -3779,6 +3968,7 @@ function SectionOverlay({
   onError,
   onOpenInboxItem,
   managementGroupId,
+  managementGroupTab,
 }: {
   section: Section;
   modalOpen: boolean;
@@ -3802,17 +3992,14 @@ function SectionOverlay({
   onError: (message: string) => void;
   onOpenInboxItem: (item: import("../lib/types").HumanInboxItem) => void;
   managementGroupId: string;
+  managementGroupTab: GroupTab;
 }) {
   const title =
     section === "agents"
       ? "Agent"
       : section === "groups"
         ? "小组"
-        : section === "tasks"
-          ? "任务"
-          : section === "goals"
-            ? "目标"
-            : section === "inbox"
+        : section === "inbox"
               ? "人工收件箱"
               : section === "memories"
                 ? "记忆"
@@ -3900,84 +4087,21 @@ function SectionOverlay({
         </>
       ) : null}
       {section === "groups" ? (
-        <>
-          <div className="section-intro">
-            <div>
-              <h2>协作小组</h2>
-              <p>围绕项目组织成员、会话与共享上下文。</p>
-            </div>
-            <button className="primary-button" onClick={onCreateGroup}>
-              <Plus size={16} /> 创建小组
-            </button>
-          </div>
-          {groups.length === 0 ? (
-            <div className="management-empty">
-              <Users size={24} />
-              <b>还没有小组</b>
-              <span>邀请 Agent 加入一个小组，开启多方讨论。</span>
-              <button className="text-button" onClick={onCreateGroup}>
-                <Plus size={15} /> 创建小组
-              </button>
-            </div>
-          ) : (
-            <div className="entity-grid">
-              {groups.map((group) => (
-                <article className="entity-card group-entity" key={group.id}>
-                  <div className="entity-avatar group-entity-avatar">
-                    <Users size={18} />
-                  </div>
-                  <div className="entity-copy">
-                    <h3>{group.name}</h3>
-                    <p>Group ID · {shortId(group.id)}</p>
-                  </div>
-                  <span className="entity-state">
-                    <span /> {group.native ? "Pi 原生 · 手动" : "可用"}
-                  </span>
-                  <button
-                    className="secondary-button entity-action"
-                    onClick={() => {
-                      const conversation = conversations.find(
-                        (item) => item.id === group.main_conversation_id,
-                      );
-                      if (conversation) onSelectConversation(conversation.id);
-                      else onError("找不到该小组的主会话，请刷新后重试。");
-                    }}
-                  >
-                    <MessageCircle size={14} /> 开始讨论
-                  </button>
-                  <button
-                    className="text-button entity-action"
-                    onClick={() => void onArchiveResource("group", group.id)}
-                  >
-                    <Archive size={14} /> 归档小组
-                  </button>
-                  <GroupEditor group={group} onSaved={onRefresh} />
-                  <GroupMembersEditor
-                    group={group}
-                    agents={agents}
-                    onSaved={onRefresh}
-                  />
-                </article>
-              ))}
-            </div>
-          )}
-        </>
-      ) : null}
-      {section === "tasks" && (
-        <TaskManager
+        <GroupManagement
           groups={groups}
+          agents={agents}
+          conversations={conversations}
           checksEnabled={Boolean(serviceStatus?.native_development)}
-          onError={onError}
           initialGroupId={managementGroupId}
-        />
-      )}
-      {section === "goals" && (
-        <GoalsManager
-          groups={groups}
+          initialTab={managementGroupTab}
+          onCreateGroup={onCreateGroup}
+          onSelectConversation={onSelectConversation}
+          onArchiveResource={onArchiveResource}
+          onRefresh={onRefresh}
           onError={onError}
-          initialGroupId={managementGroupId}
         />
-      )}
+      ) : null}
+
       {section === "inbox" && (
         <HumanInbox onError={onError} onOpenItem={onOpenInboxItem} />
       )}

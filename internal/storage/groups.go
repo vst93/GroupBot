@@ -56,9 +56,17 @@ func (s *Store) Groups(ctx context.Context, owner string) ([]Group, error) {
 	return out, rows.Err()
 }
 func (s *Store) CreateGroup(ctx context.Context, owner, name string, agents []string) (Group, error) {
-	return s.createGroup(ctx, owner, name, agents, false)
+	return s.CreateGroupWithLeader(ctx, owner, name, agents, "")
 }
-func (s *Store) createGroup(ctx context.Context, owner, name string, agents []string, native bool) (Group, error) {
+
+// CreateGroupWithLeader creates a group and assigns a leader in the same
+// transaction. The leader must be one of the created members: assigning a
+// non-member would store an unusable group, and the update path already rejects
+// that case.
+func (s *Store) CreateGroupWithLeader(ctx context.Context, owner, name string, agents []string, leader string) (Group, error) {
+	return s.createGroup(ctx, owner, name, agents, leader, false)
+}
+func (s *Store) createGroup(ctx context.Context, owner, name string, agents []string, leader string, native bool) (Group, error) {
 	if len(agents) > 32 {
 		return Group{}, ErrConflict
 	}
@@ -81,6 +89,21 @@ func (s *Store) createGroup(ctx context.Context, owner, name string, agents []st
 	}
 	for _, agent := range agents {
 		if err = addMember(ctx, tx, owner, g.ID, agent, s.nativeDevelopment); err != nil {
+			return g, err
+		}
+	}
+	if leader != "" {
+		member := false
+		for _, agent := range agents {
+			if agent == leader {
+				member = true
+			}
+		}
+		if !member {
+			return g, ErrNotFound
+		}
+		g.LeaderID = leader
+		if _, err = tx.ExecContext(ctx, "UPDATE groups SET leader_id=? WHERE id=?", leader, g.ID); err != nil {
 			return g, err
 		}
 	}

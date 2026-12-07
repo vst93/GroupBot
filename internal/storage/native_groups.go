@@ -22,10 +22,15 @@ func nativeGroup(ctx context.Context, tx *sql.Tx, group string) (bool, error) {
 	return native, err
 }
 func (s *Store) CreateNativeGroup(ctx context.Context, owner, name string, agents []string) (Group, error) {
+	return s.CreateNativeGroupWithLeader(ctx, owner, name, agents, "")
+}
+
+// CreateNativeGroupWithLeader also assigns a leader, which must be a member.
+func (s *Store) CreateNativeGroupWithLeader(ctx context.Context, owner, name string, agents []string, leader string) (Group, error) {
 	if !s.nativeDevelopment {
 		return Group{}, ErrConflict
 	}
-	return s.createGroup(ctx, owner, name, agents, true)
+	return s.createGroup(ctx, owner, name, agents, leader, true)
 }
 
 // Membership removal is a context revocation, never implicit permission to

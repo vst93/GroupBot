@@ -464,15 +464,12 @@ describe("GroupBot web shell", () => {
     expect(within(dialog).getByLabelText("工具载体")).toBeInTheDocument();
   });
 
-  it("opens task, five-scope memory, and service settings from keyboard navigation", async () => {
+  it("opens memory and service settings from keyboard navigation", async () => {
     installApi();
     render(<App />);
     await screen.findByText("先确认目标");
-    fireEvent.keyDown(window, { key: "4", ctrlKey: true });
-    expect(
-      await screen.findByRole("heading", { name: "小组任务" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("需要先创建小组")).toBeInTheDocument();
+    // Tasks and goals are group-scoped, so they no longer occupy a global
+    // shortcut; the rail keeps messages, agents, groups, inbox, memories, settings.
     fireEvent.keyDown(window, { key: "5", ctrlKey: true });
     expect(
       await screen.findByRole("heading", { name: "五作用域记忆" }),
@@ -481,16 +478,23 @@ describe("GroupBot web shell", () => {
     expect(screen.getByRole("tab", { name: "会话" })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "6", ctrlKey: true });
     expect(
-      await screen.findByRole("heading", { name: "目标与运行控制" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/审批记录本身不会执行动作/)).toBeInTheDocument();
-    fireEvent.keyDown(window, { key: "7", ctrlKey: true });
-    expect(
       await screen.findByRole("heading", { name: "服务状态" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "模型与 Runtime" }),
     ).toBeInTheDocument();
+  });
+
+  it("keeps tasks and goals inside a group instead of the primary rail", async () => {
+    installApi();
+    render(<App />);
+    await screen.findByText("先确认目标");
+    const rail = screen.getByRole("navigation", { name: "工作区" });
+    expect(within(rail).queryByRole("button", { name: /任务/ })).toBeNull();
+    expect(within(rail).queryByRole("button", { name: /目标/ })).toBeNull();
+    fireEvent.keyDown(window, { key: "3", ctrlKey: true });
+    // With no group yet the surface explains the prerequisite.
+    expect(await screen.findByText("还没有小组")).toBeInTheDocument();
   });
 
   it("creates and archives an owner-approved memory through the five-scope ledger", async () => {
@@ -672,8 +676,8 @@ describe("entity configuration paths", () => {
     const user = userEvent.setup();
     render(<App />);
     fireEvent.keyDown(window, { key: "3", ctrlKey: true });
-    await user.click(await screen.findByRole("button", { name: /成员管理/ }));
-    // The existing member can be removed; the outsider is offered for addition.
+    // Membership is a tab of the selected group, not a card action.
+    await user.click(await screen.findByRole("tab", { name: "成员" }));
     await user.click(await screen.findByRole("button", { name: "加入小组" }));
     await waitFor(() => {
       const put = calls.find((c) => c.method === "PUT");
@@ -686,7 +690,8 @@ describe("entity configuration paths", () => {
     const user = userEvent.setup();
     render(<App />);
     fireEvent.keyDown(window, { key: "3", ctrlKey: true });
-    await user.click(await screen.findByRole("button", { name: /编辑小组/ }));
+    // The group name and leader live on the overview tab.
+    await user.click(await screen.findByRole("tab", { name: "概览" }));
     const name = await screen.findByLabelText("名称");
     await user.clear(name);
     await user.type(name, "新小组名");

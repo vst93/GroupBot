@@ -39,6 +39,8 @@ func (a *API) createGroup(w http.ResponseWriter, r *http.Request) {
 		Native  bool     `json:"native"`
 		Name    string   `json:"name"`
 		Members []string `json:"member_ids"`
+		// Leader is optional at creation; it must be one of member_ids.
+		Leader string `json:"leader_id"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -54,9 +56,9 @@ func (a *API) createGroup(w http.ResponseWriter, r *http.Request) {
 		if !a.nativeMode(w) {
 			return
 		}
-		item, err = a.service.Store.CreateNativeGroup(r.Context(), owner, body.Name, body.Members)
+		item, err = a.service.Store.CreateNativeGroupWithLeader(r.Context(), owner, body.Name, body.Members, body.Leader)
 	} else {
-		item, err = a.service.Store.CreateGroup(r.Context(), owner, body.Name, body.Members)
+		item, err = a.service.Store.CreateGroupWithLeader(r.Context(), owner, body.Name, body.Members, body.Leader)
 	}
 	if err != nil {
 		failure(w, err)

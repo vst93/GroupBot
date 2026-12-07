@@ -100,3 +100,41 @@ func TestNativeGroupAdmitsOnlyNativeAgents(t *testing.T) {
 		t.Fatalf("membership not applied: %+v %v", members, err)
 	}
 }
+
+// Creating a group with several members must accept the leader in the same
+// transaction; assigning a non-member leader would store an unusable group.
+func TestCreateGroupAssignsLeaderOnlyFromMembers(t *testing.T) {
+	s, _, agents := groupFixture(t)
+	ctx := context.Background()
+	created, err := s.CreateGroupWithLeader(ctx, "owner", "With leader", []string{agents[0].ID, agents[1].ID}, agents[1].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.LeaderID != agents[1].ID {
+		t.Fatalf("leader not applied: %+v", created)
+	}
+	reloaded, err := s.Group(ctx, "owner", created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.LeaderID != agents[1].ID {
+		t.Fatalf("leader not persisted: %+v", reloaded)
+	}
+	outsider, err := s.CreateAgent(ctx, "owner", "Outsider", "", "mock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.CreateGroupWithLeader(ctx, "owner", "Bad leader", []string{agents[0].ID}, outsider.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("non-member leader accepted: %v", err)
+	}
+	// The rejected creation must not leave a half-built group behind.
+	groups, err := s.Groups(ctx, "owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range groups {
+		if g.Name == "Bad leader" {
+			t.Fatal("failed creation left a group")
+		}
+	}
+}

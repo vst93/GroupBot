@@ -245,6 +245,8 @@ export const api = {
     name: string;
     member_ids: string[];
     native?: boolean;
+    // Optional at creation; the server requires it to be a member.
+    leader_id?: string;
   }) =>
     request<Group>("/api/v1/groups", {
       method: "POST",
