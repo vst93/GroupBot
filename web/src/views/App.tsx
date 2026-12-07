@@ -2800,6 +2800,9 @@ function CreateModal({
             // System Pi keeps the form's conservative default: a Profile
             // extension that spawns cannot start under the macOS supervisor.
             inherit_extensions: false,
+            // Launcher shims must spawn to resolve themselves, so the strict
+            // policy stays off for the discovered system Pi.
+            deny_child_processes: false,
           });
           onProfileSaved(profile);
           setProfileId(profile.id);

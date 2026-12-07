@@ -50,7 +50,7 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 		env = os.Environ()
 	}
 	supervisor := newSupervisor(env)
-	rpcSpec := Spec{Binary: spec.Binary, CWD: spec.CWD, AgentDir: spec.AgentDir, SessionFile: spec.SessionFile, Extension: p.Extension, Create: spec.Create, ExpectedID: spec.NativeID, InheritExtensions: spec.InheritExtensions, Env: env}
+	rpcSpec := Spec{Binary: spec.Binary, CWD: spec.CWD, AgentDir: spec.AgentDir, SessionFile: spec.SessionFile, Extension: p.Extension, Create: spec.Create, ExpectedID: spec.NativeID, Mode: spec.Mode, Env: env}
 	supervisor.configure(&rpcSpec, spec.MaxSeconds)
 	runCtx, cancel := context.WithTimeout(ctx, time.Duration(spec.MaxSeconds)*time.Second)
 	defer cancel()

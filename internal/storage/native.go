@@ -25,8 +25,12 @@ type NativeProfile struct {
 	// servers. It is off by default: a spawning extension cannot start under the
 	// macOS single-process supervisor, and the product extension already denies
 	// every non-GroupBot tool.
-	InheritExtensions bool   `json:"inherit_extensions"`
-	CreatedAt         string `json:"created_at"`
+	InheritExtensions bool `json:"inherit_extensions"`
+	// DenyChildProcesses applies the macOS single-process policy. It is opt-out
+	// because it also blocks a launcher shim, which resolves its own path by
+	// forking and therefore fails before the RPC handshake.
+	DenyChildProcesses bool   `json:"deny_child_processes"`
+	CreatedAt          string `json:"created_at"`
 }
 
 type NativeBinding struct {
@@ -51,11 +55,11 @@ type NativeSession struct {
 	ErrorCode         string `json:"error_code"`
 }
 
-const nativeProfileColumns = "id,generation,name,binary_path,cwd,agent_dir,trust_mode,max_run_seconds,inherit_extensions,created_at"
+const nativeProfileColumns = "id,generation,name,binary_path,cwd,agent_dir,trust_mode,max_run_seconds,inherit_extensions,deny_child_processes,created_at"
 
 func scanNativeProfile(row interface{ Scan(...any) error }) (NativeProfile, error) {
 	var p NativeProfile
-	err := row.Scan(&p.ID, &p.Generation, &p.Name, &p.BinaryPath, &p.CWD, &p.AgentDir, &p.TrustMode, &p.MaxRunSeconds, &p.InheritExtensions, &p.CreatedAt)
+	err := row.Scan(&p.ID, &p.Generation, &p.Name, &p.BinaryPath, &p.CWD, &p.AgentDir, &p.TrustMode, &p.MaxRunSeconds, &p.InheritExtensions, &p.DenyChildProcesses, &p.CreatedAt)
 	return p, mapped(err)
 }
 
@@ -94,7 +98,7 @@ func (s *Store) SaveNativeProfile(ctx context.Context, owner, profileID string, 
 		}
 	}
 	p.ID, p.Generation, p.CreatedAt = profileID, expectedGeneration+1, now()
-	_, err = tx.ExecContext(ctx, "INSERT INTO native_profiles(id,generation,owner_id,name,binary_path,cwd,agent_dir,trust_mode,max_run_seconds,inherit_extensions,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", p.ID, p.Generation, owner, p.Name, p.BinaryPath, p.CWD, p.AgentDir, p.TrustMode, p.MaxRunSeconds, p.InheritExtensions, p.CreatedAt)
+	_, err = tx.ExecContext(ctx, "INSERT INTO native_profiles(id,generation,owner_id,name,binary_path,cwd,agent_dir,trust_mode,max_run_seconds,inherit_extensions,deny_child_processes,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", p.ID, p.Generation, owner, p.Name, p.BinaryPath, p.CWD, p.AgentDir, p.TrustMode, p.MaxRunSeconds, p.InheritExtensions, p.DenyChildProcesses, p.CreatedAt)
 	if err != nil {
 		return NativeProfile{}, err
 	}

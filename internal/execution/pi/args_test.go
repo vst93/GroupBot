@@ -20,7 +20,7 @@ func TestNativeArgsRestrictExtensionLoading(t *testing.T) {
 			t.Fatalf("restricted args missing %v: %v", want, restricted)
 		}
 	}
-	inherited := nativeArgs(Spec{Extension: "/ext/groupbot.ts", SessionFile: "/sessions/s.jsonl", InheritExtensions: true})
+	inherited := nativeArgs(Spec{Extension: "/ext/groupbot.ts", SessionFile: "/sessions/s.jsonl", Mode: NativeProfileMode{InheritExtensions: true}})
 	for _, unwanted := range []string{"--no-extensions", "--no-mcp"} {
 		if slices.Contains(inherited, unwanted) {
 			t.Fatalf("inherited args must not restrict extensions: %v", inherited)

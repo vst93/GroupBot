@@ -29,9 +29,8 @@ type Spec struct {
 	Binary, CWD, SessionFile, Extension string
 	AgentDir                            string
 	ExpectedID                          string
-	// InheritExtensions loads the Profile's own extensions, packages and MCP
-	// servers instead of only the GroupBot extension.
-	InheritExtensions bool
+	// Mode selects extension inheritance and the macOS process policy.
+	Mode NativeProfileMode
 	// NoSession runs an ephemeral startup probe: no Session file is opened.
 	NoSession bool
 	// Launch wraps argv for an explicitly selected supervisor; nil is direct CLI.

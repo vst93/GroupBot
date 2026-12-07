@@ -39,6 +39,7 @@ type nativeProfileBody struct {
 	TrustMode          string `json:"trust_mode"`
 	MaxRunSeconds      int    `json:"max_run_seconds"`
 	InheritExtensions  bool   `json:"inherit_extensions"`
+	DenyChildProcesses bool   `json:"deny_child_processes"`
 	ExpectedGeneration int    `json:"expected_generation"`
 	TrustAcknowledged  bool   `json:"trust_acknowledged"`
 }
@@ -75,7 +76,7 @@ func (a *API) saveNativeProfile(w http.ResponseWriter, r *http.Request, profile 
 		problem(w, 400, "invalid_generation", "A Profile revision requires its current generation")
 		return
 	}
-	p := storage.NativeProfile{Name: body.Name, BinaryPath: body.BinaryPath, CWD: body.CWD, AgentDir: body.AgentDir, TrustMode: body.TrustMode, MaxRunSeconds: body.MaxRunSeconds, InheritExtensions: body.InheritExtensions}
+	p := storage.NativeProfile{Name: body.Name, BinaryPath: body.BinaryPath, CWD: body.CWD, AgentDir: body.AgentDir, TrustMode: body.TrustMode, MaxRunSeconds: body.MaxRunSeconds, InheritExtensions: body.InheritExtensions, DenyChildProcesses: body.DenyChildProcesses}
 	if !p.ValidReference() {
 		failure(w, storage.ErrConflict)
 		return
@@ -96,7 +97,7 @@ func (a *API) saveNativeProfile(w http.ResponseWriter, r *http.Request, profile 
 				"native_cwd_unavailable":           "The Profile working directory is not accessible to the service account.",
 				"native_agent_dir_unavailable":     "The Pi configuration directory is not accessible to the service account.",
 				"native_cli_check_timeout":         "The Pi CLI did not answer the startup check in time.",
-				"native_cli_startup_failed":        "Pi started but exited before answering the RPC handshake. A Profile extension, package install or stdio MCP server that spawns child processes cannot run under this supervisor; disable extension inheritance or fix the extension.",
+				"native_cli_startup_failed":        "Pi started but exited before answering the RPC handshake. Either the entry point is a launcher shim that must spawn (Volta, nvm, Homebrew, wrapper script) while the strict process policy is on, or an inherited extension, package install or stdio MCP server spawns during load. Relax the process policy or disable extension inheritance.",
 				"native_configuration_unavailable": "The product extension or the selected paths are unavailable to the service account.",
 			}[code]
 			if message == "" {

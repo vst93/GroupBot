@@ -23,6 +23,7 @@ const profile: NativeProfile = {
   trust_mode: "personal_trusted_local",
   max_run_seconds: 120,
   inherit_extensions: false,
+  deny_child_processes: false,
 };
 const session: NativeSession = {
   session_id: "session-1",
@@ -80,6 +81,7 @@ it("saves only explicit trusted Profile references without model or credential f
     trust_acknowledged: true,
     max_run_seconds: 120,
     inherit_extensions: false,
+    deny_child_processes: false,
   });
 });
 

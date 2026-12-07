@@ -13,7 +13,7 @@ const cliErrors: Record<string, string> = {
   native_cli_start_failed:
     "Pi CLI 在此工作目录下未能启动。请核对入口路径、工作目录和服务账号权限。",
   native_cli_startup_failed:
-    "Pi 启动后未应答握手。通常是该 Profile 的扩展、包或 MCP 在加载时派生子进程；请取消勾选「继承扩展」或改用不派生子进程的配置。",
+    "Pi 启动后未应答握手。可能是入口是需派生进程的转发脚本（Volta、nvm、Homebrew、包装脚本）而「严格单进程策略」仍开启，也可能是继承的扩展、包或 MCP 在加载时派生子进程。请关闭严格策略或取消继承扩展。",
   native_cli_check_timeout:
     "Pi 未在时限内应答启动检查。请核对入口和工作目录后再保存。",
   native_cli_version_invalid:
@@ -97,6 +97,9 @@ export function ProfileManager({
   const [agentDir, setAgentDir] = useState("");
   const [seconds, setSeconds] = useState(120);
   const [inheritExtensions, setInheritExtensions] = useState(false);
+  // Default off: the strict policy also blocks launcher shims, which is the
+  // most common reason Pi never answers the handshake on macOS.
+  const [denyChildProcesses, setDenyChildProcesses] = useState(false);
   const [trusted, setTrusted] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -150,7 +153,8 @@ export function ProfileManager({
                 <strong>{p.name}</strong>
                 <span>
                   版本 {p.generation} · 每次 {p.max_run_seconds} 秒 ·{" "}
-                  {p.inherit_extensions ? "继承扩展" : "仅 GroupBot 扩展"}
+                  {p.inherit_extensions ? "继承扩展" : "仅 GroupBot 扩展"} ·{" "}
+                  {p.deny_child_processes ? "严格单进程" : "允许子进程"}
                 </span>
               </div>
               <code>{p.cwd}</code>
@@ -190,6 +194,12 @@ export function ProfileManager({
                     {p.inherit_extensions
                       ? "继承该配置的扩展、包和 MCP 服务"
                       : "仅加载 GroupBot 扩展"}
+                  </dd>
+                  <dt>进程策略</dt>
+                  <dd>
+                    {p.deny_child_processes
+                      ? "严格单进程（macOS 沙箱禁止派生子进程）"
+                      : "允许 Pi 派生子进程"}
                   </dd>
                 </dl>
               </details>
@@ -231,6 +241,7 @@ export function ProfileManager({
                 trust_acknowledged: trusted,
                 max_run_seconds: seconds,
                 inherit_extensions: inheritExtensions,
+                deny_child_processes: denyChildProcesses,
               });
               onSaved(p);
               setName("");
@@ -238,6 +249,7 @@ export function ProfileManager({
               setCwd("");
               setAgentDir("");
               setInheritExtensions(false);
+              setDenyChildProcesses(false);
               setTrusted(false);
               setEditing(false);
               window.setTimeout(() => addRef.current?.focus(), 0);
@@ -302,9 +314,23 @@ export function ProfileManager({
           <p id="profile-extensions-hint" className="field-hint">
             默认只加载 GroupBot
             扩展：技能、模型、登录和项目说明仍照常继承。勾选后 Pi
-            会加载该配置里的扩展、包与 MCP；macOS
-            的手动聊天禁止子进程，加载时会派生子进程的扩展将导致启动失败。保存时会实际启动一次
+            会加载该配置里的扩展、包与 MCP；加载时会派生子进程的扩展将导致启动失败。保存时会实际启动一次
             Pi 来验证，失败则不保存。
+          </p>
+          <label className="native-confirm">
+            <input
+              type="checkbox"
+              checked={denyChildProcesses}
+              aria-describedby="profile-process-hint"
+              onChange={(e) => setDenyChildProcesses(e.target.checked)}
+            />
+            <span>严格单进程策略（macOS 生效）</span>
+          </label>
+          <p id="profile-process-hint" className="field-hint">
+            仅在 macOS
+            生效，用系统沙箱拒绝 Pi 派生子进程，收紧运行边界。默认关闭：转发脚本入口（Volta、nvm、Homebrew、自建
+            wrapper）解析自身路径时就要派生子进程，开启后 Pi
+            往往无法启动。只有入口是真正的可执行文件且不需要子进程时才建议开启。
           </p>
           <label htmlFor="profile-seconds">每次运行时限（秒）</label>
           <input

@@ -83,7 +83,7 @@ func TestDarwinGuardPreventsChildProcess(t *testing.T) {
 		t.Skip("Node required for Pi subprocess fixture")
 	}
 	// spawnSync uses libuv's native process creation path on this host.
-	spec := Spec{}
+	spec := Spec{Mode: NativeProfileMode{DenyChildProcesses: true}}
 	s := newSupervisor(nil)
 	defer s.close()
 	s.configure(&spec, 10)

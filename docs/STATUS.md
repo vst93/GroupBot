@@ -2,6 +2,14 @@
 
 更新时间：2026-12-05。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
+## 本次切片：Profile 进程策略开关（工程交付，macOS 实机未复验）
+
+上一切片后 macOS 仍报 `native_cli_startup_failed`，即使关闭扩展继承。原因是把失败归因于扩展并不完整：macOS 监督器写死 `(deny process-fork)`，而 Pi 的常见入口是转发脚本（Volta、nvm、Homebrew、自建 wrapper），脚本解析自身路径时就要 fork，因此在加载任何扩展之前就被沙箱拒绝。Linux 上用 `LD_PRELOAD` 拒绝 `fork` 复现：直接脚本入口 `--version` 正常，符号链接/shim 入口直接 `fork: 不允许的操作`。
+
+新增 migration 039 的 `native_profiles.deny_child_processes`。该策略改为 Profile 选项，默认关闭（与 Linux/Windows 一致），显式开启才使用 `(deny process-fork)`；监督进程、时限与回收确认在任何取值下都保留。保存检查的错误信息现在同时指出「入口是需派生进程的转发脚本」与「继承的扩展在加载期派生子进程」两种原因，不再只怪扩展。Web 表单增加默认关闭的「严格单进程策略（macOS 生效）」及提示，Profile 列表与详情显示进程策略。
+
+**T**：`internal/execution/pi`、`internal/api`、`internal/service` 共 89 项通过；`go build`/`go vet`/`gofmt` 通过；`GOOS=darwin`、`GOOS=windows` 交叉构建与 darwin vet 通过；Web 类型检查通过，`NativeChat.test.tsx` 19 项通过。`internal/storage` 回到基线的 4 个既有失败。**Linux 上的 fork 禁令复现不等价于 macOS seatbelt 实机验收**；macOS 15.8.2 上仍需重跑原生私聊与浏览器联测，尤其要验证 shim 入口在默认策略下可启动。
+
 ## 本次切片：Profile 扩展继承开关与真实启动探测（工程交付，macOS 实机未复验）
 
 macOS 手动聊天在 `open_rpc_state` 阶段失败：Pi 进程已启动但不应答握手。原因是监督器的 seatbelt 策略禁止派生子进程，而 Profile 的扩展（如加载时调用 `pi.exec` 的 `rtk.ts`）、settings 中的 npm/git 包安装和 stdio MCP 都会在加载期 fork，导致 Pi 在回答 `get_state` 前退出。保存时的检查只跑 `--version`，因此放过了这些注定失败的 Profile，UI 还给出误导性的 Volta 提示。

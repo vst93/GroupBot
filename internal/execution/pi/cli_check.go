@@ -32,12 +32,12 @@ func (p ChatPort) CheckCLI(ctx context.Context, spec ChatSpec) string {
 		env = os.Environ()
 	}
 	err := Probe(ctx, Spec{
-		Binary:            spec.Binary,
-		CWD:               spec.CWD,
-		AgentDir:          spec.AgentDir,
-		Extension:         p.Extension,
-		InheritExtensions: spec.InheritExtensions,
-		Env:               env,
+		Binary:    spec.Binary,
+		CWD:       spec.CWD,
+		AgentDir:  spec.AgentDir,
+		Extension: p.Extension,
+		Mode:      spec.Mode,
+		Env:       env,
 	})
 	if err == nil {
 		return ""
