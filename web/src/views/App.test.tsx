@@ -273,6 +273,10 @@ describe("GroupBot web shell", () => {
         native: true,
       }),
     );
+    // Group status, delivery ledger and collaboration audit live in the detail
+    // panel's native tab so they cannot displace the conversation.
+    const nativeTab = await screen.findByRole("tab", { name: "原生" });
+    await user.click(nativeTab);
     const groupStatus = await screen.findByRole("region", {
       name: "原生小组执行状态",
     });

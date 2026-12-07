@@ -162,7 +162,12 @@ export function ProfileManager({
                 className="text-button"
                 type="button"
                 onClick={async () => {
-                  if (!window.confirm("归档此 Profile？已绑定 Agent 的 Profile 会被拒绝。")) return;
+                  if (
+                    !window.confirm(
+                      "归档此 Profile？已绑定 Agent 的 Profile 会被拒绝。",
+                    )
+                  )
+                    return;
                   setPending(true);
                   setError("");
                   try {
@@ -314,8 +319,9 @@ export function ProfileManager({
           <p id="profile-extensions-hint" className="field-hint">
             默认只加载 GroupBot
             扩展：技能、模型、登录和项目说明仍照常继承。勾选后 Pi
-            会加载该配置里的扩展、包与 MCP；加载时会派生子进程的扩展将导致启动失败。保存时会实际启动一次
-            Pi 来验证，失败则不保存。
+            会加载该配置里的扩展、包与
+            MCP；加载时会派生子进程的扩展将导致启动失败。保存时会实际启动一次 Pi
+            来验证，失败则不保存。
           </p>
           <label className="native-confirm">
             <input
@@ -327,8 +333,8 @@ export function ProfileManager({
             <span>严格单进程策略（macOS 生效）</span>
           </label>
           <p id="profile-process-hint" className="field-hint">
-            仅在 macOS
-            生效，用系统沙箱拒绝 Pi 派生子进程，收紧运行边界。默认关闭：转发脚本入口（Volta、nvm、Homebrew、自建
+            仅在 macOS 生效，用系统沙箱拒绝 Pi
+            派生子进程，收紧运行边界。默认关闭：转发脚本入口（Volta、nvm、Homebrew、自建
             wrapper）解析自身路径时就要派生子进程，开启后 Pi
             往往无法启动。只有入口是真正的可执行文件且不需要子进程时才建议开启。
           </p>
@@ -521,6 +527,65 @@ const states: Record<NativeSession["state"], [string, string]> = {
   retired: ["旧上下文已停用", "该引用仅保留，不会继续投递或重放旧历史。"],
 };
 
+// nativeSessionSummary derives the one-line status the chat column needs. The
+// full record stays in the detail panel, so a blocked session is still explained
+// where the operator is typing instead of only behind a tab.
+export function nativeSessionSummary({
+  sessions,
+  loading,
+  error,
+  ready,
+  unavailableReason,
+  globallyBlocked = false,
+}: {
+  sessions: NativeSession[];
+  loading: boolean;
+  error: string;
+  ready: boolean;
+  unavailableReason?: string;
+  globallyBlocked?: boolean;
+}) {
+  const current = [...sessions].reverse().find((s) => s.state !== "retired");
+  const cliFailed =
+    current?.state === "degraded" &&
+    Boolean(
+      current.error_code && cliErrors[current.error_code.split(":", 1)[0]],
+    );
+  const title = error
+    ? "状态待确认"
+    : globallyBlocked
+      ? "原生执行已暂停"
+      : !ready
+        ? "执行端未接通"
+        : loading && !current
+          ? "正在读取状态…"
+          : current
+            ? cliFailed
+              ? "Pi CLI 检查失败"
+              : states[current.state][0]
+            : sessions.some((s) => s.state === "retired")
+              ? "新上下文待启动"
+              : "等待会话引用";
+  const reason = error
+    ? `${error}。无法确认状态时暂停发送，请刷新。`
+    : globallyBlocked
+      ? "有会话的资源状态未知。新会话也不能绕过，需先核对进程与副作用。"
+      : !ready
+        ? nativeError(unavailableReason || "native_chat_unavailable")
+        : current?.error_code
+          ? nativeError(current.error_code)
+          : "";
+  // Only a blocking condition earns space above the conversation.
+  const blocking = Boolean(
+    error ||
+    globallyBlocked ||
+    !ready ||
+    current?.state === "degraded" ||
+    current?.state === "quarantined",
+  );
+  return { current, cliFailed, title, reason, blocking };
+}
+
 export function NativeSessionStatus({
   sessions,
   loading,
@@ -540,14 +605,16 @@ export function NativeSessionStatus({
   profiles: NativeProfile[];
   onRefresh: () => void;
 }) {
-  const current = [...sessions].reverse().find((s) => s.state !== "retired");
+  const { current, cliFailed } = nativeSessionSummary({
+    sessions,
+    loading,
+    error,
+    ready,
+    unavailableReason,
+    globallyBlocked,
+  });
   const blocked =
     current?.state === "degraded" || current?.state === "quarantined";
-  const cliFailed =
-    current?.state === "degraded" &&
-    Boolean(
-      current.error_code && cliErrors[current.error_code.split(":", 1)[0]],
-    );
   return (
     <section
       className={`native-session-status ${blocked || error || !ready || globallyBlocked ? "native-session-warning" : ""}`}

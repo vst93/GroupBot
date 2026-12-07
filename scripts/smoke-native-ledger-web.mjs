@@ -200,8 +200,32 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`${base}/?conversation=native-main`);
+  // Bookkeeping lives in the detail panel's native tab; the chat column keeps
+  // its own height, so the ledger must not sit above the messages.
+  await page.getByRole("tab", { name: "原生" }).click();
   await page.getByRole("region", { name: "原生小组执行状态" }).waitFor();
   await page.getByRole("region", { name: "原生协作操作审计" }).waitFor();
+  const layout = await page.evaluate(() => {
+    const log = document.querySelector('[role="log"]');
+    const panel = document.querySelector(".context-panel");
+    const tabs = document.querySelector(".context-tabs");
+    return {
+      logHeight: log ? log.getBoundingClientRect().height : 0,
+      panelWidth: panel ? panel.getBoundingClientRect().width : 0,
+      tabsVisible: Boolean(tabs && tabs.getBoundingClientRect().height > 0),
+      ledgerInMain: Boolean(
+        document.querySelector(
+          '.main-panel .native-group-status, .main-panel .native-delivery-ledger',
+        ),
+      ),
+    };
+  });
+  assert.ok(
+    layout.logHeight > 300,
+    `chat log collapsed: ${JSON.stringify(layout)}`,
+  );
+  assert.ok(layout.tabsVisible, "detail tabs missing");
+  assert.ok(!layout.ledgerInMain, "bookkeeping still occupies the chat column");
   await page.getByText("结果未知 · 需核对", { exact: true }).waitFor();
   await page.getByText("已完成", { exact: true }).waitFor();
   await page.getByText("未授权操作", { exact: true }).waitFor();

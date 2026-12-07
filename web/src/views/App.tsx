@@ -49,6 +49,7 @@ import {
   ProfileManager,
   nativeError,
   nativeRequestError,
+  nativeSessionSummary,
 } from "./NativeChat";
 import { ServiceSwitch } from "./ServiceSwitch";
 import { GoalsManager } from "./GoalsManager";
@@ -128,6 +129,8 @@ const prettyTime = (value: string) => {
   }).format(date);
 };
 const shortId = (value: string) => value.slice(0, 8);
+
+type ContextTab = "overview" | "runs" | "native" | "workspace";
 
 export function App() {
   const [authenticated, setAuthenticated] = useState(hasToken);
@@ -230,7 +233,16 @@ export function App() {
   }, []);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
-  const [contextOpen, setContextOpen] = useState(true);
+  // Wide layouts show the detail rail by default; narrow layouts start closed
+  // because there the panel is an overlay drawer, not a column.
+  const [contextOpen, setContextOpen] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? !window.matchMedia("(max-width: 1080px)").matches
+      : true,
+  );
+  // The detail panel is tabbed so run/delivery bookkeeping cannot push the
+  // conversation out of the way; the chat column stays the only scroll owner.
+  const [contextTab, setContextTab] = useState<ContextTab>("overview");
   const [selectedGroup, setSelectedGroup] = useState("");
   const [managementGroupId, setManagementGroupId] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
@@ -1265,6 +1277,14 @@ export function App() {
       (conversation) => conversation.group_id === group.id,
     ),
   }));
+  const nativeSummary = nativeSessionSummary({
+    sessions: nativeSessions,
+    loading: nativeLoading,
+    error: nativeLoadError,
+    ready: Boolean(serviceStatus?.native_chat_ready),
+    unavailableReason: serviceStatus?.native_chat_unavailable_reason,
+    globallyBlocked: Boolean(serviceStatus?.native_execution_blocked),
+  });
   const activeLabel = active?.group_id
     ? (activeGroup?.name ?? "小组会话")
     : (activeAgent?.name ?? active?.title ?? "私聊");
@@ -1642,250 +1662,23 @@ export function App() {
           </div>
         )}
 
-        {active && nativeGroupConversation && (
-          <section
-            className="native-group-status"
-            aria-label="原生小组执行状态"
-          >
-            <div className="native-group-status-heading">
-              <strong>Pi 原生小组 · 手动触发</strong>
-              <button
-                className="text-button"
-                onClick={() => void refreshNative(active.id)}
-                disabled={nativeLoading}
-              >
-                {nativeLoading ? "正在刷新…" : "刷新状态"}
-              </button>
+        {active && isNative && nativeSummary.blocking && (
+          <div className="native-blocking-banner" role="status">
+            <CircleAlert size={15} />
+            <div>
+              <strong>Pi 原生 · {nativeSummary.title}</strong>
+              <span>{nativeSummary.reason}</span>
             </div>
-            <p>
-              {serviceStatus?.native_execution_blocked
-                ? "原生执行已暂停：存在资源状态未知的会话。"
-                : !serviceStatus?.native_chat_ready
-                  ? nativeError(
-                      serviceStatus?.native_chat_unavailable_reason ||
-                        "native_chat_unavailable",
-                    )
-                  : "可信本地手动模式；Agent 各自使用独立 Session。群聊可查询成员/任务，并维护 Owner 指定的任务与成果。文件工具未开放，费用未知。"}
-            </p>
-            {nativeLoadError && <p role="alert">{nativeLoadError}</p>}
-            <ul>
-              {groupMembers.map((member) => {
-                const session = [...nativeSessions]
-                  .reverse()
-                  .find(
-                    (item) =>
-                      item.agent_id === member.agent_id &&
-                      item.state !== "retired",
-                  );
-                const label = session?.state ?? "等待首次消息";
-                return (
-                  <li key={member.agent_id}>
-                    <span>{member.name}</span>
-                    <span>{label}</span>
-                  </li>
-                );
-              })}
-            </ul>
-            <div
-              className="native-delivery-ledger"
-              role="region"
-              aria-label="原生消息投递状态"
+            <button
+              className="text-button"
+              onClick={() => {
+                setContextOpen(true);
+                setContextTab("native");
+              }}
             >
-              <div className="native-delivery-heading">
-                <h3>最近消息投递</h3>
-                {nativeDeliveryLoading && nativeDeliveries.length > 0 && (
-                  <span aria-live="polite">同步中</span>
-                )}
-              </div>
-              {nativeDeliveryError ? (
-                <div className="native-delivery-error" role="alert">
-                  <span>投递状态读取失败：{nativeDeliveryError}</span>
-                  <button
-                    className="text-button"
-                    onClick={() => void refreshNativeDeliveries(active.id)}
-                  >
-                    重试读取
-                  </button>
-                </div>
-              ) : nativeDeliveryLoading && nativeDeliveries.length === 0 ? (
-                <p role="status">正在读取投递记录…</p>
-              ) : nativeDeliveryGroups.length === 0 ? (
-                <p>
-                  暂无消息投递记录。发送群消息后，这里会显示每位成员的状态。
-                </p>
-              ) : (
-                <ol className="native-delivery-events">
-                  {nativeDeliveryGroups
-                    .slice(0, nativeDeliveryVisibleCount)
-                    .map(({ sequence, items }) => {
-                      const authorID = items.find(
-                        (item) => item.source_agent_id,
-                      )?.source_agent_id;
-                      const author = authorID
-                        ? (agents.find((item) => item.id === authorID)?.name ??
-                          "Agent")
-                        : "用户";
-                      return (
-                        <li className="native-delivery-event" key={sequence}>
-                          <div className="native-delivery-event-heading">
-                            <strong>消息 #{sequence}</strong>
-                            <span>{author}</span>
-                          </div>
-                          <ul>
-                            {items.map((delivery) => {
-                              const memberName =
-                                groupMembers.find(
-                                  (item) => item.agent_id === delivery.agent_id,
-                                )?.name ??
-                                agents.find(
-                                  (item) => item.id === delivery.agent_id,
-                                )?.name ??
-                                "已退出成员";
-                              const status = nativeDeliveryLabel(delivery);
-                              const tone =
-                                delivery.state === "unknown"
-                                  ? "unknown"
-                                  : delivery.exclusion
-                                    ? "excluded"
-                                    : delivery.state;
-                              return (
-                                <li
-                                  key={`${delivery.event_id}:${delivery.session_id}`}
-                                >
-                                  <span>{memberName}</span>
-                                  <span
-                                    className={`native-delivery-state delivery-${tone}`}
-                                  >
-                                    {status}
-                                  </span>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </li>
-                      );
-                    })}
-                </ol>
-              )}
-              {nativeDeliveryGroups.length > nativeDeliveryVisibleCount && (
-                <button
-                  className="text-button native-delivery-more"
-                  onClick={() =>
-                    setNativeDeliveryVisibleCount((count) => count + 12)
-                  }
-                >
-                  显示更早记录
-                </button>
-              )}
-              {nativeDeliveryHasMore && (
-                <button
-                  className="text-button native-delivery-more"
-                  onClick={() => void loadMoreNativeDeliveries(active.id)}
-                  disabled={nativeDeliveryLoading}
-                >
-                  {nativeDeliveryLoading ? "正在读取…" : "读取后续投递"}
-                </button>
-              )}
-            </div>
-            <div
-              className="native-collaboration-audit"
-              role="region"
-              aria-label="原生协作操作审计"
-            >
-              <div className="native-delivery-heading">
-                <h3>协作工具审计</h3>
-                {nativeAuditLoading && nativeAuditItems.length > 0 && (
-                  <span aria-live="polite">同步中</span>
-                )}
-              </div>
-              {nativeAuditError ? (
-                <div className="native-delivery-error" role="alert">
-                  <span>协作审计读取失败：{nativeAuditError}</span>
-                  <button
-                    className="text-button"
-                    onClick={() =>
-                      activeGroup && void refreshNativeAudit(activeGroup.id)
-                    }
-                  >
-                    重试读取
-                  </button>
-                </div>
-              ) : nativeAuditLoading && nativeAuditItems.length === 0 ? (
-                <p role="status">正在读取协作审计…</p>
-              ) : nativeAuditItems.length === 0 ? (
-                <p>暂无协作工具调用记录。</p>
-              ) : (
-                <ol className="native-collaboration-audit-list">
-                  {nativeAuditItems.map((item) => {
-                    const member = agents.find(
-                      (agent) => agent.id === item.agent_id,
-                    );
-                    return (
-                      <li key={item.cursor}>
-                        <span>{member?.name ?? "已退出成员"}</span>
-                        <span>
-                          {nativeCollaborationOperationLabel(item.operation)}
-                        </span>
-                        <span
-                          className={
-                            item.outcome === "refused"
-                              ? "audit-refused"
-                              : "audit-succeeded"
-                          }
-                        >
-                          {item.outcome === "refused" ? "已拒绝" : "已完成"}
-                        </span>
-                        <span title={`Run ${item.run_id}`}>
-                          {prettyTime(item.occurred_at)} ·{" "}
-                          {shortId(item.run_id)}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-              {nativeAuditHasMore && activeGroup && (
-                <button
-                  className="text-button native-delivery-more"
-                  onClick={() => void loadMoreNativeAudit(activeGroup.id)}
-                  disabled={nativeAuditLoading}
-                >
-                  {nativeAuditLoading ? "正在读取…" : "读取更多审计"}
-                </button>
-              )}
-            </div>
-          </section>
-        )}
-        {active && isNative && (
-          <NativeSessionStatus
-            sessions={nativeSessions}
-            loading={nativeLoading}
-            error={nativeLoadError}
-            ready={Boolean(serviceStatus?.native_chat_ready)}
-            unavailableReason={serviceStatus?.native_chat_unavailable_reason}
-            globallyBlocked={Boolean(serviceStatus?.native_execution_blocked)}
-            profiles={profiles}
-            onRefresh={() => {
-              void refreshNative(active.id);
-              void refreshNativeHistory(active.id);
-              void api
-                .status()
-                .then(setServiceStatus)
-                .catch(() => setNativeLoadError("服务状态读取失败"));
-            }}
-          />
-        )}
-        {active && historyConversation && (
-          <NativeHistoryPanel
-            items={nativeHistory}
-            loading={nativeHistoryLoading}
-            error={nativeHistoryError}
-            hasMore={nativeHistoryHasMore}
-            onRefresh={() => void refreshNativeHistory(active.id)}
-            onMore={() =>
-              void refreshNativeHistory(active.id, nativeHistoryCursor, true)
-            }
-          />
+              查看详情
+            </button>
+          </div>
         )}
         {!active ? (
           <EmptyChat
@@ -2095,127 +1888,416 @@ export function App() {
               <X size={17} />
             </button>
           </header>
+          <div className="context-tabs" role="tablist" aria-label="会话详情分类">
+            {(
+              [
+                ["overview", "概览"],
+                ["runs", "运行"],
+                ...(nativeConversation ? [["native", "原生"] as const] : []),
+                ["workspace", "工作区"],
+              ] as [ContextTab, string][]
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                id={`context-tab-${id}`}
+                aria-selected={contextTab === id}
+                aria-controls={`context-panel-${id}`}
+                tabIndex={contextTab === id ? 0 : -1}
+                className={`context-tab ${contextTab === id ? "active" : ""}`}
+                onClick={() => setContextTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           {!active ? (
             <div className="context-placeholder">
               选择会话后查看运行与成员信息。
             </div>
           ) : (
-            <div className="context-content">
-              <section className="context-card current-card">
-                <div className="context-card-heading">
-                  <span className="context-icon blue">
-                    <MessageCircle size={15} />
-                  </span>
-                  <div>
-                    <b>当前会话</b>
-                    <small>{active.group_id ? "小组会话" : "Agent 私聊"}</small>
-                  </div>
-                  <span
-                    className={`mini-status ${connection === "live" ? "healthy" : ""}`}
-                  />
-                </div>
-                <dl>
-                  <div>
-                    <dt>会话</dt>
-                    <dd>{active.title}</dd>
-                  </div>
-                  <div>
-                    <dt>运行时</dt>
-                    <dd>{activeAgent?.runtime ?? "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>模型</dt>
-                    <dd>
-                      {isNative
-                        ? "继承原生 Profile"
-                        : activeAgent?.model_id || "未配置"}
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-              {active.group_id && (
-                <section className="context-section">
-                  <div className="context-section-title">
-                    <h3>小组成员</h3>
-                    <span>{members.length}</span>
-                  </div>
-                  {members.length === 0 ? (
-                    <p className="context-muted">暂无成员信息</p>
-                  ) : (
-                    members.map((member, index) => (
-                      <div className="member-row" key={member.agent_id}>
-                        <span className={`member-avatar avatar-${index % 4}`}>
-                          <Bot size={14} />
-                        </span>
-                        <span className="member-name">{member.name}</span>
-                        <span
-                          className={`member-state ${member.archived ? "archived" : ""}`}
-                        />
-                        {groupForConversation(groups, active)?.leader_id ===
-                          member.agent_id && (
-                          <span className="owner-tag">负责人</span>
+            <div
+              className="context-content"
+              role="tabpanel"
+              id={`context-panel-${contextTab}`}
+              aria-labelledby={`context-tab-${contextTab}`}
+            >
+              {contextTab === "overview" && (
+                <>
+                      <section className="context-card current-card">
+                        <div className="context-card-heading">
+                          <span className="context-icon blue">
+                            <MessageCircle size={15} />
+                          </span>
+                          <div>
+                            <b>当前会话</b>
+                            <small>{active.group_id ? "小组会话" : "Agent 私聊"}</small>
+                          </div>
+                          <span
+                            className={`mini-status ${connection === "live" ? "healthy" : ""}`}
+                          />
+                        </div>
+                        <dl>
+                          <div>
+                            <dt>会话</dt>
+                            <dd>{active.title}</dd>
+                          </div>
+                          <div>
+                            <dt>运行时</dt>
+                            <dd>{activeAgent?.runtime ?? "—"}</dd>
+                          </div>
+                          <div>
+                            <dt>模型</dt>
+                            <dd>
+                              {isNative
+                                ? "继承原生 Profile"
+                                : activeAgent?.model_id || "未配置"}
+                            </dd>
+                          </div>
+                        </dl>
+                      </section>
+                      {active.group_id && (
+                        <section className="context-section">
+                          <div className="context-section-title">
+                            <h3>小组成员</h3>
+                            <span>{members.length}</span>
+                          </div>
+                          {members.length === 0 ? (
+                            <p className="context-muted">暂无成员信息</p>
+                          ) : (
+                            members.map((member, index) => (
+                              <div className="member-row" key={member.agent_id}>
+                                <span className={`member-avatar avatar-${index % 4}`}>
+                                  <Bot size={14} />
+                                </span>
+                                <span className="member-name">{member.name}</span>
+                                <span
+                                  className={`member-state ${member.archived ? "archived" : ""}`}
+                                />
+                                {groupForConversation(groups, active)?.leader_id ===
+                                  member.agent_id && (
+                                  <span className="owner-tag">负责人</span>
+                                )}
+                              </div>
+                            ))
+                          )}
+                        </section>
+                      )}
+                </>
+              )}
+              {contextTab === "runs" && (
+                <>
+                      <section className="context-section">
+                        <div className="context-section-title">
+                          <h3>运行状态</h3>
+                          <Activity size={15} />
+                        </div>
+                        {activeRuns.length === 0 ? (
+                          <div className="quiet-state">
+                            <Check size={15} />
+                            <span>当前没有运行任务</span>
+                          </div>
+                        ) : (
+                          activeRuns.map((run) => (
+                            <div className="run-card" key={run.id}>
+                              <div className="run-card-head">
+                                <span className={`run-dot ${run.status}`} />
+                                <b>
+                                  {run.status === "running"
+                                    ? "正在运行"
+                                    : statusText(run.status)}
+                                </b>
+                                <time>{shortId(run.id)}</time>
+                              </div>
+                              <small>
+                                {agents.find((agent) => agent.id === run.agent_id)
+                                  ?.name ?? "Agent"}{" "}
+                                · {prettyTime(new Date().toISOString())}
+                              </small>
+                              {run.status === "running" && (
+                                <button
+                                  className="run-stop-link"
+                                  onClick={() => void cancelRun(run)}
+                                >
+                                  <Square size={12} fill="currentColor" /> 停止运行
+                                </button>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </section>
+                </>
+              )}
+              {contextTab === "native" && nativeConversation && (
+                <>
+                {active && nativeGroupConversation && (
+                  <section
+                    className="native-group-status"
+                    aria-label="原生小组执行状态"
+                  >
+                    <div className="native-group-status-heading">
+                      <strong>Pi 原生小组 · 手动触发</strong>
+                      <button
+                        className="text-button"
+                        onClick={() => void refreshNative(active.id)}
+                        disabled={nativeLoading}
+                      >
+                        {nativeLoading ? "正在刷新…" : "刷新状态"}
+                      </button>
+                    </div>
+                    <p>
+                      {serviceStatus?.native_execution_blocked
+                        ? "原生执行已暂停：存在资源状态未知的会话。"
+                        : !serviceStatus?.native_chat_ready
+                          ? nativeError(
+                              serviceStatus?.native_chat_unavailable_reason ||
+                                "native_chat_unavailable",
+                            )
+                          : "可信本地手动模式；Agent 各自使用独立 Session。群聊可查询成员/任务，并维护 Owner 指定的任务与成果。文件工具未开放，费用未知。"}
+                    </p>
+                    {nativeLoadError && <p role="alert">{nativeLoadError}</p>}
+                    <ul>
+                      {groupMembers.map((member) => {
+                        const session = [...nativeSessions]
+                          .reverse()
+                          .find(
+                            (item) =>
+                              item.agent_id === member.agent_id &&
+                              item.state !== "retired",
+                          );
+                        const label = session?.state ?? "等待首次消息";
+                        return (
+                          <li key={member.agent_id}>
+                            <span>{member.name}</span>
+                            <span>{label}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div
+                      className="native-delivery-ledger"
+                      role="region"
+                      aria-label="原生消息投递状态"
+                    >
+                      <div className="native-delivery-heading">
+                        <h3>最近消息投递</h3>
+                        {nativeDeliveryLoading && nativeDeliveries.length > 0 && (
+                          <span aria-live="polite">同步中</span>
                         )}
                       </div>
-                    ))
-                  )}
-                </section>
-              )}
-              <section className="context-section">
-                <div className="context-section-title">
-                  <h3>运行状态</h3>
-                  <Activity size={15} />
-                </div>
-                {activeRuns.length === 0 ? (
-                  <div className="quiet-state">
-                    <Check size={15} />
-                    <span>当前没有运行任务</span>
-                  </div>
-                ) : (
-                  activeRuns.map((run) => (
-                    <div className="run-card" key={run.id}>
-                      <div className="run-card-head">
-                        <span className={`run-dot ${run.status}`} />
-                        <b>
-                          {run.status === "running"
-                            ? "正在运行"
-                            : statusText(run.status)}
-                        </b>
-                        <time>{shortId(run.id)}</time>
-                      </div>
-                      <small>
-                        {agents.find((agent) => agent.id === run.agent_id)
-                          ?.name ?? "Agent"}{" "}
-                        · {prettyTime(new Date().toISOString())}
-                      </small>
-                      {run.status === "running" && (
+                      {nativeDeliveryError ? (
+                        <div className="native-delivery-error" role="alert">
+                          <span>投递状态读取失败：{nativeDeliveryError}</span>
+                          <button
+                            className="text-button"
+                            onClick={() => void refreshNativeDeliveries(active.id)}
+                          >
+                            重试读取
+                          </button>
+                        </div>
+                      ) : nativeDeliveryLoading && nativeDeliveries.length === 0 ? (
+                        <p role="status">正在读取投递记录…</p>
+                      ) : nativeDeliveryGroups.length === 0 ? (
+                        <p>
+                          暂无消息投递记录。发送群消息后，这里会显示每位成员的状态。
+                        </p>
+                      ) : (
+                        <ol className="native-delivery-events">
+                          {nativeDeliveryGroups
+                            .slice(0, nativeDeliveryVisibleCount)
+                            .map(({ sequence, items }) => {
+                              const authorID = items.find(
+                                (item) => item.source_agent_id,
+                              )?.source_agent_id;
+                              const author = authorID
+                                ? (agents.find((item) => item.id === authorID)?.name ??
+                                  "Agent")
+                                : "用户";
+                              return (
+                                <li className="native-delivery-event" key={sequence}>
+                                  <div className="native-delivery-event-heading">
+                                    <strong>消息 #{sequence}</strong>
+                                    <span>{author}</span>
+                                  </div>
+                                  <ul>
+                                    {items.map((delivery) => {
+                                      const memberName =
+                                        groupMembers.find(
+                                          (item) => item.agent_id === delivery.agent_id,
+                                        )?.name ??
+                                        agents.find(
+                                          (item) => item.id === delivery.agent_id,
+                                        )?.name ??
+                                        "已退出成员";
+                                      const status = nativeDeliveryLabel(delivery);
+                                      const tone =
+                                        delivery.state === "unknown"
+                                          ? "unknown"
+                                          : delivery.exclusion
+                                            ? "excluded"
+                                            : delivery.state;
+                                      return (
+                                        <li
+                                          key={`${delivery.event_id}:${delivery.session_id}`}
+                                        >
+                                          <span>{memberName}</span>
+                                          <span
+                                            className={`native-delivery-state delivery-${tone}`}
+                                          >
+                                            {status}
+                                          </span>
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                </li>
+                              );
+                            })}
+                        </ol>
+                      )}
+                      {nativeDeliveryGroups.length > nativeDeliveryVisibleCount && (
                         <button
-                          className="run-stop-link"
-                          onClick={() => void cancelRun(run)}
+                          className="text-button native-delivery-more"
+                          onClick={() =>
+                            setNativeDeliveryVisibleCount((count) => count + 12)
+                          }
                         >
-                          <Square size={12} fill="currentColor" /> 停止运行
+                          显示更早记录
+                        </button>
+                      )}
+                      {nativeDeliveryHasMore && (
+                        <button
+                          className="text-button native-delivery-more"
+                          onClick={() => void loadMoreNativeDeliveries(active.id)}
+                          disabled={nativeDeliveryLoading}
+                        >
+                          {nativeDeliveryLoading ? "正在读取…" : "读取后续投递"}
                         </button>
                       )}
                     </div>
-                  ))
+                    <div
+                      className="native-collaboration-audit"
+                      role="region"
+                      aria-label="原生协作操作审计"
+                    >
+                      <div className="native-delivery-heading">
+                        <h3>协作工具审计</h3>
+                        {nativeAuditLoading && nativeAuditItems.length > 0 && (
+                          <span aria-live="polite">同步中</span>
+                        )}
+                      </div>
+                      {nativeAuditError ? (
+                        <div className="native-delivery-error" role="alert">
+                          <span>协作审计读取失败：{nativeAuditError}</span>
+                          <button
+                            className="text-button"
+                            onClick={() =>
+                              activeGroup && void refreshNativeAudit(activeGroup.id)
+                            }
+                          >
+                            重试读取
+                          </button>
+                        </div>
+                      ) : nativeAuditLoading && nativeAuditItems.length === 0 ? (
+                        <p role="status">正在读取协作审计…</p>
+                      ) : nativeAuditItems.length === 0 ? (
+                        <p>暂无协作工具调用记录。</p>
+                      ) : (
+                        <ol className="native-collaboration-audit-list">
+                          {nativeAuditItems.map((item) => {
+                            const member = agents.find(
+                              (agent) => agent.id === item.agent_id,
+                            );
+                            return (
+                              <li key={item.cursor}>
+                                <span>{member?.name ?? "已退出成员"}</span>
+                                <span>
+                                  {nativeCollaborationOperationLabel(item.operation)}
+                                </span>
+                                <span
+                                  className={
+                                    item.outcome === "refused"
+                                      ? "audit-refused"
+                                      : "audit-succeeded"
+                                  }
+                                >
+                                  {item.outcome === "refused" ? "已拒绝" : "已完成"}
+                                </span>
+                                <span title={`Run ${item.run_id}`}>
+                                  {prettyTime(item.occurred_at)} ·{" "}
+                                  {shortId(item.run_id)}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      )}
+                      {nativeAuditHasMore && activeGroup && (
+                        <button
+                          className="text-button native-delivery-more"
+                          onClick={() => void loadMoreNativeAudit(activeGroup.id)}
+                          disabled={nativeAuditLoading}
+                        >
+                          {nativeAuditLoading ? "正在读取…" : "读取更多审计"}
+                        </button>
+                      )}
+                    </div>
+                  </section>
                 )}
-              </section>
-              <section className="context-section usage-section">
-                <div className="context-section-title">
-                  <h3>工作区</h3>
-                  <Hash size={14} />
-                </div>
-                <p>
-                  {isNative
-                    ? "GroupBot 保存组织数据；Pi 管理模型历史和配置。所选原生 Profile 也可能加载工作目录指引和扩展资源。"
-                    : "数据保存在你的本地 GroupBot 服务中。此切片不会向模型发送会话外内容。"}
-                </p>
-                <button
-                  className="text-button"
-                  onClick={() => setSection("settings")}
-                >
-                  查看服务状态 <ArrowRight size={14} />
-                </button>
-              </section>
+                {active && isNative && (
+                  <NativeSessionStatus
+                    sessions={nativeSessions}
+                    loading={nativeLoading}
+                    error={nativeLoadError}
+                    ready={Boolean(serviceStatus?.native_chat_ready)}
+                    unavailableReason={serviceStatus?.native_chat_unavailable_reason}
+                    globallyBlocked={Boolean(serviceStatus?.native_execution_blocked)}
+                    profiles={profiles}
+                    onRefresh={() => {
+                      void refreshNative(active.id);
+                      void refreshNativeHistory(active.id);
+                      void api
+                        .status()
+                        .then(setServiceStatus)
+                        .catch(() => setNativeLoadError("服务状态读取失败"));
+                    }}
+                  />
+                )}
+                {active && historyConversation && (
+                  <NativeHistoryPanel
+                    items={nativeHistory}
+                    loading={nativeHistoryLoading}
+                    error={nativeHistoryError}
+                    hasMore={nativeHistoryHasMore}
+                    onRefresh={() => void refreshNativeHistory(active.id)}
+                    onMore={() =>
+                      void refreshNativeHistory(active.id, nativeHistoryCursor, true)
+                    }
+                  />
+                )}
+                </>
+              )}
+              {contextTab === "workspace" && (
+                <>
+                      <section className="context-section usage-section">
+                        <div className="context-section-title">
+                          <h3>工作区</h3>
+                          <Hash size={14} />
+                        </div>
+                        <p>
+                          {isNative
+                            ? "GroupBot 保存组织数据；Pi 管理模型历史和配置。所选原生 Profile 也可能加载工作目录指引和扩展资源。"
+                            : "数据保存在你的本地 GroupBot 服务中。此切片不会向模型发送会话外内容。"}
+                        </p>
+                        <button
+                          className="text-button"
+                          onClick={() => setSection("settings")}
+                        >
+                          查看服务状态 <ArrowRight size={14} />
+                        </button>
+                      </section>
+                </>
+              )}
             </div>
           )}
         </aside>

@@ -2965,8 +2965,16 @@ kbd {
   .section-overlay {
     left: var(--rail-width);
   }
+  /* The detail panel becomes an overlay drawer instead of disappearing: the
+     toolbar toggle and the blocking banner both point at it. */
   .context-panel {
-    display: none;
+    position: fixed;
+    z-index: 8;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(360px, calc(100vw - 40px));
+    box-shadow: -12px 0 32px rgba(21, 38, 56, 0.16);
   }
 }
 @media (max-width: 760px) {
@@ -4323,4 +4331,154 @@ kbd {
   background: var(--surface-soft);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Tabbed detail panel: run/delivery bookkeeping lives here, not above the chat.
+   The chat column stays the only scroll owner in the conversation. */
+.context-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 8px 10px 0;
+  border-bottom: 1px solid #e9edf1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.context-tabs::-webkit-scrollbar {
+  display: none;
+}
+.context-tab {
+  flex: none;
+  padding: 7px 10px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.context-tab:hover {
+  color: #2d3a48;
+  background: #f2f5f8;
+}
+.context-tab.active {
+  color: #1d4ed8;
+  border-bottom-color: #2563eb;
+  background: transparent;
+}
+.context-tab:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+/* Native panels were built for the wide chat column. Inside the narrower detail
+   rail they must wrap and scroll instead of widening the layout. */
+.context-content .native-session-status,
+.context-content .native-history-panel,
+.context-content .native-group-status {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-block-size: none;
+  overflow: visible;
+  font-size: 13px;
+}
+.context-content .native-session-status h3,
+.context-content .native-group-status-heading strong {
+  font-size: 13px;
+}
+.context-content .native-delivery-ledger,
+.context-content .native-collaboration-audit {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e5eaf0;
+}
+.context-content .native-delivery-events,
+.context-content .native-collaboration-audit-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+.context-content .native-delivery-event ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 6px 0 0;
+  list-style: none;
+}
+.context-content .native-delivery-event li,
+.context-content .native-collaboration-audit-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: baseline;
+  font-size: 12.5px;
+}
+.context-content .native-delivery-event-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.context-content .native-history-list li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 2px;
+  font-size: 12.5px;
+}
+.context-content .native-history-list time {
+  grid-column: 2;
+  text-align: right;
+}
+.context-content .native-group-status ul {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+@media (max-width: 1180px) {
+  .context-tabs {
+    padding-inline: 8px;
+  }
+  .context-tab {
+    padding-inline: 8px;
+    font-size: 11.5px;
+  }
+}
+/* One compact warning line when native execution is blocked. The full record is
+   in the detail panel; the conversation keeps the vertical space. */
+.native-blocking-banner {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 14px;
+  border-bottom: 1px solid #f2ddc2;
+  background: #fff8ef;
+  color: #7a4a13;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.native-blocking-banner > div {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.native-blocking-banner strong {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.native-blocking-banner span {
+  color: #8a5a24;
+  overflow-wrap: anywhere;
+}
+.native-blocking-banner .text-button {
+  flex: none;
+  align-self: center;
+  color: #7a4a13;
+  white-space: nowrap;
 }

@@ -544,8 +544,16 @@ it("blocks a new native context when another session has quarantined resources",
     }),
   );
   render(<App />);
-  expect(await screen.findByText(/当前新会话也不能绕过/)).toBeInTheDocument();
+  // The chat column carries one blocking line; the full record is behind the
+  // detail panel's native tab.
+  expect(
+    await screen.findByText(/新会话也不能绕过，需先核对进程与副作用/),
+  ).toBeInTheDocument();
   expect(screen.getByLabelText("撰写消息")).toBeDisabled();
+  await userEvent.setup().click(screen.getByRole("button", { name: "查看详情" }));
+  const panel = await screen.findByRole("tabpanel");
+  expect(panel).toHaveTextContent(/原生执行已暂停/);
+  expect(panel).toHaveTextContent(/当前新会话也不能绕过/);
 });
 
 it("keeps uncertain sends bound to the same content and request key after a gateway error", async () => {
