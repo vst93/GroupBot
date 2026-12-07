@@ -22,6 +22,7 @@ import type {
   NativeAutonomyPolicy,
   HumanInboxItem,
   SchedulerJob,
+  ScheduledTask,
   Event,
   Group,
   Member,
@@ -193,6 +194,43 @@ export const api = {
     ),
   models: () => list<Model>("/api/v1/models"),
   agents: () => list<Agent>("/api/v1/agents"),
+  schedules: (group = "") =>
+    list<ScheduledTask>(
+      `/api/v1/schedules${group ? `?group=${encodeURIComponent(group)}` : ""}`,
+    ),
+  createSchedule: (body: {
+    name: string;
+    group_id: string;
+    agent_id?: string;
+    goal_id?: string;
+    task_id?: string;
+    prompt: string;
+    interval_minutes: number;
+    enabled?: boolean;
+  }) =>
+    request<ScheduledTask>("/api/v1/schedules", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateSchedule: (
+    id: string,
+    body: {
+      name?: string;
+      prompt?: string;
+      interval_minutes?: number;
+      enabled?: boolean;
+      agent_id?: string;
+      expected_revision: number;
+    },
+  ) =>
+    request<ScheduledTask>(`/api/v1/schedules/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deleteSchedule: (id: string) =>
+    request<void>(`/api/v1/schedules/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
   agentToolPolicy: (id: string) =>
     request<{ agent_allow_tools: boolean; revision: number; is_sandbox: boolean }>(
       `/api/v1/agents/${encodeURIComponent(id)}/tool-policy`,

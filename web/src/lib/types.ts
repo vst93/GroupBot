@@ -503,6 +503,23 @@ export type Memory = {
   created_at: string;
   updated_at: string;
 };
+export type ScheduledTask = {
+  id: string;
+  name: string;
+  group_id: string;
+  agent_id: string;
+  goal_id: string;
+  task_id: string;
+  prompt: string;
+  interval_minutes: number;
+  enabled: boolean;
+  revision: number;
+  next_run_at: string;
+  last_run_at: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+};
 export type Member = { agent_id: string; name: string; archived: boolean };
 export type Page<T> = { items: T[]; next_cursor?: number };
 export type MessageEventData = Message;

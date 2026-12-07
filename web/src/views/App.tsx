@@ -55,6 +55,7 @@ import { GoalsManager } from "./GoalsManager";
 import { HumanInbox } from "./HumanInbox";
 import { NativeHistoryPanel } from "./NativeHistoryPanel";
 import { ToolPolicyCard } from "./ToolPolicy";
+import { ScheduleManager } from "./ScheduleManager";
 import type {
   Agent,
   NativeProfile,
@@ -89,7 +90,7 @@ type Section =
   | "settings";
 // Tasks and goals are properties of one group, so they live inside the group
 // management surface instead of competing with it in the primary rail.
-type GroupTab = "overview" | "members" | "tasks" | "goals";
+type GroupTab = "overview" | "members" | "tasks" | "goals" | "schedule";
 type Modal = "agent" | "group" | "conversation" | null;
 
 function nativeCollaborationOperationLabel(operation: string) {
@@ -3795,6 +3796,7 @@ function GroupManagement({
     ["members", "成员"],
     ["tasks", "任务"],
     ["goals", "目标"],
+    ["schedule", "定时"],
   ];
 
   return (
@@ -3916,6 +3918,9 @@ function GroupManagement({
                 onError={onError}
                 initialGroupId={selected.id}
               />
+            )}
+            {tab === "schedule" && (
+              <ScheduleManager group={selected} onError={onError} />
             )}
           </div>
         </section>

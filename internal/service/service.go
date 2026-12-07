@@ -173,6 +173,7 @@ func (s *Service) loop() {
 		}
 		s.settleReflectionDispatches()
 		s.processReflectionRequests()
+		s.processScheduledTasks()
 		s.processSchedulerJobs()
 		s.reconcileSchedulerJobs()
 		for s.ctx.Err() == nil {
@@ -223,6 +224,28 @@ func (s *Service) loop() {
 		}
 	}
 }
+
+// processScheduledTasks materializes due schedules into ordinary scheduler jobs.
+// It never calls a model itself: the job queue keeps its own autonomy, budget and
+// attribution gates, so a schedule cannot bypass them.
+func (s *Service) processScheduledTasks() {
+	if !s.Store.NativeDevelopment() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Second)
+	defer cancel()
+	fired, err := s.Store.MaterializeDueSchedules(ctx)
+	if err != nil {
+		if s.ctx.Err() == nil {
+			slog.Error("scheduled task materialization failed", "error", err)
+		}
+		return
+	}
+	if fired > 0 {
+		s.Changed()
+	}
+}
+
 func (s *Service) processSchedulerJobs() {
 	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Second)
 	defer cancel()

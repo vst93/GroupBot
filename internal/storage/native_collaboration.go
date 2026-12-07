@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"strings"
+	"time"
 
 	"groupbot/internal/runtime"
 )
@@ -278,6 +280,16 @@ func (s *Store) NativeCollaboration(ctx context.Context, runID, sessionID, agent
 			outcome = "refused"
 			body = map[string]string{"error": toolError}
 		}
+	case "schedule_task":
+		// An Agent may schedule recurring work only inside the Group it is
+		// currently running in, and only attributed to that Agent.
+		scheduled, scheduleErr := scheduleTaskTool(ctx, tx, r, groupID, operationID, canonical)
+		if scheduleErr != "" {
+			outcome = "refused"
+			body = map[string]string{"error": scheduleErr}
+		} else {
+			body = scheduled
+		}
 	case "list_members":
 		if string(canonical) != "{}" {
 			outcome = "refused"
@@ -407,4 +419,74 @@ func (s *Store) NativeDirectory(ctx context.Context, owner, agent string) (Nativ
 		out.Groups[i].Members = members
 	}
 	return out, nil
+}
+
+// scheduleTaskTool lets the model create a recurring instruction for its own
+// Group. Bounds and attribution match the Owner path; the only differences are
+// that the Agent and Group come from the Run rather than the request, so the
+// model cannot schedule work elsewhere or on another Agent's behalf.
+func scheduleTaskTool(ctx context.Context, tx *sql.Tx, r Run, groupID, operationID string, raw json.RawMessage) (map[string]any, string) {
+	// The owner comes from the Run, never from model arguments.
+	var owner string
+	if err := tx.QueryRowContext(ctx, "SELECT c.owner_id FROM runs r JOIN conversations c ON c.id=r.conversation_id WHERE r.id=?", r.ID).Scan(&owner); err != nil {
+		return nil, mapToolError(err)
+	}
+	var args struct {
+		Name            string `json:"name"`
+		Prompt          string `json:"prompt"`
+		IntervalMinutes int    `json:"interval_minutes"`
+		GoalID          string `json:"goal_id"`
+		TaskID          string `json:"task_id"`
+	}
+	if err := json.Unmarshal(raw, &args); err != nil {
+		return nil, "invalid_tool_arguments"
+	}
+	if strings.TrimSpace(args.Name) == "" || strings.TrimSpace(args.Prompt) == "" {
+		return nil, "invalid_tool_arguments"
+	}
+	if args.IntervalMinutes < MinScheduleIntervalMinutes || args.IntervalMinutes > MaxScheduleIntervalMinutes {
+		return nil, "invalid_interval"
+	}
+	// The Group must still be running; a paused Group must not gain new work.
+	var state string
+	if err := tx.QueryRowContext(ctx, "SELECT execution_state FROM groups WHERE id=? AND owner_id=?", groupID, owner).Scan(&state); err != nil {
+		return nil, mapToolError(err)
+	}
+	if state != "running" {
+		return nil, "group_not_running"
+	}
+	// A native Group needs the autonomy switch plus Goal/Task attribution before
+	// its own background work can be queued.
+	native, err := nativeGroup(ctx, tx, groupID)
+	if err != nil {
+		return nil, mapToolError(err)
+	}
+	if native {
+		enabled, err := nativeAutonomyEnabled(ctx, tx, groupID)
+		if err != nil {
+			return nil, mapToolError(err)
+		}
+		if !enabled {
+			return nil, "native_autonomy_disabled"
+		}
+		if args.GoalID == "" && args.TaskID == "" {
+			return nil, "attribution_required"
+		}
+	}
+	stamp := now()
+	id := id()
+	next := time.Now().UTC().Add(time.Duration(args.IntervalMinutes) * time.Minute).Format(time.RFC3339)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO scheduled_tasks(id,owner_id,name,group_id,agent_id,goal_id,task_id,prompt,interval_minutes,enabled,revision,next_run_at,last_run_at,created_by,created_at,updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,1,1,?,'',?,?,?)`,
+		id, owner, strings.TrimSpace(args.Name), groupID, r.AgentID, args.GoalID, args.TaskID, args.Prompt, args.IntervalMinutes, next, r.AgentID, stamp, stamp); err != nil {
+		return nil, mapToolError(err)
+	}
+	return map[string]any{
+		"scheduled_id":     id,
+		"name":             strings.TrimSpace(args.Name),
+		"interval_minutes": args.IntervalMinutes,
+		"next_run_at":      next,
+		"created_by":       r.AgentID,
+		"operation_id":     operationID,
+	}, ""
 }

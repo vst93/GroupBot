@@ -254,7 +254,27 @@ func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (Sche
 		return SchedulerJob{}, err
 	}
 	defer tx.Rollback()
-	if s.nativeDevelopment {
+	job, err := createJobTx(ctx, tx, s.nativeDevelopment, owner, spec)
+	if err != nil {
+		return SchedulerJob{}, err
+	}
+	return job, tx.Commit()
+}
+
+// createJobTx applies every scheduler gate inside a caller-owned transaction, so
+// a scheduled firing reuses the same autonomy, attribution, budget-independent
+// and membership checks instead of duplicating them.
+func createJobTx(ctx context.Context, tx *sql.Tx, nativeDevelopment bool, owner string, spec JobSpec) (SchedulerJob, error) {
+	if spec.GroupID == "" || spec.AgentID == "" || !validWorkText(spec.EventKey, 200) {
+		return SchedulerJob{}, ErrConflict
+	}
+	if len(spec.Payload) == 0 {
+		spec.Payload = json.RawMessage(`{}`)
+	}
+	if len(spec.Payload) > 16*1024 || !json.Valid(spec.Payload) || spec.Payload[0] != '{' {
+		return SchedulerJob{}, ErrConflict
+	}
+	if nativeDevelopment {
 		native, err := nativeGroup(ctx, tx, spec.GroupID)
 		if err != nil {
 			return SchedulerJob{}, err
@@ -272,14 +292,14 @@ func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (Sche
 		}
 	}
 	var state string
-	if err = tx.QueryRowContext(ctx, "SELECT execution_state FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", spec.GroupID, owner).Scan(&state); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT execution_state FROM groups WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=groups.id)", spec.GroupID, owner).Scan(&state); err != nil {
 		return SchedulerJob{}, mapped(err)
 	}
 	if state != "running" {
 		return SchedulerJob{}, ErrConflict
 	}
 	var member int
-	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM memberships m JOIN agents a ON a.id=m.agent_id WHERE m.group_id=? AND m.agent_id=? AND a.owner_id=? AND a.archived=0", spec.GroupID, spec.AgentID, owner).Scan(&member); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM memberships m JOIN agents a ON a.id=m.agent_id WHERE m.group_id=? AND m.agent_id=? AND a.owner_id=? AND a.archived=0", spec.GroupID, spec.AgentID, owner).Scan(&member); err != nil {
 		return SchedulerJob{}, err
 	}
 	if member != 1 {
@@ -288,7 +308,7 @@ func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (Sche
 	if spec.TaskID != "" {
 		var status string
 		var taskGoal string
-		if err = tx.QueryRowContext(ctx, "SELECT status,COALESCE(goal_id,'') FROM tasks WHERE id=? AND group_id=?", spec.TaskID, spec.GroupID).Scan(&status, &taskGoal); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT status,COALESCE(goal_id,'') FROM tasks WHERE id=? AND group_id=?", spec.TaskID, spec.GroupID).Scan(&status, &taskGoal); err != nil {
 			return SchedulerJob{}, mapped(err)
 		}
 		if status != "pending" {
@@ -306,7 +326,7 @@ func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (Sche
 	}
 	if spec.GoalID != "" {
 		var status string
-		if err = tx.QueryRowContext(ctx, "SELECT status FROM goals WHERE id=? AND owner_id=? AND group_id=?", spec.GoalID, owner, spec.GroupID).Scan(&status); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT status FROM goals WHERE id=? AND owner_id=? AND group_id=?", spec.GoalID, owner, spec.GroupID).Scan(&status); err != nil {
 			return SchedulerJob{}, mapped(err)
 		}
 		if status != "active" {
@@ -315,18 +335,17 @@ func (s *Store) CreateJob(ctx context.Context, owner string, spec JobSpec) (Sche
 	}
 	stamp := now()
 	job := SchedulerJob{ID: id(), GroupID: spec.GroupID, GoalID: spec.GoalID, TaskID: spec.TaskID, AgentID: spec.AgentID, EventKey: spec.EventKey, Status: "queued", Payload: spec.Payload, CreatedAt: stamp, UpdatedAt: stamp}
-	_, err = tx.ExecContext(ctx, "INSERT INTO scheduler_jobs(id,owner_id,group_id,goal_id,task_id,agent_id,event_key,payload,created_at,updated_at) VALUES(?,?,?,NULLIF(?,''),NULLIF(?,''),?,?,?,?,?)", job.ID, owner, job.GroupID, job.GoalID, job.TaskID, job.AgentID, job.EventKey, string(job.Payload), stamp, stamp)
-	if err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO scheduler_jobs(id,owner_id,group_id,goal_id,task_id,agent_id,event_key,payload,created_at,updated_at) VALUES(?,?,?,NULLIF(?,''),NULLIF(?,''),?,?,?,?,?)", job.ID, owner, job.GroupID, job.GoalID, job.TaskID, job.AgentID, job.EventKey, string(job.Payload), stamp, stamp); err != nil {
 		return SchedulerJob{}, mappedConstraint(err)
 	}
 	var conversation string
-	if err = tx.QueryRowContext(ctx, "SELECT main_conversation_id FROM groups WHERE id=?", spec.GroupID).Scan(&conversation); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT main_conversation_id FROM groups WHERE id=?", spec.GroupID).Scan(&conversation); err != nil {
 		return SchedulerJob{}, err
 	}
-	if err = event(ctx, tx, conversation, "scheduler.job_queued", job); err != nil {
+	if err := event(ctx, tx, conversation, "scheduler.job_queued", job); err != nil {
 		return SchedulerJob{}, err
 	}
-	return job, tx.Commit()
+	return job, nil
 }
 func (s *Store) Job(ctx context.Context, owner, id string) (SchedulerJob, error) {
 	return scanJob(s.db.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM scheduler_jobs WHERE id=? AND owner_id=?", id, owner))

@@ -4821,3 +4821,131 @@ kbd {
   margin-top: 8px;
   font-size: 10.5px;
 }
+/* Recurring work: a time dimension on the existing scheduler. */
+.schedule-manager {
+  display: grid;
+  gap: 12px;
+}
+.schedule-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.schedule-heading h3 {
+  margin: 0;
+  color: #2f3b47;
+  font-size: 13px;
+  font-weight: 600;
+}
+.schedule-heading p {
+  max-width: 62ch;
+  margin: 4px 0 0;
+  color: #8a97a3;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.schedule-form {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid #e6ebf0;
+  border-radius: 8px;
+  background: #fbfcfd;
+}
+.schedule-form label {
+  color: #62707e;
+  font-size: 10px;
+  font-weight: 550;
+}
+.schedule-form input,
+.schedule-form textarea,
+.schedule-form select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #dfe6ec;
+  border-radius: 6px;
+  background: #fff;
+  color: #2f3b47;
+  font: inherit;
+  font-size: 11px;
+}
+.schedule-form textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+.schedule-form-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.schedule-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.schedule-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 8px 10px;
+  align-items: center;
+  padding: 10px 11px;
+  border: 1px solid #e9eef3;
+  border-radius: 8px;
+  background: #fff;
+}
+.schedule-list li.schedule-off {
+  background: #fafbfc;
+}
+.schedule-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #4a78ba;
+  background: #f1f6fd;
+}
+.schedule-off .schedule-icon {
+  color: #98a4b0;
+  background: #f2f4f6;
+}
+.schedule-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+.schedule-copy b {
+  color: #354250;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.schedule-copy small {
+  color: #8b97a3;
+  font-size: 10px;
+}
+.schedule-copy p {
+  overflow: hidden;
+  margin: 2px 0 0;
+  color: #6b7885;
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.schedule-list .text-button {
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .schedule-list li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .schedule-list .text-button,
+  .schedule-list .icon-button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

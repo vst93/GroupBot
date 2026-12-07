@@ -165,6 +165,7 @@ export default function (pi: ExtensionAPI) {
           Type.Literal("list_members"),
           Type.Literal("get_group_state"),
           Type.Literal("list_tasks"),
+          Type.Literal("schedule_task"),
           Type.Literal("claim_task"),
           Type.Literal("update_task"),
           Type.Literal("register_artifact"),
@@ -203,6 +204,12 @@ export default function (pi: ExtensionAPI) {
             tag: Type.Optional(Type.String({ maxLength: 100 })),
             limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
             artifact_id: Type.Optional(Type.String()),
+            // schedule_task: recurring work inside this Group, attributed to
+            // this Agent. Native Groups require the autonomy switch and a Goal
+            // or Task id.
+            interval_minutes: Type.Optional(
+              Type.Integer({ minimum: 5, maximum: 43200 }),
+            ),
           }),
         ),
       }),
