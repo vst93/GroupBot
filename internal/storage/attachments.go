@@ -144,7 +144,15 @@ func (s *Store) CreateAttachment(ctx context.Context, owner, conversation, filen
 	item := Attachment{ID: attachmentID, ConversationID: conversation, Filename: filename, MediaType: mediaType, SizeBytes: written, SHA256: hex.EncodeToString(hash.Sum(nil)), CreatedAt: now()}
 	// Text-like uploads are extracted once, now, into a sidecar. The prompt path
 	// only reads that sidecar, so no parsing happens while a Run is in flight.
-	if text, ok := extractText(path, mediaType); ok {
+	text, extracted, extractErr := extractText(path, mediaType)
+	if extractErr != nil {
+		// A PDF that cannot be parsed is refused at upload time. Storing it would
+		// leave the model told only "no text", which is indistinguishable from a
+		// scanned document and hides a real failure.
+		_ = os.Remove(path)
+		return Attachment{}, ErrConflict
+	}
+	if extracted {
 		if writeErr := os.WriteFile(s.attachmentPath(attachmentID+".txt"), []byte(text), 0o600); writeErr == nil {
 			item.TextExtracted = true
 		}
@@ -314,26 +322,39 @@ func (s *Store) MessageAttachments(ctx context.Context, owner, messageID string)
 	return items, rows.Err()
 }
 
-// extractText reads text-like uploads as UTF-8 and normalizes line endings. PDF
-// and images are stored but not parsed: a broken or hostile extractor must not
-// be able to affect a Run, so unsupported formats simply carry no text.
-func extractText(path, mediaType string) (string, bool) {
-	if strings.HasPrefix(mediaType, "image/") || mediaType == "application/pdf" {
-		return "", false
+// extractText reads text-like uploads as UTF-8 and normalizes line endings.
+// Images carry no text. PDFs go through ExtractPDFText, which fails closed on an
+// encrypted or malformed file: the upload is refused rather than stored as a
+// document the model would then be told nothing about.
+func extractText(path, mediaType string) (string, bool, error) {
+	if strings.HasPrefix(mediaType, "image/") {
+		return "", false, nil
+	}
+	if mediaType == "application/pdf" {
+		text, err := extractPDFFile(path)
+		if err != nil {
+			return "", false, err
+		}
+		if text == "" {
+			// A scanned PDF has no text layer. Storing it is fine; claiming text
+			// was extracted is not.
+			return "", false, nil
+		}
+		return text, true, nil
 	}
 	body, err := os.ReadFile(path)
 	if err != nil || !utf8.Valid(body) {
-		return "", false
+		return "", false, nil
 	}
 	// A NUL byte is the usual sign of a binary file mislabelled as text.
 	if strings.IndexByte(string(body), 0) >= 0 {
-		return "", false
+		return "", false, nil
 	}
 	text := strings.ReplaceAll(strings.ReplaceAll(string(body), "\r\n", "\n"), "\r", "\n")
 	if len(text) > MaxAttachmentText {
 		text = text[:MaxAttachmentText]
 	}
-	return text, true
+	return text, true, nil
 }
 
 // attachmentPrompt renders extracted text for a Run prompt. Kept next to the
@@ -363,6 +384,11 @@ func AttachmentPrompt(items []AttachmentContext) string {
 			b.WriteString(")\n")
 		case item.Image:
 			b.WriteString("(image attached but this build cannot decode its format; ask the user to convert it to PNG or JPEG)\n")
+		case item.MediaType == "application/pdf":
+			// A PDF is stored either with its extracted text or, when it has no
+			// text layer, as a scanned document. Saying which is honest; saying
+			// "no text" alone would let the model imply it read the file.
+			b.WriteString("(this PDF has no extractable text layer, so it is probably a scan; ask the user to paste the relevant text if it matters)\n")
 		default:
 			b.WriteString("(no text could be extracted; ask the user if it matters)\n")
 		}

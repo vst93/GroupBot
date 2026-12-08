@@ -28,7 +28,7 @@ func (a *API) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := a.service.Store.CreateAttachment(r.Context(), owner, r.PathValue("id"), filename, mediaType, io.LimitReader(r.Body, storage.MaxAttachmentBytes+1), r.ContentLength)
 	if errors.Is(err, storage.ErrConflict) {
-		problem(w, 400, "invalid_attachment", "Provide an allowed media type and a nonempty file up to 8 MiB")
+		problem(w, 400, "invalid_attachment", "Provide an allowed media type and a nonempty file up to 8 MiB; a PDF must be unencrypted and parseable")
 		return
 	}
 	if errors.Is(err, storage.ErrNotFound) {

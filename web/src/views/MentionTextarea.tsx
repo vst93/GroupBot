@@ -257,6 +257,9 @@ export function MentionTextarea({
             type="file"
             multiple
             hidden
+            // PDFs are accepted because their text layer is extracted at
+            // upload; a scan is still uploadable and is reported as a scan.
+            accept=".txt,.md,.csv,.json,.xml,.html,.go,.py,.js,.ts,.png,.jpg,.jpeg,.gif,.webp,.pdf"
             disabled={disabled}
             onChange={(event) => {
               if (event.target.files?.length) onAttach(event.target.files);
