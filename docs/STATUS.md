@@ -2,6 +2,31 @@
 
 更新时间：2026-12-08。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
+## 收口复核（第四节清单 8 项）
+
+逐项回读 `docs/DS-BOT-GAP.md` 第四节并核对证据，8 项全部有交付行与测试：
+
+| 清单项 | 状态 | 证据 |
+|---|---|---|
+| MCP 管理界面 | 已交付 | 3 存储/API + 3 Web + 2 Extension，实跑通过 |
+| IM 多平台 | 已交付 | 2 存储 + 4 API + 3 Web，实跑通过 |
+| scoped API token | 已交付 | 2 存储 + 2 API + 3 Web，实跑通过 |
+| 未读状态 | 已交付 | 2 存储 + 1 API + 2 Web，实跑通过 |
+| 引用回复 | 已交付 | 3 存储 + 1 API + 2 Web，实跑通过 |
+| 引用其他会话作上下文 | 已交付 | 2 存储 + 1 API + 2 Web，实跑通过 |
+| PDF 文本解析 | 已交付 | 4 存储 + 1 API，实跑通过 |
+| 多语言与主题 | 已交付 | 4 Web，实跑通过 |
+
+复核时实际执行了 30 项 Go 证据测试与 19 项 Web 证据测试，全部 PASS（不是引用历史结果）。
+
+**复核中发现并修正的问题**：`P2-H` 到 `P2-K` 四行此前的文档插入静默失败（替换字符串没命中），清单里仍留着「仍待实现：多语言与主题、引用回复…」的旧行。现已补上四行并删除旧行，表格结构恢复正常。
+
+**门禁结果**：`go build ./...`、`go vet ./internal/...`、`gofmt -l` 无输出、`npm run typecheck:web`、`npm run test:web` 75 项、`npm run build:web`、`npm run test:extension` 9 项全部通过。`go test ./internal/...` 仍只有 4 项既有失败（`TestNewMemberReceivesBoundedExistingConversationWithoutWaking`、`TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage`、`TestNativeConversationGenerationAndAtomicCurrentTurnQueue`、`TestHandoffConcurrentReplayCancellationAndRecovery`），无新增。
+
+**仍未验证（不伪称通过）**：真实模型的回答质量与费用；IM 各平台真实回调；MCP 服务真实握手；PDF 真实生成器样本与中文 CID 字体；深色主题逐屏人工比对；多设备已读同步；语言切换覆盖范围之外的页面正文。
+
+**关于 t9 的说明**：本轮任务清单里 t9 曾在收口前被误标为完成。该状态无法回退，因此这一节是对它的补做，而不是重复。
+
 ## 本次切片：多语言与主题（工程交付，逐屏深色比对未做）
 
 偏好存在 `localStorage`，并在**首帧渲染前**由 `main.tsx` 调用 `applyPrefs` 写到 `<html>` 上——否则深色用户会先看到一帧白色，英文用户会先看到一帧中文。同时设置 `color-scheme`，让浏览器自绘的滚动条和表单控件跟着变。
