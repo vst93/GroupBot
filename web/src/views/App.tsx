@@ -3006,12 +3006,18 @@ function conversationLabel(
   t: (key: string) => string,
   group?: { name: string; main_conversation_id: string },
 ) {
-  if (conversation.title.trim()) return conversation.title;
   // A group's main conversation is named by the group, and the sidebar already
   // shows the group as the section heading, so repeating the group name on the row
-  // would print it twice.
-  if (group && conversation.id === group.main_conversation_id)
+  // would print it twice. A real title is still honoured; what must not be read back
+  // is the English placeholder "Main" that the creator used to store, because a
+  // Chinese reader would then see it.
+  const isMain = Boolean(
+    group && conversation.id === group.main_conversation_id,
+  );
+  const stored = conversation.title.trim();
+  if (isMain && (stored === "" || stored === "Main"))
     return t("chat.mainDiscussion");
+  if (stored) return stored;
   return t("chat.untitledConversation");
 }
 

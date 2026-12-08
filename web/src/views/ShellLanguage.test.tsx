@@ -1089,4 +1089,68 @@ describe("English untitled conversation", () => {
     expect(rows[0]).toContain("Main discussion");
     expect(cjkLeaks(sidebar, [agent.name, group.name]).join(" | ")).toBe("");
   });
+
+  // Existing databases still hold the English placeholder "Main" that the group
+  // creator used to write. Clearing it going forward is not enough: a Chinese
+  // reader would keep seeing that stored word, so the client must not read it back.
+  it("does not render the legacy Main placeholder stored for a group", async () => {
+    const group = {
+      id: "group-legacy",
+      name: "Legacy Group",
+      leader_id: agent.id,
+      main_conversation_id: "conversation-legacy",
+      native: false,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path.endsWith("/api/v1/status"))
+          return json({
+            version: "test",
+            runtimes: ["mock"],
+            event_transport: "sse",
+          });
+        if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
+        if (path.endsWith("/api/v1/groups")) return json({ items: [group] });
+        if (path.endsWith("/api/v1/conversations/unread"))
+          return json({ items: [], total: 0 });
+        if (path.endsWith("/api/v1/conversations"))
+          return json({
+            items: [
+              {
+                id: group.main_conversation_id,
+                agent_id: "",
+                group_id: group.id,
+                parent_id: "",
+                // The value an older release wrote into the database.
+                title: "Main",
+                created_at: "2026-11-30T12:00:00Z",
+              },
+            ],
+          });
+        if (path.includes("/messages?"))
+          return json({ items: [], next_cursor: 0 });
+        if (path.includes("/events?after=latest"))
+          return json({ items: [], next_cursor: 0 });
+        if (path.includes("/events"))
+          return new Response(new ReadableStream(), {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          });
+        return json({ items: [] });
+      }),
+    );
+    renderApp();
+    await screen.findByText("Start with a question.");
+    const sidebar = document.querySelector(".conversation-list") as HTMLElement;
+    const rows = Array.from(sidebar.querySelectorAll(".conversation-item")).map(
+      (row) => (row.textContent ?? "").replace(/\s+/g, " ").trim(),
+    );
+    expect(rows).toHaveLength(1);
+    // The stored placeholder is replaced by a label the reader can understand.
+    expect(rows[0]).toContain("Main discussion");
+    expect(rows[0].match(/Main/g) ?? []).toHaveLength(1);
+    expect(rows[0]).not.toContain(group.name);
+  });
 });
