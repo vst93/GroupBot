@@ -383,7 +383,7 @@ func deliverReply(ctx context.Context, tx *sql.Tx, r Run, m Message) error {
 	}
 	return nil
 }
-func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, content string, mentions []string) (Message, []Run, bool, error) {
+func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, content string, mentions []string, attachmentIDs ...string) (Message, []Run, bool, error) {
 	// Some migration and recovery callers construct a Store around an already
 	// migrated database. Keep the lifecycle ledger lazy and idempotent without
 	// adding a schema migration or requiring that caller to use Open.
@@ -398,6 +398,11 @@ func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, conte
 	m, runs, replayed, err := s.sendMessageTx(ctx, tx, owner, conversation, key, content, mentions)
 	if err != nil || replayed {
 		return m, runs, replayed, err
+	}
+	// Attachments are bound in the same transaction as the message, so a send
+	// can never reference a file that was not committed with it.
+	if err = s.attachToMessageTx(ctx, tx, owner, conversation, m.ID, attachmentIDs); err != nil {
+		return Message{}, nil, false, err
 	}
 	return m, runs, false, tx.Commit()
 }

@@ -153,6 +153,9 @@ type Input struct {
 	HistoryCount       int
 	Memories           []Memory
 	MemoryCount        int
+	// Attachments carry filenames and already-extracted text only. A path is
+	// never placed in a prompt, so an upload cannot become a file-read tool.
+	Attachments []attachmentContext
 }
 
 func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
@@ -175,7 +178,12 @@ func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 		return in, err
 	}
 	in.GroupID = r.GroupID
-	return in, nil
+	owner := ""
+	if err = s.db.QueryRowContext(ctx, "SELECT owner_id FROM conversations WHERE id=?", r.ConversationID).Scan(&owner); err != nil {
+		return in, err
+	}
+	in.Attachments, err = s.attachmentsForMessage(ctx, owner, r.MessageID)
+	return in, err
 }
 
 func (s *Store) Delta(ctx context.Context, r Run, text string) error {

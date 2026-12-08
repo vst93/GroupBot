@@ -40,8 +40,10 @@ type nativeProfileBody struct {
 	MaxRunSeconds      int    `json:"max_run_seconds"`
 	InheritExtensions  bool   `json:"inherit_extensions"`
 	DenyChildProcesses bool   `json:"deny_child_processes"`
-	ExpectedGeneration int    `json:"expected_generation"`
-	TrustAcknowledged  bool   `json:"trust_acknowledged"`
+	// SkillsDirs are absolute --skill paths; GroupBot stores references only.
+	SkillsDirs         []string `json:"skills_dirs"`
+	ExpectedGeneration int      `json:"expected_generation"`
+	TrustAcknowledged  bool     `json:"trust_acknowledged"`
 }
 
 func (a *API) createNativeProfile(w http.ResponseWriter, r *http.Request) {
@@ -76,7 +78,7 @@ func (a *API) saveNativeProfile(w http.ResponseWriter, r *http.Request, profile 
 		problem(w, 400, "invalid_generation", "A Profile revision requires its current generation")
 		return
 	}
-	p := storage.NativeProfile{Name: body.Name, BinaryPath: body.BinaryPath, CWD: body.CWD, AgentDir: body.AgentDir, TrustMode: body.TrustMode, MaxRunSeconds: body.MaxRunSeconds, InheritExtensions: body.InheritExtensions, DenyChildProcesses: body.DenyChildProcesses}
+	p := storage.NativeProfile{Name: body.Name, BinaryPath: body.BinaryPath, CWD: body.CWD, AgentDir: body.AgentDir, TrustMode: body.TrustMode, MaxRunSeconds: body.MaxRunSeconds, InheritExtensions: body.InheritExtensions, DenyChildProcesses: body.DenyChildProcesses, SkillsDirs: body.SkillsDirs}
 	if !p.ValidReference() {
 		failure(w, storage.ErrConflict)
 		return

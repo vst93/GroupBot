@@ -306,6 +306,7 @@ describe("GroupBot web shell", () => {
       expect(sendBody).toEqual({
         content: `@${nativeAgent.name} 请检查`,
         mentions: [nativeAgent.id],
+        attachments: [],
       }),
     );
   });

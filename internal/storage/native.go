@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -29,8 +30,11 @@ type NativeProfile struct {
 	// DenyChildProcesses applies the macOS single-process policy. It is opt-out
 	// because it also blocks a launcher shim, which resolves its own path by
 	// forking and therefore fails before the RPC handshake.
-	DenyChildProcesses bool   `json:"deny_child_processes"`
-	CreatedAt          string `json:"created_at"`
+	DenyChildProcesses bool `json:"deny_child_processes"`
+	// SkillsDirs are absolute skill paths handed to Pi as repeated --skill
+	// arguments. They are explicit references, never copied into GroupBot.
+	SkillsDirs []string `json:"skills_dirs"`
+	CreatedAt  string   `json:"created_at"`
 }
 
 type NativeBinding struct {
@@ -55,11 +59,17 @@ type NativeSession struct {
 	ErrorCode         string `json:"error_code"`
 }
 
-const nativeProfileColumns = "id,generation,name,binary_path,cwd,agent_dir,trust_mode,max_run_seconds,inherit_extensions,deny_child_processes,created_at"
+const nativeProfileColumns = "id,generation,name,binary_path,cwd,agent_dir,trust_mode,max_run_seconds,inherit_extensions,deny_child_processes,skills_dirs,created_at"
 
 func scanNativeProfile(row interface{ Scan(...any) error }) (NativeProfile, error) {
 	var p NativeProfile
-	err := row.Scan(&p.ID, &p.Generation, &p.Name, &p.BinaryPath, &p.CWD, &p.AgentDir, &p.TrustMode, &p.MaxRunSeconds, &p.InheritExtensions, &p.DenyChildProcesses, &p.CreatedAt)
+	var skills string
+	err := row.Scan(&p.ID, &p.Generation, &p.Name, &p.BinaryPath, &p.CWD, &p.AgentDir, &p.TrustMode, &p.MaxRunSeconds, &p.InheritExtensions, &p.DenyChildProcesses, &skills, &p.CreatedAt)
+	if err == nil {
+		if json.Unmarshal([]byte(skills), &p.SkillsDirs) != nil {
+			p.SkillsDirs = nil
+		}
+	}
 	return p, mapped(err)
 }
 
@@ -67,6 +77,14 @@ func scanNativeProfile(row interface{ Scan(...any) error }) (NativeProfile, erro
 func (p NativeProfile) ValidReference() bool {
 	validPath := func(path string) bool {
 		return filepath.IsAbs(path) && filepath.Clean(path) == path && len(path) <= 4096 && !strings.ContainsAny(path, "\x00\r\n") && utf8.ValidString(path)
+	}
+	if len(p.SkillsDirs) > 16 {
+		return false
+	}
+	for _, skill := range p.SkillsDirs {
+		if !validPath(skill) {
+			return false
+		}
 	}
 	return strings.TrimSpace(p.Name) != "" && utf8.ValidString(p.Name) && utf8.RuneCountInString(p.Name) <= 80 && validPath(p.BinaryPath) && validPath(p.CWD) && (p.AgentDir == "" || validPath(p.AgentDir)) && p.TrustMode == "personal_trusted_local" && p.MaxRunSeconds >= 5 && p.MaxRunSeconds <= 3600
 }
@@ -98,7 +116,11 @@ func (s *Store) SaveNativeProfile(ctx context.Context, owner, profileID string, 
 		}
 	}
 	p.ID, p.Generation, p.CreatedAt = profileID, expectedGeneration+1, now()
-	_, err = tx.ExecContext(ctx, "INSERT INTO native_profiles(id,generation,owner_id,name,binary_path,cwd,agent_dir,trust_mode,max_run_seconds,inherit_extensions,deny_child_processes,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", p.ID, p.Generation, owner, p.Name, p.BinaryPath, p.CWD, p.AgentDir, p.TrustMode, p.MaxRunSeconds, p.InheritExtensions, p.DenyChildProcesses, p.CreatedAt)
+	encodedSkills, err := json.Marshal(p.SkillsDirs)
+	if err != nil {
+		return NativeProfile{}, err
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO native_profiles(id,generation,owner_id,name,binary_path,cwd,agent_dir,trust_mode,max_run_seconds,inherit_extensions,deny_child_processes,skills_dirs,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", p.ID, p.Generation, owner, p.Name, p.BinaryPath, p.CWD, p.AgentDir, p.TrustMode, p.MaxRunSeconds, p.InheritExtensions, p.DenyChildProcesses, string(encodedSkills), p.CreatedAt)
 	if err != nil {
 		return NativeProfile{}, err
 	}

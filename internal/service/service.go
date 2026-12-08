@@ -449,7 +449,11 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 			s.Changed()
 			return result
 		}
-		output, err = s.runtime.Run(ctx, runtime.Request{Tools: tools, HandleTool: handleTool, RunID: r.ID, SessionID: r.SessionID, Runtime: r.Runtime, ModelID: r.ModelID, LastCommittedRunID: input.LastCommittedRunID, Prompt: input.Current.Content}, func(chunk string) error {
+		prompt := input.Current.Content
+		if text := storage.AttachmentPrompt(input.Attachments); text != "" {
+			prompt += text
+		}
+		output, err = s.runtime.Run(ctx, runtime.Request{Tools: tools, HandleTool: handleTool, RunID: r.ID, SessionID: r.SessionID, Runtime: r.Runtime, ModelID: r.ModelID, LastCommittedRunID: input.LastCommittedRunID, Prompt: prompt}, func(chunk string) error {
 			if len(chunk) > 64*1024 {
 				return errors.New("runtime chunk exceeds limit")
 			}

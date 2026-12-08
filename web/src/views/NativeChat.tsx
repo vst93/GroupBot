@@ -100,6 +100,8 @@ export function ProfileManager({
   // Default off: the strict policy also blocks launcher shims, which is the
   // most common reason Pi never answers the handshake on macOS.
   const [denyChildProcesses, setDenyChildProcesses] = useState(false);
+  // Newline-separated absolute paths, passed to Pi as repeated --skill flags.
+  const [skills, setSkills] = useState("");
   const [trusted, setTrusted] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -206,6 +208,12 @@ export function ProfileManager({
                       ? "严格单进程（macOS 沙箱禁止派生子进程）"
                       : "允许 Pi 派生子进程"}
                   </dd>
+                  <dt>技能</dt>
+                  <dd>
+                    {p.skills_dirs?.length
+                      ? p.skills_dirs.join("、")
+                      : "继承该配置自动发现的技能"}
+                  </dd>
                 </dl>
               </details>
             </li>
@@ -247,6 +255,10 @@ export function ProfileManager({
                 max_run_seconds: seconds,
                 inherit_extensions: inheritExtensions,
                 deny_child_processes: denyChildProcesses,
+                skills_dirs: skills
+                  .split("\n")
+                  .map((line) => line.trim())
+                  .filter(Boolean),
               });
               onSaved(p);
               setName("");
@@ -255,6 +267,7 @@ export function ProfileManager({
               setAgentDir("");
               setInheritExtensions(false);
               setDenyChildProcesses(false);
+              setSkills("");
               setTrusted(false);
               setEditing(false);
               window.setTimeout(() => addRef.current?.focus(), 0);
@@ -337,6 +350,19 @@ export function ProfileManager({
             派生子进程，收紧运行边界。默认关闭：转发脚本入口（Volta、nvm、Homebrew、自建
             wrapper）解析自身路径时就要派生子进程，开启后 Pi
             往往无法启动。只有入口是真正的可执行文件且不需要子进程时才建议开启。
+          </p>
+          <label htmlFor="profile-skills">技能目录（每行一个绝对路径，可选）</label>
+          <textarea
+            id="profile-skills"
+            rows={2}
+            spellCheck={false}
+            aria-describedby="profile-skills-hint"
+            value={skills}
+            onChange={(event) => setSkills(event.target.value)}
+            placeholder="/home/you/skills/pdf-tools"
+          />
+          <p id="profile-skills-hint" className="field-hint">
+            以 `--skill` 传给 Pi。技能只在模型判断需要时才读取正文，不会每轮注入。留空则沿用该配置自动发现的技能。
           </p>
           <label htmlFor="profile-seconds">每次运行时限（秒）</label>
           <input

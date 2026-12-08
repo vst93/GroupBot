@@ -27,7 +27,9 @@ const maxTranscript = 16 * 1024 * 1024
 type Spec struct {
 	Binary, CWD, SessionFile, Extension string
 	AgentDir                            string
-	ExpectedID                          string
+	// Skills are absolute skill paths, passed as repeated --skill arguments.
+	Skills     []string
+	ExpectedID string
 	// Mode selects extension inheritance and the macOS process policy.
 	Mode NativeProfileMode
 	// NoSession runs an ephemeral startup probe: no Session file is opened.

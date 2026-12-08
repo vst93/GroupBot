@@ -62,7 +62,7 @@ import { NativeHistoryPanel } from "./NativeHistoryPanel";
 import { ToolPolicyCard } from "./ToolPolicy";
 import { MentionTextarea, mentionedAgentIds } from "./MentionTextarea";
 import { CopyMessage, MarkdownBlock } from "./MarkdownBlock";
-import type { MessageSearchHit } from "../lib/types";
+import type { Attachment, MessageSearchHit } from "../lib/types";
 import { ScheduleManager } from "./ScheduleManager";
 import { ScheduleOverview } from "./ScheduleOverview";
 import { UsageOverview } from "./UsageOverview";
@@ -201,6 +201,8 @@ export function App() {
   const [nativeAuditError, setNativeAuditError] = useState("");
   const [nativeAuditHasMore, setNativeAuditHasMore] = useState(false);
   const [nativeAuditCursor, setNativeAuditCursor] = useState(0);
+  const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>([]);
+  const [attachmentError, setAttachmentError] = useState("");
   const [groupMembers, setGroupMembers] = useState<Member[]>([]);
   const [groupMembersLoading, setGroupMembersLoading] = useState(false);
   const [groupMembersError, setGroupMembersError] = useState("");
@@ -758,6 +760,10 @@ export function App() {
     refreshNativeHistory,
   ]);
   useEffect(() => {
+    setPendingAttachments([]);
+    setAttachmentError("");
+  }, [activeId]);
+  useEffect(() => {
     let current = true;
     setGroupMembers([]);
     setGroupMembersError("");
@@ -1143,11 +1149,18 @@ export function App() {
     setSending(true);
     setPageError("");
     try {
-      const result = await api.send(active.id, content, mentions, key);
+      const result = await api.send(
+        active.id,
+        content,
+        mentions,
+        key,
+        pendingAttachments.map((item) => item.id),
+      );
       idempotencyRef.current = undefined;
       if (activeRef.current !== active.id) return;
       setDraft("");
       setDeferredMessage("");
+      setPendingAttachments([]);
       setRuns((current) => [
         ...current.filter(
           (run) => !result.runs.some((next) => next.id === run.id),
@@ -1197,6 +1210,33 @@ export function App() {
       if (activeRef.current === run.conversation_id)
         setPageError(error instanceof Error ? error.message : "停止失败");
     }
+  };
+
+  const attachFiles = async (files: FileList) => {
+    if (!active) return;
+    setAttachmentError("");
+    const room = 5 - pendingAttachments.length;
+    if (room <= 0) {
+      setAttachmentError("一条消息最多 5 个附件。");
+      return;
+    }
+    const chosen = Array.from(files).slice(0, room);
+    const uploaded: Attachment[] = [];
+    for (const file of chosen) {
+      if (file.size > 8 * 1024 * 1024) {
+        setAttachmentError(`${file.name} 超过 8 MiB 上限。`);
+        continue;
+      }
+      try {
+        uploaded.push(await api.uploadAttachment(active.id, file));
+      } catch (error) {
+        setAttachmentError(
+          error instanceof Error ? error.message : `${file.name} 上传失败`,
+        );
+      }
+    }
+    if (uploaded.length)
+      setPendingAttachments((current) => [...current, ...uploaded]);
   };
 
   const retryRun = async (run: Run) => {
@@ -1932,6 +1972,14 @@ export function App() {
                       : `发送给 ${activeLabel}…`
                   }
                   ariaLabel="撰写消息"
+                  attachments={pendingAttachments}
+                  onAttach={(files) => void attachFiles(files)}
+                  onRemoveAttachment={(id) =>
+                    setPendingAttachments((current) =>
+                      current.filter((item) => item.id !== id),
+                    )
+                  }
+                  attachmentError={attachmentError}
                 />
                 <div className="composer-footer">
                   <div className="composer-hints">
@@ -3066,6 +3114,7 @@ function CreateModal({
             // Launcher shims must spawn to resolve themselves, so the strict
             // policy stays off for the discovered system Pi.
             deny_child_processes: false,
+            skills_dirs: [],
           });
           onProfileSaved(profile);
           setProfileId(profile.id);

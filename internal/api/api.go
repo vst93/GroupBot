@@ -86,6 +86,9 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
 	mux.HandleFunc("GET /api/v1/human-inbox", a.humanInbox)
 	mux.HandleFunc("GET /api/v1/messages/search", a.searchMessages)
+	mux.HandleFunc("POST /api/v1/conversations/{id}/attachments", a.uploadAttachment)
+	mux.HandleFunc("GET /api/v1/messages/{id}/attachments", a.messageAttachments)
+	mux.HandleFunc("GET /api/v1/attachments/{id}", a.downloadAttachment)
 	mux.HandleFunc("GET /api/v1/usage", a.usageReport)
 	mux.HandleFunc("GET /api/v1/groups", a.groups)
 	mux.HandleFunc("POST /api/v1/groups", a.createGroup)
@@ -607,6 +610,9 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Content  string   `json:"content"`
 		Mentions []string `json:"mentions"`
+		// Attachment IDs were uploaded first; the bytes never pass through this
+		// JSON body.
+		Attachments []string `json:"attachments"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -644,7 +650,11 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	m, runs, replayed, err := a.service.Store.SendMessage(r.Context(), owner, r.PathValue("id"), key, body.Content, body.Mentions)
+	if len(body.Attachments) > storage.MaxAttachmentsPerMessage {
+		problem(w, 400, "too_many_attachments", "At most 5 attachments per message")
+		return
+	}
+	m, runs, replayed, err := a.service.Store.SendMessage(r.Context(), owner, r.PathValue("id"), key, body.Content, body.Mentions, body.Attachments...)
 	if err != nil {
 		failure(w, err)
 		return

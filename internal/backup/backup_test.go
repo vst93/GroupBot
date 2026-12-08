@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -372,7 +373,7 @@ func TestNativeReferenceBackupRestoreAndUnknownExecutionRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.NativeProfile(ctx, "owner", p.ID, 1)
-	if err != nil || got != p {
+	if err != nil || !reflect.DeepEqual(got, p) {
 		t.Fatalf("profile reference changed: %+v %v", got, err)
 	}
 	ns, err := s.NativeSessions(ctx, "owner", c.ID)

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -133,4 +134,16 @@ func writeFile(t *testing.T, root, name string) string {
 
 func writeScript(path, body string) error {
 	return os.WriteFile(path, []byte("#!/bin/sh\n"+body+"\n"), 0700)
+}
+
+func TestNativeArgsPassesExplicitSkills(t *testing.T) {
+	args := nativeArgs(Spec{SessionFile: "/work/s.jsonl", Extension: "/ext.ts", Skills: []string{"/skills/a", "/skills/b"}})
+	joined := strings.Join(args, " ")
+	if !strings.Contains(joined, "--skill /skills/a --skill /skills/b") {
+		t.Fatalf("skills not passed: %v", args)
+	}
+	// A Profile with no skills must not emit a stray flag.
+	if strings.Contains(strings.Join(nativeArgs(Spec{SessionFile: "/s.jsonl", Extension: "/e.ts"}), " "), "--skill") {
+		t.Fatal("empty skill list produced a flag")
+	}
 }

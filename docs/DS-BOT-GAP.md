@@ -99,4 +99,12 @@
 | P1-B | 小组「治理」分页：提案（提交/采纳/拒绝）、反思开关与记录、能力目录登记 | `GroupGovernance.test.tsx` |
 | P1-C | 失败/取消 Run 的重试：复用原消息重新排队；未知副作用（`native_resource_unknown` 等）拒绝重试 | `TestRetryRunRefusesUnknownSideEffects` |
 
-仍待实现：附件上传、Skills/能力包、MCP 管理界面、IM 多平台、scoped API token、多语言与主题、未读状态、引用回复、引用其他会话作上下文。
+| P2-A | 附件上传：`POST /conversations/{id}/attachments`（原始 body + 头部文件名，8 MiB 上限、媒体类型白名单）、`POST messages` 增加 `attachments`、绑定与消息同事务；文本类上传在**上传时**提取一次到旁车文件，Run 只读旁车，提示词里只有文件名与有界文本、**绝不含路径**；下载强制 `Content-Disposition: attachment` 与 `nosniff` | `TestAttachmentUploadIsBoundedScopedAndBoundToTheSend`、`TestAttachmentsStayOwnerScopedAndNeverExposeAPath`、`AttachmentPrompt` 测试 |
+| P2-B | 技能目录：`native_profiles.skills_dirs`（migration 043），以重复 `--skill` 传给 Pi；Profile 表单可登记绝对路径，详情显示当前技能；技能正文按 Pi 自身机制按需读取，不每轮注入 | `TestNativeArgsPassesExplicitSkills` |
+
+仍待实现：MCP 管理界面、IM 多平台、scoped API token、多语言与主题、未读状态、引用回复、引用其他会话作上下文。
+
+### 附件实现上的两个决定
+
+- **不用 multipart**：字段只有文件名与类型，放在请求头即可；原始 body 让大小限制在缓冲之前生效。
+- **不把路径交给模型**：文本在存储层提取一次，Run 输入只有文件名、媒体类型、大小和有界文本。这样上传不会变成一个新的文件读取原语；图片与 PDF 目前只登记元数据、明确告知模型"此通道无图像数据"，不假装能看。

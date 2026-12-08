@@ -2,6 +2,20 @@
 
 更新时间：2026-12-08。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
+## 本次切片：附件与技能目录（工程交付，真实模型未复验）
+
+按 `docs/DS-BOT-GAP.md` 的 P2 顺序推进前两项。
+
+**附件**：此前完全没有附件概念（无表、无端点、无上传入口），长文本只能粘进消息正文。现在新增 `POST /api/v1/conversations/{id}/attachments`、`GET /api/v1/messages/{id}/attachments`、`GET /api/v1/attachments/{id}`，`POST messages` 接受 `attachments` 列表并在**同一事务**内绑定，因此消息不可能引用未提交的文件。上传用原始 body + 头部文件名（不用 multipart：字段只有文件名与类型，且大小限制能在缓冲前生效），8 MiB 上限、媒体类型白名单，拒绝即不落盘。
+
+关键取舍是**不把路径交给模型**：文本类上传在上传时提取一次到旁车文件，Run 只读旁车，提示词里只有文件名、媒体类型、大小与有界文本，绝不含路径。这样附件不会成为新的文件读取原语。图片与 PDF 只登记元数据并明确告知模型"此通道无图像数据"，不假装能看。下载强制 `attachment` 处置与 `nosniff`，避免 HTML 上传在应用源内执行。
+
+实现时踩到一个真实缺陷：`ensureAttachments` 在事务内再次调用 `s.db`，而连接池被限制为 1，导致整个测试包挂起直到超时。改为 `ensureAttachmentsTx` 与 `attachmentsForMessageTx`，事务内一律走 `tx`。
+
+**技能目录**：技能此前只能是 Profile 自己发现的那些，GroupBot 无法为 Agent 指定。新增 `native_profiles.skills_dirs`（migration 043），以重复 `--skill` 传给 Pi；Profile 表单可登记绝对路径，详情页显示当前技能。技能正文仍由 Pi 按需读取，不会每轮注入上下文。
+
+**T**：新增 Go 测试 4 项（附件的作用域/绑定唯一/类型白名单/下载头/跨 Owner 不可见；提示词把内容标为不可信数据且不含路径；技能参数生成；以及 Profile 结构变更后的深比较修正）。`internal/` 全包 1 项 vet 与 build 通过；`internal/storage` 4 项既有失败不变，其余包全部通过。Web 类型检查、`build:web` 通过，`npm run test:web` 56 项通过。**真实模型下附件文本是否被正确使用、以及 Pi 是否接受登记的技能目录仍待复验**；图片与 PDF 的解析是明确的未实现项，不是静默忽略。
+
 ## 本次切片：可用性补齐（Markdown / 搜索 / 用量 / 小组知识·治理 / 重试）
 
 按 `docs/DS-BOT-GAP.md` 的对照结论推进。根因不是缺想法，而是**能力有服务端、没有入口**：`web/src/lib/api.ts` 有 115 个方法，其中 43 个从未被任何界面调用。本轮先补最影响「能不能用」的部分。

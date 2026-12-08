@@ -1140,6 +1140,7 @@ select:focus-visible {
   display: block;
   width: 100%;
   min-height: 57px;
+  padding-bottom: 26px;
   max-height: 190px;
   resize: vertical;
   padding: 14px 15px 9px;
@@ -5376,6 +5377,74 @@ kbd {
   cursor: pointer;
 }
 .run-retry:hover {
+  border-color: #8bb2ef;
+  color: var(--blue);
+}
+/* Attachments: uploaded before send, listed above the input. */
+.attachment-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 10px 0;
+  padding: 0;
+  list-style: none;
+}
+.attachment-strip li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  padding: 3px 4px 3px 9px;
+  border: 1px solid #e0e7ee;
+  border-radius: 6px;
+  background: #f8fafc;
+  font-size: 10px;
+}
+.attachment-name {
+  overflow: hidden;
+  color: #45525f;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment-size {
+  flex-shrink: 0;
+  color: #9aa5b0;
+}
+.attachment-strip button {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 4px;
+  color: #8d98a4;
+  background: transparent;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.attachment-strip button:hover {
+  color: #b4553a;
+  background: #f1f4f7;
+}
+.attachment-error {
+  margin: 6px 10px 0;
+  color: #a2662a;
+  font-size: 10px;
+}
+.attach-button {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border: 1px solid #e4eaef;
+  border-radius: 5px;
+  color: #7c8794;
+  background: #fff;
+  font-size: 10px;
+  cursor: pointer;
+}
+.attach-button:hover {
   border-color: #8bb2ef;
   color: var(--blue);
 }

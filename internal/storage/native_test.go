@@ -225,7 +225,7 @@ func TestNativeProfilesAreImmutableReferencesAndOwnerScoped(t *testing.T) {
 		t.Fatalf("revision: %+v %v", p2, err)
 	}
 	old, err := s.NativeProfile(ctx, "owner", p.ID, 1)
-	if err != nil || old != p {
+	if err != nil || !reflect.DeepEqual(old, p) {
 		t.Fatalf("old profile mutated: %+v %v", old, err)
 	}
 	binding, err := s.NativeBinding(ctx, "owner", a.ID)
@@ -233,7 +233,7 @@ func TestNativeProfilesAreImmutableReferencesAndOwnerScoped(t *testing.T) {
 		t.Fatalf("implicit rebind: %+v %v", binding, err)
 	}
 	profiles, err := s.NativeProfiles(ctx, "owner")
-	if err != nil || len(profiles) != 1 || profiles[0] != p2 {
+	if err != nil || len(profiles) != 1 || !reflect.DeepEqual(profiles[0], p2) {
 		t.Fatalf("latest list: %+v %v", profiles, err)
 	}
 	if _, err := s.SaveNativeProfile(ctx, "owner", p.ID, 1, changed); !errors.Is(err, ErrConflict) {
@@ -453,7 +453,7 @@ func TestNativeModeIsExplicitAndNeverMigratesLegacyDeployment(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if err = s.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&versions); err != nil || versions != 42 {
+	if err = s.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&versions); err != nil || versions != 43 {
 		t.Fatalf("native migrations=%d %v", versions, err)
 	}
 }

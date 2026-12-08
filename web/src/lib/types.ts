@@ -37,6 +37,8 @@ export type NativeProfile = {
   max_run_seconds: number;
   inherit_extensions: boolean;
   deny_child_processes: boolean;
+  // Absolute --skill paths registered by the Owner; references only.
+  skills_dirs: string[];
 };
 export type NativeBinding = {
   agent_id: string;
@@ -308,6 +310,17 @@ export type UsageReport = {
   by_model: UsageBucket[];
   native_runs: number;
   unknown_runs: number;
+};
+export type Attachment = {
+  id: string;
+  message_id: string;
+  conversation_id: string;
+  filename: string;
+  media_type: string;
+  size_bytes: number;
+  sha256: string;
+  text_extracted: boolean;
+  created_at: string;
 };
 export type MessageSearchHit = Message & {
   conversation_title: string;

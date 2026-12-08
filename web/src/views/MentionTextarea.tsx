@@ -75,6 +75,10 @@ export function MentionTextarea({
   disabled,
   placeholder,
   ariaLabel,
+  attachments,
+  onAttach,
+  onRemoveAttachment,
+  attachmentError,
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -83,6 +87,12 @@ export function MentionTextarea({
   disabled?: boolean;
   placeholder: string;
   ariaLabel: string;
+  // Uploads are already committed server-side before sending; the composer only
+  // lists them and lets you remove one before it is bound to the message.
+  attachments?: { id: string; filename: string; size_bytes: number }[];
+  onAttach?: (files: FileList) => void;
+  onRemoveAttachment?: (id: string) => void;
+  attachmentError?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -151,6 +161,31 @@ export function MentionTextarea({
 
   return (
     <div className="mention-composer">
+      {(attachments?.length ?? 0) > 0 && (
+        <ul className="attachment-strip" aria-label="待发送附件">
+          {attachments?.map((item) => (
+            <li key={item.id}>
+              <span className="attachment-name">{item.filename}</span>
+              <span className="attachment-size">
+                {formatSize(item.size_bytes)}
+              </span>
+              <button
+                type="button"
+                aria-label={`移除附件 ${item.filename}`}
+                onClick={() => onRemoveAttachment?.(item.id)}
+                disabled={disabled}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {attachmentError && (
+        <p className="attachment-error" role="alert">
+          {attachmentError}
+        </p>
+      )}
       <textarea
         ref={ref}
         id="composer-input"
@@ -207,6 +242,21 @@ export function MentionTextarea({
           }
         }}
       />
+      {onAttach && (
+        <label className="attach-button" title="添加附件">
+          <input
+            type="file"
+            multiple
+            hidden
+            disabled={disabled}
+            onChange={(event) => {
+              if (event.target.files?.length) onAttach(event.target.files);
+              event.target.value = "";
+            }}
+          />
+          附件
+        </label>
+      )}
       {visible && options.length > 0 && (
         <div
           className="mention-options"
@@ -238,4 +288,10 @@ export function MentionTextarea({
       )}
     </div>
   );
+}
+
+function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

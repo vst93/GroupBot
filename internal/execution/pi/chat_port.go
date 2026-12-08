@@ -19,6 +19,8 @@ type ChatSpec struct {
 	MaxSeconds                                            int
 	// Mode selects extension inheritance and the macOS process policy.
 	Mode NativeProfileMode
+	// Skills are absolute skill paths handed to Pi as repeated --skill flags.
+	Skills []string
 	// Nil inherits the server account environment; explicit env is for tests.
 	Env []string
 }

@@ -1,5 +1,6 @@
 import type {
   Agent,
+  Attachment,
   ServiceStatus,
   NativeProfile,
   NativeBinding,
@@ -776,6 +777,7 @@ export const api = {
     content: string,
     mentions: string[],
     key: string,
+    attachments: string[] = [],
   ) =>
     request<{
       message: Message;
@@ -785,8 +787,24 @@ export const api = {
     }>(`/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`, {
       method: "POST",
       headers: { "Idempotency-Key": key },
-      body: JSON.stringify({ content, mentions }),
+      body: JSON.stringify({ content, mentions, attachments }),
     }),
+  uploadAttachment: (conversationId: string, file: File) =>
+    request<Attachment>(
+      `/api/v1/conversations/${encodeURIComponent(conversationId)}/attachments`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": file.type || "application/octet-stream",
+          "X-GroupBot-Filename": file.name,
+        },
+        body: file,
+      },
+    ),
+  messageAttachments: (messageId: string) =>
+    list<Attachment>(
+      `/api/v1/messages/${encodeURIComponent(messageId)}/attachments`,
+    ),
   cancel: (runId: string) =>
     request<Run>(`/api/v1/runs/${encodeURIComponent(runId)}/cancel`, {
       method: "POST",

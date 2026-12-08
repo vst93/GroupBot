@@ -27,5 +27,10 @@ func nativeArgs(spec Spec) []string {
 	if spec.AgentDir != "" {
 		args = append(args, "--agent-dir", spec.AgentDir)
 	}
+	// Explicit skill references. Pi keeps the full instructions out of context
+	// until the model reads SKILL.md, so this does not inflate every turn.
+	for _, skill := range spec.Skills {
+		args = append(args, "--skill", skill)
+	}
 	return args
 }

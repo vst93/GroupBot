@@ -63,6 +63,18 @@ func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 			return in, err
 		}
 	}
+	// Attachments reach a native Run as labelled data too. The native Session
+	// keeps its own history, so only this turn's files are added.
+	if err = ensureAttachmentsTx(ctx, tx); err != nil {
+		return in, err
+	}
+	attachments, err := s.attachmentsForMessageTx(ctx, tx, owner, r.MessageID)
+	if err != nil {
+		return in, err
+	}
+	if len(attachments) != 0 {
+		in.Text += AttachmentPrompt(attachments)
+	}
 	if n.NativeID == "" {
 		// One organizational bootstrap, not a system prompt or historical transcript.
 		identity, _ := json.Marshal(map[string]string{"agent_id": r.AgentID, "name": name, "personality": personality, "responsibility": instructions, "conversation_id": r.ConversationID})
