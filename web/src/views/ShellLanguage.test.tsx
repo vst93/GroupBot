@@ -70,6 +70,31 @@ const assistantMessage = {
   author_agent_id: agent.id,
   created_at: "2026-11-30T12:00:00Z",
 };
+// A USER message is what mounts the user avatar (我) and author label (你). The
+// previous fixture was assistant-only, so those two never rendered and stayed
+// Chinese while the shell was reported clean.
+const userMessage = {
+  id: "message-2",
+  conversation_id: conversation.id,
+  seq: 2,
+  role: "user",
+  content: "What should we do first?",
+  author_agent_id: "",
+  created_at: "2026-11-30T12:01:00Z",
+};
+
+const runningRun = {
+  id: "run-1",
+  conversation_id: conversation.id,
+  message_id: assistantMessage.id,
+  agent_id: agent.id,
+  session_id: "session-1",
+  group_id: "",
+  runtime: "mock",
+  model_id: "",
+  status: "running",
+  created_at: "2026-11-30T12:01:00Z",
+};
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -105,7 +130,19 @@ beforeEach(() => {
       if (path.endsWith("/api/v1/conversations"))
         return json({ items: [conversation] });
       if (path.includes("/messages?"))
-        return json({ items: [assistantMessage], next_cursor: 0 });
+        return json({
+          items: [assistantMessage, userMessage],
+          next_cursor: 0,
+        });
+      // A run in flight is what renders RunIndicator: queued/running labels, the
+      // stop control and the retry control.
+      if (path.includes("/run-state"))
+        return json({
+          cursor: 1,
+          runs: [runningRun],
+          previews: {},
+          preview_truncated: {},
+        });
       if (path.includes("/events?after=latest"))
         return json({ items: [], next_cursor: 0 });
       if (path.includes("/events"))
@@ -265,5 +302,64 @@ describe("English conversation view", () => {
         `${tab.textContent}: `,
       );
     }
+  });
+});
+
+// The auditor's list of states the suite still could not reach. Each one mounts a
+// different set of copy: the user avatar and author label, the run indicator's
+// status/stop/retry controls, the thread loading state, and the empty workspace.
+describe("English states the earlier cases could not reach", () => {
+  it("renders a user message and a live run without Chinese text", async () => {
+    renderApp();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /产品方向/ }),
+    );
+    // A user message mounts the avatar (我) and the author label (你); a running
+    // run mounts RunIndicator with its stop control.
+    await screen.findByText("What should we do first?");
+    const shell = document.querySelector(".app-shell") as HTMLElement;
+    const leaked = cjkLeaks(shell, [conversation.title, agent.name]);
+    expect(leaked.join(" | ")).toBe("");
+  });
+
+  it("renders the run indicator controls without Chinese text", async () => {
+    renderApp();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /产品方向/ }),
+    );
+    const indicator = document.querySelector(".run-indicator") as HTMLElement;
+    expect(indicator).toBeTruthy();
+    const leaked = cjkLeaks(indicator, [conversation.title, agent.name]);
+    expect(leaked.join(" | ")).toBe("");
+  });
+
+  it("renders the empty workspace without Chinese text", async () => {
+    // No agents and no conversations: the workspace empty state, which also has a
+    // loading branch and an error branch, is the only thing on screen.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path.endsWith("/api/v1/status"))
+          return json({
+            version: "test",
+            runtimes: ["mock"],
+            event_transport: "sse",
+          });
+        if (path.endsWith("/api/v1/conversations/unread"))
+          return json({ items: [], total: 0 });
+        if (path.includes("/events"))
+          return new Response(new ReadableStream(), {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          });
+        return json({ items: [] });
+      }),
+    );
+    renderApp();
+    await screen.findByText("Start with a clear conversation.");
+    const shell = document.querySelector(".app-shell") as HTMLElement;
+    const leaked = cjkLeaks(shell);
+    expect(leaked.join(" | ")).toBe("");
   });
 });

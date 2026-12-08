@@ -1519,7 +1519,7 @@ export function App() {
   );
   const activeLabel = active?.group_id
     ? (activeGroup?.name ?? "小组会话")
-    : (activeAgent?.name ?? active?.title ?? "私聊");
+    : (activeAgent?.name ?? active?.title ?? t("chat.privateFallback"));
   // Only native groups route to specific members. A private chat or a
   // non-native group never has a recipient picker.
   const mentionCandidates = useMemo(
@@ -1830,7 +1830,7 @@ export function App() {
                       className="text-button"
                       onClick={() => setModal("agent")}
                     >
-                      <Plus size={15} /> 创建 Agent
+                      <Plus size={15} /> {t("shell.createAgent")}
                     </button>
                   )}
                 </div>
@@ -1866,7 +1866,7 @@ export function App() {
             </span>
             <div className="chat-title">
               <h1>{activeLabel}</h1>
-              <span>{active?.title ?? "选择一个会话，开始交流"}</span>
+              <span>{active?.title ?? t("chat.selectConversation")}</span>
             </div>
           </div>
           <div className="toolbar-status">
@@ -2010,8 +2010,8 @@ export function App() {
                   <div className="loading-orb">
                     <LoaderCircle size={22} className="spin" />
                   </div>
-                  <b>正在载入会话…</b>
-                  <span>安全地同步最近消息</span>
+                  <b>{t("chat.loadingThread")}</b>
+                  <span>{t("chat.loadingHint")}</span>
                 </div>
               ) : messages.length === 0 ? (
                 <ChatEmpty name={activeLabel} onFocus={focusComposer} />
@@ -2327,7 +2327,7 @@ export function App() {
           </div>
           {!active ? (
             <div className="context-placeholder">
-              选择会话后查看运行与成员信息。
+              {t("chat.contextPlaceholder")}
             </div>
           ) : (
             <div
@@ -2410,8 +2410,8 @@ export function App() {
                             <span className={`run-dot ${run.status}`} />
                             <b>
                               {run.status === "running"
-                                ? "正在运行"
-                                : statusText(run.status)}
+                                ? t("status.runningActive")
+                                : statusText(run.status, t)}
                             </b>
                             <time>{shortId(run.id)}</time>
                           </div>
@@ -2425,7 +2425,8 @@ export function App() {
                               className="run-stop-link"
                               onClick={() => void cancelRun(run)}
                             >
-                              <Square size={12} fill="currentColor" /> 停止运行
+                              <Square size={12} fill="currentColor" />{" "}
+                              {t("chat.stopRunning")}
                             </button>
                           )}
                         </div>
@@ -2878,20 +2879,20 @@ export function App() {
   );
 }
 
-function statusText(status: string) {
-  return (
-    (
-      {
-        queued: "排队中",
-        running: "运行中",
-        cancelling: "正在停止",
-        interrupted: "已中断",
-        completed: "已完成",
-        failed: "失败",
-        cancelled: "已取消",
-      } as Record<string, string>
-    )[status] ?? status
-  );
+// Run status labels are interface copy, so they come from the dictionary. An
+// unknown status falls through as the raw code rather than a translated guess.
+function statusText(status: string, t: (key: string) => string) {
+  const known: Record<string, string> = {
+    queued: "status.queued",
+    running: "status.running",
+    cancelling: "status.cancelling",
+    interrupted: "status.interrupted",
+    completed: "status.completed",
+    failed: "status.failed",
+    cancelled: "status.cancelled",
+  };
+  const key = known[status];
+  return key ? t(key) : status;
 }
 function connectionLabel(connection: Connection, t: (key: string) => string) {
   return connection === "live"
@@ -2970,16 +2971,16 @@ function MessageBubble({
       <div
         className={`message-avatar ${user ? "user-message-avatar" : "agent-message-avatar"}`}
       >
-        {user ? "我" : <Bot size={16} />}
+        {user ? t("chat.me") : <Bot size={16} />}
       </div>
       <div className="message-body">
         <div className="message-meta">
-          <b>{user ? "你" : (agentName ?? "Agent")}</b>
+          <b>{user ? t("chat.you") : (agentName ?? "Agent")}</b>
           <time>{prettyTime(message.created_at)}</time>
         </div>
         {quoted && (
           <blockquote className="quoted-message">
-            <b>{quoted.role === "user" ? "你" : "Agent"}</b>
+            <b>{quoted.role === "user" ? t("chat.you") : "Agent"}</b>
             <span>{quoted.content.slice(0, 160)}</span>
           </blockquote>
         )}
@@ -3014,18 +3015,19 @@ function RunIndicator({
   onCancel: () => void;
   onRetry: () => void;
 }) {
+  const { t } = usePreferences();
   const label =
     run.status === "queued"
-      ? "排队中"
+      ? t("chat.queued")
       : run.status === "cancelling"
-        ? "正在停止"
+        ? t("chat.cancelling")
         : run.status === "interrupted"
-          ? "运行中断"
+          ? t("chat.interrupted")
           : run.status === "failed"
-            ? "运行失败"
+            ? t("chat.failed")
             : run.status === "cancelled"
-              ? "已取消"
-              : "正在执行";
+              ? t("chat.cancelled")
+              : t("chat.running");
   return (
     <div className="run-indicator">
       <div className="message-avatar agent-message-avatar">
@@ -3046,8 +3048,8 @@ function RunIndicator({
             {agent?.name ?? "Agent"} · {label}
           </span>
           {["running", "queued"].includes(run.status) && (
-            <button aria-label="停止当前运行" onClick={onCancel}>
-              <Square size={12} fill="currentColor" /> 停止
+            <button aria-label={t("chat.stopRun")} onClick={onCancel}>
+              <Square size={12} fill="currentColor" /> {t("chat.stop")}
             </button>
           )}
         </div>
@@ -3062,13 +3064,13 @@ function RunIndicator({
         {run.status === "interrupted" && (
           <span className="interrupted-copy">
             {agent?.runtime === "pi-native"
-              ? "投递或资源状态未知。请先核对，不要盲目重新发送。"
-              : "本次运行没有完成。你可以检查消息后重新发送。"}
+              ? t("chat.interruptedNative")
+              : t("chat.interruptedLegacy")}
           </span>
         )}
         {(run.status === "failed" || run.status === "cancelled") && (
           <button className="run-retry" onClick={onRetry}>
-            <RotateCcw size={12} /> 重试这次运行
+            <RotateCcw size={12} /> {t("chat.retryRun")}
           </button>
         )}
       </div>
@@ -3142,14 +3144,14 @@ function EmptyChat({
       <p className="eyebrow">YOUR COLLABORATION SPACE</p>
       <h2>
         {loading
-          ? "正在准备工作区…"
+          ? t("chat.preparingWorkspace")
           : error
-            ? "连接遇到一点问题。"
-            : "从清晰的对话开始。"}
+            ? t("chat.connectionTrouble")
+            : t("chat.startClear")}
       </h2>
       <p>
         {loading
-          ? "正在同步 Agent、小组与最近会话。"
+          ? t("chat.syncingWorkspace")
           : error
             ? error
             : t("shell.emptyAllTitle")}
