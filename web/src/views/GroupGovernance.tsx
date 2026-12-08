@@ -14,6 +14,12 @@ import type {
 // with no UI, so "governance" was a design document rather than a feature. They
 // live on one tab because each answers the same question: who decided this, and
 // on what evidence?
+// Reflection states are a closed enum; an unknown one is shown verbatim.
+function reflectionStatusLabel(status: string, t: (key: string) => string) {
+  const known = ["queued", "completed", "failed", "cancelled"];
+  return known.includes(status) ? t(`gov.reflection.${status}`) : status;
+}
+
 export function GroupGovernance({
   group,
   onError,
@@ -234,7 +240,7 @@ export function GroupGovernance({
                   <b>{reflection.trigger}</b>
                   <p>{reflection.result || t("gov.noResult")}</p>
                   <span className={`memory-state ${reflection.status}`}>
-                    {reflection.status}
+                    {reflectionStatusLabel(reflection.status, t)}
                   </span>
                 </div>
               </li>

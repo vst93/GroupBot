@@ -13,6 +13,19 @@ import type {
 // entry point at all, so the group's shared cognition was unreachable. They are
 // one surface here because they answer one question: what does this group
 // collectively know and agree on right now?
+// The service reports a closed set of checkpoint states. An unknown one is shown
+// verbatim rather than hidden, so a new state is visible instead of blank.
+function checkpointStatusLabel(status: string, t: (key: string) => string) {
+  const keys: Record<string, string> = {
+    current: "knowledge.statusCurrent",
+    candidate: "knowledge.statusCandidate",
+    rejected: "knowledge.statusRejected",
+    archived: "knowledge.statusArchived",
+  };
+  const key = keys[status];
+  return key ? t(key) : status;
+}
+
 export function GroupKnowledge({
   group,
   onError,
@@ -238,7 +251,7 @@ export function GroupKnowledge({
               {history.slice(1).map((item) => (
                 <li key={item.id}>
                   <span className={`memory-state ${item.status}`}>
-                    {item.status}
+                    {checkpointStatusLabel(item.status, t)}
                   </span>
                   <span>r{item.revision}</span>
                   <span>{item.objective}</span>

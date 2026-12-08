@@ -5606,7 +5606,7 @@ function TaskManager({
                         </span>
                       </div>
                       <p>
-                        {task.work_type} · {task.lane}
+                        {task.work_type} · {laneLabel(task.lane, t)}
                         {task.variant ? ` · ${task.variant}` : ""}
                       </p>
                       <small>
@@ -5668,6 +5668,27 @@ function TaskManager({
 function agentsName(id: string) {
   return id.slice(0, 8);
 }
+// Memory kinds are a closed enum the service validates; an unknown one is shown
+// verbatim so a new kind is visible rather than blank.
+function memoryKindLabel(kind: string, t: (key: string) => string) {
+  const known = [
+    "fact",
+    "preference",
+    "decision",
+    "procedure",
+    "experience",
+    "observation",
+  ];
+  return known.includes(kind) ? t(`memory.kind.${kind}`) : kind;
+}
+
+// A lane is a closed enum, so it reads from the dictionary. work_type stays as
+// the Owner typed it, because that field is free text.
+function laneLabel(lane: string, t: (key: string) => string) {
+  const known = ["execute", "review", "experiment"];
+  return known.includes(lane) ? t(`task.lane.${lane}`) : lane;
+}
+
 function taskStatus(status: string, t: (key: string) => string) {
   const known = [
     "pending",
@@ -5988,7 +6009,7 @@ function MemoryManager({
                 <article className="memory-card" key={memory.id}>
                   <div className="memory-card-head">
                     <span className={`memory-kind ${memory.kind}`}>
-                      {memory.kind}
+                      {memoryKindLabel(memory.kind, t)}
                     </span>
                     <span className={`memory-state ${memory.status}`}>
                       {t(`memory.status.${memory.status}`)}
