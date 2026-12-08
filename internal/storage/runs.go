@@ -155,7 +155,7 @@ type Input struct {
 	MemoryCount        int
 	// Attachments carry filenames and already-extracted text only. A path is
 	// never placed in a prompt, so an upload cannot become a file-read tool.
-	Attachments []attachmentContext
+	Attachments []AttachmentContext
 }
 
 func (s *Store) Input(ctx context.Context, r Run) (Input, error) {

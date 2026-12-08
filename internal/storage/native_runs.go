@@ -20,6 +20,9 @@ type NativeInput struct {
 	// ToolPolicy is the effective Agent/Group decision for this Run. The
 	// Extension refuses every non-GroupBot tool unless it is explicitly allowed.
 	ToolPolicy NativeToolPolicy
+	// Attachments are this turn's files. Text is appended to Text; images are
+	// sent as ImageContent blocks by the transport.
+	Attachments []AttachmentContext
 }
 
 func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
@@ -73,6 +76,7 @@ func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 		return in, err
 	}
 	if len(attachments) != 0 {
+		in.Attachments = attachments
 		in.Text += AttachmentPrompt(attachments)
 	}
 	if n.NativeID == "" {

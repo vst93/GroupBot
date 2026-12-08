@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { api } from "../lib/api";
 
 export type MentionCandidate = { id: string; name: string };
 
@@ -89,7 +90,12 @@ export function MentionTextarea({
   ariaLabel: string;
   // Uploads are already committed server-side before sending; the composer only
   // lists them and lets you remove one before it is bound to the message.
-  attachments?: { id: string; filename: string; size_bytes: number }[];
+  attachments?: {
+    id: string;
+    filename: string;
+    size_bytes: number;
+    media_type: string;
+  }[];
   onAttach?: (files: FileList) => void;
   onRemoveAttachment?: (id: string) => void;
   attachmentError?: string;
@@ -165,6 +171,9 @@ export function MentionTextarea({
         <ul className="attachment-strip" aria-label="待发送附件">
           {attachments?.map((item) => (
             <li key={item.id}>
+              {isImage(item) && (
+                <AttachmentThumb id={item.id} filename={item.filename} />
+              )}
               <span className="attachment-name">{item.filename}</span>
               <span className="attachment-size">
                 {formatSize(item.size_bytes)}
@@ -294,4 +303,36 @@ function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function isImage(item: { media_type: string }) {
+  return item.media_type.startsWith("image/");
+}
+
+// The download endpoint forces attachment disposition and requires the bearer
+// token, so an <img src> cannot use it. The bytes are fetched with the same
+// authorized request helper and exposed as an object URL, which is revoked when
+// the attachment leaves the composer.
+function AttachmentThumb({ id, filename }: { id: string; filename: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    let objectURL: string | null = null;
+    void api
+      .attachmentBlob(id)
+      .then((blob) => {
+        if (!current) return;
+        objectURL = URL.createObjectURL(blob);
+        setUrl(objectURL);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+      if (objectURL) URL.revokeObjectURL(objectURL);
+    };
+  }, [id]);
+  if (!url) return <span className="attachment-thumb placeholder" aria-hidden="true" />;
+  return (
+    <img className="attachment-thumb" src={url} alt={filename} loading="lazy" />
+  );
 }

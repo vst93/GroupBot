@@ -21,9 +21,20 @@ type ChatSpec struct {
 	Mode NativeProfileMode
 	// Skills are absolute skill paths handed to Pi as repeated --skill flags.
 	Skills []string
+	// Images are bounded, already-encoded payloads sent with the prompt. The
+	// transport does not re-encode or resize; storage owns that.
+	Images []Image
 	// Nil inherits the server account environment; explicit env is for tests.
 	Env []string
 }
+
+// Image is one Pi ImageContent block. Data is raw bytes; the transport encodes
+// it, so a caller never has to know the wire format.
+type Image struct {
+	MediaType string
+	Data      []byte
+}
+
 type ChatEvent struct {
 	Kind string
 	Text string

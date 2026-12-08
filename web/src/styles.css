@@ -5448,3 +5448,14 @@ kbd {
   border-color: #8bb2ef;
   color: var(--blue);
 }
+.attachment-thumb {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  object-fit: cover;
+  background: #eef1f4;
+}
+.attachment-thumb.placeholder {
+  display: inline-block;
+}

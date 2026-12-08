@@ -102,7 +102,15 @@
 | P2-A | 附件上传：`POST /conversations/{id}/attachments`（原始 body + 头部文件名，8 MiB 上限、媒体类型白名单）、`POST messages` 增加 `attachments`、绑定与消息同事务；文本类上传在**上传时**提取一次到旁车文件，Run 只读旁车，提示词里只有文件名与有界文本、**绝不含路径**；下载强制 `Content-Disposition: attachment` 与 `nosniff` | `TestAttachmentUploadIsBoundedScopedAndBoundToTheSend`、`TestAttachmentsStayOwnerScopedAndNeverExposeAPath`、`AttachmentPrompt` 测试 |
 | P2-B | 技能目录：`native_profiles.skills_dirs`（migration 043），以重复 `--skill` 传给 Pi；Profile 表单可登记绝对路径，详情显示当前技能；技能正文按 Pi 自身机制按需读取，不每轮注入 | `TestNativeArgsPassesExplicitSkills` |
 
-仍待实现：MCP 管理界面、IM 多平台、scoped API token、多语言与主题、未读状态、引用回复、引用其他会话作上下文。
+| P2-C | 图片识别（底层能力）：存储层统一做类型嗅探（不信任 Content-Type）、像素上限、按 `--skill` 同级的 `ImageContent` 块送到 Pi；超出边长自动缩放，重编码丢弃 EXIF/GPS；WebP 识别但不假装能解码 | `TestPrepareImageValidatesSniffsAndBounds`、`TestImageUploadIsSniffedAndPromptedAsImageData`、`TestWebPIsRecognizedButNotFakedAsDecoded`、`TestNativePortSendsImageBlocks`（真实 Pi CLI） |
+
+仍待实现：MCP 管理界面、IM 多平台、scoped API token、多语言与主题、未读状态、引用回复、引用其他会话作上下文、PDF 文本解析。
+
+### 图片识别的三个决定
+
+- **能力放在存储层，不放在附件里**：嗅探、像素上限、缩放、重编码都是"任何能附加文件的地方都必须一致"的行为。放在附件层会让后续第二个入口重新实现一遍。
+- **不复制模型能力表**：GroupBot 总是把图片块交给 Pi，由 Pi 按模型目录决定丢弃还是发送。实测确认 Pi 对纯文本模型会丢弃 `image` 块——这正是我们要的行为，且不需要维护第二份会漂移的能力清单。提示词里同时保留文字描述，所以纯文本模型知道自己没看到什么。
+- **重编码而非原样转发**：手机照片的 EXIF 含 GPS 坐标。缩放到 2048 边长并重新编码，既省 token，也顺带去掉元数据。像素上限防解压炸弹（100×100 的 PNG 可以是几十 GB 解码结果）。
 
 ### 附件实现上的两个决定
 

@@ -138,7 +138,7 @@ func (s *Service) executeNative(ctx context.Context, r storage.Run) {
 			env = append(env, "GROUPBOT_NATIVE_TOOLS=allow")
 		}
 	}
-	result := s.native.Run(ctx, native.ChatSpec{Binary: profile.BinaryPath, CWD: profile.CWD, AgentDir: profile.AgentDir, SessionFile: filepath.Join(s.nativeDir, input.Session.Reference), NativeID: input.Session.NativeID, ModelID: input.AgentModelID, Create: input.Session.NativeID == "", MaxSeconds: profile.MaxRunSeconds, Mode: nativeMode(profile), Skills: profile.SkillsDirs, Env: env}, input.Text, func(e native.ChatEvent) error {
+	result := s.native.Run(ctx, native.ChatSpec{Binary: profile.BinaryPath, CWD: profile.CWD, AgentDir: profile.AgentDir, SessionFile: filepath.Join(s.nativeDir, input.Session.Reference), NativeID: input.Session.NativeID, ModelID: input.AgentModelID, Create: input.Session.NativeID == "", MaxSeconds: profile.MaxRunSeconds, Mode: nativeMode(profile), Skills: profile.SkillsDirs, Images: nativeImages(input.Attachments), Env: env}, input.Text, func(e native.ChatEvent) error {
 		var err error
 		switch e.Kind {
 		case "submitted":
@@ -166,4 +166,21 @@ func (s *Service) executeNative(ctx context.Context, r storage.Run) {
 		code += ":" + result.Diagnostic
 	}
 	outcome = storage.NativeOutcome{Text: result.Text, Code: code, RefusedTool: result.RefusedTool, Settled: result.Settled && result.Accepted, Stopped: result.Stopped, Persisted: result.Persisted}
+}
+
+// nativeImages adapts the storage view to the transport type. Storage already
+// bounded and re-encoded the payload; the transport only base64-encodes it.
+//
+// Images are always passed when present, even for a text-only model: Pi reads
+// the model catalog and drops blocks a model cannot accept, so GroupBot does
+// not keep a second, drifting copy of model capabilities. The prompt text still
+// describes the attachment, so a text-only model is told what it could not see.
+func nativeImages(items []storage.AttachmentContext) []native.Image {
+	out := []native.Image{}
+	for _, item := range items {
+		if item.Image && len(item.ImageData) > 0 {
+			out = append(out, native.Image{MediaType: item.MediaType, Data: item.ImageData})
+		}
+	}
+	return out
 }

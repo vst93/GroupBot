@@ -801,6 +801,19 @@ export const api = {
         body: file,
       },
     ),
+  attachmentBlob: async (id: string): Promise<Blob> => {
+    // Blob download keeps the bearer token in a header, which <img src> cannot
+    // do; the caller turns the result into an object URL.
+    const headers = new Headers();
+    const token = getToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const response = await fetch(
+      `/api/v1/attachments/${encodeURIComponent(id)}`,
+      { headers, credentials: "same-origin" },
+    );
+    if (!response.ok) throw new ApiError(response.status, "attachment_failed", "附件下载失败");
+    return response.blob();
+  },
   messageAttachments: (messageId: string) =>
     list<Attachment>(
       `/api/v1/messages/${encodeURIComponent(messageId)}/attachments`,

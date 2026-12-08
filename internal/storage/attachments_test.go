@@ -47,7 +47,7 @@ func TestAttachmentsStayOwnerScopedAndNeverExposeAPath(t *testing.T) {
 }
 
 func TestAttachmentPromptLabelsContentAsUntrusted(t *testing.T) {
-	text := AttachmentPrompt([]attachmentContext{
+	text := AttachmentPrompt([]AttachmentContext{
 		{Filename: "a.md", MediaType: "text/markdown", SizeBytes: 4, Text: "hi"},
 		{Filename: "b.png", MediaType: "image/png", SizeBytes: 8, Image: true},
 		{Filename: "c.pdf", MediaType: "application/pdf", SizeBytes: 9},

@@ -63,8 +63,18 @@ describe("attachment strip", () => {
         placeholder="写点什么"
         ariaLabel="撰写消息"
         attachments={[
-          { id: "a1", filename: "笔记.md", size_bytes: 2048 },
-          { id: "a2", filename: "report.pdf", size_bytes: 3 * 1024 * 1024 },
+          {
+            id: "a1",
+            filename: "笔记.md",
+            size_bytes: 2048,
+            media_type: "text/markdown",
+          },
+          {
+            id: "a2",
+            filename: "report.pdf",
+            size_bytes: 3 * 1024 * 1024,
+            media_type: "application/pdf",
+          },
         ]}
         onRemoveAttachment={onRemove}
       />,

@@ -4,6 +4,7 @@ package pi
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"os"
@@ -143,7 +144,22 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 	}
 	result.Submitted = true
 	cursor := c.Mark()
-	if err = c.Send(runCtx, map[string]any{"id": "groupbot-current-turn", "type": "prompt", "message": message}); err != nil {
+	prompt := map[string]any{"id": "groupbot-current-turn", "type": "prompt", "message": message}
+	if len(spec.Images) > 0 {
+		// Pi accepts ImageContent blocks alongside the text; without them an
+		// attachment could only ever be described, never seen.
+		images := make([]map[string]any, 0, len(spec.Images))
+		for _, image := range spec.Images {
+			if len(image.Data) == 0 || image.MediaType == "" {
+				continue
+			}
+			images = append(images, map[string]any{"type": "image", "data": base64.StdEncoding.EncodeToString(image.Data), "mimeType": image.MediaType})
+		}
+		if len(images) > 0 {
+			prompt["images"] = images
+		}
+	}
+	if err = c.Send(runCtx, prompt); err != nil {
 		return
 	}
 	lastStop := ""

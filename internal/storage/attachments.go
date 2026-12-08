@@ -9,13 +9,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
 // Attachment metadata is stored in SQLite; the bytes live under the private data
 // root, never in a workspace the model can browse. The model only ever receives
-// the extracted text (see attachmentContext), never a filesystem path, so an
+// the extracted text (see AttachmentContext), never a filesystem path, so an
 // attachment cannot become a file-read primitive.
 type Attachment struct {
 	ID             string `json:"id"`
@@ -102,6 +103,7 @@ func (s *Store) CreateAttachment(ctx context.Context, owner, conversation, filen
 	if !allowedMediaTypes[mediaType] || size < 1 || size > MaxAttachmentBytes {
 		return Attachment{}, ErrConflict
 	}
+	declaredImage := strings.HasPrefix(mediaType, "image/")
 	if _, err := s.Conversation(ctx, owner, conversation); err != nil {
 		return Attachment{}, err
 	}
@@ -122,12 +124,37 @@ func (s *Store) CreateAttachment(ctx context.Context, owner, conversation, filen
 		_ = os.Remove(path)
 		return Attachment{}, ErrConflict
 	}
+	// The declared type is never trusted. If the bytes are an image, the sniffed
+	// type wins; if the caller claimed an image and the bytes are not, the upload
+	// is refused rather than stored under a misleading type.
+	head := make([]byte, 16)
+	if opened, openErr := os.Open(path); openErr == nil {
+		read, _ := io.ReadFull(opened, head)
+		head = head[:read]
+		_ = opened.Close()
+	}
+	sniffed := sniffImageType(head)
+	if declaredImage && sniffed == "" {
+		_ = os.Remove(path)
+		return Attachment{}, ErrConflict
+	}
+	if sniffed != "" {
+		mediaType = sniffed
+	}
 	item := Attachment{ID: attachmentID, ConversationID: conversation, Filename: filename, MediaType: mediaType, SizeBytes: written, SHA256: hex.EncodeToString(hash.Sum(nil)), CreatedAt: now()}
 	// Text-like uploads are extracted once, now, into a sidecar. The prompt path
 	// only reads that sidecar, so no parsing happens while a Run is in flight.
 	if text, ok := extractText(path, mediaType); ok {
 		if writeErr := os.WriteFile(s.attachmentPath(attachmentID+".txt"), []byte(text), 0o600); writeErr == nil {
 			item.TextExtracted = true
+		}
+	}
+	// Images are validated and normalized at upload time for the same reason: a
+	// decompression bomb must be rejected here, not while a Run holds a slot.
+	if strings.HasPrefix(mediaType, "image/") {
+		if _, imageErr := prepareImage(path); imageErr != nil {
+			_ = os.Remove(path)
+			return Attachment{}, ErrConflict
 		}
 	}
 	if _, err = s.db.ExecContext(ctx, "INSERT INTO attachments(id,owner_id,conversation_id,filename,media_type,size_bytes,sha256,storage_name,text_extracted,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", item.ID, owner, conversation, filename, mediaType, item.SizeBytes, item.SHA256, storageName, boolToInt(item.TextExtracted), item.CreatedAt); err != nil {
@@ -167,18 +194,26 @@ func (s *Store) AttachmentText(ctx context.Context, owner, attachmentID string) 
 	return string(body), nil
 }
 
-// attachmentContext is what a Run receives: filenames and bounded text, never a
+// AttachmentContext is what a Run receives: filenames and bounded text, never a
 // path and never the bytes.
-type attachmentContext struct {
+type AttachmentContext struct {
 	Filename  string `json:"filename"`
 	MediaType string `json:"media_type"`
 	SizeBytes int64  `json:"size_bytes"`
 	Text      string `json:"text,omitempty"`
 	Truncated bool   `json:"truncated,omitempty"`
 	Image     bool   `json:"image,omitempty"`
+	// ImageWidth/ImageHeight describe a decoded image. Zero with Image set means
+	// the format was recognized but not decodable here (WebP), which the prompt
+	// states plainly instead of pretending to have seen it.
+	ImageWidth  int `json:"image_width,omitempty"`
+	ImageHeight int `json:"image_height,omitempty"`
+	// ImageData is the bounded, re-encoded payload for a model that accepts
+	// images. It never leaves the process for a text-only channel.
+	ImageData []byte `json:"-"`
 }
 
-func (s *Store) attachmentsForMessage(ctx context.Context, owner, messageID string) ([]attachmentContext, error) {
+func (s *Store) attachmentsForMessage(ctx context.Context, owner, messageID string) ([]AttachmentContext, error) {
 	if err := s.ensureAttachments(ctx); err != nil {
 		return nil, err
 	}
@@ -191,13 +226,13 @@ type queryer interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
-func (s *Store) attachmentsForMessageTx(ctx context.Context, db queryer, owner, messageID string) ([]attachmentContext, error) {
+func (s *Store) attachmentsForMessageTx(ctx context.Context, db queryer, owner, messageID string) ([]AttachmentContext, error) {
 	rows, err := db.QueryContext(ctx, "SELECT id,filename,media_type,size_bytes,text_extracted FROM attachments WHERE owner_id=? AND message_id=? ORDER BY created_at,id", owner, messageID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []attachmentContext{}
+	out := []AttachmentContext{}
 	for rows.Next() {
 		var id, filename, mediaType string
 		var size int64
@@ -205,7 +240,7 @@ func (s *Store) attachmentsForMessageTx(ctx context.Context, db queryer, owner, 
 		if err = rows.Scan(&id, &filename, &mediaType, &size, &extracted); err != nil {
 			return nil, err
 		}
-		item := attachmentContext{Filename: filename, MediaType: mediaType, SizeBytes: size, Image: strings.HasPrefix(mediaType, "image/")}
+		item := AttachmentContext{Filename: filename, MediaType: mediaType, SizeBytes: size, Image: strings.HasPrefix(mediaType, "image/")}
 		if extracted {
 			body, readErr := os.ReadFile(s.attachmentPath(id + ".txt"))
 			if readErr == nil {
@@ -214,6 +249,16 @@ func (s *Store) attachmentsForMessageTx(ctx context.Context, db queryer, owner, 
 					item.Truncated = true
 				}
 				item.Text = string(body)
+			}
+		}
+		if item.Image {
+			// Dimensions and the bounded payload are computed here, from the
+			// stored bytes, so a caller cannot claim an image it does not have.
+			if info, imageErr := prepareImage(s.attachmentPath(id + ".bin")); imageErr == nil {
+				item.ImageWidth, item.ImageHeight, item.ImageData = info.Width, info.Height, info.Data
+				if info.MediaType != "" {
+					item.MediaType = info.MediaType
+				}
 			}
 		}
 		out = append(out, item)
@@ -293,7 +338,7 @@ func extractText(path, mediaType string) (string, bool) {
 
 // attachmentPrompt renders extracted text for a Run prompt. Kept next to the
 // storage type so both the legacy and native paths label it identically.
-func AttachmentPrompt(items []attachmentContext) string {
+func AttachmentPrompt(items []AttachmentContext) string {
 	if len(items) == 0 {
 		return ""
 	}
@@ -307,8 +352,17 @@ func AttachmentPrompt(items []attachmentContext) string {
 			if item.Truncated {
 				b.WriteString("(text truncated)\n")
 			}
+		case item.Image && len(item.ImageData) > 0:
+			b.WriteString("(image attached and sent as image data")
+			if item.ImageWidth > 0 {
+				b.WriteString("; ")
+				b.WriteString(strconv.Itoa(item.ImageWidth))
+				b.WriteString("x")
+				b.WriteString(strconv.Itoa(item.ImageHeight))
+			}
+			b.WriteString(")\n")
 		case item.Image:
-			b.WriteString("(image attached; this channel carries no image data)\n")
+			b.WriteString("(image attached but this build cannot decode its format; ask the user to convert it to PNG or JPEG)\n")
 		default:
 			b.WriteString("(no text could be extracted; ask the user if it matters)\n")
 		}
@@ -338,4 +392,21 @@ func boolToInt(value bool) int {
 		return 1
 	}
 	return 0
+}
+
+// AttachmentImages returns the bounded image payloads for one message. The
+// native transport takes these directly; a text-only channel simply ignores
+// them, so no caller has to branch on runtime.
+func (s *Store) AttachmentImages(ctx context.Context, owner, messageID string) ([]AttachmentContext, error) {
+	items, err := s.attachmentsForMessage(ctx, owner, messageID)
+	if err != nil {
+		return nil, err
+	}
+	images := []AttachmentContext{}
+	for _, item := range items {
+		if item.Image && len(item.ImageData) > 0 {
+			images = append(images, item)
+		}
+	}
+	return images, nil
 }
