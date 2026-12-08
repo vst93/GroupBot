@@ -208,6 +208,9 @@ export function App() {
   // the Owner actually reaches the messages, never because a tab happens to be
   // open in the background.
   const [unread, setUnread] = useState<Record<string, number>>({});
+  // The message being quoted, if any. Cleared on send and on conversation
+  // switch so a quote can never leak into the next message by accident.
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>(
     [],
   );
@@ -771,6 +774,7 @@ export function App() {
   useEffect(() => {
     setPendingAttachments([]);
     setAttachmentError("");
+    setReplyTo(null);
   }, [activeId]);
   useEffect(() => {
     let current = true;
@@ -1167,12 +1171,14 @@ export function App() {
         mentions,
         key,
         pendingAttachments.map((item) => item.id),
+        replyTo?.id ?? "",
       );
       idempotencyRef.current = undefined;
       if (activeRef.current !== active.id) return;
       setDraft("");
       setDeferredMessage("");
       setPendingAttachments([]);
+      setReplyTo(null);
       setRuns((current) => [
         ...current.filter(
           (run) => !result.runs.some((next) => next.id === run.id),
@@ -1976,11 +1982,18 @@ export function App() {
                     <MessageBubble
                       key={message.id}
                       message={message}
+                      quoted={messages.find(
+                        (item) => item.id === message.reply_to_id,
+                      )}
                       agentName={
                         agents.find(
                           (agent) => agent.id === message.author_agent_id,
                         )?.name
                       }
+                      onReply={() => {
+                        setReplyTo(message);
+                        focusComposer();
+                      }}
                     />
                   ))}
                   {shownRuns.map((run) => (
@@ -2020,6 +2033,24 @@ export function App() {
                 </div>
               )}
               <form className="composer" onSubmit={submitMessage}>
+                {replyTo && (
+                  <div className="reply-preview">
+                    <div>
+                      <b>
+                        {replyTo.role === "user" ? "回复自己" : "回复 Agent"}
+                      </b>
+                      <span>{replyTo.content.slice(0, 140)}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="reply-cancel"
+                      aria-label="取消引用"
+                      onClick={() => setReplyTo(null)}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
                 <MentionTextarea
                   value={draft}
                   onChange={setDraft}
@@ -2757,10 +2788,14 @@ function ConversationItem({
 
 function MessageBubble({
   message,
+  quoted,
   agentName,
+  onReply,
 }: {
   message: Message;
+  quoted?: Message;
   agentName?: string;
+  onReply: () => void;
 }) {
   const user = message.role === "user";
   return (
@@ -2777,6 +2812,12 @@ function MessageBubble({
           <b>{user ? "你" : (agentName ?? "Agent")}</b>
           <time>{prettyTime(message.created_at)}</time>
         </div>
+        {quoted && (
+          <blockquote className="quoted-message">
+            <b>{quoted.role === "user" ? "你" : "Agent"}</b>
+            <span>{quoted.content.slice(0, 160)}</span>
+          </blockquote>
+        )}
         {user ? (
           <div className="message-content user-content">{message.content}</div>
         ) : (
@@ -2784,7 +2825,12 @@ function MessageBubble({
           // backtick or asterisk in your own message is not reinterpreted.
           <MarkdownBlock content={message.content} />
         )}
-        <CopyMessage text={message.content} />
+        <div className="message-actions">
+          <button type="button" className="message-copy" onClick={onReply}>
+            引用
+          </button>
+          <CopyMessage text={message.content} />
+        </div>
       </div>
     </article>
   );

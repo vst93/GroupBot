@@ -390,7 +390,7 @@ func (s *Store) fireSchedule(ctx context.Context, id, scope, group, agent, goal,
 			return false, convErr
 		}
 		// A private conversation has exactly one Agent, so it takes no mentions.
-		_, runs, _, sendErr := s.sendMessageTx(ctx, tx, ownerOfSchedule, conversation, eventKey, scheduledContent(prompt, fireAt, interval, createdBy), nil)
+		_, runs, _, sendErr := s.sendMessageTx(ctx, tx, ownerOfSchedule, conversation, eventKey, scheduledContent(prompt, fireAt, interval, createdBy), nil, "")
 		if sendErr != nil {
 			return false, sendErr
 		}

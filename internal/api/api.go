@@ -688,6 +688,8 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 		// Attachment IDs were uploaded first; the bytes never pass through this
 		// JSON body.
 		Attachments []string `json:"attachments"`
+		// ReplyTo quotes an earlier message in the same conversation.
+		ReplyTo string `json:"reply_to"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -729,7 +731,7 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "too_many_attachments", "At most 5 attachments per message")
 		return
 	}
-	m, runs, replayed, err := a.service.Store.SendMessage(r.Context(), owner, r.PathValue("id"), key, body.Content, body.Mentions, body.Attachments...)
+	m, runs, replayed, err := a.service.Store.SendMessageWithReply(r.Context(), owner, r.PathValue("id"), key, body.Content, body.Mentions, body.ReplyTo, body.Attachments...)
 	if err != nil {
 		failure(w, err)
 		return

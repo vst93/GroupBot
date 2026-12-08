@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"strings"
 
@@ -81,6 +82,20 @@ func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 	if len(attachments) != 0 {
 		in.Attachments = attachments
 		in.Text += AttachmentPrompt(attachments)
+	}
+	// A quoted message reaches a native Run the same way an attachment does: as
+	// labelled data in this turn's text, never as replayed history.
+	if replyTo := quotedReplyID(ctx, tx, r.MessageID); replyTo != "" {
+		var quoted Message
+		quoted, err = scanMessage(tx.QueryRowContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE id=? AND conversation_id=?", replyTo, r.ConversationID))
+		if err == nil {
+			author := ""
+			if quoted.AuthorAgentID != "" {
+				_ = tx.QueryRowContext(ctx, "SELECT name FROM agents WHERE id=?", quoted.AuthorAgentID).Scan(&author)
+			}
+			quoted.Content = boundedPreview(quoted.Content, MaxQuoteRunes)
+			in.Text += QuotePrompt(quoted, author)
+		}
 	}
 	if in.MCPServers, err = s.mcpServersEnvTx(ctx, tx, owner, r.AgentID); err != nil {
 		return in, err
@@ -380,4 +395,14 @@ func (s *Store) NativeExecutionBlocked(ctx context.Context, activeSession string
 	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM native_sessions
 		WHERE state='quarantined' OR (state='busy' AND session_id<>?))`, activeSession).Scan(&blocked)
 	return blocked, err
+}
+
+// quotedReplyID reads the reply target in the same transaction. A missing row or
+// a NULL column both mean "no quote".
+func quotedReplyID(ctx context.Context, tx *sql.Tx, messageID string) string {
+	var replyTo sql.NullString
+	if err := tx.QueryRowContext(ctx, "SELECT reply_to_id FROM messages WHERE id=?", messageID).Scan(&replyTo); err != nil {
+		return ""
+	}
+	return replyTo.String
 }

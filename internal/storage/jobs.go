@@ -537,7 +537,7 @@ func (s *Store) DispatchJob(ctx context.Context, owner, id, worker string, fence
 	if err != nil {
 		return mapped(err)
 	}
-	_, runs, _, err := s.sendMessageTx(ctx, tx, owner, conversation, "scheduler/"+job.ID, schedulerJobContent(job), []string{job.AgentID})
+	_, runs, _, err := s.sendMessageTx(ctx, tx, owner, conversation, "scheduler/"+job.ID, schedulerJobContent(job), []string{job.AgentID}, "")
 	if err != nil {
 		return err
 	}

@@ -178,6 +178,23 @@ func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 		return in, err
 	}
 	in.GroupID = r.GroupID
+	// A quoted message is added to the prompt as labelled data. The native path
+	// handles it separately because it keeps its own history.
+	if in.Current.ReplyToID != "" {
+		// The Owner is the only identity that can open this conversation, so the
+		// conversation id is the scope check; QuotedMessage re-verifies it.
+		var owner string
+		if ownerErr := s.db.QueryRowContext(ctx, "SELECT owner_id FROM conversations WHERE id=?", r.ConversationID).Scan(&owner); ownerErr != nil {
+			return in, ownerErr
+		}
+		if quoted, quoteErr := s.QuotedMessage(ctx, owner, r.ConversationID, in.Current.ReplyToID); quoteErr == nil {
+			author := ""
+			if quoted.AuthorAgentID != "" {
+				_ = s.db.QueryRowContext(ctx, "SELECT name FROM agents WHERE id=?", quoted.AuthorAgentID).Scan(&author)
+			}
+			in.Current.Content += QuotePrompt(quoted, author)
+		}
+	}
 	owner := ""
 	if err = s.db.QueryRowContext(ctx, "SELECT owner_id FROM conversations WHERE id=?", r.ConversationID).Scan(&owner); err != nil {
 		return in, err

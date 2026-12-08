@@ -60,6 +60,9 @@ type Conversation struct {
 	CreatedAt  string   `json:"created_at"`
 }
 type Message struct {
+	// ReplyToID points at the quoted message in the same conversation. Empty for
+	// an ordinary message.
+	ReplyToID      string   `json:"reply_to_id,omitempty"`
 	SourceRunID    string   `json:"source_run_id,omitempty"`
 	AuthorAgentID  string   `json:"author_agent_id"`
 	Mentions       []string `json:"mentions"`
@@ -167,6 +170,9 @@ func open(path string, nativeDevelopment bool) (_ *Store, err error) {
 	if err = s.ensureAgentDetails(context.Background()); err != nil {
 		return nil, err
 	}
+	if err = s.ensureMessageReplyColumn(context.Background()); err != nil {
+		return nil, err
+	}
 	if err = s.ensureMessageSearch(context.Background()); err != nil {
 		return nil, err
 	}
@@ -176,6 +182,25 @@ func (s *Store) Close() error {
 	err := s.db.Close()
 	if e := s.lock.Close(); err == nil {
 		err = e
+	}
+	return err
+}
+
+// ensureMessageReplyColumn adds reply_to_id lazily for the same reason as the
+// other new schema: the legacy line is pinned at 013. ALTER TABLE ADD COLUMN
+// fails when the column exists, so existence is checked first.
+func (s *Store) ensureMessageReplyColumn(ctx context.Context) error {
+	var count int
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM pragma_table_info('messages') WHERE name='reply_to_id'").Scan(&count); err != nil {
+		return err
+	}
+	if count == 1 {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, "ALTER TABLE messages ADD COLUMN reply_to_id TEXT REFERENCES messages(id) ON DELETE SET NULL")
+	// A concurrent open could have added it between the check and the alter.
+	if err != nil && strings.Contains(err.Error(), "duplicate column") {
+		return nil
 	}
 	return err
 }
@@ -610,15 +635,17 @@ func (s *Store) Conversations(ctx context.Context, owner string) ([]Conversation
 	return out, rows.Err()
 }
 
-const messageColumns = "id,conversation_id,seq,role,content,created_at,COALESCE(author_agent_id,''),mentions,COALESCE(source_run_id,'')"
+// messageColumns is used both bare and joined, so reply_to is resolved by a
+// correlated subquery rather than a second scan in every caller.
+const messageColumns = "id,conversation_id,seq,role,content,created_at,COALESCE(author_agent_id,''),mentions,COALESCE(source_run_id,''),COALESCE(reply_to_id,'')"
 
 // qualifiedMessageColumns is the same list for queries that join other tables.
-const qualifiedMessageColumns = "m.id,m.conversation_id,m.seq,m.role,m.content,m.created_at,COALESCE(m.author_agent_id,''),m.mentions,COALESCE(m.source_run_id,'')"
+const qualifiedMessageColumns = "m.id,m.conversation_id,m.seq,m.role,m.content,m.created_at,COALESCE(m.author_agent_id,''),m.mentions,COALESCE(m.source_run_id,''),COALESCE(m.reply_to_id,'')"
 
 func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
 	var m Message
 	var mentions string
-	err := row.Scan(&m.ID, &m.ConversationID, &m.Seq, &m.Role, &m.Content, &m.CreatedAt, &m.AuthorAgentID, &mentions, &m.SourceRunID)
+	err := row.Scan(&m.ID, &m.ConversationID, &m.Seq, &m.Role, &m.Content, &m.CreatedAt, &m.AuthorAgentID, &mentions, &m.SourceRunID, &m.ReplyToID)
 	if err == nil {
 		err = json.Unmarshal([]byte(mentions), &m.Mentions)
 	}

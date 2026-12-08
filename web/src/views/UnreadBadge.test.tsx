@@ -60,7 +60,7 @@ describe("unread badges", () => {
     ];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
         const path = String(input);
         if (path.endsWith("/api/v1/status"))
           return json({
@@ -125,7 +125,7 @@ describe("unread badges", () => {
   it("keeps the badge when the server does not confirm", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
         const path = String(input);
         if (path.endsWith("/api/v1/status"))
           return json({

@@ -345,7 +345,7 @@ func (s *Store) DispatchReflection(ctx context.Context, owner string, claim Refl
 		AND ?=COALESCE(NULLIF(g.leader_id,''),(SELECT m.agent_id FROM memberships m WHERE m.group_id=g.id ORDER BY m.ordinal LIMIT 1))`, item.GroupID, owner, agentID).Scan(&conversation); err != nil {
 		return mapped(err)
 	}
-	_, runs, replayed, err := s.sendMessageTx(ctx, tx, owner, conversation, "reflection/"+item.ID, reflectionPrompt(item), []string{agentID})
+	_, runs, replayed, err := s.sendMessageTx(ctx, tx, owner, conversation, "reflection/"+item.ID, reflectionPrompt(item), []string{agentID}, "")
 	if err != nil {
 		return err
 	}

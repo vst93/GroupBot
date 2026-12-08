@@ -311,6 +311,12 @@ export type UsageReport = {
   native_runs: number;
   unknown_runs: number;
 };
+export type MessageQuote = {
+  id: string;
+  content: string;
+  role: string;
+  author_agent_id: string;
+};
 export type ConversationUnread = {
   conversation_id: string;
   last_read_seq: number;
@@ -375,6 +381,7 @@ export type Message = {
   content: string;
   author_agent_id: string;
   created_at: string;
+  reply_to_id?: string;
 };
 export type Run = {
   id: string;

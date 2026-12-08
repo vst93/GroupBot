@@ -307,6 +307,7 @@ describe("GroupBot web shell", () => {
         content: `@${nativeAgent.name} 请检查`,
         mentions: [nativeAgent.id],
         attachments: [],
+        reply_to: "",
       }),
     );
   });

@@ -5602,3 +5602,86 @@ kbd {
   line-height: 18px;
   text-align: center;
 }
+/* Reply affordance. The quote preview is deliberately narrow: it shows enough
+   to confirm which message is being answered, not a second copy of the chat. */
+.message-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.quoted-message {
+  margin: 0 0 6px;
+  padding: 5px 9px;
+  border-left: 2px solid var(--line-strong, rgba(255, 255, 255, 0.24));
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 420px;
+}
+.quoted-message b {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--fg-2, #c9cbd2);
+}
+.quoted-message span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.reply-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--blue);
+  border-radius: 7px;
+  background: var(--panel-2, rgba(255, 255, 255, 0.03));
+}
+.reply-preview > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.reply-preview b {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--blue);
+}
+.reply-preview span {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.reply-cancel {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.reply-cancel:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fg);
+}

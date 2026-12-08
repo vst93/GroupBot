@@ -862,6 +862,7 @@ export const api = {
     mentions: string[],
     key: string,
     attachments: string[] = [],
+    replyTo = "",
   ) =>
     request<{
       message: Message;
@@ -871,7 +872,7 @@ export const api = {
     }>(`/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`, {
       method: "POST",
       headers: { "Idempotency-Key": key },
-      body: JSON.stringify({ content, mentions, attachments }),
+      body: JSON.stringify({ content, mentions, attachments, reply_to: replyTo }),
     }),
   uploadAttachment: (conversationId: string, file: File) =>
     request<Attachment>(
