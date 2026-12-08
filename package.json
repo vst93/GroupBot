@@ -8,17 +8,18 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "dev:web": "vite --config web/vite.config.ts",
+    "benchmark:long-duration": "node benchmarks/native-long-duration.mjs",
     "build:web": "vite build --config web/vite.config.ts",
-    "typecheck:web": "tsc -p web/tsconfig.json --noEmit",
-    "test:web": "vitest run --config web/vite.config.ts",
-    "smoke:web": "npm run build:web && mkdir -p .tmp && go build -o .tmp/groupbot ./cmd/groupbot && node scripts/smoke-web.mjs",
+    "clean:cache": "bash scripts/clean-build-cache.sh --apply",
+    "clean:cache:docker": "bash scripts/clean-build-cache.sh --apply --docker",
+    "dev:web": "vite --config web/vite.config.ts",
     "format": "prettier --write \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" \"web/**/*.{ts,tsx,css,json,html}\" package.json",
     "format:check": "prettier --check \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" \"web/**/*.{ts,tsx,css,json,html}\" package.json",
-    "benchmark:long-duration": "node benchmarks/native-long-duration.mjs",
+    "smoke:web": "npm run build:web && mkdir -p .tmp && go build -o .tmp/groupbot ./cmd/groupbot && node scripts/smoke-web.mjs",
     "test:extension": "node --test extensions/pi/*.test.ts",
-    "clean:cache": "bash scripts/clean-build-cache.sh --apply",
-    "clean:cache:docker": "bash scripts/clean-build-cache.sh --apply --docker"
+    "test:web": "vitest run --config web/vite.config.ts",
+    "theme:dark": "node scripts/generate-dark-theme.mjs",
+    "typecheck:web": "tsc -p web/tsconfig.json --noEmit"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

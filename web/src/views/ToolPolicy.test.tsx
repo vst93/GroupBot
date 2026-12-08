@@ -30,8 +30,16 @@ describe("ToolPolicyCard", () => {
           body: init?.body ? JSON.parse(String(init.body)) : undefined,
         });
         if (init?.method === "PATCH")
-          return json({ group_allow_tools: true, revision: 1, is_sandbox: false });
-        return json({ group_allow_tools: false, revision: 0, is_sandbox: false });
+          return json({
+            group_allow_tools: true,
+            revision: 1,
+            is_sandbox: false,
+          });
+        return json({
+          group_allow_tools: false,
+          revision: 0,
+          is_sandbox: false,
+        });
       }),
     );
     const user = userEvent.setup();
@@ -52,15 +60,24 @@ describe("ToolPolicyCard", () => {
       "fetch",
       vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
         if (init?.method === "PATCH")
-          return json({ error: { code: "conflict", message: "conflict" } }, 409);
-        return json({ group_allow_tools: false, revision: 0, is_sandbox: false });
+          return json(
+            { error: { code: "conflict", message: "conflict" } },
+            409,
+          );
+        return json({
+          group_allow_tools: false,
+          revision: 0,
+          is_sandbox: false,
+        });
       }),
     );
     const user = userEvent.setup();
     render(<ToolPolicyCard kind="group" id="g1" name="工程组" />);
     const toggle = await screen.findByRole("checkbox");
     await user.click(toggle);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/配置或状态已变化/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /配置或状态已变化/,
+    );
     expect(toggle).not.toBeChecked();
   });
 

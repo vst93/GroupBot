@@ -1,0 +1,298 @@
+#!/usr/bin/env node
+// Generates web/src/dark-theme.css from web/src/styles.css.
+//
+// The app's light theme is 5.8k lines of hand-written CSS with ~600 literal
+// colours. Rather than hand-write a dark variant (which would drift the moment
+// someone edits the light theme), this script derives one: for every rule that
+// declares a colour, it emits the same rule under :root[data-theme="dark"] with
+// each colour inverted by lightness.
+//
+// Inverting by lightness is the right rule here because the light theme uses
+// light values for surfaces and dark values for ink. Flipping lightness maps a
+// white card to a dark card and dark text to light text in one operation, and it
+// keeps hue, so blue stays blue. Saturation is damped slightly so inverted
+// accents do not turn neon.
+//
+// The light theme is never touched, so this cannot regress it. Re-run with
+// `npm run theme:dark` after editing styles.css.
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "..");
+const source = readFileSync(resolve(root, "web/src/styles.css"), "utf8");
+
+// Minimum and maximum lightness for generated colours. Pure inversion would turn
+// #ffffff into #000000, which is too harsh for a surface; clamping keeps the
+// ramp readable at both ends.
+const MIN_L = 0.07;
+const MAX_L = 0.95;
+
+function parseHex(token) {
+  let body = token.slice(1);
+  if (body.length === 3) body = body.split("").map((c) => c + c).join("");
+  if (body.length !== 6) return null;
+  if (!/^[0-9a-fA-F]{6}$/.test(body)) return null;
+  return [
+    parseInt(body.slice(0, 2), 16),
+    parseInt(body.slice(2, 4), 16),
+    parseInt(body.slice(4, 6), 16),
+  ];
+}
+
+function rgbToHsl([r, g, b]) {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) / 6;
+  else if (max === gn) h = ((bn - rn) / d + 2) / 6;
+  else h = ((rn - gn) / d + 4) / 6;
+  return [h, s, l];
+}
+
+function hslToHex([h, s, l]) {
+  let r;
+  let g;
+  let b;
+  if (s === 0) {
+    r = g = b = l;
+  } else {
+    const hue = (p, q, t) => {
+      let tt = t;
+      if (tt < 0) tt += 1;
+      if (tt > 1) tt -= 1;
+      if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+      if (tt < 1 / 2) return q;
+      if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+      return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    r = hue(p, q, h + 1 / 3);
+    g = hue(p, q, h);
+    b = hue(p, q, h - 1 / 3);
+  }
+  const toHex = (v) =>
+    Math.round(Math.min(1, Math.max(0, v)) * 255)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+// invertColour flips lightness and damps saturation. A near-grey stays grey; a
+// soft blue tint becomes a soft dark blue tint rather than a saturated one.
+export function invertColour(token) {
+  const rgb = parseHex(token);
+  if (!rgb) return token;
+  const [h, s, l] = rgbToHsl(rgb);
+  const inverted = Math.min(MAX_L, Math.max(MIN_L, 1 - l));
+  const damped = s * 0.75;
+  return hslToHex([h, damped, inverted]);
+}
+
+// splitRules walks the stylesheet and yields each rule with the at-rule prelude
+// stack it sits inside, so a colour inside @media stays inside @media.
+function splitRules(css) {
+  const rules = [];
+  const stack = [];
+  let buffer = "";
+  let prelude = "";
+  for (let i = 0; i < css.length; i += 1) {
+    const ch = css[i];
+    if (ch === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2);
+      i = end < 0 ? css.length : end + 1;
+      continue;
+    }
+    if (ch === "{") {
+      const head = `${prelude}${buffer}`.trim();
+      buffer = "";
+      prelude = "";
+      if (head.startsWith("@")) {
+        stack.push(head);
+      } else {
+        rules.push({ prelude: [...stack, head], head, body: "" });
+      }
+      continue;
+    }
+    if (ch === "}") {
+      buffer = "";
+      prelude = "";
+      if (stack.length) stack.pop();
+      continue;
+    }
+    if (rules.length && !stack.length && ch !== ";") {
+      rules[rules.length - 1].body += ch;
+      continue;
+    }
+    if (rules.length && stack.length) {
+      // Inside an at-rule: attach to the last opened rule of that at-rule.
+      const target = [...rules]
+        .reverse()
+        .find((rule) => rule.prelude.length > 0 && rule.prelude.at(-1) === stack.at(-1) && rule.open);
+      if (target && ch !== ";") target.body += ch;
+      else buffer += ch;
+      continue;
+    }
+    buffer += ch;
+  }
+  return rules;
+}
+
+// A simpler and more robust reader: track brace depth, and treat any block whose
+// header does not start with @ as a rule. Nested rules do not occur in this
+// stylesheet, so depth 1 (or inside one at-rule) is enough.
+function readBlocks(css) {
+  const blocks = [];
+  const atStack = [];
+  let prelude = "";
+  let body = null;
+  for (let i = 0; i < css.length; i += 1) {
+    const ch = css[i];
+    if (ch === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2);
+      i = end < 0 ? css.length : end + 1;
+      continue;
+    }
+    if (ch === "{") {
+      const head = prelude.trim();
+      prelude = "";
+      if (head.startsWith("@")) {
+        atStack.push(head);
+        continue;
+      }
+      body = "";
+      blocks.push({ at: [...atStack], head, body: "" });
+      continue;
+    }
+    if (ch === "}") {
+      prelude = "";
+      if (body !== null) {
+        body = null;
+        continue;
+      }
+      atStack.pop();
+      continue;
+    }
+    if (body !== null) {
+      blocks[blocks.length - 1].body += ch;
+      continue;
+    }
+    prelude += ch;
+  }
+  return blocks;
+}
+
+const blocks = readBlocks(source);
+const out = [];
+let converted = 0;
+for (const block of blocks) {
+  // The light theme's own token block is skipped: dark values come from the
+  // inverting rules below, and redefining tokens under the dark selector would
+  // double-apply.
+  if (block.head.startsWith(":root")) continue;
+  // A trailing comment without its own terminator leaves a bare fragment such
+  // as "undefined"; drop it rather than emitting invalid CSS.
+  const declarations = block.body
+    .split(";")
+    .map((line) => line.trim())
+    .filter((line) => line && line.includes(":"));
+  const changed = [];
+  for (const declaration of declarations) {
+    const colon = declaration.indexOf(":");
+    if (colon < 0) continue;
+    const property = declaration.slice(0, colon).trim();
+    const value = declaration.slice(colon + 1).trim();
+    if (!/#[0-9a-fA-F]{3,8}\b/.test(value)) continue;
+    const next = value.replace(/#[0-9a-fA-F]{3,8}\b/g, (token) => {
+      if (token.length === 9) {
+        // #rrggbbaa keeps its alpha.
+        return `${invertColour(token.slice(0, 7))}${token.slice(7)}`;
+      }
+      return invertColour(token);
+    });
+    if (next !== value) {
+      changed.push(`  ${property}: ${next};`);
+      converted += 1;
+    }
+  }
+  if (!changed.length) continue;
+  if (!block.head) continue;
+  // `html` is the root element itself, so it cannot be a descendant of :root.
+  const selector =
+    block.head === "html"
+      ? 'html[data-theme="dark"]'
+      : `:root[data-theme="dark"] ${block.head}`;
+  const rule = `${selector} {\n${changed.join("\n")}\n}`;
+  const at = block.at;
+  if (!at.length) {
+    out.push(rule);
+    continue;
+  }
+  // Keep the at-rule wrapper so a mobile-only colour stays mobile-only.
+  let nested = rule;
+  for (const wrapper of [...at].reverse()) nested = `${wrapper} {\n${nested}\n}`;
+  out.push(nested);
+}
+
+const header = `/* Generated by scripts/generate-dark-theme.mjs — do not edit by hand.
+ *
+ * Every rule below mirrors a rule in styles.css that declares a literal colour,
+ * with the colour inverted by lightness. Run \`npm run theme:dark\` after editing
+ * styles.css.
+ */\n\n`;
+
+// The root token block is the one exception: the design tokens are the shared
+// vocabulary, so they are inverted explicitly and keep their names.
+const tokenBlock = `:root[data-theme="dark"] {
+${[
+  ["canvas", "#101418"],
+  ["surface", "#171c21"],
+  ["surface-soft", "#1b2127"],
+  ["surface-raised", "#1f262d"],
+  ["ink", "#e4e9ee"],
+  ["ink-strong", "#f4f7fa"],
+  ["ink-secondary", "#a9b4c0"],
+  ["ink-muted", "#8792a0"],
+  ["ink-faint", "#6c7783"],
+  ["line", "#2a323a"],
+  ["line-strong", "#39434d"],
+  ["blue", "#6a9dff"],
+  ["blue-hover", "#85b0ff"],
+  ["blue-soft", "#1b2a44"],
+  ["blue-ink", "#9cbcff"],
+  ["green", "#4dbf8d"],
+  ["green-soft", "#142c22"],
+  ["amber", "#e0a952"],
+  ["amber-soft", "#2e2515"],
+  ["red", "#ef8f93"],
+  ["red-soft", "#31201f"],
+  ["rail", "#0b0e12"],
+  ["rail-muted", "#8f9aa6"],
+  ["shadow-card", "0 0 0 1px rgba(0, 0, 0, 0.4), 0 2px 5px rgba(0, 0, 0, 0.35)"],
+  ["shadow-dialog", "0 0 0 1px rgba(0, 0, 0, 0.5), 0 8px 22px rgba(0, 0, 0, 0.5), 0 24px 52px rgba(0, 0, 0, 0.45)"],
+]
+  .map(([name, value]) => `  --${name}: ${value};`)
+  .join("\n")}
+}
+
+html[data-theme="dark"] {
+  background: #101418;
+}
+`;
+
+writeFileSync(
+  resolve(root, "web/src/dark-theme.css"),
+  `${header}${tokenBlock}\n${out.join("\n\n")}\n`,
+);
+console.log(
+  `dark theme: ${blocks.length} rules scanned, ${converted} colour declarations inverted, ${out.length} rules emitted`,
+);

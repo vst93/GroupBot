@@ -5822,3 +5822,36 @@ kbd {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Appearance preferences. The toggle is a segmented control rather than a
+   select so the current choice is visible without opening anything. */
+.pref-toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+}
+.pref-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+.pref-toggle button.active {
+  background: var(--surface);
+  color: var(--ink-strong);
+  box-shadow: 0 1px 2px rgba(31, 51, 76, 0.1);
+}
+.settings-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}

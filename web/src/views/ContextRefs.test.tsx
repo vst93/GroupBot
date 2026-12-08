@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { App } from "./App";
+import { renderApp } from "./testRender";
 
 const agent = {
   id: "agent-1",
@@ -92,7 +92,7 @@ afterEach(() => {
 
 describe("cross-conversation context", () => {
   it("sends ids from another conversation and never the text", async () => {
-    render(<App />);
+    renderApp();
     await userEvent.click(
       await screen.findByRole("button", { name: /产品方向/ }),
     );
@@ -123,7 +123,7 @@ describe("cross-conversation context", () => {
   });
 
   it("lets a picked reference be removed before sending", async () => {
-    render(<App />);
+    renderApp();
     await userEvent.click(
       await screen.findByRole("button", { name: /产品方向/ }),
     );

@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
-  render,
   screen,
   waitFor,
   fireEvent,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { App } from "./App";
+import { renderApp } from "./testRender";
 import type { Event, RuntimeEvent } from "../lib/types";
 import { messageFromEvent } from "../lib/sse";
 
@@ -249,7 +248,7 @@ describe("GroupBot web shell", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
     await user.click(await screen.findByRole("button", { name: /小组0/ }));
     await user.click(
       (await screen.findAllByRole("button", { name: "创建小组" }))[0],
@@ -315,7 +314,7 @@ describe("GroupBot web shell", () => {
 
   it("loads a conversation and renders durable history and workspace navigation", async () => {
     installApi();
-    render(<App />);
+    renderApp();
     expect(await screen.findByText("先确认目标")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "研究伙伴" }),
@@ -362,7 +361,7 @@ describe("GroupBot web shell", () => {
     vi.stubGlobal("fetch", fetchMock);
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
     expect(await screen.findByText("先确认目标")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "归档当前会话" }));
     expect(confirm).toHaveBeenCalledWith(
@@ -372,8 +371,9 @@ describe("GroupBot web shell", () => {
       expect(
         fetchMock.mock.calls.some(
           ([input, init]) =>
-            String(input).endsWith(`/api/v1/conversations/${conversation.id}`) &&
-            init?.method === "DELETE",
+            String(input).endsWith(
+              `/api/v1/conversations/${conversation.id}`,
+            ) && init?.method === "DELETE",
         ),
       ).toBe(true),
     );
@@ -381,9 +381,9 @@ describe("GroupBot web shell", () => {
       expect(screen.queryByText("先确认目标")).not.toBeInTheDocument(),
     );
     expect(
-      screen.getAllByRole("status").some((element) =>
-        element.textContent?.includes("会话已归档"),
-      ),
+      screen
+        .getAllByRole("status")
+        .some((element) => element.textContent?.includes("会话已归档")),
     ).toBe(true);
   });
 
@@ -406,7 +406,7 @@ describe("GroupBot web shell", () => {
     );
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
     expect(await screen.findByText("先确认目标")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "归档当前会话" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("存在活动工作");
@@ -443,7 +443,7 @@ describe("GroupBot web shell", () => {
       },
     );
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
     await screen.findByText("先确认目标");
     await user.click(screen.getByRole("button", { name: /Agent1/ }));
     await user.click(await screen.findByRole("button", { name: /创建 Agent/ }));
@@ -460,12 +460,14 @@ describe("GroupBot web shell", () => {
 
   it("keeps unfinished Codex and legacy Pi carriers out of Agent creation", async () => {
     installApi();
-    render(<App />);
+    renderApp();
     await screen.findByText("先确认目标");
-    await userEvent.setup().click(screen.getByRole("button", { name: /Agent1/ }));
-    await userEvent.setup().click(
-      await screen.findByRole("button", { name: /创建 Agent/ }),
-    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: /Agent1/ }));
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: /创建 Agent/ }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByText(/Codex/)).not.toBeInTheDocument();
     expect(within(dialog).queryByText(/旧版执行器/)).not.toBeInTheDocument();
@@ -474,7 +476,7 @@ describe("GroupBot web shell", () => {
 
   it("opens memory and service settings from keyboard navigation", async () => {
     installApi();
-    render(<App />);
+    renderApp();
     await screen.findByText("先确认目标");
     // Tasks and goals are group-scoped, so they no longer occupy a global
     // shortcut; the rail keeps messages, agents, groups, inbox, memories, settings.
@@ -495,7 +497,7 @@ describe("GroupBot web shell", () => {
 
   it("keeps tasks and goals inside a group instead of the primary rail", async () => {
     installApi();
-    render(<App />);
+    renderApp();
     await screen.findByText("先确认目标");
     const rail = screen.getByRole("navigation", { name: "工作区" });
     expect(within(rail).queryByRole("button", { name: /^任务$/ })).toBeNull();
@@ -570,7 +572,7 @@ describe("GroupBot web shell", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
     await screen.findByText("先确认目标");
     fireEvent.keyDown(window, { key: "6", ctrlKey: true });
     expect(
@@ -596,7 +598,7 @@ describe("GroupBot web shell", () => {
 
   it("disables sending while offline and keeps the draft text intact", async () => {
     const fetchMock = installApi();
-    render(<App />);
+    renderApp();
     await screen.findByText("先确认目标");
     const composer = screen.getAllByRole("textbox", { name: "撰写消息" })[0];
     fireEvent.change(composer, { target: { value: "离线草稿" } });
@@ -635,9 +637,12 @@ describe("entity configuration paths", () => {
           body: init?.body ? JSON.parse(String(init.body)) : undefined,
         });
         if (path.endsWith("/api/v1/status"))
-          return json({ version: "test", runtimes: ["mock"], event_transport: "sse" });
-        if (path.endsWith("/api/v1/agents"))
-          return json({ items: [agent] });
+          return json({
+            version: "test",
+            runtimes: ["mock"],
+            event_transport: "sse",
+          });
+        if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
         if (path.endsWith("/api/v1/groups")) return json({ items: [group] });
         if (path.endsWith("/api/v1/groups/group-1/members") && !init?.method)
           return json({ items: [member] });
@@ -645,7 +650,8 @@ describe("entity configuration paths", () => {
           return json({ items: [conversation] });
         if (path.endsWith("/api/v1/conversations/conversation-1"))
           return json(conversation);
-        if (path.includes("/messages?")) return json({ items: [], next_cursor: 0 });
+        if (path.includes("/messages?"))
+          return json({ items: [], next_cursor: 0 });
         if (path.includes("/events"))
           return new Response(
             new ReadableStream({
@@ -669,7 +675,7 @@ describe("entity configuration paths", () => {
   it("edits an existing Agent instead of requiring delete and recreate", async () => {
     const calls = installEditableApi();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
     fireEvent.keyDown(window, { key: "2", ctrlKey: true });
     await user.click(await screen.findByRole("button", { name: /编辑 Agent/ }));
     const name = await screen.findByLabelText("名称");
@@ -686,7 +692,7 @@ describe("entity configuration paths", () => {
   it("adds and removes group members through the membership API", async () => {
     const calls = installEditableApi();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
     fireEvent.keyDown(window, { key: "3", ctrlKey: true });
     // Membership is a tab of the selected group, not a card action.
     await user.click(await screen.findByRole("tab", { name: "成员" }));
@@ -700,7 +706,7 @@ describe("entity configuration paths", () => {
   it("renames a group and keeps the leader list to current members", async () => {
     const calls = installEditableApi();
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
     fireEvent.keyDown(window, { key: "3", ctrlKey: true });
     // The group name and leader live on the overview tab.
     await user.click(await screen.findByRole("tab", { name: "概览" }));

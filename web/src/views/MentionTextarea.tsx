@@ -76,6 +76,7 @@ export function MentionTextarea({
   disabled,
   placeholder,
   ariaLabel,
+  attachLabel = "附件",
   attachments,
   onAttach,
   onRemoveAttachment,
@@ -88,6 +89,7 @@ export function MentionTextarea({
   disabled?: boolean;
   placeholder: string;
   ariaLabel: string;
+  attachLabel?: string;
   // Uploads are already committed server-side before sending; the composer only
   // lists them and lets you remove one before it is bound to the message.
   attachments?: {
@@ -252,7 +254,7 @@ export function MentionTextarea({
         }}
       />
       {onAttach && (
-        <label className="attach-button" title="添加附件">
+        <label className="attach-button" title={attachLabel}>
           <input
             type="file"
             multiple
@@ -266,7 +268,7 @@ export function MentionTextarea({
               event.target.value = "";
             }}
           />
-          附件
+          {attachLabel}
         </label>
       )}
       {visible && options.length > 0 && (
@@ -334,7 +336,8 @@ function AttachmentThumb({ id, filename }: { id: string; filename: string }) {
       if (objectURL) URL.revokeObjectURL(objectURL);
     };
   }, [id]);
-  if (!url) return <span className="attachment-thumb placeholder" aria-hidden="true" />;
+  if (!url)
+    return <span className="attachment-thumb placeholder" aria-hidden="true" />;
   return (
     <img className="attachment-thumb" src={url} alt={filename} loading="lazy" />
   );

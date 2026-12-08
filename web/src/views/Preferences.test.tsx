@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { PreferencesProvider, translate, translationKeys } from "../lib/prefs";
+import { App } from "./App";
+import { renderApp } from "./testRender";
+
+const agent = {
+  id: "agent-1",
+  name: "研究伙伴",
+  runtime: "mock",
+  model_id: "",
+};
+const conversation = {
+  id: "conversation-1",
+  agent_id: agent.id,
+  group_id: "",
+  parent_id: "",
+  title: "产品方向",
+  created_at: "2026-11-30T12:00:00Z",
+};
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+beforeEach(() => {
+  history.replaceState(null, "", "/?view=settings");
+  localStorage.clear();
+  localStorage.setItem("groupbot.owner-token", "valid-token");
+  delete document.documentElement.dataset.theme;
+  Object.defineProperty(navigator, "onLine", {
+    configurable: true,
+    value: true,
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.endsWith("/api/v1/status"))
+        return json({
+          version: "test",
+          runtimes: ["mock"],
+          event_transport: "sse",
+        });
+      if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
+      if (path.endsWith("/api/v1/groups")) return json({ items: [] });
+      if (path.endsWith("/api/v1/conversations/unread"))
+        return json({ items: [], total: 0 });
+      if (path.endsWith("/api/v1/conversations"))
+        return json({ items: [conversation] });
+      if (path.includes("/messages?"))
+        return json({ items: [], next_cursor: 0 });
+      if (path.includes("/events?after=latest"))
+        return json({ items: [], next_cursor: 0 });
+      if (path.includes("/events"))
+        return new Response(new ReadableStream(), {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      return json({ items: [] });
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  delete document.documentElement.dataset.theme;
+});
+
+describe("theme and language preferences", () => {
+  it("switches theme, applies it to the document and persists it", async () => {
+    renderApp();
+    const dark = await screen.findByRole("button", { name: /深色/ });
+    await userEvent.click(dark);
+    // The theme is applied to <html> so CSS and the browser's own controls react.
+    await waitFor(() =>
+      expect(document.documentElement.dataset.theme).toBe("dark"),
+    );
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+    expect(localStorage.getItem("groupbot.theme")).toBe("dark");
+    await userEvent.click(screen.getByRole("button", { name: /浅色/ }));
+    await waitFor(() =>
+      expect(document.documentElement.dataset.theme).toBe("light"),
+    );
+    expect(localStorage.getItem("groupbot.theme")).toBe("light");
+  });
+
+  it("switches the shell language and persists it", async () => {
+    renderApp();
+    // Chinese is the default, so the English label is the switch.
+    const english = await screen.findByRole("button", { name: "English" });
+    await userEvent.click(english);
+    // Navigation, the composer and the document language all follow. The rail is
+    // scoped so a conversation titled the same cannot match.
+    const rail = () => screen.getByRole("complementary", { name: "主导航" });
+    expect(
+      await within(rail()).findByRole("button", { name: /Messages/ }),
+    ).toBeTruthy();
+    expect(document.documentElement.lang).toBe("en");
+    expect(localStorage.getItem("groupbot.locale")).toBe("en");
+    expect(translate("en", "composer.send")).toBe("Send message");
+    // Switching back restores the Chinese shell.
+    await userEvent.click(screen.getByRole("button", { name: "中文" }));
+    expect(
+      await within(rail()).findByRole("button", { name: /消息/ }),
+    ).toBeTruthy();
+    expect(document.documentElement.lang).toBe("zh-CN");
+  });
+
+  it("keeps both dictionaries in step and never invents a key", () => {
+    // A key added to one language only would silently render as the key itself.
+    expect(translationKeys("en")).toEqual(translationKeys("zh"));
+    for (const key of translationKeys("zh")) {
+      expect(translate("zh", key)).not.toBe(key);
+      expect(translate("en", key)).not.toBe(key);
+    }
+    // An unknown key returns itself so a gap is visible rather than blank.
+    expect(translate("en", "nope.missing")).toBe("nope.missing");
+    // Parameters are substituted, and an unknown placeholder is left alone.
+    expect(translate("en", "unread.count", { count: 3 })).toBe("3 unread");
+    expect(translate("en", "unread.count", { other: 3 })).toBe(
+      "{count} unread",
+    );
+  });
+
+  it("applies a stored preference on mount without a flash of defaults", async () => {
+    localStorage.setItem("groupbot.theme", "dark");
+    localStorage.setItem("groupbot.locale", "en");
+    render(
+      <PreferencesProvider>
+        <App />
+      </PreferencesProvider>,
+    );
+    expect(
+      await screen.findByRole("button", { name: /Messages/ }),
+    ).toBeTruthy();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+});

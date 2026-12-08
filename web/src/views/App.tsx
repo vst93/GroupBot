@@ -28,6 +28,8 @@ import {
   Settings2,
   ShieldCheck,
   Square,
+  Sun,
+  Moon,
   Users,
   Wifi,
   WifiOff,
@@ -64,6 +66,8 @@ import { ToolPolicyCard } from "./ToolPolicy";
 import { MentionTextarea, mentionedAgentIds } from "./MentionTextarea";
 import { CopyMessage, MarkdownBlock } from "./MarkdownBlock";
 import type { Attachment, ContextRef, MessageSearchHit } from "../lib/types";
+import { usePreferences } from "../lib/prefs";
+import type { Locale, Theme } from "../lib/prefs";
 import { ScheduleManager } from "./ScheduleManager";
 import { ScheduleOverview } from "./ScheduleOverview";
 import { UsageOverview } from "./UsageOverview";
@@ -158,6 +162,7 @@ const shortId = (value: string) => value.slice(0, 8);
 type ContextTab = "overview" | "runs" | "native" | "workspace";
 
 export function App() {
+  const { t, locale, theme, setLocale, setTheme } = usePreferences();
   const [authenticated, setAuthenticated] = useState(hasToken);
   const [token, setToken] = useState("");
   const [loginError, setLoginError] = useState("");
@@ -1564,17 +1569,19 @@ export function App() {
           <ChevronDown size={15} />
         </div>
         <nav className="primary-nav" aria-label="工作区">
-          <p className="nav-caption">工作区</p>
+          <p className="nav-caption">
+            {locale === "zh" ? "工作区" : "Workspace"}
+          </p>
           <button
             className={section === "chats" ? "nav-item active" : "nav-item"}
             onClick={() => setSection("chats")}
           >
             <MessageCircle size={17} />
-            <span>消息</span>
+            <span>{t("nav.chats")}</span>
             {unreadTotal > 0 ? (
               <span
                 className="nav-count nav-unread"
-                aria-label={`${unreadTotal} 条未读`}
+                aria-label={t("unread.count", { count: unreadTotal })}
               >
                 {unreadTotal > 99 ? "99+" : unreadTotal}
               </span>
@@ -1587,7 +1594,7 @@ export function App() {
             onClick={() => setSection("agents")}
           >
             <Bot size={17} />
-            <span>Agent</span>
+            <span>{t("nav.agents")}</span>
             <span className="nav-count">{agents.length}</span>
           </button>
           <button
@@ -1595,7 +1602,7 @@ export function App() {
             onClick={() => setSection("groups")}
           >
             <Users size={17} />
-            <span>小组</span>
+            <span>{t("nav.groups")}</span>
             <span className="nav-count">{groups.length}</span>
           </button>
           <button
@@ -1603,35 +1610,35 @@ export function App() {
             onClick={() => setSection("schedules")}
           >
             <CalendarClock size={17} />
-            <span>定时任务</span>
+            <span>{t("nav.schedules")}</span>
           </button>
           <button
             className={section === "inbox" ? "nav-item active" : "nav-item"}
             onClick={() => setSection("inbox")}
           >
             <InboxIcon size={17} />
-            <span>人工收件箱</span>
+            <span>{t("nav.inbox")}</span>
           </button>
           <button
             className={section === "memories" ? "nav-item active" : "nav-item"}
             onClick={() => setSection("memories")}
           >
             <Archive size={17} />
-            <span>记忆</span>
+            <span>{t("nav.memories")}</span>
           </button>
           <button
             className={section === "usage" ? "nav-item active" : "nav-item"}
             onClick={() => setSection("usage")}
           >
             <Activity size={17} />
-            <span>用量</span>
+            <span>{t("nav.usage")}</span>
           </button>
           <button
             className={section === "settings" ? "nav-item active" : "nav-item"}
             onClick={() => setSection("settings")}
           >
             <Settings2 size={17} />
-            <span>设置</span>
+            <span>{t("nav.settings")}</span>
           </button>
         </nav>
         <div className="rail-bottom">
@@ -2071,14 +2078,16 @@ export function App() {
                   <div className="reply-preview">
                     <div>
                       <b>
-                        {replyTo.role === "user" ? "回复自己" : "回复 Agent"}
+                        {replyTo.role === "user"
+                          ? t("composer.replyToSelf")
+                          : t("composer.replyToAgent")}
                       </b>
                       <span>{replyTo.content.slice(0, 140)}</span>
                     </div>
                     <button
                       type="button"
                       className="reply-cancel"
-                      aria-label="取消引用"
+                      aria-label={t("composer.cancelQuote")}
                       onClick={() => setReplyTo(null)}
                     >
                       <X size={13} />
@@ -2089,11 +2098,11 @@ export function App() {
                   <div className="ref-chips">
                     {contextRefs.map((ref) => (
                       <span className="ref-chip" key={ref.message_id}>
-                        <b>其他会话</b>
+                        <b>{t("composer.otherConversation")}</b>
                         <span>{ref.conversation_title || "未命名会话"}</span>
                         <button
                           type="button"
-                          aria-label="移除引用片段"
+                          aria-label={t("composer.removeRef")}
                           onClick={() =>
                             setContextRefs((current) =>
                               current.filter(
@@ -2114,7 +2123,7 @@ export function App() {
                       <b>引用其他会话</b>
                       <button
                         type="button"
-                        aria-label="关闭引用片段选择"
+                        aria-label={t("composer.cancelQuote")}
                         onClick={() => setRefPickerOpen(false)}
                       >
                         <X size={12} />
@@ -2182,10 +2191,11 @@ export function App() {
                   disabled={!online || nativeBlocked}
                   placeholder={
                     nativeGroupConversation
-                      ? `发送给 ${activeLabel}…  输入 @ 选择成员`
-                      : `发送给 ${activeLabel}…`
+                      ? t("composer.placeholderMentions", { name: activeLabel })
+                      : t("composer.placeholder", { name: activeLabel })
                   }
-                  ariaLabel="撰写消息"
+                  ariaLabel={t("composer.compose")}
+                  attachLabel={t("composer.attach")}
                   attachments={pendingAttachments}
                   onAttach={(files) => void attachFiles(files)}
                   onRemoveAttachment={(id) =>
@@ -2198,17 +2208,17 @@ export function App() {
                 <div className="composer-footer">
                   <div className="composer-hints">
                     <span>
-                      <kbd>↵</kbd> 发送
+                      <kbd>↵</kbd> {t("composer.hintSend")}
                     </span>
                     <span>
-                      <kbd>⇧ ↵</kbd> 换行
+                      <kbd>⇧ ↵</kbd> {t("composer.hintNewline")}
                     </span>
                   </div>
                   <div className="composer-actions">
                     <button
                       type="button"
                       className="composer-ref"
-                      aria-label="引用其他会话"
+                      aria-label={t("composer.quoteOther")}
                       title="引用其他会话的片段"
                       onClick={() => {
                         setRefPickerOpen((open) => !open);
@@ -2724,6 +2734,10 @@ export function App() {
       {section !== "chats" && (
         <SectionOverlay
           section={section}
+          locale={locale}
+          theme={theme}
+          setLocale={setLocale}
+          setTheme={setTheme}
           modalOpen={Boolean(modal)}
           agents={agents}
           groups={groups}
@@ -2933,6 +2947,7 @@ function MessageBubble({
   agentName?: string;
   onReply: () => void;
 }) {
+  const { t } = usePreferences();
   const user = message.role === "user";
   return (
     <article
@@ -2963,7 +2978,7 @@ function MessageBubble({
         )}
         <div className="message-actions">
           <button type="button" className="message-copy" onClick={onReply}>
-            引用
+            {t("composer.quote")}
           </button>
           <CopyMessage text={message.content} />
         </div>
@@ -4628,6 +4643,10 @@ function ContextMembers({
 
 function SectionOverlay({
   section,
+  locale,
+  theme,
+  setLocale,
+  setTheme,
   modalOpen,
   agents,
   groups,
@@ -4653,6 +4672,10 @@ function SectionOverlay({
   managementGroupTab,
 }: {
   section: Section;
+  locale: Locale;
+  theme: Theme;
+  setLocale: (next: Locale) => void;
+  setTheme: (next: Theme) => void;
   modalOpen: boolean;
   agents: Agent[];
   groups: Group[];
@@ -4680,6 +4703,7 @@ function SectionOverlay({
   managementGroupId: string;
   managementGroupTab: GroupTab;
 }) {
+  const { t } = usePreferences();
   const title =
     section === "agents"
       ? "Agent"
@@ -4811,6 +4835,68 @@ function SectionOverlay({
       {section === "usage" && <UsageOverview onError={onError} />}
       {section === "settings" && (
         <div className="settings-layout">
+          <section className="settings-card" aria-label={t("prefs.title")}>
+            <div className="settings-card-head">
+              <div className="context-icon blue">
+                <Sun size={16} />
+              </div>
+              <div>
+                <h2>{t("prefs.title")}</h2>
+                <p>{t("prefs.subtitle")}</p>
+              </div>
+            </div>
+            <div className="settings-row">
+              <span>{t("prefs.theme")}</span>
+              <div
+                className="pref-toggle"
+                role="group"
+                aria-label={t("prefs.theme")}
+              >
+                <button
+                  type="button"
+                  className={theme === "light" ? "active" : ""}
+                  aria-pressed={theme === "light"}
+                  onClick={() => setTheme("light")}
+                >
+                  <Sun size={13} /> {t("prefs.themeLight")}
+                </button>
+                <button
+                  type="button"
+                  className={theme === "dark" ? "active" : ""}
+                  aria-pressed={theme === "dark"}
+                  onClick={() => setTheme("dark")}
+                >
+                  <Moon size={13} /> {t("prefs.themeDark")}
+                </button>
+              </div>
+            </div>
+            <div className="settings-row">
+              <span>{t("prefs.language")}</span>
+              <div
+                className="pref-toggle"
+                role="group"
+                aria-label={t("prefs.language")}
+              >
+                <button
+                  type="button"
+                  className={locale === "zh" ? "active" : ""}
+                  aria-pressed={locale === "zh"}
+                  onClick={() => setLocale("zh")}
+                >
+                  {t("prefs.languageZh")}
+                </button>
+                <button
+                  type="button"
+                  className={locale === "en" ? "active" : ""}
+                  aria-pressed={locale === "en"}
+                  onClick={() => setLocale("en")}
+                >
+                  {t("prefs.languageEn")}
+                </button>
+              </div>
+            </div>
+            <p className="settings-note">{t("prefs.note")}</p>
+          </section>
           {serviceStatus?.native_development && (
             <ProfileManager
               profiles={profiles}

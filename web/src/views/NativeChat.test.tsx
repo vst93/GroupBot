@@ -10,7 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { ProfileManager, NativeSessionStatus } from "./NativeChat";
 import { NativeHistoryPanel } from "./NativeHistoryPanel";
-import { App } from "./App";
+import { renderApp } from "./testRender";
 import type { NativeProfile, NativeSession } from "../lib/types";
 
 const profile: NativeProfile = {
@@ -89,7 +89,9 @@ it("saves only explicit trusted Profile references without model or credential f
 
 it("sends extension inheritance only when the operator opts in", async () => {
   const saved = vi.fn();
-  const fetch = vi.fn(async () => json({ ...profile, inherit_extensions: true }, 201));
+  const fetch = vi.fn(async () =>
+    json({ ...profile, inherit_extensions: true }, 201),
+  );
   vi.stubGlobal("fetch", fetch);
   const user = userEvent.setup();
   render(
@@ -376,7 +378,7 @@ it("creates native Agent from Profile without platform model and traps keyboard 
   const fetch = installNativeApi();
   vi.stubGlobal("fetch", fetch);
   const user = userEvent.setup();
-  render(<App />);
+  renderApp();
   await screen.findByText("开始测试");
   fireEvent.keyDown(window, { key: "2", ctrlKey: true });
   await user.click(await screen.findByRole("button", { name: "创建 Agent" }));
@@ -431,7 +433,7 @@ it("explains why a server without native supervision disables native sends and s
         )
       : base(input, init),
   );
-  render(<App />);
+  renderApp();
   expect(await screen.findByText(/运行原生 Pi 需要 Linux/)).toBeInTheDocument();
   expect(screen.getByLabelText("撰写消息")).toBeDisabled();
   fireEvent.keyDown(window, { key: "7", ctrlKey: true });
@@ -447,7 +449,7 @@ it("explains why a server without native supervision disables native sends and s
 it("hydrates running output from snapshot and blocks sending into degraded native history", async () => {
   const fetch = installNativeApi("degraded");
   vi.stubGlobal("fetch", fetch);
-  render(<App />);
+  renderApp();
   expect(await screen.findByText("重连前的输出")).toBeInTheDocument();
   expect(screen.getByLabelText("撰写消息")).toBeDisabled();
   expect(screen.getByText(/Pi 原生 · 会话不可继续/)).toBeInTheDocument();
@@ -506,7 +508,7 @@ it("keeps the current conversation isolated from late message responses", async 
       return base(input, init);
     }),
   );
-  render(<App />);
+  renderApp();
   await userEvent
     .setup()
     .click(await screen.findByRole("button", { name: /Second private/ }));
@@ -545,14 +547,16 @@ it("blocks a new native context when another session has quarantined resources",
       return base(input, init);
     }),
   );
-  render(<App />);
+  renderApp();
   // The chat column carries one blocking line; the full record is behind the
   // detail panel's native tab.
   expect(
     await screen.findByText(/新会话也不能绕过，需先核对进程与副作用/),
   ).toBeInTheDocument();
   expect(screen.getByLabelText("撰写消息")).toBeDisabled();
-  await userEvent.setup().click(screen.getByRole("button", { name: "查看详情" }));
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: "查看详情" }));
   const panel = await screen.findByRole("tabpanel");
   expect(panel).toHaveTextContent(/原生执行已暂停/);
   expect(panel).toHaveTextContent(/当前新会话也不能绕过/);
@@ -591,7 +595,7 @@ it("keeps uncertain sends bound to the same content and request key after a gate
       return base(input, init);
     }),
   );
-  render(<App />);
+  renderApp();
   const user = userEvent.setup();
   const composer = await screen.findByLabelText("撰写消息");
   await waitFor(() => expect(composer).not.toBeDisabled());
@@ -623,7 +627,7 @@ it("refreshes display on network recovery even if the existing SSE connection ne
     return base(input, init);
   });
   vi.stubGlobal("fetch", fetch);
-  render(<App />);
+  renderApp();
   await screen.findByText("开始测试");
   offline = true;
   fireEvent(window, new Event("offline"));
@@ -660,7 +664,7 @@ it("guides installation on the service host and discovers Pi on retry", async ()
   });
   vi.stubGlobal("fetch", fetch);
   const user = userEvent.setup();
-  render(<App />);
+  renderApp();
   await screen.findByText("开始测试");
   fireEvent.keyDown(window, { key: "2", ctrlKey: true });
   await user.click(await screen.findByRole("button", { name: "创建 Agent" }));
@@ -699,7 +703,7 @@ it("offers native Pi in a legacy workspace and explains the detected CLI without
   vi.stubGlobal("fetch", fetch);
   history.replaceState(null, "", "/?view=agents");
   const user = userEvent.setup();
-  render(<App />);
+  renderApp();
   await user.click(
     (await screen.findAllByRole("button", { name: /^创建 Agent$/ }))[0],
   );

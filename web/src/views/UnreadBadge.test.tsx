@@ -1,13 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { App } from "./App";
+import { renderApp } from "./testRender";
 
 const agent = {
   id: "agent-1",
@@ -104,7 +98,7 @@ describe("unread badges", () => {
         return json({ items: [] });
       }),
     );
-    render(<App />);
+    renderApp();
     // The badge comes from the server count, not from client-side inference.
     // Both the rail and the sidebar carry a badge, so scope to the sidebar item.
     const item = (
@@ -162,7 +156,7 @@ describe("unread badges", () => {
         return json({ items: [] });
       }),
     );
-    render(<App />);
+    renderApp();
     const item = (
       await screen.findByRole("button", { name: /产品方向/ })
     ).closest("button")!;
