@@ -4946,34 +4946,34 @@ function SectionOverlay({
                 <Activity size={16} />
               </div>
               <div>
-                <h2>服务状态</h2>
-                <p>连接与运行能力</p>
+                <h2>{t("settings.serviceStatus")}</h2>
+                <p>{t("settings.serviceSub")}</p>
               </div>
               <button
                 className="icon-button"
-                aria-label="刷新状态"
+                aria-label={t("settings.refresh")}
                 onClick={onRefresh}
               >
                 <RefreshCw size={15} />
               </button>
             </div>
             <div className="settings-row">
-              <span>API 服务</span>
+              <span>{t("settings.apiService")}</span>
               <span className="healthy-label">
-                <span /> 已连接
+                <span /> {t("settings.connected")}
               </span>
             </div>
             <div className="settings-row">
-              <span>事件传输</span>
-              <span>SSE · 自动补发</span>
+              <span>{t("settings.eventTransport")}</span>
+              <span>{t("settings.sse")}</span>
             </div>
             <div className="settings-row">
-              <span>当前 Agent</span>
-              <span>{agents.length} 个</span>
+              <span>{t("settings.currentAgents")}</span>
+              <span>{agents.length}</span>
             </div>
             <div className="settings-row">
-              <span>协作小组</span>
-              <span>{groups.length} 个</span>
+              <span>{t("settings.groups")}</span>
+              <span>{groups.length}</span>
             </div>
           </section>
           <section className="settings-card">
@@ -4984,13 +4984,13 @@ function SectionOverlay({
               <div>
                 <h2>
                   {serviceStatus?.native_development
-                    ? "原生执行能力"
-                    : "模型与 Runtime"}
+                    ? t("settings.nativeAbility")
+                    : t("settings.modelsRuntime")}
                 </h2>
                 <p>
                   {serviceStatus?.native_development
-                    ? "模型与登录由 Pi 自己管理"
-                    : "凭证由宿主环境管理"}
+                    ? t("settings.piManages")
+                    : t("settings.hostManages")}
                 </p>
               </div>
             </div>
@@ -5005,17 +5005,13 @@ function SectionOverlay({
                 "native_platform_unsupported" && (
                 <p className="native-boundary">
                   {serviceStatus.native_chat_ready
-                    ? "原生执行端已接通。请在 Profile 登记时验证 CLI 入口。"
-                    : "执行端未接通，请配置 native_extension 后重启服务。"}{" "}
-                  当前仅可信本地手动聊天；原生进程串行，群聊可查询成员/任务，并维护
-                  Owner
-                  指定的任务与成果；文件工具未开放，费用未知，不提供自治资格。
+                    ? t("settings.nativeReady")
+                    : t("settings.nativeNotReady")}{" "}
+                  {t("settings.nativeBoundary")}
                 </p>
               )
             ) : models.length === 0 ? (
-              <p className="settings-empty">
-                尚未配置远程模型。可以先使用本地 Mock runtime。
-              </p>
+              <p className="settings-empty">{t("settings.noRemoteModel")}</p>
             ) : (
               models.map((model) => (
                 <div className="model-row" key={model.id}>
@@ -5033,7 +5029,9 @@ function SectionOverlay({
                       model.configured ? "configured-label" : "missing-label"
                     }
                   >
-                    {model.configured ? "已配置" : "缺少凭证"}
+                    {model.configured
+                      ? t("settings.configured")
+                      : t("settings.missingCredential")}
                   </span>
                 </div>
               ))
@@ -5045,8 +5043,8 @@ function SectionOverlay({
                 <Download size={16} />
               </div>
               <div>
-                <h2>安装应用</h2>
-                <p>将 GroupBot 添加到主屏幕或桌面</p>
+                <h2>{t("settings.installApp")}</h2>
+                <p>{t("settings.installHint")}</p>
               </div>
             </div>
             <p>
@@ -5055,12 +5053,10 @@ function SectionOverlay({
             </p>
             {onInstall ? (
               <button className="secondary-button" onClick={onInstall}>
-                <Download size={15} /> 安装 GroupBot
+                <Download size={15} /> {t("settings.installTitle")}
               </button>
             ) : (
-              <span className="install-hint">
-                浏览器菜单 → 安装应用 / 添加到主屏幕
-              </span>
+              <span className="install-hint">{t("settings.installMenu")}</span>
             )}
           </section>
           <section className="settings-card account-card">
@@ -5069,16 +5065,16 @@ function SectionOverlay({
                 <LockKeyhole size={16} />
               </div>
               <div>
-                <h2>所有者访问</h2>
-                <p>单一所有者模式</p>
+                <h2>{t("settings.ownerAccess")}</h2>
+                <p>{t("settings.singleOwner")}</p>
               </div>
             </div>
             <p>
-              当前工作区 <bdi>{location.origin}</bdi>
+              {t("settings.currentWorkspace")} <bdi>{location.origin}</bdi>
             </p>
             <ServiceSwitch />
             <button className="danger-quiet-button" onClick={onSignOut}>
-              退出并清除凭证
+              {t("settings.signOut")}
             </button>
           </section>
         </div>
