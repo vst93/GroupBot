@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import { Check, Copy } from "lucide-react";
+import { usePreferences } from "../lib/prefs";
 
 // Agent replies are Markdown: tables, headings, lists and code fences all used
 // to show up as literal text. The output is rebuilt from an allowlist rather
@@ -80,17 +81,22 @@ function renderMarkdown(content: string): string {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "code-copy";
-    button.setAttribute("aria-label", "复制代码");
-    button.textContent = "复制";
+    // The fence button is created imperatively, so it cannot read the
+    // translator hook. It carries stable data attributes and the labels are
+    // filled in by the component below, which does have the hook.
+    button.setAttribute("data-copy-code", "true");
+    button.textContent = "";
     wrapper.append(button, pre);
   }
   return holder.innerHTML;
 }
 
 export function MarkdownBlock({ content }: { content: string }) {
+  const { t } = usePreferences();
   const html = useMemo(() => renderMarkdown(content), [content]);
   const ref = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const labels = { copy: t("shell.copy"), copied: t("shell.copied") };
   // One delegated listener covers every code fence, including fences created
   // after a streaming update.
   useEffect(() => {
@@ -106,10 +112,10 @@ export function MarkdownBlock({ content }: { content: string }) {
       void navigator.clipboard
         ?.writeText(code)
         .then(() => {
-          target.textContent = "已复制";
+          target.textContent = labels.copied;
           setCopied(code);
           window.setTimeout(() => {
-            target.textContent = "复制";
+            target.textContent = labels.copy;
             setCopied(null);
           }, 1600);
         })
@@ -117,7 +123,21 @@ export function MarkdownBlock({ content }: { content: string }) {
     };
     element.addEventListener("click", onClick);
     return () => element.removeEventListener("click", onClick);
-  }, []);
+  }, [labels.copied, labels.copy]);
+  // The fence buttons are built imperatively, so their text and accessible name
+  // are written here rather than in the markup. Without this they render with no
+  // label at all, and in a non-Chinese locale the copy control would stay in the
+  // language of whatever literal the generator used.
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    for (const button of Array.from(
+      element.querySelectorAll<HTMLElement>(".code-copy"),
+    )) {
+      button.setAttribute("aria-label", t("shell.copyCode"));
+      if (!button.dataset.copiedState) button.textContent = labels.copy;
+    }
+  }, [html, labels.copy, t]);
   return (
     <div
       className="message-markdown"
@@ -129,12 +149,13 @@ export function MarkdownBlock({ content }: { content: string }) {
 }
 
 export function CopyMessage({ text }: { text: string }) {
+  const { t } = usePreferences();
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
       className="message-copy"
-      aria-label="复制这条消息"
+      aria-label={t("shell.copyMessage")}
       onClick={() => {
         void navigator.clipboard
           ?.writeText(text)
@@ -146,7 +167,7 @@ export function CopyMessage({ text }: { text: string }) {
       }}
     >
       {copied ? <Check size={12} /> : <Copy size={12} />}
-      {copied ? "已复制" : "复制"}
+      {copied ? t("shell.copied") : t("shell.copy")}
     </button>
   );
 }

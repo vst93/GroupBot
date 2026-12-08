@@ -2020,7 +2020,7 @@ export function App() {
                     </div>
                   )}
                   <div className="thread-day">
-                    <span /> 会话开始 <span />
+                    <span /> {t("shell.threadStart")} <span />
                   </div>
                   {messages.map((message) => (
                     <MessageBubble
@@ -2391,13 +2391,13 @@ export function App() {
                 <>
                   <section className="context-section">
                     <div className="context-section-title">
-                      <h3>运行状态</h3>
+                      <h3>{t("context.runState")}</h3>
                       <Activity size={15} />
                     </div>
                     {activeRuns.length === 0 ? (
                       <div className="quiet-state">
                         <Check size={15} />
-                        <span>当前没有运行任务</span>
+                        <span>{t("context.noRuns")}</span>
                       </div>
                     ) : (
                       activeRuns.map((run) => (
@@ -2718,19 +2718,19 @@ export function App() {
                 <>
                   <section className="context-section usage-section">
                     <div className="context-section-title">
-                      <h3>工作区</h3>
+                      <h3>{t("context.workspace")}</h3>
                       <Hash size={14} />
                     </div>
                     <p>
                       {isNative
-                        ? "GroupBot 保存组织数据；Pi 管理模型历史和配置。所选原生 Profile 也可能加载工作目录指引和扩展资源。"
-                        : "数据保存在你的本地 GroupBot 服务中。此切片不会向模型发送会话外内容。"}
+                        ? t("context.workspaceNative")
+                        : t("context.workspaceLocal")}
                     </p>
                     <button
                       className="text-button"
                       onClick={() => setSection("settings")}
                     >
-                      查看服务状态 <ArrowRight size={14} />
+                      {t("context.viewServiceState")} <ArrowRight size={14} />
                     </button>
                   </section>
                 </>
@@ -2912,6 +2912,7 @@ function ConversationItem({
   unread: number;
   onClick: () => void;
 }) {
+  const { t } = usePreferences();
   return (
     <button
       className={`conversation-item ${active ? "selected" : ""}`}
@@ -2934,8 +2935,8 @@ function ConversationItem({
         {unread > 0 && (
           <span
             className="unread-badge"
-            aria-label={`${unread} 条未读`}
-            title={`${unread} 条未读`}
+            aria-label={t("unread.aria", { count: unread })}
+            title={t("unread.aria", { count: unread })}
           >
             {unread > 99 ? "99+" : unread}
           </span>

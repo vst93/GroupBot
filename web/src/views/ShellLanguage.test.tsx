@@ -59,6 +59,17 @@ const conversation = {
   title: "产品方向",
   created_at: "2026-11-30T12:00:00Z",
 };
+// An assistant message is what mounts the thread, the copy control and the
+// unread badge. Without one, every case below only ever sees the empty state.
+const assistantMessage = {
+  id: "message-1",
+  conversation_id: conversation.id,
+  seq: 1,
+  role: "assistant",
+  content: "Here is the plan.",
+  author_agent_id: agent.id,
+  created_at: "2026-11-30T12:00:00Z",
+};
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -94,7 +105,7 @@ beforeEach(() => {
       if (path.endsWith("/api/v1/conversations"))
         return json({ items: [conversation] });
       if (path.includes("/messages?"))
-        return json({ items: [], next_cursor: 0 });
+        return json({ items: [assistantMessage], next_cursor: 0 });
       if (path.includes("/events?after=latest"))
         return json({ items: [], next_cursor: 0 });
       if (path.includes("/events"))
@@ -193,5 +204,49 @@ describe("English surfaces behind an interaction", () => {
     expect(picker).toBeTruthy();
     const leaked = cjkLeaks(picker, [agent.name, conversation.title]);
     expect(leaked.join(" | ")).toBe("");
+  });
+});
+
+// The message thread, the copy control, the unread badge and the whole context
+// panel only mount after a conversation is selected. Every case above starts from
+// the empty state, so they never saw those surfaces — which is why 会话开始, 复制,
+// 条未读 and the panel body copy stayed Chinese while the shell was reported clean.
+describe("English conversation view", () => {
+  async function openConversation() {
+    renderApp();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /产品方向/ }),
+    );
+    // Wait for the thread so the assertions run against a populated view.
+    await screen.findByText("Here is the plan.");
+  }
+
+  it("renders the message thread without Chinese text", async () => {
+    await openConversation();
+    const shell = document.querySelector(".app-shell") as HTMLElement;
+    const leaked = cjkLeaks(shell, [conversation.title, agent.name]);
+    expect(leaked.join(" | ")).toBe("");
+  });
+
+  it("renders every context panel tab without Chinese text", async () => {
+    await openConversation();
+    // Open the panel if it is closed, then visit each tab: the body copy differs
+    // per tab, so one tab is not enough.
+    const toggle = screen.getByRole("button", { name: /context|Hide|Show/i });
+    if (toggle.getAttribute("aria-pressed") !== "true")
+      await userEvent.click(toggle);
+    const tabs = Array.from(
+      document.querySelectorAll<HTMLElement>("[role='tab']"),
+    );
+    expect(tabs.length).toBeGreaterThan(0);
+    for (const tab of tabs) {
+      await userEvent.click(tab);
+      const panel = document.querySelector(".context-panel") as HTMLElement;
+      expect(panel).toBeTruthy();
+      const leaked = cjkLeaks(panel, [conversation.title, agent.name]);
+      expect(`${tab.textContent}: ${leaked.join(" | ")}`).toBe(
+        `${tab.textContent}: `,
+      );
+    }
   });
 });

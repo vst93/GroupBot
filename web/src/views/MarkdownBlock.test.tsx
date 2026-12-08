@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
+import { PreferencesProvider } from "../lib/prefs";
 import { MarkdownBlock } from "./MarkdownBlock";
+
+// The component reads its copy-button labels from the preference context, so it
+// must be mounted inside the provider.
+function mount(ui: React.ReactElement) {
+  return render(<PreferencesProvider>{ui}</PreferencesProvider>);
+}
 
 describe("MarkdownBlock", () => {
   it("renders markdown structure instead of literal text", () => {
-    const { container } = render(
+    const { container } = mount(
       <MarkdownBlock
         content={
           "## 结论\n\n- 第一点\n- 第二点\n\n| a | b |\n|---|---|\n| 1 | 2 |"
@@ -17,7 +24,7 @@ describe("MarkdownBlock", () => {
   });
 
   it("gives every code fence a copy button", () => {
-    const { container } = render(
+    const { container } = mount(
       <MarkdownBlock content={"```js\nconst a = 1;\n```"} />,
     );
     expect(container.querySelectorAll(".code-block")).toHaveLength(1);
@@ -28,7 +35,7 @@ describe("MarkdownBlock", () => {
   });
 
   it("drops markup that could execute or restyle the app", () => {
-    const { container } = render(
+    const { container } = mount(
       <MarkdownBlock
         content={
           '<img src=x onerror="alert(1)">\n\n[ok](https://example.com)\n\n[bad](javascript:alert(1))\n\n<script>alert(1)</script>'
