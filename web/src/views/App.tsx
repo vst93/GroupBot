@@ -204,7 +204,13 @@ export function App() {
   const [nativeAuditError, setNativeAuditError] = useState("");
   const [nativeAuditHasMore, setNativeAuditHasMore] = useState(false);
   const [nativeAuditCursor, setNativeAuditCursor] = useState(0);
-  const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>([]);
+  // Unread counts are Owner-level and server-derived. A badge clears only when
+  // the Owner actually reaches the messages, never because a tab happens to be
+  // open in the background.
+  const [unread, setUnread] = useState<Record<string, number>>({});
+  const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>(
+    [],
+  );
   const [attachmentError, setAttachmentError] = useState("");
   const [groupMembers, setGroupMembers] = useState<Member[]>([]);
   const [groupMembersLoading, setGroupMembersLoading] = useState(false);
@@ -1094,6 +1100,9 @@ export function App() {
     setSection("chats");
     setMobileNav(false);
     setNotice("");
+    // Opening a conversation is the Owner reading it. The server keeps the
+    // cursor monotonic, so a stale tab cannot un-read newer messages.
+    void markConversationRead(id);
   };
 
   const createConversation = async (agentId: string, title: string) => {
@@ -1214,6 +1223,39 @@ export function App() {
         setPageError(error instanceof Error ? error.message : "停止失败");
     }
   };
+
+  const refreshUnread = useCallback(async () => {
+    try {
+      const page = await api.unread();
+      const next: Record<string, number> = {};
+      for (const item of page.items) {
+        if (item.unread > 0) next[item.conversation_id] = item.unread;
+      }
+      setUnread(next);
+    } catch {
+      // A failed badge must not block the conversation view.
+    }
+  }, []);
+
+  // Marking read is explicit: it happens when the Owner opens or sends in a
+  // conversation, not on every render.
+  const markConversationRead = useCallback(async (conversationId: string) => {
+    try {
+      await api.markRead(conversationId);
+      setUnread((current) => {
+        if (!(conversationId in current)) return current;
+        const next = { ...current };
+        delete next[conversationId];
+        return next;
+      });
+    } catch {
+      // The badge stays until the server confirms; it is never cleared locally.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshUnread();
+  }, [refreshUnread, conversations.length]);
 
   const attachFiles = async (files: FileList) => {
     if (!active) return;
@@ -1425,6 +1467,10 @@ export function App() {
     unavailableReason: serviceStatus?.native_chat_unavailable_reason,
     globallyBlocked: Boolean(serviceStatus?.native_execution_blocked),
   });
+  const unreadTotal = Object.values(unread).reduce(
+    (sum, value) => sum + value,
+    0,
+  );
   const activeLabel = active?.group_id
     ? (activeGroup?.name ?? "小组会话")
     : (activeAgent?.name ?? active?.title ?? "私聊");
@@ -1485,7 +1531,16 @@ export function App() {
           >
             <MessageCircle size={17} />
             <span>消息</span>
-            <span className="nav-shortcut">⌘ 1</span>
+            {unreadTotal > 0 ? (
+              <span
+                className="nav-count nav-unread"
+                aria-label={`${unreadTotal} 条未读`}
+              >
+                {unreadTotal > 99 ? "99+" : unreadTotal}
+              </span>
+            ) : (
+              <span className="nav-shortcut">⌘ 1</span>
+            )}
           </button>
           <button
             className={section === "agents" ? "nav-item active" : "nav-item"}
@@ -1669,6 +1724,7 @@ export function App() {
                         (agent) => agent.id === conversation.agent_id,
                       )}
                       active={activeId === conversation.id}
+                      unread={unread[conversation.id] ?? 0}
                       onClick={() => selectConversation(conversation.id)}
                     />
                   ))}
@@ -1693,6 +1749,7 @@ export function App() {
                           (agent) => agent.id === conversation.agent_id,
                         )}
                         active={activeId === conversation.id}
+                        unread={unread[conversation.id] ?? 0}
                         onClick={() => selectConversation(conversation.id)}
                       />
                     ))}
@@ -2656,11 +2713,13 @@ function ConversationItem({
   conversation,
   agent,
   active,
+  unread,
   onClick,
 }: {
   conversation: Conversation;
   agent?: Agent;
   active: boolean;
+  unread: number;
   onClick: () => void;
 }) {
   return (
@@ -2678,8 +2737,19 @@ function ConversationItem({
         <b>{agent?.name ?? conversation.title}</b>
         <small>{conversation.title}</small>
       </span>
-      <span className="conversation-time">
-        {prettyTime(conversation.created_at)}
+      <span className="conversation-tail">
+        <span className="conversation-time">
+          {prettyTime(conversation.created_at)}
+        </span>
+        {unread > 0 && (
+          <span
+            className="unread-badge"
+            aria-label={`${unread} 条未读`}
+            title={`${unread} 条未读`}
+          >
+            {unread > 99 ? "99+" : unread}
+          </span>
+        )}
       </span>
     </button>
   );

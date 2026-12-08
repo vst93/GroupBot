@@ -311,6 +311,12 @@ export type UsageReport = {
   native_runs: number;
   unknown_runs: number;
 };
+export type ConversationUnread = {
+  conversation_id: string;
+  last_read_seq: number;
+  unread: number;
+  latest_seq: number;
+};
 export type APIToken = {
   id: string;
   name: string;

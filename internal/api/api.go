@@ -209,6 +209,8 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("PATCH /api/v1/agents/{id}", a.updateAgent)
 	mux.HandleFunc("DELETE /api/v1/agents/{id}", a.archiveAgent)
 	mux.HandleFunc("GET /api/v1/conversations", a.conversations)
+	mux.HandleFunc("GET /api/v1/conversations/unread", a.unreadCounts)
+	mux.HandleFunc("POST /api/v1/conversations/{id}/read", a.markConversationRead)
 	mux.HandleFunc("POST /api/v1/conversations", a.createConversation)
 	mux.HandleFunc("GET /api/v1/conversations/{id}", a.conversation)
 	mux.HandleFunc("DELETE /api/v1/conversations/{id}", a.archiveConversation)
@@ -506,6 +508,50 @@ func (a *API) conversations(w http.ResponseWriter, r *http.Request) {
 		items = filtered
 	}
 	write(w, 200, map[string]any{"items": items})
+}
+
+// unreadCounts backs the sidebar badges. It is one query for every
+// conversation so the rail does not fan out per item.
+func (a *API) unreadCounts(w http.ResponseWriter, r *http.Request) {
+	counts, err := a.service.Store.UnreadCounts(r.Context(), owner)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	items := make([]storage.ConversationUnread, 0, len(counts))
+	for _, item := range counts {
+		items = append(items, item)
+	}
+	write(w, 200, map[string]any{"items": items, "total": storage.UnreadTotal(counts)})
+}
+
+// markConversationRead advances the read cursor. through_seq defaults to the
+// latest message so "mark all read" needs no client-side bookkeeping.
+func (a *API) markConversationRead(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ThroughSeq *int64 `json:"through_seq"`
+	}
+	// A body is optional: without one the newest message is the target.
+	if r.ContentLength > 0 {
+		if !decode(w, r, &body) {
+			return
+		}
+	}
+	through := int64(-1)
+	if body.ThroughSeq != nil {
+		through = *body.ThroughSeq
+	}
+	item, err := a.service.Store.MarkConversationRead(r.Context(), owner, r.PathValue("id"), through)
+	if errors.Is(err, storage.ErrConflict) {
+		problem(w, 400, "invalid_seq", "through_seq must be nonnegative")
+		return
+	}
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
+	write(w, 200, item)
 }
 func (a *API) conversation(w http.ResponseWriter, r *http.Request) {
 	item, err := a.service.Store.Conversation(r.Context(), owner, r.PathValue("id"))

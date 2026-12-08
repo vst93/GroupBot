@@ -29,6 +29,7 @@ import type {
   Member,
   Memory,
   APIToken,
+  ConversationUnread,
   IMBinding,
   MessageSearchHit,
   MCPServer,
@@ -146,6 +147,20 @@ export const api = {
     request<Run>(`/api/v1/runs/${encodeURIComponent(id)}/retry`, {
       method: "POST",
     }),
+  unread: () =>
+    request<{ items: ConversationUnread[]; total: number }>(
+      "/api/v1/conversations/unread",
+    ),
+  markRead: (conversationId: string, throughSeq?: number) =>
+    request<ConversationUnread>(
+      `/api/v1/conversations/${encodeURIComponent(conversationId)}/read`,
+      {
+        method: "POST",
+        body: JSON.stringify(
+          throughSeq === undefined ? {} : { through_seq: throughSeq },
+        ),
+      },
+    ),
   apiTokens: () =>
     request<{ items: APIToken[]; scopes: string[] }>("/api/v1/api-tokens"),
   createAPIToken: (body: {

@@ -110,7 +110,9 @@
 
 | P2-F | scoped API token：`gb_` 前缀令牌，**只存 SHA-256 哈希**、明文仅创建时返回一次；6 个粗粒度 scope（read/send/manage/inbox/usage/knowledge）；可绑定单个会话（列表也随之收窄，避免只限制写不限制读）；可设过期；撤销即时生效且 revision 绑定；**令牌管理端点仅 Owner 可用**（否则是自我提权）；未登记 scope 的端点一律拒绝而非继承权限 | `TestAPITokenIsHashedShownOnceAndScoped`、`TestAPITokenExpiryAndConversationBinding`、`TestScopedTokenEnforcesScopesAndConversationBinding`、`TestScopedTokenCannotReachUnscopedEndpoints`、`APITokenManager.test.tsx` 3 项 |
 
-仍待实现：多语言与主题、未读状态、引用回复、引用其他会话作上下文、PDF 文本解析。
+| P2-G | 未读状态：`conversation_reads` 单 Owner 读游标；**只统计 assistant 消息**（自己发的不算，否则一打字就出徽标）；游标只前进不回退（陈旧标签页的"已读"不能把新消息标记为已读）；侧栏与导航栏徽标均来自同一服务端计数，**标记失败不会乐观清除**；归档会话不贡献徽标 | `TestUnreadCountsOnlyAssistantMessagesAndNeverGoesBackwards`、`TestUnreadExcludesArchivedConversations`、`TestUnreadEndpointReportsAndClearsCounts`、`UnreadBadge.test.tsx` 2 项 |
+
+仍待实现：多语言与主题、引用回复、引用其他会话作上下文、PDF 文本解析。
 
 ### 图片识别的三个决定
 
