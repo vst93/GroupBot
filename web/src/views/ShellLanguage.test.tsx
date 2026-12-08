@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderApp } from "./testRender";
 
 // The docs claim the navigation and conversation shell switch to English. That
@@ -8,6 +9,41 @@ import { renderApp } from "./testRender";
 // that, because the strings simply were not in the dictionary. So this test
 // renders the real shell in English and asserts no CJK remains in it.
 const CJK = /[\u4e00-\u9fff]/;
+
+// cjkLeaks scans text nodes AND accessible names. Scanning only elements that
+// have no children was the blind spot that let an icon+label button stay Chinese:
+// <button><svg/><span>新建会话</span></button> has children, so it was skipped,
+// and aria-label/title/placeholder were never inspected at all.
+function cjkLeaks(root: Element, userData: string[] = []): string[] {
+  const leaks: string[] = [];
+  const consider = (where: string, value: string | null) => {
+    if (!value) return;
+    let rest = value.trim();
+    if (!rest) return;
+    // A user-supplied name can appear inside an English sentence, so strip it
+    // before deciding whether what remains is interface copy.
+    for (const item of userData) rest = rest.split(item).join("");
+    if (CJK.test(rest)) leaks.push(`${where}: ${value.trim()}`);
+  };
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const parent = node.parentElement;
+    consider(
+      (parent?.className || parent?.tagName || "text").toString(),
+      node.textContent,
+    );
+  }
+  for (const element of root.querySelectorAll(
+    "[aria-label], [title], [placeholder]",
+  )) {
+    const name = (element.className || element.tagName).toString();
+    consider(`${name}[aria-label]`, element.getAttribute("aria-label"));
+    consider(`${name}[title]`, element.getAttribute("title"));
+    consider(`${name}[placeholder]`, element.getAttribute("placeholder"));
+  }
+  return [...new Set(leaks)];
+}
 
 const agent = {
   id: "agent-1",
@@ -84,18 +120,7 @@ describe("English shell", () => {
     expect(shell).toBeTruthy();
     // User data is not interface copy: the agent name and conversation title are
     // whatever the Owner typed, so Chinese there is correct, not a gap.
-    const userData = new Set([conversation.title, agent.name]);
-    const leaked: string[] = [];
-    for (const element of shell.querySelectorAll("*")) {
-      const text = (element.textContent ?? "").trim();
-      if (!text || element.children.length > 0) continue;
-      // A user-supplied name can be interpolated into an English sentence, so
-      // strip it before deciding whether what remains is interface copy.
-      let rest = text;
-      for (const value of userData) rest = rest.split(value).join("");
-      if (CJK.test(rest))
-        leaked.push(`${element.className || element.tagName}: ${text}`);
-    }
+    const leaked = cjkLeaks(shell, [conversation.title, agent.name]);
     // No interface string in the shell may stay Chinese.
     expect(leaked.join(" | ")).toBe("");
   });
@@ -135,15 +160,38 @@ describe("English login screen", () => {
     expect(title).toBeTruthy();
     const shell = document.querySelector(".login-shell") as HTMLElement;
     expect(shell).toBeTruthy();
-    const leaked: string[] = [];
-    for (const element of shell.querySelectorAll("*")) {
-      const text = (element.textContent ?? "").trim();
-      if (!text || element.children.length > 0) continue;
-      // The host name is data, not copy.
-      if (text === location.host) continue;
-      if (CJK.test(text))
-        leaked.push(`${element.className || element.tagName}: ${text}`);
-    }
+    // The host name is data, not copy.
+    const leaked = cjkLeaks(shell, [location.host]);
+    expect(leaked.join(" | ")).toBe("");
+  });
+});
+
+// Surfaces that only exist after an interaction. A test that only renders the
+// default view cannot see them, which is exactly how the new-conversation modal
+// and the reference picker stayed Chinese while the shell was reported clean.
+describe("English surfaces behind an interaction", () => {
+  it("renders the new-conversation modal without Chinese text", async () => {
+    renderApp();
+    await screen.findByText("Start with a question.");
+    await userEvent.click(
+      screen.getByRole("button", { name: "New conversation" }),
+    );
+    const modal = document.querySelector(".create-modal") as HTMLElement;
+    expect(modal).toBeTruthy();
+    const leaked = cjkLeaks(modal, [agent.name, conversation.title]);
+    expect(leaked.join(" | ")).toBe("");
+  });
+
+  it("renders the reference picker without Chinese text", async () => {
+    renderApp();
+    await screen.findByText("Start with a question.");
+    await userEvent.click(screen.getByRole("button", { name: /产品方向/ }));
+    await userEvent.click(
+      await screen.findByLabelText("Quote another conversation"),
+    );
+    const picker = document.querySelector(".ref-picker") as HTMLElement;
+    expect(picker).toBeTruthy();
+    const leaked = cjkLeaks(picker, [agent.name, conversation.title]);
     expect(leaked.join(" | ")).toBe("");
   });
 });

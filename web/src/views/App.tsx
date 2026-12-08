@@ -1555,7 +1555,7 @@ export function App() {
           <span translate="no">GroupBot</span>
           <button
             className="icon-button rail-close"
-            aria-label="关闭导航"
+            aria-label={t("shell.closeNav")}
             onClick={() => setMobileNav(false)}
           >
             <X size={18} />
@@ -1663,14 +1663,14 @@ export function App() {
       {mobileNav && (
         <button
           className="mobile-scrim"
-          aria-label="关闭导航"
+          aria-label={t("shell.closeNav")}
           onClick={() => setMobileNav(false)}
         />
       )}
 
       <section
         className={`conversation-sidebar ${section !== "chats" ? "sidebar-muted" : ""}`}
-        aria-label="会话列表"
+        aria-label={t("shell.conversationList")}
         inert={section !== "chats" || Boolean(modal)}
       >
         <header className="sidebar-heading">
@@ -1697,7 +1697,7 @@ export function App() {
           <Command size={15} />
           <input
             ref={searchRef}
-            aria-label="搜索会话"
+            aria-label={t("shell.searchConversationsLabel")}
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder={t("shell.searchPlaceholder")}
@@ -1838,7 +1838,7 @@ export function App() {
           className="sidebar-create"
           onClick={() => setModal("conversation")}
         >
-          <Plus size={16} /> 新建会话 <span>⌘ J</span>
+          <Plus size={16} /> {t("shell.newConversation")} <span>⌘ J</span>
         </button>
       </section>
 
@@ -1849,7 +1849,7 @@ export function App() {
         <header className="chat-toolbar">
           <button
             className="icon-button chat-back"
-            aria-label="返回会话列表"
+            aria-label={t("shell.backToList")}
             onClick={() => setActiveId("")}
           >
             <ArrowLeft size={18} />
@@ -1877,7 +1877,9 @@ export function App() {
           </div>
           <button
             className="icon-button context-toggle"
-            aria-label={contextOpen ? "隐藏上下文" : "显示上下文"}
+            aria-label={
+              contextOpen ? t("shell.hideContext") : t("shell.showContext")
+            }
             aria-pressed={contextOpen}
             onClick={() => setContextOpen((current) => !current)}
           >
@@ -1885,7 +1887,7 @@ export function App() {
           </button>
           <button
             className="icon-button toolbar-more"
-            aria-label="归档当前会话"
+            aria-label={t("shell.archiveConversation")}
             onClick={() => {
               if (active) void archiveResource("conversation", active.id);
             }}
@@ -1895,7 +1897,7 @@ export function App() {
           </button>
           <button
             className="icon-button toolbar-more"
-            aria-label="更多会话选项"
+            aria-label={t("shell.moreConversationOptions")}
           >
             <MoreHorizontal size={19} />
           </button>
@@ -1991,7 +1993,7 @@ export function App() {
             <div
               className="message-scroll"
               role="log"
-              aria-label={`${activeLabel}消息`}
+              aria-label={t("shell.messageLog", { name: activeLabel })}
               aria-live="polite"
               aria-relevant="additions text"
               onScroll={(event) => {
@@ -2099,8 +2101,10 @@ export function App() {
                   <div className="ref-chips">
                     {contextRefs.map((ref) => (
                       <span className="ref-chip" key={ref.message_id}>
-                        <b>{t("composer.otherConversation")}</b>
-                        <span>{ref.conversation_title || "未命名会话"}</span>
+                        <b>{t("ref.otherConversation")}</b>
+                        <span>
+                          {ref.conversation_title || t("ref.untitled")}
+                        </span>
                         <button
                           type="button"
                           aria-label={t("composer.removeRef")}
@@ -2121,7 +2125,7 @@ export function App() {
                 {refPickerOpen && (
                   <div className="ref-picker">
                     <div className="ref-picker-head">
-                      <b>引用其他会话</b>
+                      <b>{t("ref.title")}</b>
                       <button
                         type="button"
                         aria-label={t("composer.cancelQuote")}
@@ -2133,8 +2137,8 @@ export function App() {
                     <input
                       className="ref-picker-input"
                       value={refQuery}
-                      placeholder="搜索你其他会话里的消息…"
-                      aria-label="搜索引用片段"
+                      placeholder={t("ref.searchPlaceholder")}
+                      aria-label={t("ref.searchLabel")}
                       onChange={(event) => void searchRefs(event.target.value)}
                     />
                     <div className="ref-picker-results">
@@ -2143,14 +2147,14 @@ export function App() {
                       )}
                       {!refSearching && refQuery.trim().length < 2 && (
                         <span className="ref-picker-hint">
-                          输入至少 2 个字符
+                          {t("ref.hintShort")}
                         </span>
                       )}
                       {!refSearching &&
                         refQuery.trim().length >= 2 &&
                         refResults.length === 0 && (
                           <span className="ref-picker-hint">
-                            没有匹配的消息
+                            {t("ref.hintNone")}
                           </span>
                         )}
                       {refResults.map((hit) => (
@@ -2177,7 +2181,7 @@ export function App() {
                             setRefResults([]);
                           }}
                         >
-                          <b>{hit.conversation_title || "未命名会话"}</b>
+                          <b>{hit.conversation_title || t("ref.untitled")}</b>
                           <span>{hit.content.slice(0, 120)}</span>
                         </button>
                       ))}
@@ -2220,7 +2224,7 @@ export function App() {
                       type="button"
                       className="composer-ref"
                       aria-label={t("composer.quoteOther")}
-                      title="引用其他会话的片段"
+                      title={t("shell.refPickerTitle")}
                       onClick={() => {
                         setRefPickerOpen((open) => !open);
                         setRefQuery("");
@@ -2243,7 +2247,7 @@ export function App() {
                     <button
                       type="submit"
                       className="send-button"
-                      aria-label="发送消息"
+                      aria-label={t("composer.send")}
                       disabled={
                         !draft.trim() || sending || !online || nativeBlocked
                       }
@@ -3106,7 +3110,7 @@ function ChatEmpty({ name, onFocus }: { name: string; onFocus: () => void }) {
       <h2>{t("shell.emptyTitle")}</h2>
       <p>{t("shell.emptyBody", { name })}</p>
       <button className="text-button" onClick={onFocus}>
-        开始撰写 <ArrowDown size={15} />
+        {t("shell.startWriting")} <ArrowDown size={15} />
       </button>
     </div>
   );
@@ -3153,7 +3157,7 @@ function EmptyChat({
         </button>
       ) : (
         <button className="primary-button" onClick={onCreate}>
-          <Plus size={16} /> 新建会话
+          <Plus size={16} /> {t("shell.newConversation")}
         </button>
       )}
     </div>
@@ -3211,6 +3215,7 @@ function CreateModal({
   onCreateConversation: (agentId: string, title: string) => Promise<void>;
   onCreateThread: (groupId: string, title: string) => Promise<void>;
 }) {
+  const { t } = usePreferences();
   const [name, setName] = useState("");
   const [runtime, setRuntime] = useState(
     nativeDevelopment && nativeReady ? "pi-native" : "mock",
@@ -3356,10 +3361,10 @@ function CreateModal({
   const [pending, setPending] = useState(false);
   const title =
     modal === "agent"
-      ? "创建 Agent"
+      ? t("shell.createAgent")
       : modal === "group"
-        ? "创建小组"
-        : "新建会话";
+        ? t("shell.createGroup")
+        : t("shell.newConversation");
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setPending(true);
@@ -3463,7 +3468,7 @@ function CreateModal({
           </div>
           <button
             className="icon-button"
-            aria-label="关闭弹窗"
+            aria-label={t("modal.close")}
             onClick={onClose}
           >
             <X size={18} />
@@ -3818,18 +3823,22 @@ function CreateModal({
             </>
           ) : (
             <>
-              <label htmlFor="new-conversation-name">会话标题</label>
+              <label htmlFor="new-conversation-name">
+                {t("modal.conversationTitle")}
+              </label>
               <input
                 id="new-conversation-name"
                 autoFocus
                 maxLength={120}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="为这次讨论起个名字…"
+                placeholder={t("modal.namePlaceholder")}
               />
               {groups.length > 0 && (
                 <>
-                  <span className="field-label">会话类型</span>
+                  <span className="field-label">
+                    {t("modal.conversationType")}
+                  </span>
                   <div className="choice-row">
                     <button
                       type="button"
@@ -3840,7 +3849,7 @@ function CreateModal({
                       }
                       onClick={() => setSelected([])}
                     >
-                      <Bot size={16} /> Agent 私聊
+                      <Bot size={16} /> {t("modal.privateChat")}
                     </button>
                     <button
                       type="button"
@@ -3851,14 +3860,16 @@ function CreateModal({
                       }
                       onClick={() => setSelected(["__group__"])}
                     >
-                      <Users size={16} /> 小组讨论
+                      <Users size={16} /> {t("modal.groupDiscussion")}
                     </button>
                   </div>
                 </>
               )}
               {selected.includes("__group__") ? (
                 <>
-                  <label htmlFor="new-thread-group">选择小组</label>
+                  <label htmlFor="new-thread-group">
+                    {t("modal.chooseGroup")}
+                  </label>
                   <select
                     id="new-thread-group"
                     value={groupId}
@@ -3873,7 +3884,9 @@ function CreateModal({
                 </>
               ) : (
                 <>
-                  <label htmlFor="new-conversation-agent">选择 Agent</label>
+                  <label htmlFor="new-conversation-agent">
+                    {t("modal.chooseAgent")}
+                  </label>
                   <select
                     id="new-conversation-agent"
                     value={agentId}
@@ -3887,13 +3900,13 @@ function CreateModal({
                   </select>
                   {agents.length === 0 && (
                     <p className="field-hint">
-                      还没有 Agent。
+                      {t("modal.noAgents")}
                       <button
                         type="button"
                         className="inline-link"
                         onClick={onStartCreateAgent}
                       >
-                        先创建 Agent
+                        {t("modal.createFirst")}
                       </button>
                     </p>
                   )}
@@ -3912,7 +3925,7 @@ function CreateModal({
               className="secondary-button"
               onClick={onClose}
             >
-              取消
+              {t("modal.cancel")}
             </button>
             <button
               className="primary-button"
@@ -3921,11 +3934,12 @@ function CreateModal({
             >
               {pending ? (
                 <>
-                  <LoaderCircle className="spin" size={16} /> 创建中…
+                  <LoaderCircle className="spin" size={16} />{" "}
+                  {t("modal.creating")}
                 </>
               ) : (
                 <>
-                  <Plus size={16} /> 创建
+                  <Plus size={16} /> {t("modal.create")}
                 </>
               )}
             </button>
@@ -4731,7 +4745,7 @@ function SectionOverlay({
           <h1>{title}</h1>
         </div>
         <button className="secondary-button" onClick={onClose}>
-          <ArrowLeft size={15} /> 返回会话
+          <ArrowLeft size={15} /> {t("shell.backToChats")}
         </button>
       </header>
       {section === "agents" ? (

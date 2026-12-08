@@ -456,6 +456,10 @@ ${[
   ["ink-faint", "#6c7783"],
   ["line", "#2a323a"],
   ["line-strong", "#39434d"],
+  // --blue is ink in the dark theme, so it is lightened. The fill token must stay
+  // dark enough for white text on top, otherwise the primary button reads 2.67:1.
+  ["blue-fill", "#2f68d4"],
+  ["blue-fill-hover", "#356fdd"],
   ["blue", "#6a9dff"],
   ["blue-hover", "#85b0ff"],
   ["blue-soft", "#1b2a44"],

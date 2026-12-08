@@ -71,9 +71,21 @@ function measureInPage() {
     return result;
   };
   const rows = [];
-  for (const element of document.querySelectorAll("body *")) {
-    const text = (element.textContent || "").trim();
-    if (!text || element.children.length > 0) continue;
+  // Walk TEXT NODES, not elements. Skipping elements that contain a child is what
+  // hid every icon+label button from this check: <button><svg/><span>Create</span>
+  // </button> has children, so it was never measured, and a dark-only regression
+  // on the primary call to action went unseen. The text node's parent element is
+  // the thing whose colour applies, and background() walks ancestors, so a label
+  // inside a button is measured against the button's own background.
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const seenNodes = new Set();
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const text = (node.textContent || "").trim();
+    if (!text) continue;
+    const element = node.parentElement;
+    if (!element || seenNodes.has(element)) continue;
+    seenNodes.add(element);
     const rect = element.getBoundingClientRect();
     if (rect.width < 4 || rect.height < 4) continue;
     const style = getComputedStyle(element);
@@ -232,14 +244,30 @@ try {
     }
   }
 
+  // Two ways the dark theme can be wrong:
+  //
+  //   1. It pushes text below AA that the light theme passes.
+  //   2. It makes text materially HARDER to read than the light theme, even when
+  //      both are below AA. This is the case that was missed: the primary button
+  //      went from 4.09:1 to 2.67:1 and was filed as "pre-existing" because the
+  //      light value was also below 4.5. Comparing against the light theme is not
+  //      a regression test; comparing dark to light is.
+  //
+  // A surface that is identical in both themes (the nav count, the shortcut hint)
+  // is existing design and is reported without failing.
+  const REGRESSION_MARGIN = 0.25;
   const regressions = [];
   const preExisting = [];
   for (const [key, darkRow] of dark) {
     const lightRow = light.get(key);
     if (!lightRow) continue;
-    if (darkRow.ratio < AA && lightRow.ratio >= AA) {
+    // Only a value below AA can be a readability defect. Within that, if the dark
+    // theme made it materially worse than light, it is our regression; if the two
+    // themes are about the same, the palette predates this work.
+    const worseThanLight = darkRow.ratio < lightRow.ratio - REGRESSION_MARGIN;
+    if (darkRow.ratio < AA && (lightRow.ratio >= AA || worseThanLight)) {
       regressions.push({ key, lightRow, darkRow });
-    } else if (darkRow.ratio < AA && lightRow.ratio < AA) {
+    } else if (darkRow.ratio < AA) {
       preExisting.push({ key, lightRow, darkRow });
     }
   }

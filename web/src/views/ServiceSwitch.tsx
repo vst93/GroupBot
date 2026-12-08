@@ -27,7 +27,7 @@ export function ServiceSwitch() {
     <details className="service-switch">
       <summary>{t("login.switchService")}</summary>
       <p>
-        当前服务 <bdi>{location.origin}</bdi>
+        {t("login.currentService")} <bdi>{location.origin}</bdi>
       </p>
       {location.origin !== localService && (
         <a href={localService} rel="noreferrer">
