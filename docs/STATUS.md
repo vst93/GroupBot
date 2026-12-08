@@ -247,15 +247,15 @@ no dark-only contrast regressions
 | 引用回复 | 已交付 | 3 存储 + 1 API + 2 Web，实跑通过 |
 | 引用其他会话作上下文 | 已交付 | 2 存储 + 1 API + 2 Web，实跑通过 |
 | PDF 文本解析 | 已交付 | 4 存储 + 1 API，实跑通过 |
-| 多语言与主题 | **已交付** | 主题：4 不变量 + `check:theme`（3 场景 996 节点 × 2 套主题，0 个深色专属回归）。语言：27 项 i18n 用例，含逐个点击小组 7 个面板、打开创建/编辑表单、小组会话成员面板、已选中 Goal 的运行边界、产物核验与回执表单、原生运行历史、附件条；**并由 `web/src/lib/i18nSource.test.ts` 扫描源码，字典之外出现中文字面量即失败并给出 `文件:行号`**（不依赖夹具，故不会再有"没人打开过的界面"盲区）。英文模式实测（真实二进制 + 真实 Chromium）：chats 0、agents 0/13、schedules 0/9、inbox 0/10、memories 0/34、usage 0/28、settings 1/65、create-agent 0/1986、create-group 0/11、Agent 编辑 0/9、小组会话成员 0/7、groups Overview 0/40、Members 0/30、Tasks 0/53、Goals 0/102（含已选中 Goal 运行边界 0/16）、Knowledge 0/44、Governance 0/59、Schedules 0/30；合计仅 1 处命中，即语言切换按钮自身的「中文」（必须保持中文）。变异验证：工具名映射去掉报 `OPTION: 本地测试工具 \| OPTION: Pi 原生工具载体`；MCP 标题改回中文报 `views/MCPServerManager.tsx:64` |
+| 多语言与主题 | **已交付** | 主题：4 不变量 + `check:theme`（3 场景 996 节点 × 2 套主题，0 个深色专属回归）。语言：客户端 27 项 i18n 用例（含逐个点击小组 7 个面板、打开创建/编辑表单、小组会话成员面板、已选中 Goal 的运行边界、产物核验与回执、原生运行历史、附件条、空标题会话）；**`web/src/lib/i18nSource.test.ts` 同时扫描 `web/src` 与 `internal/**`**，字典之外出现中文字面量即失败并给出 `文件:行号`（不依赖夹具）。服务端只发事实与键：合成用量 bucket 的 label 留空由客户端按 key 命名、记忆候选不带组名、调度器建会话标题留空。真实验证：`/api/v1/usage`、`/api/v1/tools`、`/api/v1/human-inbox`、`/api/v1/conversations`、`/api/v1/status` 五端点无 CJK；英文模式 usage 0/28、inbox 0/10、create-agent 0/1986、Agent 编辑 0/9、create-group 0/11、小组会话成员 0/7、groups Overview 0/40、Members 0/30、Tasks 0/53、Goals 0/102（含运行边界 0/16）、Knowledge 0/44、Governance 0/59、Schedules 0/30；合计仅 1 处命中，即语言切换按钮自身的「中文」（必须保持中文）。变异验证：`TD: 未知模型`、`P: 记忆候选`、`internal/storage/usage_report.go:62`、`views/MCPServerManager.tsx:64` |
 
 复核时实际执行了 30 项 Go 证据测试与 19 项 Web 证据测试，全部 PASS（不是引用历史结果）。
 
 **复核中发现并修正的问题**：`P2-H` 到 `P2-K` 四行此前的文档插入静默失败（替换字符串没命中），清单里仍留着「仍待实现：多语言与主题、引用回复…」的旧行。现已补上四行并删除旧行，表格结构恢复正常。
 
-**门禁结果**：`go build ./...`、`go vet ./internal/...`、`gofmt -l` 无输出、`npm run typecheck:web`、`npm run test:web` 108 项（22 个文件）、`npm run build:web`、`npm run test:extension` 9 项全部通过。`go test ./internal/...` 仍只有 4 项既有失败（`TestNewMemberReceivesBoundedExistingConversationWithoutWaking`、`TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage`、`TestNativeConversationGenerationAndAtomicCurrentTurnQueue`、`TestHandoffConcurrentReplayCancellationAndRecovery`），无新增。
+**门禁结果**：`go build ./...`、`go vet ./internal/...`、`gofmt -l` 无输出、`npm run typecheck:web`、`npm run test:web` 110 项（22 个文件）、`npm run build:web`、`npm run test:extension` 9 项全部通过。`go test ./internal/...` 仍只有 4 项既有失败（`TestNewMemberReceivesBoundedExistingConversationWithoutWaking`、`TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage`、`TestNativeConversationGenerationAndAtomicCurrentTurnQueue`、`TestHandoffConcurrentReplayCancellationAndRecovery`），无新增。
 
-**语言覆盖的收口方式（已完成项，不列在下方未完成清单）**：前六轮只覆盖部分界面；本轮补齐全部源码界面（含创建/编辑表单、小组会话成员面板、Goal 运行边界、原生运行历史、产物核验与回执、附件条），并由 `web/src/lib/i18nSource.test.ts` 扫描源码保证——字典之外出现中文字面量即失败并给出 `文件:行号`，不依赖任何夹具。
+**语言覆盖的收口方式（已完成项，不列在下方未完成清单）**：前几轮只覆盖了部分界面，且第一版源码守卫只扫 `web/src`；本轮补齐客户端全部界面（含创建/编辑表单、小组会话成员面板、Goal 运行边界、原生运行历史、产物核验与回执、附件条、空标题会话），并修正**服务端自造文案**这一类：用量页的 `全部`/`未知模型`/`已归档或未知 Agent`、收件箱的 `记忆候选`、调度器写入的中文会话标题都改为"只发事实与键，由客户端按语言命名"。守卫已扩展到 `internal/**`，字典之外出现中文字面量即失败并给出 `文件:行号`，不依赖任何夹具。
 
 **仍未完成/未验证（不伪称通过）**：
 
