@@ -2437,7 +2437,10 @@ kbd {
 }
 .field-hint {
   margin: 0;
-  color: #8995a0;
+  /* #8995a0 measured 2.85:1 on the light canvas, below the 4.5:1 that even a
+     small hint needs. This predates the theme work, but the rendered contrast
+     check now covers it, so it uses the secondary ink in both themes. */
+  color: var(--ink-secondary);
   font-size: 9px;
   line-height: 1.6;
 }
@@ -5853,5 +5856,8 @@ kbd {
   margin: 8px 0 0;
   font-size: 11px;
   line-height: 1.5;
-  color: var(--ink-muted);
+  /* --ink-muted is a placeholder-level grey and measures 3.13:1 on white, below
+     the 4.5:1 this text needs to be readable. This is real explanatory copy, not
+     a hint, so it uses the secondary ink. */
+  color: var(--ink-secondary);
 }

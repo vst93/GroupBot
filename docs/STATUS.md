@@ -82,7 +82,28 @@ all measured surfaces meet 4.5:1 in both themes
 - 去掉 `rgba()` 反转 → `dark: conversation title is 1.32:1`（与审计实测一致）
 - 去掉导航栏跳过 → `rail brand is 1.03:1`、`workspace name is 1.02:1`、`connection label is 1.68:1`（与审计实测一致）
 
-**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、78 项测试通过；`npm run test:extension` 9 项通过；`npm run check:theme` 两套主题 7 个表面全部 ≥4.5:1。**仍未测量**：Agent/小组/用量/记忆等页面在深色下的对比度，以及语言切换覆盖范围之外的页面正文。这两项写在 P2-K 行里，不再声称主题已全面可用。
+### 3. 自己扫出来的第三个根因：`:root` 的继承色
+
+修完上面两处后我没有直接收工，而是把**全部 8 个视图**在两套主题下扫了一遍低对比文本（`scripts/.sw.mjs` 临时脚本，非提交物）。结果发现审计没提、但确实存在的第三类缺陷：`:root` 上写着 `color: #202a35`，而我的深色根块只覆盖了自定义属性，没有覆盖这个**继承色**。于是任何没有自己颜色规则的元素（`.empty-state` 等）在深色下仍是深色文字：inbox 空状态 **1.27:1**、设置页说明文字 1.29:1。
+
+修复：深色根块显式覆盖 `color` 与 `background`。并把这类"继承色"表面加进 `check:theme` 的逐视图检查（inbox 空状态、usage 提示、settings 说明）。
+
+顺手修掉两个既有缺陷（不是本轮引入，但检查覆盖到了）：
+- `.field-hint` 在浅色下 2.85:1 —— 改成 `--ink-secondary`，现 5.39:1
+- 我自己新增的 `.settings-note` 用了 `--ink-muted`，浅色下 3.13:1 —— 同样改成 `--ink-secondary`，现 5.78:1
+
+**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、78 项测试通过；`npm run test:extension` 9 项通过；`npm run check:theme` 现在覆盖 **7 个核心表面 + 3 个逐视图继承色表面 × 2 套主题**，全部 ≥4.5:1：
+
+```
+light: title=14.54 brand=14.22 workspace=11.43 sub=6.06 conn=8.49 nav=11.37 create=6.08
+       inbox empty=13.54  usage hint=5.39  settings note=5.78
+dark:  title=12.45 brand=18.49 workspace=15.66 sub=8.3 conn=11.04 nav=11.37 create=6.53
+       inbox empty=15.14  usage hint=8.79  settings note=8.9
+```
+
+**三次变异验证**（每次都与审计/扫描实测数字一致）：去掉 `rgba()` 反转 → `title 1.32:1`；去掉导航栏跳过 → `brand 1.03:1`、`workspace 1.02:1`、`conn 1.68:1`；去掉根色覆盖 → `inbox empty 1.27:1`。
+
+**仍未测量**：深色下未被这 10 个目标覆盖的其余元素（全量扫描显示剩余低对比项都是 `⌘ J`/`⌘ K` 这类装饰性快捷键提示，浅色主题下同样存在，属既有设计而非本轮回归）；语言切换覆盖范围之外的页面正文。
 
 ## 收口复核（第四节清单 8 项）
 

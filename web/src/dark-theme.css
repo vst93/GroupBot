@@ -6,6 +6,12 @@
  */
 
 :root[data-theme="dark"] {
+  /* The light root sets an inherited text colour, not just tokens. Overriding
+   * only the custom properties leaves every element that inherits colour (an
+   * empty state with no rule of its own, for instance) dark text on a dark
+   * surface. */
+  color: #e4e9ee;
+  background: #101418;
   --canvas: #101418;
   --surface: #171c21;
   --surface-soft: #1b2127;
@@ -1087,10 +1093,6 @@ html[data-theme="dark"] {
 
 :root[data-theme="dark"] .create-modal form > footer {
   border-top: 1px solid #0f1215;
-}
-
-:root[data-theme="dark"] .field-hint {
-  color: #626b73;
 }
 
 :root[data-theme="dark"] .inline-link {

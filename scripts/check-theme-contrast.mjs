@@ -37,6 +37,71 @@ const targets = [
   [".sidebar-create", "new conversation button"],
 ];
 
+// Surfaces that carry no colour rule of their own and therefore inherit from
+// :root. The light root sets `color`, so a dark theme that only overrides custom
+// properties leaves these dark-on-dark. The inbox and settings empty states
+// measured 1.27:1 before the root colour was inverted, and the rendered check is
+// the only thing that can see an inherited colour.
+const inheritedTargets = [
+  ["/?view=inbox", ".empty-state", "inbox empty state"],
+  // The usage page shows an empty state only while loading or with no data, so
+  // the stable surface is a card label rather than .empty-state.
+  ["/?view=usage", ".field-hint", "usage empty hint"],
+  ["/?view=settings", ".settings-note", "settings note"],
+];
+
+// measureInPage runs in the browser. It composites ancestor backgrounds so a
+// translucent surface is measured against what is actually behind it, which is
+// where the rgba() bug lived, and it reports a missing selector as missing
+// rather than skipping it.
+function measureInPage(pairs) {
+  const luminance = ([r, g, b]) => {
+    const channel = (value) => {
+      const scaled = value / 255;
+      return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  };
+  const parse = (value) => {
+    const match = /rgba?\(([^)]+)\)/.exec(value || "");
+    if (!match) return null;
+    const parts = match[1].split(/[,\s/]+/).filter(Boolean).map(Number);
+    return { rgb: [parts[0], parts[1], parts[2]], alpha: parts.length > 3 ? parts[3] : 1 };
+  };
+  const composite = (front, back) =>
+    front.rgb.map((value, index) =>
+      Math.round(value * front.alpha + back[index] * (1 - front.alpha)),
+    );
+  const background = (element) => {
+    const chain = [];
+    for (let node = element; node; node = node.parentElement) chain.push(node);
+    let result = [255, 255, 255];
+    for (const node of chain.reverse()) {
+      const colour = parse(getComputedStyle(node).backgroundColor);
+      if (colour && colour.alpha > 0) result = composite(colour, result);
+    }
+    return result;
+  };
+  return pairs.map(([selector, label]) => {
+    const element = document.querySelector(selector);
+    if (!element) return { label, ratio: null, missing: true };
+    const style = getComputedStyle(element);
+    const colour = parse(style.color);
+    if (!colour) return { label, ratio: null, missing: true };
+    const back = background(element);
+    const front = colour.alpha < 1 ? composite(colour, back) : colour.rgb;
+    const one = luminance(front);
+    const two = luminance(back);
+    const ratio = (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+    return {
+      label,
+      ratio: Number(ratio.toFixed(2)),
+      foreground: style.color,
+      background: `rgb(${back.join(",")})`,
+    };
+  });
+}
+
 const root = await mkdtemp(join(tmpdir(), "groupbot-contrast-"));
 const probe = createServer();
 probe.listen(0, "127.0.0.1");
@@ -81,53 +146,7 @@ try {
     );
     await page.goto(base + "/");
     await page.waitForTimeout(1500);
-    const measured = await page.evaluate((pairs) => {
-      const luminance = ([r, g, b]) => {
-        const channel = (value) => {
-          const scaled = value / 255;
-          return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
-        };
-        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-      };
-      const parse = (value) => {
-        const match = /rgba?\(([^)]+)\)/.exec(value || "");
-        if (!match) return null;
-        const parts = match[1].split(/[,\s/]+/).filter(Boolean).map(Number);
-        return { rgb: [parts[0], parts[1], parts[2]], alpha: parts.length > 3 ? parts[3] : 1 };
-      };
-      const composite = (front, back) =>
-        front.rgb.map((value, index) => Math.round(value * front.alpha + back[index] * (1 - front.alpha)));
-      // Walk ancestors so a translucent overlay is measured against what is
-      // actually behind it, which is where the rgba() bug lived.
-      const background = (element) => {
-        const chain = [];
-        for (let node = element; node; node = node.parentElement) chain.push(node);
-        let result = [255, 255, 255];
-        for (const node of chain.reverse()) {
-          const colour = parse(getComputedStyle(node).backgroundColor);
-          if (colour && colour.alpha > 0) result = composite(colour, result);
-        }
-        return result;
-      };
-      return pairs.map(([selector, label]) => {
-        const element = document.querySelector(selector);
-        if (!element) return { label, ratio: null, missing: true };
-        const style = getComputedStyle(element);
-        const colour = parse(style.color);
-        if (!colour) return { label, ratio: null, missing: true };
-        const back = background(element);
-        const front = colour.alpha < 1 ? composite(colour, back) : colour.rgb;
-        const one = luminance(front);
-        const two = luminance(back);
-        const ratio = (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
-        return {
-          label,
-          ratio: Number(ratio.toFixed(2)),
-          foreground: style.color,
-          background: `rgb(${back.join(",")})`,
-        };
-      });
-    }, targets);
+    const measured = await page.evaluate(measureInPage, targets);
     for (const item of measured) {
       if (item.missing) {
         failures.push(`${theme}: ${item.label} not found in the DOM`);
@@ -140,6 +159,26 @@ try {
       }
     }
     console.log(`${theme}: ${measured.map((item) => `${item.label}=${item.ratio ?? "n/a"}`).join(", ")}`);
+
+    // Inherited-colour surfaces are checked per view, because each page mounts
+    // its own empty state.
+    for (const [path, selector, label] of inheritedTargets) {
+      await page.goto(base + path);
+      await page.waitForTimeout(1200);
+      const inherited = await page.evaluate(measureInPage, [[selector, label]]);
+      for (const item of inherited) {
+        if (item.missing) {
+          failures.push(`${theme} ${path}: ${item.label} not found in the DOM`);
+          continue;
+        }
+        if (item.ratio < MIN_RATIO) {
+          failures.push(
+            `${theme} ${path}: ${item.label} is ${item.ratio}:1 (needs ${MIN_RATIO}:1) — ${item.foreground} on ${item.background}`,
+          );
+        }
+      }
+      console.log(`  ${path}: ${inherited.map((item) => `${item.label}=${item.ratio ?? "n/a"}`).join(", ")}`);
+    }
     await page.close();
   }
 } finally {
