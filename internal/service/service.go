@@ -453,16 +453,24 @@ func (s *Service) execute(ctx context.Context, r storage.Run) {
 		if text := storage.AttachmentPrompt(input.Attachments); text != "" {
 			prompt += text
 		}
-		output, err = s.runtime.Run(ctx, runtime.Request{Tools: tools, HandleTool: handleTool, RunID: r.ID, SessionID: r.SessionID, Runtime: r.Runtime, ModelID: r.ModelID, LastCommittedRunID: input.LastCommittedRunID, Prompt: prompt}, func(chunk string) error {
-			if len(chunk) > 64*1024 {
-				return errors.New("runtime chunk exceeds limit")
-			}
-			if err := s.Store.Delta(ctx, r, chunk); err != nil {
-				return err
-			}
-			s.signalEvents()
-			return nil
-		})
+		// A nil runtime is a configuration fault, not a reason to dereference nil
+		// and take the whole process down: a queued Run can still be claimed on a
+		// service that was started without a worker. Failing this Run keeps the
+		// queue consistent and the failure visible.
+		if s.runtime == nil {
+			err = &runtime.Failure{Code: "runtime_unavailable"}
+		} else {
+			output, err = s.runtime.Run(ctx, runtime.Request{Tools: tools, HandleTool: handleTool, RunID: r.ID, SessionID: r.SessionID, Runtime: r.Runtime, ModelID: r.ModelID, LastCommittedRunID: input.LastCommittedRunID, Prompt: prompt}, func(chunk string) error {
+				if len(chunk) > 64*1024 {
+					return errors.New("runtime chunk exceeds limit")
+				}
+				if err := s.Store.Delta(ctx, r, chunk); err != nil {
+					return err
+				}
+				s.signalEvents()
+				return nil
+			})
+		}
 		if err == nil {
 			err = s.Store.Finish(ctx, r, output, inputBytes)
 		}

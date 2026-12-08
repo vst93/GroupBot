@@ -102,18 +102,41 @@ all measured surfaces meet 4.5:1 in both themes
 - `.field-hint` 在浅色下 2.85:1 —— 改成 `--ink-secondary`，现 5.39:1
 - 我自己新增的 `.settings-note` 用了 `--ink-muted`，浅色下 3.13:1 —— 同样改成 `--ink-secondary`，现 5.78:1
 
-**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、78 项测试通过；`npm run test:extension` 9 项通过；`npm run check:theme` 现在覆盖 **7 个核心表面 + 3 个逐视图继承色表面 × 2 套主题**，全部 ≥4.5:1：
+### 5. 第三轮驳回：白名单检查本身不够
+
+审计复现了三个我漏掉的深色专属回归：`.context-tab.active`「概览」6.52→**3.45**、`.text-button`「创建 Agent」4.62→**3.44**、`.danger-quiet-button`「退出并清除凭证」5.48→**4.14**。都是主要控件，不是装饰。
+
+根因是**策略错**，不是又漏了一个选择器：`check:theme` 只测固定白名单，而生成器对**所有**颜色一律按明度镜像。浅色主题里的强调色（如 `#1d4ed8`）本就是深墨，镜像后落在深色表面上仍然偏暗。文字和表面不能用同一个变换。
+
+修复：按 CSS 属性分流。`color`/`fill`/`stroke`/`accent-color` 走 `inkColour`（提亮到 0.76–0.94 区间、保留色相；本来就是浅色的保持原样，因为它是配在饱和底色上的白字）；其余走 `invertColour`（镜像）。修后：概览 9.56:1、创建 Agent 8.96:1、退出并清除凭证 10.13:1。
+
+**更重要的是把检查从白名单改成全量配对**：现在扫 8 个视图里**全部 516 个文本节点**，在两套主题下分别测量，逐节点配对比较；`light ≥ 4.5 且 dark < 4.5` 判为回归并失败，两套都低的作为既有设计列出但不失败。这样"没人想到要列进白名单"不再是盲区。
 
 ```
-light: title=14.54 brand=14.22 workspace=11.43 sub=6.06 conn=8.49 nav=11.37 create=6.08
-       inbox empty=13.54  usage hint=5.39  settings note=5.78
-dark:  title=12.45 brand=18.49 workspace=15.66 sub=8.3 conn=11.04 nav=11.37 create=6.53
-       inbox empty=15.14  usage hint=8.79  settings note=8.9
+measured 516 text nodes per theme across 8 views
+dark-only regressions below 4.5:1: 0
+below 4.5:1 in BOTH themes (pre-existing design, not failed): 3
+  dark 2.81:1 / light 2.81:1  .nav-count  "1"
+  dark 2.81:1 / light 2.81:1  .nav-count  "0"
+  dark 3.48:1 / light 3.48:1  .nav-shortcut  "⌘ 1"
+no dark-only contrast regressions
 ```
+
+**变异验证**：把 `inkColour` 改回一律 `invertColour` → 全量扫描报 `context-tab.active|概览: 3.45:1 in dark but 6.52:1 in light`（7 个视图都报）与 `danger-quiet-button: 4.14:1`，与审计实测数字一致。
+
+### 6. 顺带修掉一个会让整个服务崩溃的真实缺陷
+
+跑 `go test ./internal/api/` 时约 6 次中有 1 次在 `service.execute` 里 nil 解引用 panic。此前我把它记为"既有抖动"就放过了——这是错的，它不只是测试噪声：`s.runtime` 为 nil 时 `execute` 直接解引用，**在生产里会让整个服务进程崩溃**，而不是让单个 Run 失败。一个没有配 worker 的 service 仍可能领取到排队的 Run。
+
+修复：`s.runtime == nil` 时把该 Run 以 `runtime_unavailable` 失败，而不是崩溃。新增 `TestRunWithoutRuntimeFailsInsteadOfPanicking`；变异验证：去掉保护后该测试直接 panic。
+
+修后 `go test ./internal/api/` 连续 10 次无 panic。
+
+**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api` 与 `internal/service` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、78 项测试通过；`npm run test:extension` 9 项通过；`npm run check:theme` 全量扫描 0 个深色专属回归。
 
 **三次变异验证**（每次都与审计/扫描实测数字一致）：去掉 `rgba()` 反转 → `title 1.32:1`；去掉导航栏跳过 → `brand 1.03:1`、`workspace 1.02:1`、`conn 1.68:1`；去掉根色覆盖 → `inbox empty 1.27:1`。
 
-**仍未测量**：深色下未被这 10 个目标覆盖的其余元素（全量扫描显示剩余低对比项都是 `⌘ J`/`⌘ K` 这类装饰性快捷键提示，浅色主题下同样存在，属既有设计而非本轮回归）；语言切换覆盖范围之外的页面正文。
+**仍未测量**：语言切换覆盖范围之外的页面正文。
 
 ## 收口复核（第四节清单 8 项）
 

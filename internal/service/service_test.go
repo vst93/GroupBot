@@ -599,3 +599,35 @@ func TestPeriodicWatchdogReapsExpiredSchedulerLeaseWithoutNewEvents(t *testing.T
 	current, _ := store.Job(ctx, "owner", job.ID)
 	t.Fatalf("periodic watchdog did not reap an expired lease without a new wake event: %+v", current)
 }
+
+// A service started without a runtime must fail the Run, not dereference nil and
+// take the process down. This was reachable: a queued Run could be claimed by a
+// service whose worker was never wired, which crashed the whole server rather
+// than failing one Run.
+func TestRunWithoutRuntimeFailsInsteadOfPanicking(t *testing.T) {
+	store, _, c := setup(t)
+	s, err := Start(store, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close(); store.Close() })
+	r := submit(t, s, c, "no-runtime", "hello")
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		current, readErr := store.Run(context.Background(), "owner", r.ID)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if current.Status != "queued" && current.Status != "running" {
+			// The Run must end failed rather than staying queued forever.
+			if current.Status != "failed" {
+				t.Fatalf("run status: %s", current.Status)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("run stayed %s", current.Status)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}

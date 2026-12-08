@@ -87,8 +87,8 @@ function hslToHex([h, s, l]) {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
-// invertColour flips lightness and damps saturation. A near-grey stays grey; a
-// soft blue tint becomes a soft dark blue tint rather than a saturated one.
+// invertColour flips lightness and damps saturation. This is the right transform
+// for a SURFACE: white becomes near-black, a pale tint becomes a dark tint.
 export function invertColour(token) {
   const rgb = parseHex(token);
   if (!rgb) return token;
@@ -96,6 +96,45 @@ export function invertColour(token) {
   const inverted = Math.min(MAX_L, Math.max(MIN_L, 1 - l));
   const damped = s * 0.75;
   return hslToHex([h, damped, inverted]);
+}
+
+// Ink lightness for text on a dark surface. Mirroring an ink colour is wrong:
+// the light theme's accent ink (#1d4ed8) already sits at L≈0.48, so mirroring it
+// lands at 0.52 — still mid-tone, and unreadable on a dark surface. Ink has to be
+// lifted, not mirrored. Measured before this change: the active context tab read
+// 3.45:1 in dark against 6.52:1 in light.
+const INK_MIN_L = 0.76;
+const INK_MAX_L = 0.94;
+
+// inkColour maps a text colour to something readable on a dark surface. A colour
+// that was already light (white text on an accent button) is kept: it was chosen
+// to sit on a saturated background, and darkening it would break that pairing.
+export function inkColour(token) {
+  const rgb = parseHex(token);
+  if (!rgb) return token;
+  const [h, s, l] = rgbToHsl(rgb);
+  if (l >= 0.65) return token;
+  // Lift to the readable band while keeping hue, so blue stays blue.
+  const lifted = Math.min(INK_MAX_L, Math.max(INK_MIN_L, 1 - l * 0.45));
+  return hslToHex([h, Math.min(0.62, s * 0.9), lifted]);
+}
+
+// inkColourRgba is inkColour for an rgb()/rgba() text colour, keeping alpha.
+function inkColourRgba(token) {
+  const match = /^rgba?\(\s*([0-9.]+)[,\s]+([0-9.]+)[,\s]+([0-9.]+)(?:[,\s/]+([0-9.]+))?\s*\)$/i.exec(
+    token,
+  );
+  if (!match) return token;
+  const rgb = [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (rgb.some((value) => Number.isNaN(value))) return token;
+  const hex = inkColour(hslToHex(rgbToHsl(rgb)));
+  const [r, g, b] = [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ];
+  const alpha = match[4] === undefined ? "" : `, ${match[4]}`;
+  return `rgba(${r}, ${g}, ${b}${alpha})`;
 }
 
 // namedColours maps the CSS colour keywords this stylesheet actually uses to
@@ -330,17 +369,32 @@ for (const block of blocks) {
       /rgba?\(/i.test(value) ||
       /\b(white|black|silver|gray|grey)\b/i.test(value);
     if (!hasColour) continue;
-    const next = invertNamed(
-      value
-        .replace(/#[0-9a-fA-F]{3,8}\b/g, (token) => {
-          if (token.length === 9) {
-            // #rrggbbaa keeps its alpha.
-            return `${invertColour(token.slice(0, 7))}${token.slice(7)}`;
-          }
-          return invertColour(token);
-        })
-        .replace(/rgba?\([^)]*\)/gi, (token) => invertRgba(token)),
-    );
+    // Text colour is ink; everything else is a surface, border or shadow. Ink is
+    // lifted so it stays readable on a dark background, while surfaces are
+    // mirrored. Treating both the same is what produced unreadable accent text.
+    const isInk =
+      property === "color" || property === "accent-color" || property === "fill" || property === "stroke";
+    const mapColour = isInk ? inkColour : invertColour;
+    const next = isInk
+      ? value
+          .replace(/#[0-9a-fA-F]{3,8}\b/g, (token) => {
+            if (token.length === 9) {
+              return `${mapColour(token.slice(0, 7))}${token.slice(7)}`;
+            }
+            return mapColour(token);
+          })
+          .replace(/rgba?\([^)]*\)/gi, (token) => inkColourRgba(token))
+      : invertNamed(
+          value
+            .replace(/#[0-9a-fA-F]{3,8}\b/g, (token) => {
+              if (token.length === 9) {
+                // #rrggbbaa keeps its alpha.
+                return `${invertColour(token.slice(0, 7))}${token.slice(7)}`;
+              }
+              return invertColour(token);
+            })
+            .replace(/rgba?\([^)]*\)/gi, (token) => invertRgba(token)),
+        );
     if (next !== value) {
       changed.push(`  ${property}: ${next};`);
       converted += 1;
