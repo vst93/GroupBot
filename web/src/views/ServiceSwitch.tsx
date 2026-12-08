@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { usePreferences } from "../lib/prefs";
 
 const localService = "http://127.0.0.1:8080";
 const lastServiceKey = "groupbot.last-service-origin";
@@ -16,6 +17,7 @@ function serviceOrigin(value: string): string | undefined {
 }
 
 export function ServiceSwitch() {
+  const { t } = usePreferences();
   const id = useId();
   const [address, setAddress] = useState(
     () => serviceOrigin(localStorage.getItem(lastServiceKey) ?? "") ?? "",
@@ -23,13 +25,13 @@ export function ServiceSwitch() {
   const [error, setError] = useState("");
   return (
     <details className="service-switch">
-      <summary>切换服务</summary>
+      <summary>{t("login.switchService")}</summary>
       <p>
         当前服务 <bdi>{location.origin}</bdi>
       </p>
       {location.origin !== localService && (
         <a href={localService} rel="noreferrer">
-          打开本机服务 · 127.0.0.1:8080
+          {t("login.openLocal")}
         </a>
       )}
       <form
@@ -37,20 +39,18 @@ export function ServiceSwitch() {
           event.preventDefault();
           const target = serviceOrigin(address);
           if (!target) {
-            setError(
-              "请输入服务首页地址。远端服务使用 HTTPS，本机服务也可使用 HTTP。",
-            );
+            setError(t("login.serviceInvalid"));
             return;
           }
           if (target === location.origin) {
-            setError("已经连接到这个服务。");
+            setError(t("login.serviceSame"));
             return;
           }
           localStorage.setItem(lastServiceKey, target);
           window.location.assign(target);
         }}
       >
-        <label htmlFor={id}>其他服务地址</label>
+        <label htmlFor={id}>{t("login.serviceLabel")}</label>
         <input
           id={id}
           type="text"
@@ -75,10 +75,10 @@ export function ServiceSwitch() {
           className="secondary-button"
           disabled={!address.trim()}
         >
-          打开服务
+          {t("login.serviceOpen")}
         </button>
       </form>
-      <p>首次连接时，请使用目标服务的 Owner token 登录。</p>
+      <p>{t("login.serviceHint")}</p>
     </details>
   );
 }

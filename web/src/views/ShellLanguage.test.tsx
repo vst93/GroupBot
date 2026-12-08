@@ -120,3 +120,30 @@ describe("English shell", () => {
     expect(composer.getAttribute("placeholder")).toContain("Message");
   });
 });
+
+// The login screen is the first thing a user sees, and it was entirely
+// hard-coded Chinese: title, copy, token placeholder, submit label, security
+// note, footer and the service switcher. It is covered by the same rule as the
+// shell, because "the interface language switches" is false if the first screen
+// does not switch.
+describe("English login screen", () => {
+  it("renders without Chinese text when no credential is present", async () => {
+    // No token: the app must show the login screen.
+    localStorage.removeItem("groupbot.owner-token");
+    renderApp();
+    const title = await screen.findByText("Keep collaboration clear.");
+    expect(title).toBeTruthy();
+    const shell = document.querySelector(".login-shell") as HTMLElement;
+    expect(shell).toBeTruthy();
+    const leaked: string[] = [];
+    for (const element of shell.querySelectorAll("*")) {
+      const text = (element.textContent ?? "").trim();
+      if (!text || element.children.length > 0) continue;
+      // The host name is data, not copy.
+      if (text === location.host) continue;
+      if (CJK.test(text))
+        leaked.push(`${element.className || element.tagName}: ${text}`);
+    }
+    expect(leaked.join(" | ")).toBe("");
+  });
+});

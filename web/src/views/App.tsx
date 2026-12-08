@@ -393,7 +393,7 @@ export function App() {
     setUnauthorizedHandler(() => {
       clearToken();
       setAuthenticated(false);
-      setLoginError("登录凭证已失效，请重新输入 owner token。");
+      setLoginError(t("login.invalidCredential"));
     });
     const capture = (event: globalThis.Event) => {
       const prompt = event as BeforeInstallPromptEvent;
@@ -1383,12 +1383,12 @@ export function App() {
             <span className="brand-presence" />
           </div>
           <p className="eyebrow">SELF-HOSTED · SINGLE OWNER</p>
-          <h1 id="login-title">让协作保持清晰。</h1>
+          <h1 id="login-title">{t("login.title")}</h1>
           <p className="login-copy">
-            登录 <bdi>{location.host}</bdi> 的工作区。
+            {t("login.copy", { host: location.host })}
           </p>
           <form onSubmit={login} className="login-form">
-            <label htmlFor="owner-token">Owner token</label>
+            <label htmlFor="owner-token">{t("login.tokenLabel")}</label>
             <div className="token-field">
               <LockKeyhole size={17} aria-hidden="true" />
               <input
@@ -1397,7 +1397,7 @@ export function App() {
                 autoComplete="current-password"
                 value={token}
                 onChange={(event) => setToken(event.target.value)}
-                placeholder="粘贴 owner.token 中的凭证…"
+                placeholder={t("login.tokenPlaceholder")}
                 required
                 autoFocus
               />
@@ -1414,23 +1414,24 @@ export function App() {
             >
               {loginPending ? (
                 <>
-                  <LoaderCircle className="spin" size={17} /> 正在验证…
+                  <LoaderCircle className="spin" size={17} />{" "}
+                  {t("login.verifying")}
                 </>
               ) : (
                 <>
-                  进入工作区 <ArrowRight size={17} />
+                  {t("login.submit")} <ArrowRight size={17} />
                 </>
               )}
             </button>
           </form>
           <ServiceSwitch />
           <p className="security-note">
-            <ShieldCheck size={15} /> 凭证仅保存在此浏览器的本地存储中。
+            <ShieldCheck size={15} /> {t("login.security")}
           </p>
         </section>
         <div className="login-footer">
           <span>GROUPBOT / PRIVATE WORKSPACE</span>
-          <span>你的数据由当前服务托管</span>
+          <span>{t("login.footer")}</span>
         </div>
       </main>
     );

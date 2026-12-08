@@ -185,7 +185,9 @@ no dark-only contrast regressions
 
 实测覆盖率（英文模式，逐视图统计仍含中文的文本节点）：**chats 0/51**、agents 3/57、groups 3/55、schedules 6/58、inbox 6/59、memories 17/70、usage 20/75、settings 37/97。即导航与会话外壳已完全英文化，其余页面按文档所述仍为中文。
 
-**T**：新增 4 项 Web 测试（切换深色并写入 `data-theme`/`color-scheme`/`localStorage`、再切回浅色；切换英文后导航与 `lang` 与 `localStorage` 同步、再切回中文；两套字典键集合相同且每个键都有非键名文案、未知键返回自身、参数替换与未知占位符保留；已存深色+英文时挂载即生效）、3 项主题不变量测试，以及真实渲染的 `npm run check:theme`（7 个表面 × 2 套主题，全部 ≥4.5:1，并经两次变异确认会失败）。`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、80 项测试通过。**语言切换未覆盖 Agent/小组/用量/记忆/设置等页面的正文**（已实测计数并记录在上一段）。
+**登录页此前整屏都是硬编码中文**，而它是用户看到的第一屏——标题、说明、token 占位、提交按钮、安全提示、页脚、切换服务全部写死。现已全部换成字典键；英文模式实测登录页 **0 处中文残留**（`.login-shell` 内）。测试并入 `ShellLanguage.test.tsx` 第三条：无凭证时渲染登录页并断言无中文；变异验证：把标题改回 `让协作保持清晰。` → 该条失败。
+
+**T**：新增 4 项 Web 测试（切换深色并写入 `data-theme`/`color-scheme`/`localStorage`、再切回浅色；切换英文后导航与 `lang` 与 `localStorage` 同步、再切回中文；两套字典键集合相同且每个键都有非键名文案、未知键返回自身、参数替换与未知占位符保留；已存深色+英文时挂载即生效）、3 项主题不变量测试，以及真实渲染的 `npm run check:theme`（7 个表面 × 2 套主题，全部 ≥4.5:1，并经两次变异确认会失败）。`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、81 项测试通过。**语言切换未覆盖 Agent/小组/用量/记忆/设置等页面的正文**（已实测计数并记录在上一段）。
 
 ## 本次切片：PDF 文本解析（工程交付，真实生成器样本未验证）
 
