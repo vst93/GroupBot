@@ -90,6 +90,8 @@ all measured surfaces meet 4.5:1 in both themes
 
 **变异验证**：去掉 `collectionWrite` 检查 → 测试报 `bound token created a conversation: 201`。
 
+同一轮探测还确认了其余会话类路由都已被拦住（绑定到 A、六个 scope 全开的令牌）：`/messages/{id}/attachments`、`/conversations/{id}/messages`、`/events`、`/run-state`、`/native-history`、`/conversations/{id}` 全部 **403**；聚合端点 `/usage`、`/human-inbox` 对绑定令牌也是 **403**（不是返回全量再过滤）；`/conversations` 列表已收窄到绑定的那一个且不含其他会话标题。这些不需要改动，记录在此以说明"边界覆盖"是被逐个探过的，不是推断。
+
 ### 3. 自己扫出来的第三个根因：`:root` 的继承色
 
 修完上面两处后我没有直接收工，而是把**全部 8 个视图**在两套主题下扫了一遍低对比文本（`scripts/.sw.mjs` 临时脚本，非提交物）。结果发现审计没提、但确实存在的第三类缺陷：`:root` 上写着 `color: #202a35`，而我的深色根块只覆盖了自定义属性，没有覆盖这个**继承色**。于是任何没有自己颜色规则的元素（`.empty-state` 等）在深色下仍是深色文字：inbox 空状态 **1.27:1**、设置页说明文字 1.29:1。
