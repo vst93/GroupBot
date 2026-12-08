@@ -494,3 +494,51 @@ func (s *Store) RecordUsage(ctx context.Context, r Run, result runtime.Result, i
 	}
 	return tx.Commit()
 }
+
+// RetryRun re-queues a failed Run without re-sending its message. It is only
+// allowed when the Run failed for a reason that did not leave the Session's
+// context in an unknown state, so a retry cannot duplicate a side effect that
+// may already have happened.
+func (s *Store) RetryRun(ctx context.Context, owner, runID string) (Run, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Run{}, err
+	}
+	defer tx.Rollback()
+	r, err := scanRun(tx.QueryRowContext(ctx, "SELECT "+runColumns+" FROM runs r JOIN conversations c ON c.id=r.conversation_id WHERE r.id=? AND c.owner_id=?", runID, owner))
+	if err != nil {
+		return Run{}, err
+	}
+	if r.Status != "failed" && r.Status != "cancelled" {
+		return Run{}, ErrConflict
+	}
+	if r.ErrorCode != nil {
+		switch *r.ErrorCode {
+		case "native_resource_unknown", "native_delivery_unknown", "native_unknown", "recovery_required", "cancel_requires_reconciliation":
+			// Side effects or resource state are unknown; re-running could
+			// duplicate work. The Owner must reconcile first.
+			return Run{}, ErrConflict
+		}
+	}
+	var busy int
+	if err = tx.QueryRowContext(ctx, "SELECT count(*) FROM runs WHERE id=? AND status IN ('queued','running','interrupted')", runID).Scan(&busy); err != nil {
+		return Run{}, err
+	}
+	if busy != 0 {
+		return Run{}, ErrConflict
+	}
+	result, err := tx.ExecContext(ctx, "UPDATE runs SET status='queued',error_code=NULL,finished_at=NULL WHERE id=? AND status IN ('failed','cancelled')", runID)
+	if err != nil {
+		return Run{}, err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return Run{}, ErrConflict
+	}
+	if err = event(ctx, tx, r.ConversationID, "run.queued", map[string]any{"run_id": runID, "retry": true, "agent_id": r.AgentID}); err != nil {
+		return Run{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return Run{}, err
+	}
+	return s.Run(ctx, owner, runID)
+}

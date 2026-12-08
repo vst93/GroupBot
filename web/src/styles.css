@@ -4981,3 +4981,401 @@ kbd {
 .schedule-manager .schedule-list li {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
+/* Agent replies render as Markdown. User text stays plain. */
+.message-markdown {
+  color: #424e5a;
+  font-size: 12px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.message-markdown > :first-child {
+  margin-top: 0;
+}
+.message-markdown > :last-child {
+  margin-bottom: 0;
+}
+.message-markdown p,
+.message-markdown ul,
+.message-markdown ol,
+.message-markdown blockquote,
+.message-markdown table,
+.message-markdown pre {
+  margin: 0 0 9px;
+}
+.message-markdown h1,
+.message-markdown h2,
+.message-markdown h3,
+.message-markdown h4 {
+  margin: 14px 0 7px;
+  color: #1f2b38;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.message-markdown h1 {
+  font-size: 15px;
+}
+.message-markdown ul,
+.message-markdown ol {
+  padding-left: 20px;
+}
+.message-markdown li {
+  margin: 2px 0;
+}
+.message-markdown li > p {
+  margin: 0;
+}
+.message-markdown blockquote {
+  padding-left: 10px;
+  border-left: 2px solid #dfe5eb;
+  color: #66727f;
+}
+.message-markdown code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #f1f4f7;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+}
+.message-markdown pre {
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #f7f9fb;
+  border: 1px solid #e8edf2;
+}
+.message-markdown pre code {
+  padding: 0;
+  background: none;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.message-markdown table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.message-markdown th,
+.message-markdown td {
+  padding: 5px 9px;
+  border: 1px solid #e4eaef;
+  text-align: left;
+}
+.message-markdown th {
+  background: #f6f8fa;
+  font-weight: 600;
+}
+.message-markdown a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.code-block {
+  position: relative;
+}
+.code-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 7px;
+  border: 1px solid #dfe5eb;
+  border-radius: 4px;
+  color: #6d7885;
+  background: #fff;
+  font-size: 10px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.code-block:hover .code-copy,
+.code-copy:focus-visible {
+  opacity: 1;
+}
+.message-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  color: #9aa5b0;
+  background: transparent;
+  font-size: 10px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.message-row:hover .message-copy,
+.message-copy:focus-visible {
+  opacity: 1;
+}
+.message-copy:hover {
+  color: #5b6875;
+  background: #f1f4f7;
+}
+/* Sidebar message search: results sit above the conversation list so a match in
+   an older chat is reachable without scrolling the whole list. */
+.message-search-results {
+  display: grid;
+  gap: 2px;
+  margin: 0 8px 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eef1f4;
+}
+.message-search-results .list-section-heading {
+  margin-bottom: 2px;
+}
+.search-count {
+  color: #9aa5b0;
+  font-size: 9px;
+}
+.search-empty {
+  margin: 4px 2px;
+  color: #9aa5b0;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.message-hit {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.message-hit:hover,
+.message-hit:focus-visible {
+  background: #f2f5f8;
+}
+.message-hit-where {
+  overflow: hidden;
+  color: #8793a0;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message-hit-text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #45525f;
+  font-size: 10px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.message-hit-text mark {
+  border-radius: 2px;
+  background: #fff2c2;
+  color: inherit;
+}
+/* Usage page */
+.usage-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.usage-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.usage-card {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.usage-card span {
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+.usage-card b {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.usage-card-warning {
+  border-color: #efdfc3;
+  background: #fffaf1;
+}
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.usage-table-wrap h3 {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.usage-table th,
+.usage-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #eef1f4;
+  text-align: right;
+  white-space: nowrap;
+}
+.usage-table th:first-child,
+.usage-table td:first-child {
+  max-width: 220px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.usage-table th {
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+.usage-unknown {
+  color: #a2662a;
+  font-weight: 600;
+}
+/* Group knowledge: checkpoint, blackboard and charter in one place. */
+.group-knowledge {
+  display: grid;
+  gap: 14px;
+}
+.knowledge-checkpoint {
+  display: grid;
+  gap: 8px;
+}
+.knowledge-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+.knowledge-checkpoint > p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.knowledge-checkpoint ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.knowledge-questions b {
+  color: var(--ink);
+  font-size: 12px;
+}
+.knowledge-form {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.knowledge-form label {
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+.knowledge-form textarea,
+.knowledge-form input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid #dfe5eb;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.knowledge-form button {
+  justify-self: start;
+  margin-top: 4px;
+}
+.knowledge-board {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.knowledge-board li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.knowledge-board b {
+  color: var(--ink);
+  font-size: 12px;
+}
+.knowledge-board p {
+  margin: 3px 0 0;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.knowledge-board span {
+  flex-shrink: 0;
+  color: #9aa5b0;
+  font-size: 10px;
+}
+.knowledge-history summary {
+  margin-top: 12px;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+.knowledge-history ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+}
+.knowledge-history li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-secondary);
+}
+.governance-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+.run-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 3px 8px;
+  border: 1px solid #dfe5eb;
+  border-radius: 5px;
+  color: #55616e;
+  background: #fff;
+  font-size: 10px;
+  cursor: pointer;
+}
+.run-retry:hover {
+  border-color: #8bb2ef;
+  color: var(--blue);
+}

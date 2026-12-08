@@ -16,6 +16,8 @@ import {
   Inbox as InboxIcon,
   LoaderCircle,
   LockKeyhole,
+  RotateCcw,
+  Search,
   Menu,
   MessageCircle,
   MoreHorizontal,
@@ -53,12 +55,17 @@ import {
 } from "./NativeChat";
 import { ServiceSwitch } from "./ServiceSwitch";
 import { GoalsManager } from "./GoalsManager";
+import { GroupKnowledge } from "./GroupKnowledge";
+import { GroupGovernance } from "./GroupGovernance";
 import { HumanInbox } from "./HumanInbox";
 import { NativeHistoryPanel } from "./NativeHistoryPanel";
 import { ToolPolicyCard } from "./ToolPolicy";
 import { MentionTextarea, mentionedAgentIds } from "./MentionTextarea";
+import { CopyMessage, MarkdownBlock } from "./MarkdownBlock";
+import type { MessageSearchHit } from "../lib/types";
 import { ScheduleManager } from "./ScheduleManager";
 import { ScheduleOverview } from "./ScheduleOverview";
+import { UsageOverview } from "./UsageOverview";
 import type {
   Agent,
   NativeProfile,
@@ -91,10 +98,18 @@ type Section =
   | "schedules"
   | "inbox"
   | "memories"
+  | "usage"
   | "settings";
 // Tasks and goals are properties of one group, so they live inside the group
 // management surface instead of competing with it in the primary rail.
-type GroupTab = "overview" | "members" | "tasks" | "goals" | "schedule";
+type GroupTab =
+  | "overview"
+  | "members"
+  | "tasks"
+  | "goals"
+  | "knowledge"
+  | "governance"
+  | "schedule";
 type Modal = "agent" | "group" | "conversation" | null;
 
 function nativeCollaborationOperationLabel(operation: string) {
@@ -151,6 +166,7 @@ export function App() {
       "schedules",
       "inbox",
       "memories",
+      "usage",
       "settings",
     ].includes(view ?? "")
       ? (view as Section)
@@ -1183,6 +1199,28 @@ export function App() {
     }
   };
 
+  const retryRun = async (run: Run) => {
+    try {
+      const queued = await api.retryRun(run.id);
+      if (activeRef.current !== run.conversation_id) return;
+      setRuns((current) =>
+        current.map((item) =>
+          item.id === run.id
+            ? { ...item, status: queued.status, error_code: null }
+            : item,
+        ),
+      );
+      setPageError("");
+    } catch (error) {
+      if (activeRef.current === run.conversation_id)
+        setPageError(
+          error instanceof Error
+            ? error.message
+            : "重试被拒绝；若结果未知，请先核对再重试。",
+        );
+    }
+  };
+
   const signOut = () => {
     clearToken();
     setAuthenticated(false);
@@ -1279,6 +1317,45 @@ export function App() {
     ].includes(run.status),
   );
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  // Search covers message bodies, not just conversation titles. It is debounced
+  // and only runs for a real query, so typing in the sidebar cannot hammer the
+  // index on every keystroke.
+  const [messageHits, setMessageHits] = useState<MessageSearchHit[]>([]);
+  const [hitsLoading, setHitsLoading] = useState(false);
+  const [hitsError, setHitsError] = useState("");
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query.length < 1) {
+      setMessageHits([]);
+      setHitsError("");
+      return;
+    }
+    let current = true;
+    const timer = window.setTimeout(() => {
+      setHitsLoading(true);
+      void api
+        .searchMessages(query, 20)
+        .then((page) => {
+          if (!current) return;
+          setMessageHits(page.items);
+          setHitsError("");
+        })
+        .catch((error) => {
+          if (!current) return;
+          setMessageHits([]);
+          setHitsError(
+            error instanceof Error ? error.message : "搜索失败，请重试",
+          );
+        })
+        .finally(() => {
+          if (current) setHitsLoading(false);
+        });
+    }, 220);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery]);
   const visibleConversations = conversations.filter((conversation) => {
     if (!normalizedQuery) return true;
     const label = [
@@ -1405,6 +1482,13 @@ export function App() {
             <span>记忆</span>
           </button>
           <button
+            className={section === "usage" ? "nav-item active" : "nav-item"}
+            onClick={() => setSection("usage")}
+          >
+            <Activity size={17} />
+            <span>用量</span>
+          </button>
+          <button
             className={section === "settings" ? "nav-item active" : "nav-item"}
             onClick={() => setSection("settings")}
           >
@@ -1477,6 +1561,41 @@ export function App() {
           <kbd>⌘ K</kbd>
         </label>
         <div className="conversation-list">
+          {normalizedQuery && (
+            <div className="message-search-results" aria-live="polite">
+              <div className="list-section-heading">
+                <span>
+                  <Search size={13} /> 消息内容
+                </span>
+                <span className="search-count">
+                  {hitsLoading ? "搜索中…" : `${messageHits.length} 条`}
+                </span>
+              </div>
+              {hitsError && (
+                <p className="search-empty" role="alert">
+                  {hitsError}
+                </p>
+              )}
+              {!hitsError && !hitsLoading && messageHits.length === 0 && (
+                <p className="search-empty">没有匹配的消息正文。</p>
+              )}
+              {messageHits.map((hit) => (
+                <button
+                  type="button"
+                  className="message-hit"
+                  key={hit.id}
+                  onClick={() => selectConversation(hit.conversation_id)}
+                >
+                  <span className="message-hit-where">
+                    {hit.group_name || hit.conversation_title}
+                  </span>
+                  <span className="message-hit-text">
+                    {highlight(hit.content, searchQuery.trim())}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           {loading ? (
             <div className="sidebar-loading">
               <LoaderCircle className="spin" size={18} /> 正在整理工作区…
@@ -1775,6 +1894,7 @@ export function App() {
                           : "") + (streamingText[run.id] ?? "")
                       }
                       onCancel={() => void cancelRun(run)}
+                      onRetry={() => void retryRun(run)}
                     />
                   ))}
                   <div ref={listEndRef} />
@@ -2536,9 +2656,14 @@ function MessageBubble({
           <b>{user ? "你" : (agentName ?? "Agent")}</b>
           <time>{prettyTime(message.created_at)}</time>
         </div>
-        <div className={`message-content ${user ? "user-content" : ""}`}>
-          {message.content}
-        </div>
+        {user ? (
+          <div className="message-content user-content">{message.content}</div>
+        ) : (
+          // Agent replies are Markdown; user text stays literal so an accidental
+          // backtick or asterisk in your own message is not reinterpreted.
+          <MarkdownBlock content={message.content} />
+        )}
+        <CopyMessage text={message.content} />
       </div>
     </article>
   );
@@ -2549,11 +2674,13 @@ function RunIndicator({
   agent,
   text,
   onCancel,
+  onRetry,
 }: {
   run: Run;
   agent?: Agent;
   text: string;
   onCancel: () => void;
+  onRetry: () => void;
 }) {
   const label =
     run.status === "queued"
@@ -2607,8 +2734,28 @@ function RunIndicator({
               : "本次运行没有完成。你可以检查消息后重新发送。"}
           </span>
         )}
+        {(run.status === "failed" || run.status === "cancelled") && (
+          <button className="run-retry" onClick={onRetry}>
+            <RotateCcw size={12} /> 重试这次运行
+          </button>
+        )}
       </div>
     </div>
+  );
+}
+
+// A hit is already a bounded preview; mark the matched span so a long preview
+// still shows why it matched. Only the query text is wrapped, never HTML.
+function highlight(text: string, query: string) {
+  if (!query) return text;
+  const index = text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
+  if (index < 0) return text;
+  return (
+    <>
+      {text.slice(0, index)}
+      <mark>{text.slice(index, index + query.length)}</mark>
+      {text.slice(index + query.length)}
+    </>
   );
 }
 
@@ -3895,6 +4042,8 @@ function GroupManagement({
     ["members", "成员"],
     ["tasks", "任务"],
     ["goals", "目标"],
+    ["knowledge", "知识"],
+    ["governance", "治理"],
     ["schedule", "定时"],
   ];
 
@@ -4010,6 +4159,12 @@ function GroupManagement({
                 onError={onError}
                 initialGroupId={selected.id}
               />
+            )}
+            {tab === "knowledge" && (
+              <GroupKnowledge group={selected} onError={onError} />
+            )}
+            {tab === "governance" && (
+              <GroupGovernance group={selected} onError={onError} />
             )}
             {tab === "goals" && (
               <GoalsManager
@@ -4346,6 +4501,7 @@ function SectionOverlay({
           onError={onError}
         />
       )}
+      {section === "usage" && <UsageOverview onError={onError} />}
       {section === "settings" && (
         <div className="settings-layout">
           {serviceStatus?.native_development && (

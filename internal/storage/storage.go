@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"groupbot/internal/runtime"
@@ -166,6 +167,9 @@ func open(path string, nativeDevelopment bool) (_ *Store, err error) {
 	if err = s.ensureAgentDetails(context.Background()); err != nil {
 		return nil, err
 	}
+	if err = s.ensureMessageSearch(context.Background()); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 func (s *Store) Close() error {
@@ -173,6 +177,30 @@ func (s *Store) Close() error {
 	if e := s.lock.Close(); err == nil {
 		err = e
 	}
+	return err
+}
+
+// messageSearchSchema is created lazily for both migration lines, like the
+// resource archive ledger: the legacy line is pinned at 013 and would otherwise
+// never receive the index. Every statement is idempotent.
+const messageSearchSchema = `CREATE VIRTUAL TABLE IF NOT EXISTS message_fts USING fts5(content, content='messages', content_rowid='rowid', tokenize='trigram');
+CREATE TRIGGER IF NOT EXISTS messages_fts_insert AFTER INSERT ON messages BEGIN
+ INSERT INTO message_fts(rowid, content) VALUES(new.rowid, new.content);
+END;
+CREATE TRIGGER IF NOT EXISTS messages_fts_delete AFTER DELETE ON messages BEGIN
+ INSERT INTO message_fts(message_fts, rowid, content) VALUES('delete', old.rowid, old.content);
+END;
+CREATE TRIGGER IF NOT EXISTS messages_fts_update AFTER UPDATE OF content ON messages BEGIN
+ INSERT INTO message_fts(message_fts, rowid, content) VALUES('delete', old.rowid, old.content);
+ INSERT INTO message_fts(rowid, content) VALUES(new.rowid, new.content);
+END;`
+
+func (s *Store) ensureMessageSearch(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, messageSearchSchema); err != nil {
+		return err
+	}
+	// Backfill once; the NOT IN guard makes repeated opens cheap and safe.
+	_, err := s.db.ExecContext(ctx, "INSERT INTO message_fts(rowid,content) SELECT rowid,content FROM messages WHERE rowid NOT IN (SELECT rowid FROM message_fts)")
 	return err
 }
 
@@ -584,6 +612,9 @@ func (s *Store) Conversations(ctx context.Context, owner string) ([]Conversation
 
 const messageColumns = "id,conversation_id,seq,role,content,created_at,COALESCE(author_agent_id,''),mentions,COALESCE(source_run_id,'')"
 
+// qualifiedMessageColumns is the same list for queries that join other tables.
+const qualifiedMessageColumns = "m.id,m.conversation_id,m.seq,m.role,m.content,m.created_at,COALESCE(m.author_agent_id,''),m.mentions,COALESCE(m.source_run_id,'')"
+
 func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
 	var m Message
 	var mentions string
@@ -667,4 +698,66 @@ func (s *Store) Events(ctx context.Context, owner, conversation string, after in
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+// MessageSearchHit is one Owner-visible match. It carries only what a result
+// list needs: where it is and a bounded preview, never the full transcript.
+type MessageSearchHit struct {
+	Message
+	ConversationTitle string `json:"conversation_title"`
+	GroupID           string `json:"group_id"`
+	GroupName         string `json:"group_name"`
+}
+
+// SearchMessages searches the Owner's own messages. Scope is filtered in SQL
+// before ranking so a query can never surface a conversation the caller cannot
+// open. Short queries fall back to instr because trigram needs three characters.
+func (s *Store) SearchMessages(ctx context.Context, owner, query string, limit int) ([]MessageSearchHit, error) {
+	query = strings.TrimSpace(query)
+	if query == "" || len(query) > 200 || limit < 1 || limit > 50 {
+		return nil, ErrConflict
+	}
+	base := `SELECT ` + messageColumns + `,c.title,COALESCE(c.group_id,''),COALESCE(g.name,'') FROM messages m
+		JOIN conversations c ON c.id=m.conversation_id
+		LEFT JOIN groups g ON g.id=c.group_id
+		WHERE c.owner_id=? AND NOT EXISTS(SELECT 1 FROM resource_archives a WHERE a.resource_type='conversation' AND a.resource_id=c.id)
+		AND (c.group_id IS NULL OR NOT EXISTS(SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=c.group_id))`
+	// messageColumns is unqualified, so qualify the table for this join.
+	base = strings.Replace(base, messageColumns, qualifiedMessageColumns, 1)
+	var rows *sql.Rows
+	var err error
+	if utf8.RuneCountInString(query) >= 3 {
+		rows, err = s.db.QueryContext(ctx, base+` AND m.rowid IN(SELECT rowid FROM message_fts WHERE message_fts MATCH ?) ORDER BY m.created_at DESC,m.id LIMIT ?`, owner, `"`+strings.ReplaceAll(query, `"`, `""`)+`"`, limit)
+	} else {
+		rows, err = s.db.QueryContext(ctx, base+` AND instr(lower(m.content),lower(?))>0 ORDER BY m.created_at DESC,m.id LIMIT ?`, owner, query, limit)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []MessageSearchHit{}
+	for rows.Next() {
+		var hit MessageSearchHit
+		var mentions string
+		if err = rows.Scan(&hit.ID, &hit.ConversationID, &hit.Seq, &hit.Role, &hit.Content, &hit.CreatedAt, &hit.AuthorAgentID, &mentions, &hit.SourceRunID, &hit.ConversationTitle, &hit.GroupID, &hit.GroupName); err != nil {
+			return nil, err
+		}
+		if json.Unmarshal([]byte(mentions), &hit.Mentions) != nil {
+			hit.Mentions = []string{}
+		}
+		hit.Content = boundedPreview(hit.Content, 240)
+		out = append(out, hit)
+	}
+	return out, rows.Err()
+}
+
+// boundedPreview collapses whitespace and truncates on rune boundaries so a
+// single long message cannot dominate a result list.
+func boundedPreview(content string, limit int) string {
+	flat := strings.Join(strings.Fields(content), " ")
+	runes := []rune(flat)
+	if len(runes) <= limit {
+		return flat
+	}
+	return string(runes[:limit]) + "…"
 }

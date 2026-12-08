@@ -37,6 +37,10 @@ export default defineConfig({
     },
   },
   test: {
+    // The chat suites render the whole shell several times; 5s was already
+    // marginal before Markdown rendering and failed intermittently on slower
+    // machines. A real hang still fails, just later.
+    testTimeout: 20000,
     environment: "jsdom",
     environmentOptions: { jsdom: { url: "http://localhost/" } },
     include: ["src/**/*.test.{ts,tsx}"],

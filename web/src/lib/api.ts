@@ -27,6 +27,8 @@ import type {
   Group,
   Member,
   Memory,
+  MessageSearchHit,
+  UsageReport,
   Mission,
   Message,
   Model,
@@ -135,6 +137,15 @@ const list = <T>(path: string) =>
   request<{ items: T[] }>(path).then((value) => value.items ?? []);
 export const api = {
   status: () => request<ServiceStatus>("/api/v1/status"),
+  usage: (days = 30) => request<UsageReport>(`/api/v1/usage?days=${days}`),
+  retryRun: (id: string) =>
+    request<Run>(`/api/v1/runs/${encodeURIComponent(id)}/retry`, {
+      method: "POST",
+    }),
+  searchMessages: (q: string, limit = 20) =>
+    request<{ items: MessageSearchHit[] }>(
+      `/api/v1/messages/search?q=${encodeURIComponent(q)}&limit=${limit}`,
+    ),
   humanInbox: () => list<HumanInboxItem>("/api/v1/human-inbox"),
   discoverPi: () =>
     request<{ binary_path: string; cwd: string; launcher?: "volta" }>(

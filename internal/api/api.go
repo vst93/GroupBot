@@ -85,6 +85,8 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/tools", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.agentTools()}) })
 	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
 	mux.HandleFunc("GET /api/v1/human-inbox", a.humanInbox)
+	mux.HandleFunc("GET /api/v1/messages/search", a.searchMessages)
+	mux.HandleFunc("GET /api/v1/usage", a.usageReport)
 	mux.HandleFunc("GET /api/v1/groups", a.groups)
 	mux.HandleFunc("POST /api/v1/groups", a.createGroup)
 	mux.HandleFunc("GET /api/v1/groups/{id}", a.group)
@@ -202,6 +204,7 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	})
 	mux.HandleFunc("GET /api/v1/runs/{id}", a.run)
 	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", a.cancel)
+	mux.HandleFunc("POST /api/v1/runs/{id}/retry", a.retryRun)
 	mux.HandleFunc("GET /api/v1/runs/{id}/usage", a.usage)
 	mux.HandleFunc("GET /api/v1/runs/{id}/tools", a.toolAudit)
 	mux.HandleFunc("GET /api/v1/memories", a.memories)
@@ -543,6 +546,50 @@ func (a *API) messages(w http.ResponseWriter, r *http.Request) {
 	}
 	write(w, 200, map[string]any{"items": items, "next_cursor": next})
 }
+
+// usageReport backs the Owner usage page. It aggregates only the Owner's own
+// Runs and reports unknown usage separately instead of as zero.
+func (a *API) usageReport(w http.ResponseWriter, r *http.Request) {
+	days := 30
+	if value := r.URL.Query().Get("days"); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 365 {
+			problem(w, 400, "invalid_days", "days must be 1..365")
+			return
+		}
+		days = parsed
+	}
+	report, err := a.service.Store.UsageReport(r.Context(), owner, days)
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, report)
+}
+
+// searchMessages backs the chat search box. It is Owner-scoped in SQL, so a
+// query cannot reveal a conversation the caller could not already open.
+func (a *API) searchMessages(w http.ResponseWriter, r *http.Request) {
+	limit := 20
+	if value := r.URL.Query().Get("limit"); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 50 {
+			problem(w, 400, "invalid_limit", "limit must be 1..50")
+			return
+		}
+		limit = parsed
+	}
+	items, err := a.service.Store.SearchMessages(r.Context(), owner, r.URL.Query().Get("q"), limit)
+	if errors.Is(err, storage.ErrConflict) {
+		problem(w, 400, "invalid_query", "q must be 1..200 characters")
+		return
+	}
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"items": items})
+}
 func (a *API) nativeUnavailable(w http.ResponseWriter) {
 	message := "Native chat execution port is not connected"
 	if !native.PlatformSupported {
@@ -627,6 +674,22 @@ func (a *API) cancel(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
+	write(w, 200, item)
+}
+
+// retryRun re-queues a failed Run whose message is already durable. It refuses
+// unknown side effects so a retry cannot duplicate work.
+func (a *API) retryRun(w http.ResponseWriter, r *http.Request) {
+	item, err := a.service.Store.RetryRun(r.Context(), owner, r.PathValue("id"))
+	if errors.Is(err, storage.ErrConflict) {
+		problem(w, 409, "retry_refused", "Only failed or cancelled Runs without unknown side effects can be retried")
+		return
+	}
+	if err != nil {
+		failure(w, err)
+		return
+	}
+	a.service.Changed()
 	write(w, 200, item)
 }
 func (a *API) usage(w http.ResponseWriter, r *http.Request) {

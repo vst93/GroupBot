@@ -1,0 +1,102 @@
+# 与 DS-Bot 的功能层差距（v3 架构下的对照）
+
+更新时间：2026-12-08。对照对象：DS-Bot v0.4.7 README（`https://github.com/Fei-Craft/DS-Bot`）。
+本文只做**功能层与 Agent 交互**对照。底层差异（DSH 插件 vs 完整 Pi CLI + RPC + 薄 Extension；单机桌面 vs 服务端多组）不在此比较，也不作为追赶理由。
+
+## 一、结论先行
+
+我们的**领域模型比 DS-Bot 更完整**（五作用域记忆、Goal/Task/Artifact/证据门控、审批绑定、跨组网络、Drive、反思），但**可用性远低于它**。问题不是缺想法，而是三类结构性缺口：
+
+1. **能力有服务端、没有入口**。43 个 `web/src/lib/api.ts` 方法从未被任何界面调用：checkpoint、blackboard、charter、proposals、strategy、reflection、capabilities、cross-group、Feishu、memory 批量审核、Agent/小组工具策略读取等。这就是「散成一盘沙」的直接证据——规则写在 `plan-v3/` 里，代码也实现了，但用户在界面上看不到、改不了。
+2. **对话体验落后一个代际**。Agent 回复是纯文本一块，没有 Markdown、没有代码块与复制、没有引用回复、没有消息搜索、没有未读、没有重试。DS-Bot 这些是默认能力。
+3. **成本与治理不可见**。`usage_records` 只在单 Run 上暴露，没有聚合；而我们的 Goal 预算、监督、审批全都建立在「费用可核对」之上。用户看不到花销，就无法信任自治。
+
+## 二、逐项对照
+
+图例：✅ 已有且可用 ｜ 🟡 有服务端、缺界面/入口 ｜ ❌ 缺失 ｜ ➖ 明确非目标
+
+### 对话与消息（最影响「能不能用」）
+
+| 能力 | DS-Bot | GroupBot | 说明 |
+|---|---|---|---|
+| Markdown 渲染 | ✅ | ❌ | 回复整块纯文本输出，表格/标题/加粗全部原样显示 |
+| 代码块高亮 + 复制 | ✅ | ❌ | 同上，且无复制按钮 |
+| 消息搜索 | ✅ SQLite FTS | ❌ | 侧栏搜索只过滤会话标题，不搜消息正文 |
+| 引用回复 / 引用其他会话作上下文 | ✅ | ❌ | 无 reply_to，无「引用会话」 |
+| 未读与徽标 | ✅ | ❌ | 无 unread 状态 |
+| 重试 / 重新生成 | ✅ | ❌ | 只有停止 |
+| 附件 / 文件上传 | ✅ | ❌ | 无 attachments 表，无上传端点 |
+| 流式输出 | ✅ | ✅ | 已有 |
+| @ 成员选择 | ✅ 内联 | ✅ 内联（本次） | 已对齐 |
+| 停止运行 | ✅ | ✅ | 已有 |
+
+### Agent 与执行
+
+| 能力 | DS-Bot | GroupBot | 说明 |
+|---|---|---|---|
+| 每 Bot 独立工作目录 | ✅ | 🟡 | 存在 Profile.cwd，但 Agent 表单不能单独改 |
+| 独立上下文 / 新分段（`/new-part`） | ✅ | 🟡 | 内部有 retire，无用户入口 |
+| 本地 CLI Agent 接入 | ✅ 十几种 | ✅ Pi 原生 | 架构选择，不算缺口 |
+| 私有 Bot（隔离工作区/记忆） | ✅ | 🟡 | 记忆有 restricted 级别，无「私有 Agent」形态 |
+| 工具权限分级 | ✅ 预设 | ✅ 两级开关 | 已对齐 |
+| MCP 服务管理界面 | ✅ | ❌ | 有 `/api/v1/native/mcp` 客户端，无管理界面 |
+| Skills / 能力包 | ✅ Always/Catalog/Off | ❌ | 无 skills 概念，只有 Profile 继承 |
+| 浏览器 / 电脑操作 | ✅ | ➖ | `plan-v3/PRODUCT.md` 明确不做原生桌面客户端 |
+
+### 团队与治理（我们的强项，但用户看不见）
+
+| 能力 | DS-Bot | GroupBot | 说明 |
+|---|---|---|---|
+| 群聊 + 管理员 | ✅ | ✅ | 已有 |
+| 群内任务板 / 待办 | ✅ | ✅ | 已有 tasks |
+| Goal + 阶段验收 | ✅ `/goal` | ✅ | 服务端完整，界面在 GoalsManager |
+| 群记忆 | ✅ 单一 | ✅ 五作用域 | 我们更强 |
+| Checkpoint（共享认知快照） | ❌ | 🟡 | 服务端有，零界面 |
+| Blackboard（共享工作台） | ❌ | 🟡 | 服务端有，零界面 |
+| Charter（组规） | ❌ | 🟡 | 服务端有，零界面 |
+| 提案 / 投票 / 意见 | ❌ | 🟡 | 服务端有，零界面 |
+| 策略提案与回滚 | ❌ | 🟡 | 服务端有，零界面 |
+| 反思（Reflection） | ❌ | 🟡 | 服务端有，零界面 |
+| 能力目录 / 跨组委托 | ❌ | 🟡 | 服务端有，零界面 |
+| Human Inbox | ✅ Overview 待办 | ✅ | 已含记忆候选（本次） |
+| 记忆批量审核 | ✅ | 🟡 | `reviewMemoryBatch` 无界面 |
+
+### 成本与观测
+
+| 能力 | DS-Bot | GroupBot | 说明 |
+|---|---|---|---|
+| 用量页（按时间/Agent/模型） | ✅ | ❌ | 只有单 Run usage，无聚合 |
+| 费用估算 | ✅ | 🟡 | 记录 cost_usd，原生 Run 多为未知，界面无展示 |
+| 预算 / 监督面板 | ❌ | ✅ | 我们有，DS-Bot 没有 |
+
+### 接入与分发
+
+| 能力 | DS-Bot | GroupBot | 说明 |
+|---|---|---|---|
+| IM 连接（微信/飞书/QQ…） | ✅ 8 种 | 🟡 | 仅 Feishu webhook，无界面 |
+| 对外 API + 令牌 | ✅ | 🟡 | Owner token 单层，无 scoped token |
+| 移动端 | ✅ 原生 App | ➖ | 只做 Web/PWA |
+| 多语言 / 主题 | ✅ 8 语言 | ❌ | 单中文，单主题 |
+
+## 三、按「可用性收益 / 工作量」排序的推进顺序
+
+1. **P0-A Markdown + 代码块 + 复制**：所有回复立刻变得可读。纯前端。
+2. **P0-B 消息搜索**：migration + 端点 + 侧栏结果。DS-Bot 有，我们零。
+3. **P0-C 用量聚合页**：让预算与自治可信。
+4. **P1-A 小组「知识」页**：把 checkpoint / blackboard / charter 三个已有 API 收进一个分页，终结「散沙」。
+5. **P1-B 提案 / 策略 / 反思 / 能力**：同一分页下的「治理」区。
+6. **P1-C 重试、引用回复、未读**：对话完整性。
+7. **P2 附件、Skills、MCP 管理界面、IM 多平台、scoped token、多语言**。
+
+## 四、本轮已交付
+
+| 项 | 交付内容 | 证据 |
+|---|---|---|
+| P0-A | Agent 回复按 Markdown 渲染（标题/列表/表格/引用/代码块），每个代码块独立复制按钮，整条消息可复制；渲染前按白名单重建 DOM，`javascript:` 链接与 `onerror` 等属性被剥离 | `MarkdownBlock.test.tsx` 3 项 |
+| P0-B | 消息正文搜索：SQLite FTS5 trigram 索引（懒加载，兼容两条迁移线），中文双字回退 `instr`，侧栏结果按会话跳转并高亮命中片段，已归档会话不出现在结果中 | `TestSearchMessagesFindsChineseSubstringsWithinOwnerScope`、侧栏渲染 |
+| P0-C | 用量页：按天/Agent/模型聚合，未知费用单独计数且显示「未知」而非 `$0` | `TestUsageReportSeparatesUnknownFromZero`、`UsageOverview` 测试 |
+| P1-A | 小组「知识」分页：检查点（含采纳/拒绝与历史版本）、共享工作台、小组规则，三者原先零界面 | `GroupKnowledge.test.tsx` |
+| P1-B | 小组「治理」分页：提案（提交/采纳/拒绝）、反思开关与记录、能力目录登记 | `GroupGovernance.test.tsx` |
+| P1-C | 失败/取消 Run 的重试：复用原消息重新排队；未知副作用（`native_resource_unknown` 等）拒绝重试 | `TestRetryRunRefusesUnknownSideEffects` |
+
+仍待实现：附件上传、Skills/能力包、MCP 管理界面、IM 多平台、scoped API token、多语言与主题、未读状态、引用回复、引用其他会话作上下文。

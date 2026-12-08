@@ -289,6 +289,31 @@ export type Conversation = {
   title: string;
   created_at: string;
 };
+export type UsageBucket = {
+  key: string;
+  label: string;
+  runs: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cached_input_tokens: number | null;
+  cost_usd: number | null;
+  unknown_runs: number;
+};
+export type UsageReport = {
+  days: number;
+  since: string;
+  total: UsageBucket;
+  by_day: UsageBucket[];
+  by_agent: UsageBucket[];
+  by_model: UsageBucket[];
+  native_runs: number;
+  unknown_runs: number;
+};
+export type MessageSearchHit = Message & {
+  conversation_title: string;
+  group_id: string;
+  group_name: string;
+};
 export type Message = {
   id: string;
   conversation_id: string;
