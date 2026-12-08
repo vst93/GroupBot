@@ -190,14 +190,26 @@ func (s *Store) Close() error {
 // other new schema: the legacy line is pinned at 013. ALTER TABLE ADD COLUMN
 // fails when the column exists, so existence is checked first.
 func (s *Store) ensureMessageReplyColumn(ctx context.Context) error {
+	return ensureMessageReplyColumnTx(ctx, s.db)
+}
+
+// queryExecer is the subset shared by *sql.DB and *sql.Tx. Reply storage runs
+// inside the send transaction, and the store pins a single connection, so it
+// must use the transaction handle rather than the pool.
+type queryExecer interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func ensureMessageReplyColumnTx(ctx context.Context, q queryExecer) error {
 	var count int
-	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM pragma_table_info('messages') WHERE name='reply_to_id'").Scan(&count); err != nil {
+	if err := q.QueryRowContext(ctx, "SELECT count(*) FROM pragma_table_info('messages') WHERE name='reply_to_id'").Scan(&count); err != nil {
 		return err
 	}
 	if count == 1 {
 		return nil
 	}
-	_, err := s.db.ExecContext(ctx, "ALTER TABLE messages ADD COLUMN reply_to_id TEXT REFERENCES messages(id) ON DELETE SET NULL")
+	_, err := q.ExecContext(ctx, "ALTER TABLE messages ADD COLUMN reply_to_id TEXT REFERENCES messages(id) ON DELETE SET NULL")
 	// A concurrent open could have added it between the check and the alter.
 	if err != nil && strings.Contains(err.Error(), "duplicate column") {
 		return nil
@@ -766,7 +778,7 @@ func (s *Store) SearchMessages(ctx context.Context, owner, query string, limit i
 	for rows.Next() {
 		var hit MessageSearchHit
 		var mentions string
-		if err = rows.Scan(&hit.ID, &hit.ConversationID, &hit.Seq, &hit.Role, &hit.Content, &hit.CreatedAt, &hit.AuthorAgentID, &mentions, &hit.SourceRunID, &hit.ConversationTitle, &hit.GroupID, &hit.GroupName); err != nil {
+		if err = rows.Scan(&hit.ID, &hit.ConversationID, &hit.Seq, &hit.Role, &hit.Content, &hit.CreatedAt, &hit.AuthorAgentID, &mentions, &hit.SourceRunID, &hit.ReplyToID, &hit.ConversationTitle, &hit.GroupID, &hit.GroupName); err != nil {
 			return nil, err
 		}
 		if json.Unmarshal([]byte(mentions), &hit.Mentions) != nil {

@@ -10,6 +10,10 @@
 
 前端在消息上提供「引用」，输入框上方显示可取消的预览条。取消或发送成功后清空，切换会话也清空——测试专门断言取消后的普通消息 `reply_to` 为空，防止引用悄悄跟到下一条消息。
 
+**修复的两个连带问题**：`SearchMessages` 的 `Scan` 目标随 `messageColumns` 增加而漏了一列（新增 `ReplyToID`）；`native_fencing_migration_test` 手工构造 `&Store{db: db}` 绕过 `Open()`，因此不会跑到懒加载建列——现在发送路径在事务内也调用 `ensureMessageReplyColumnTx`，不依赖用的是哪个构造函数。
+
+**观察到的既有抖动**：`go test ./internal/api/` 偶尔（6 次中 1 次）在 `service.execute` 里 nil 解引用 panic。在改动前的 HEAD 上同样复现，与本切片无关，记录为既有问题。
+
 **T**：新增 3 项存储测试（同会话引用成功、跨会话拒绝、不存在拒绝、自引用拒绝；原文截断与标签；提示词含引用但不含历史重放）、1 项 API 测试（`reply_to` 持久化并出现在列表、跨会话 4xx、不存在 4xx）、2 项 Web 测试（发送带 `reply_to` 且预览清除、取消后不带）。`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、69 项测试通过。**引用内容的模型效果、以及引用附件/图片消息时的表现未验证**——当前只把文本带进提示词。
 
 ## 本次切片：未读状态（工程交付，多设备同步未验证）

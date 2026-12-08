@@ -567,6 +567,12 @@ func (s *Store) sendMessageTx(ctx context.Context, tx *sql.Tx, owner, conversati
 	encoded, _ := json.Marshal(mentions)
 	// A quote must exist in this conversation and must already be visible, so a
 	// client cannot point a reply at a message it was never shown.
+	// A Store built without Open (tests simulating an older database) may not
+	// have the column yet, and the send path must not depend on which
+	// constructor was used.
+	if err = ensureMessageReplyColumnTx(ctx, tx); err != nil {
+		return m, nil, false, err
+	}
 	// Validate after the sequence is known but before the insert, so a reply
 	// cannot quote a message that does not exist yet.
 	if err = validateReplyTarget(ctx, tx, conversation, m.Seq, replyTo); err != nil {
