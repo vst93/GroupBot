@@ -125,7 +125,7 @@
 
 **chats 0/80**、agents 8/93、groups 4/87、schedules 6/89、inbox 6/90、memories 30/115、usage 23/110、settings 43/151。
 
-**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api`、`internal/service` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、**90 项**测试通过（i18n 套件 11 项，含模态框、引用选择器、选中会话后的消息线程、上下文面板逐标签；主题不变量 4 项，含白字填充色检查）；`npm run test:extension` 9 项；`npm run check:theme` 3 场景 996 个文本节点 × 2 套主题，0 个深色专属回归。
+**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api`、`internal/service` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、**90 项**测试通过（i18n 套件 12 项，含模态框、引用选择器、选中会话后的消息线程、上下文面板逐标签；主题不变量 4 项，含白字填充色检查）；`npm run test:extension` 9 项；`npm run check:theme` 3 场景 996 个文本节点 × 2 套主题，0 个深色专属回归。
 
 ## 第二轮审计驳回后的返工（两处仍然真实）
 
