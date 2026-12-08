@@ -8,11 +8,23 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MCPServerManager } from "./MCPServerManager";
+import { PreferencesProvider } from "../lib/prefs";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
+
+// The manager reads its labels from the preference context. The default locale is
+// Chinese, so the existing assertions still describe what a zh user sees.
+function renderManager(onError = vi.fn()) {
+  return render(
+    <PreferencesProvider>
+      <MCPServerManager onError={onError} />
+    </PreferencesProvider>,
+  );
+}
 
 const server = {
   id: "m1",
@@ -45,7 +57,7 @@ describe("MCPServerManager", () => {
         return Response.json({});
       }),
     );
-    render(<MCPServerManager onError={vi.fn()} />);
+    renderManager();
     await userEvent.click(
       await screen.findByRole("button", { name: /登记 MCP 服务/ }),
     );
@@ -85,7 +97,7 @@ describe("MCPServerManager", () => {
         return Response.json({ items: [{ ...server, enabled }] });
       }),
     );
-    render(<MCPServerManager onError={vi.fn()} />);
+    renderManager();
     expect(await screen.findByText("已启用")).toBeTruthy();
     await userEvent.click(screen.getByRole("checkbox"));
     await waitFor(() =>
@@ -111,7 +123,7 @@ describe("MCPServerManager", () => {
       },
     );
     vi.stubGlobal("fetch", fetchMock);
-    render(<MCPServerManager onError={vi.fn()} />);
+    renderManager();
     await userEvent.click(
       await screen.findByRole("button", { name: "删除 docs" }),
     );

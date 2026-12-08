@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plug, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 import type { MCPServer } from "../lib/types";
 
 // Owner-facing MCP registration. The point is to stop requiring a hand-edit of
@@ -12,6 +13,7 @@ export function MCPServerManager({
 }: {
   onError: (message: string) => void;
 }) {
+  const { t } = usePreferences();
   const [servers, setServers] = useState<MCPServer[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -30,11 +32,11 @@ export function MCPServerManager({
     try {
       setServers(await api.mcpServers());
     } catch (error) {
-      onError(error instanceof Error ? error.message : "无法载入 MCP 服务");
+      onError(error instanceof Error ? error.message : t("mcp.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [onError]);
+  }, [onError, t]);
 
   useEffect(() => {
     void refresh();
@@ -46,7 +48,7 @@ export function MCPServerManager({
       await action();
       await refresh();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "操作失败");
+      onError(error instanceof Error ? error.message : t("mcp.actionFailed"));
     } finally {
       setBusy(false);
     }
@@ -59,14 +61,12 @@ export function MCPServerManager({
           <Plug size={16} />
         </div>
         <div>
-          <h2>MCP 服务</h2>
-          <p>
-            登记后由 Agent 的 Pi 会话加载；凭证只写 ${"{"}ENV{"}"} 引用
-          </p>
+          <h2>{t("mcp.title")}</h2>
+          <p>{t("mcp.subtitle")}</p>
         </div>
         <button
           className="icon-button"
-          aria-label="刷新 MCP 服务"
+          aria-label={t("mcp.refresh")}
           onClick={() => void refresh()}
           disabled={busy}
         >
@@ -74,11 +74,9 @@ export function MCPServerManager({
         </button>
       </div>
       {loading ? (
-        <p className="field-hint">正在读取 MCP 服务…</p>
+        <p className="field-hint">{t("mcp.loading")}</p>
       ) : servers.length === 0 ? (
-        <p className="field-hint">
-          还没有登记服务。也可以继续使用 Profile 自身 mcp.json 里的服务。
-        </p>
+        <p className="field-hint">{t("mcp.empty")}</p>
       ) : (
         <ul className="mcp-list">
           {servers.map((server) => (
@@ -104,14 +102,20 @@ export function MCPServerManager({
                       )
                     }
                   />
-                  <span>{server.enabled ? "已启用" : "已停用"}</span>
+                  <span>
+                    {server.enabled ? t("mcp.enabled") : t("mcp.disabled")}
+                  </span>
                 </label>
                 <button
                   className="text-button danger-text"
-                  aria-label={`删除 ${server.name}`}
+                  aria-label={t("mcp.delete", { name: server.name })}
                   disabled={busy}
                   onClick={() => {
-                    if (!window.confirm(`删除 MCP 服务 ${server.name}？`))
+                    if (
+                      !window.confirm(
+                        t("mcp.deleteConfirm", { name: server.name }),
+                      )
+                    )
                       return;
                     void run(() =>
                       api.deleteMCPServer(server.id, server.revision),
@@ -161,7 +165,7 @@ export function MCPServerManager({
             });
           }}
         >
-          <label htmlFor="mcp-name">名称（字母、数字、下划线、连字符）</label>
+          <label htmlFor="mcp-name">{t("mcp.nameLabel")}</label>
           <input
             id="mcp-name"
             required
@@ -172,7 +176,7 @@ export function MCPServerManager({
               setForm((current) => ({ ...current, name: event.target.value }))
             }
           />
-          <label htmlFor="mcp-transport">传输</label>
+          <label htmlFor="mcp-transport">{t("mcp.transportLabel")}</label>
           <select
             id="mcp-transport"
             value={form.transport}
@@ -183,11 +187,13 @@ export function MCPServerManager({
               }))
             }
           >
-            <option value="http">HTTP（远程）</option>
-            <option value="stdio">stdio（本机可执行文件）</option>
+            <option value="http">{t("mcp.transportHttp")}</option>
+            <option value="stdio">{t("mcp.transportStdio")}</option>
           </select>
           <label htmlFor="mcp-target">
-            {form.transport === "http" ? "服务 URL" : "可执行文件绝对路径"}
+            {form.transport === "http"
+              ? t("mcp.targetUrl")
+              : t("mcp.targetBinary")}
           </label>
           <input
             id="mcp-target"
@@ -205,7 +211,7 @@ export function MCPServerManager({
           />
           {form.transport === "stdio" ? (
             <>
-              <label htmlFor="mcp-args">参数（每行一个）</label>
+              <label htmlFor="mcp-args">{t("mcp.argsLabel")}</label>
               <textarea
                 id="mcp-args"
                 rows={2}
@@ -220,7 +226,7 @@ export function MCPServerManager({
             </>
           ) : (
             <>
-              <label htmlFor="mcp-auth">Authorization 头（可选）</label>
+              <label htmlFor="mcp-auth">{t("mcp.authLabel")}</label>
               <input
                 id="mcp-auth"
                 spellCheck={false}
@@ -233,13 +239,10 @@ export function MCPServerManager({
                 }
                 placeholder="Bearer ${DOCS_TOKEN}"
               />
-              <p className="field-hint">
-                只能填 ${"{ENV}"} 引用；直接写 token
-                会被服务端拒绝，避免凭证进入数据库备份。
-              </p>
+              <p className="field-hint">{t("mcp.authHint")}</p>
             </>
           )}
-          <label htmlFor="mcp-description">描述（可选）</label>
+          <label htmlFor="mcp-description">{t("mcp.descriptionLabel")}</label>
           <input
             id="mcp-description"
             maxLength={500}
@@ -258,14 +261,14 @@ export function MCPServerManager({
               disabled={busy}
               onClick={() => setAdding(false)}
             >
-              取消
+              {t("mcp.cancel")}
             </button>
             <button
               className="primary-button"
               type="submit"
               disabled={busy || !form.name.trim() || !form.target.trim()}
             >
-              保存
+              {t("mcp.save")}
             </button>
           </div>
         </form>
@@ -275,7 +278,7 @@ export function MCPServerManager({
           onClick={() => setAdding(true)}
           disabled={busy}
         >
-          <Plus size={14} /> 登记 MCP 服务
+          <Plus size={14} /> {t("mcp.create")}
         </button>
       )}
     </section>

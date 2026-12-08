@@ -1,24 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Plus, RefreshCw } from "lucide-react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 import type { APIToken } from "../lib/types";
 
 // Scope labels are coarse on purpose: a per-endpoint matrix would drift from the
 // handlers, so the UI shows the capabilities a caller either needs or does not.
-const scopeLabels: Record<string, string> = {
-  read: "读取会话与消息",
-  send: "发送消息并触发运行",
-  manage: "管理 Agent、小组、目标与记忆",
-  inbox: "读取人工收件箱",
-  usage: "读取用量",
-  knowledge: "读取小组知识与治理",
-};
+// The label itself comes from the dictionary so an English UI lists them in English.
+function scopeLabel(scope: string, t: (key: string) => string) {
+  return t(`token.scope.${scope}`);
+}
 
 export function APITokenManager({
   onError,
 }: {
   onError: (message: string) => void;
 }) {
+  const { t } = usePreferences();
   const [tokens, setTokens] = useState<APIToken[]>([]);
   const [knownScopes, setKnownScopes] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,11 +33,11 @@ export function APITokenManager({
       setTokens(page.items);
       setKnownScopes(page.scopes);
     } catch (error) {
-      onError(error instanceof Error ? error.message : "无法载入访问令牌");
+      onError(error instanceof Error ? error.message : t("token.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [onError]);
+  }, [onError, t]);
 
   useEffect(() => {
     void refresh();
@@ -51,7 +49,7 @@ export function APITokenManager({
       await action();
       await refresh();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "操作失败");
+      onError(error instanceof Error ? error.message : t("token.actionFailed"));
     } finally {
       setBusy(false);
     }
@@ -64,12 +62,12 @@ export function APITokenManager({
           <KeyRound size={16} />
         </div>
         <div>
-          <h2>访问令牌</h2>
-          <p>供本机脚本或其他 Agent 调用；密钥只显示一次，之后只存哈希</p>
+          <h2>{t("token.title")}</h2>
+          <p>{t("token.subtitle")}</p>
         </div>
         <button
           className="icon-button"
-          aria-label="刷新访问令牌"
+          aria-label={t("token.refresh")}
           onClick={() => void refresh()}
           disabled={busy}
         >
@@ -78,17 +76,17 @@ export function APITokenManager({
       </div>
       {secret && (
         <div className="token-secret" role="status">
-          <p>这是唯一一次显示。关闭后无法再次查看：</p>
+          <p>{t("token.secretOnce")}</p>
           <code>{secret}</code>
           <button className="text-button" onClick={() => setSecret("")}>
-            我已保存，关闭
+            {t("token.secretSaved")}
           </button>
         </div>
       )}
       {loading ? (
-        <p className="field-hint">正在读取令牌…</p>
+        <p className="field-hint">{t("token.loading")}</p>
       ) : tokens.length === 0 ? (
-        <p className="field-hint">还没有访问令牌。</p>
+        <p className="field-hint">{t("token.empty")}</p>
       ) : (
         <ul className="mcp-list">
           {tokens.map((token) => (
@@ -96,18 +94,26 @@ export function APITokenManager({
               <div className="mcp-copy">
                 <b>{token.name}</b>
                 <span className="mcp-transport">
-                  {token.revoked_at ? "已撤销" : "有效"}
+                  {token.revoked_at ? t("token.revoked") : t("token.active")}
                 </span>
                 <p>
                   {token.scopes
-                    .map((scope) => scopeLabels[scope] ?? scope)
+                    .map((scope) => scopeLabel(scope, t))
                     .join(" · ")}
                 </p>
                 {token.conversation_id && (
-                  <p>仅限会话 {token.conversation_id.slice(0, 8)}</p>
+                  <p>
+                    {t("token.conversationOnly", {
+                      id: token.conversation_id.slice(0, 8),
+                    })}
+                  </p>
                 )}
                 {token.expires_at && (
-                  <p>到期 {token.expires_at.slice(0, 10)}</p>
+                  <p>
+                    {t("token.expires", {
+                      date: token.expires_at.slice(0, 10),
+                    })}
+                  </p>
                 )}
               </div>
               {!token.revoked_at && (
@@ -117,7 +123,7 @@ export function APITokenManager({
                   onClick={() => {
                     if (
                       !window.confirm(
-                        `撤销令牌 ${token.name}？调用方会立即失效。`,
+                        t("token.revokeConfirm", { name: token.name }),
                       )
                     )
                       return;
@@ -126,7 +132,7 @@ export function APITokenManager({
                     );
                   }}
                 >
-                  撤销
+                  {t("token.revoke")}
                 </button>
               )}
             </li>
@@ -150,7 +156,7 @@ export function APITokenManager({
             });
           }}
         >
-          <label htmlFor="token-name">名称</label>
+          <label htmlFor="token-name">{t("token.nameLabel")}</label>
           <input
             id="token-name"
             required
@@ -161,7 +167,7 @@ export function APITokenManager({
             }
           />
           <fieldset className="token-scopes">
-            <legend>权限</legend>
+            <legend>{t("token.scopesLabel")}</legend>
             {knownScopes.map((scope) => (
               <label key={scope}>
                 <input
@@ -176,11 +182,11 @@ export function APITokenManager({
                     }))
                   }
                 />
-                {scopeLabels[scope] ?? scope}
+                {scopeLabel(scope, t)}
               </label>
             ))}
           </fieldset>
-          <label htmlFor="token-days">有效天数（0 表示不过期）</label>
+          <label htmlFor="token-days">{t("token.daysLabel")}</label>
           <input
             id="token-days"
             type="number"
@@ -201,14 +207,14 @@ export function APITokenManager({
               disabled={busy}
               onClick={() => setAdding(false)}
             >
-              取消
+              {t("token.cancel")}
             </button>
             <button
               className="primary-button"
               type="submit"
               disabled={busy || !form.name.trim() || form.scopes.length === 0}
             >
-              创建
+              {t("token.createSubmit")}
             </button>
           </div>
         </form>
@@ -218,7 +224,7 @@ export function APITokenManager({
           onClick={() => setAdding(true)}
           disabled={busy}
         >
-          <Plus size={14} /> 创建访问令牌
+          <Plus size={14} /> {t("token.create")}
         </button>
       )}
     </section>

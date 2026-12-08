@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProfileManager, NativeSessionStatus } from "./NativeChat";
+import { PreferencesProvider } from "../lib/prefs";
 import { NativeHistoryPanel } from "./NativeHistoryPanel";
 import { renderApp } from "./testRender";
 import type { NativeProfile, NativeSession } from "../lib/types";
@@ -46,7 +47,14 @@ const json = (value: unknown, status = 200) =>
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  localStorage.clear();
 });
+
+// Every component in this file reads its copy from the preference context. The
+// default locale is Chinese, so the existing assertions still describe the zh UI.
+function renderInPreferences(ui: React.ReactElement) {
+  return render(<PreferencesProvider>{ui}</PreferencesProvider>);
+}
 beforeEach(() => {
   history.replaceState(null, "", "/");
   localStorage.setItem("groupbot.owner-token", "fixture-token");
@@ -57,7 +65,7 @@ it("saves only explicit trusted Profile references without model or credential f
   vi.stubGlobal("fetch", fetch);
   const saved = vi.fn();
   const user = userEvent.setup();
-  render(
+  renderInPreferences(
     <ProfileManager profiles={[]} onSaved={saved} onRefresh={async () => {}} />,
   );
   await user.click(screen.getByRole("button", { name: "登记 Profile" }));
@@ -94,7 +102,7 @@ it("sends extension inheritance only when the operator opts in", async () => {
   );
   vi.stubGlobal("fetch", fetch);
   const user = userEvent.setup();
-  render(
+  renderInPreferences(
     <ProfileManager profiles={[]} onSaved={saved} onRefresh={async () => {}} />,
   );
   await user.click(screen.getByRole("button", { name: "登记 Profile" }));
@@ -117,7 +125,7 @@ it("sends extension inheritance only when the operator opts in", async () => {
 });
 
 it("shows which extension mode a saved Profile uses", () => {
-  render(
+  renderInPreferences(
     <ProfileManager
       profiles={[
         profile,
@@ -144,7 +152,7 @@ it("keeps Profile input and focuses the error on save failure", async () => {
     ),
   );
   const user = userEvent.setup();
-  render(
+  renderInPreferences(
     <ProfileManager
       profiles={[]}
       onSaved={() => {}}
@@ -173,7 +181,7 @@ it("requires confirmation before archiving a Profile", async () => {
   vi.spyOn(window, "confirm").mockReturnValue(false);
   const refresh = vi.fn(async () => {});
   const user = userEvent.setup();
-  render(
+  renderInPreferences(
     <ProfileManager
       profiles={[profile]}
       onSaved={() => {}}
@@ -192,7 +200,7 @@ it("archives a Profile on 204 and refreshes the list", async () => {
   vi.spyOn(window, "confirm").mockReturnValue(true);
   const refresh = vi.fn(async () => {});
   const user = userEvent.setup();
-  render(
+  renderInPreferences(
     <ProfileManager
       profiles={[profile]}
       onSaved={() => {}}
@@ -219,7 +227,7 @@ it("keeps a Profile visible and explains an archival conflict", async () => {
   );
   vi.spyOn(window, "confirm").mockReturnValue(true);
   const user = userEvent.setup();
-  render(
+  renderInPreferences(
     <ProfileManager
       profiles={[profile]}
       onSaved={() => {}}
@@ -234,7 +242,7 @@ it("keeps a Profile visible and explains an archival conflict", async () => {
 });
 
 it("renders GroupBot run history without native transcript replay", () => {
-  render(
+  renderInPreferences(
     <NativeHistoryPanel
       items={[
         {
@@ -264,7 +272,7 @@ it("renders GroupBot run history without native transcript replay", () => {
 });
 
 it("shows a safe native startup diagnostic stage without exposing raw paths", () => {
-  render(
+  renderInPreferences(
     <NativeSessionStatus
       sessions={[
         {
@@ -285,7 +293,7 @@ it("shows a safe native startup diagnostic stage without exposing raw paths", ()
 });
 
 it("distinguishes unknown resources from a cancelled or resumable session", () => {
-  render(
+  renderInPreferences(
     <NativeSessionStatus
       sessions={[
         { ...session, state: "quarantined", error_code: "recovery_required" },

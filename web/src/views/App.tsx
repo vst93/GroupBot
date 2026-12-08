@@ -1529,6 +1529,7 @@ export function App() {
     ready: Boolean(serviceStatus?.native_chat_ready),
     unavailableReason: serviceStatus?.native_chat_unavailable_reason,
     globallyBlocked: Boolean(serviceStatus?.native_execution_blocked),
+    t,
   });
   const unreadTotal = Object.values(unread).reduce(
     (sum, value) => sum + value,
@@ -2476,6 +2477,7 @@ export function App() {
                             ? nativeError(
                                 serviceStatus?.native_chat_unavailable_reason ||
                                   "native_chat_unavailable",
+                                t,
                               )
                             : "可信本地手动模式；Agent 各自使用独立 Session。群聊可查询成员/任务，并维护 Owner 指定的任务与成果。文件工具未开放，费用未知。"}
                       </p>
@@ -3071,7 +3073,7 @@ function RunIndicator({
         {run.error_code && (
           <p className="native-error">
             {agent?.runtime === "pi-native"
-              ? nativeError(run.error_code)
+              ? nativeError(run.error_code, t)
               : run.error_code}
           </p>
         )}
@@ -3439,7 +3441,7 @@ function CreateModal({
         await onCreateThread(groupId, name.trim() || "新讨论");
       else await onCreateConversation(agentId, name.trim() || "新会话");
     } catch (reason) {
-      setError(nativeRequestError(reason));
+      setError(nativeRequestError(reason, t));
       setPending(false);
     }
   };
@@ -3981,6 +3983,7 @@ function AgentEditor({
   agent: Agent;
   onSaved: () => void;
 }) {
+  const { t } = usePreferences();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(agent.name);
   const [instructions, setInstructions] = useState(agent.instructions);
@@ -4034,7 +4037,7 @@ function AgentEditor({
           setOpen(false);
           onSaved();
         } catch (e) {
-          setError(nativeRequestError(e));
+          setError(nativeRequestError(e, t));
         } finally {
           setPending(false);
         }
@@ -4112,6 +4115,7 @@ function GroupMembersEditor({
   agents: Agent[];
   onSaved: () => void;
 }) {
+  const { t } = usePreferences();
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendingAgent, setPendingAgent] = useState("");
@@ -4123,7 +4127,7 @@ function GroupMembersEditor({
     try {
       setMembers(await api.members(group.id));
     } catch (e) {
-      setError(nativeRequestError(e));
+      setError(nativeRequestError(e, t));
     } finally {
       setLoading(false);
     }
@@ -4151,7 +4155,7 @@ function GroupMembersEditor({
       await load();
       onSaved();
     } catch (e) {
-      setError(nativeRequestError(e));
+      setError(nativeRequestError(e, t));
     } finally {
       setPendingAgent("");
     }
@@ -4235,6 +4239,7 @@ function GroupEditor({
   group: Group;
   onSaved: () => void;
 }) {
+  const { t } = usePreferences();
   const [name, setName] = useState(group.name);
   const [members, setMembers] = useState<Member[]>([]);
   const [leader, setLeader] = useState(group.leader_id);
@@ -4251,7 +4256,7 @@ function GroupEditor({
         if (active) setMembers(items);
       })
       .catch((e) => {
-        if (active) setError(nativeRequestError(e));
+        if (active) setError(nativeRequestError(e, t));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -4282,7 +4287,7 @@ function GroupEditor({
           });
           onSaved();
         } catch (e) {
-          setError(nativeRequestError(e));
+          setError(nativeRequestError(e, t));
         } finally {
           setPending(false);
         }
@@ -4561,6 +4566,7 @@ function ContextMembers({
   onChanged: () => void;
   onManage: () => void;
 }) {
+  const { t } = usePreferences();
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState("");
@@ -4573,7 +4579,7 @@ function ContextMembers({
       setMembers(await api.members(group.id));
       setError("");
     } catch (e) {
-      setError(nativeRequestError(e));
+      setError(nativeRequestError(e, t));
     } finally {
       setLoading(false);
     }
@@ -4600,7 +4606,7 @@ function ContextMembers({
       await load();
       onChanged();
     } catch (e) {
-      setError(nativeRequestError(e));
+      setError(nativeRequestError(e, t));
     } finally {
       setPending("");
     }
@@ -4997,7 +5003,7 @@ function SectionOverlay({
             {serviceStatus?.native_chat_unavailable_reason ===
               "native_platform_unsupported" && (
               <p className="native-boundary">
-                {nativeError(serviceStatus.native_chat_unavailable_reason)}
+                {nativeError(serviceStatus.native_chat_unavailable_reason, t)}
               </p>
             )}
             {serviceStatus?.native_development ? (
@@ -5047,10 +5053,7 @@ function SectionOverlay({
                 <p>{t("settings.installHint")}</p>
               </div>
             </div>
-            <p>
-              安装后可从设备应用列表快速打开此工作区。网络与消息仍由当前
-              GroupBot 服务提供。
-            </p>
+            <p>{t("settings.installNote")}</p>
             {onInstall ? (
               <button className="secondary-button" onClick={onInstall}>
                 <Download size={15} /> {t("settings.installTitle")}

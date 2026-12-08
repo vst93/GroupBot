@@ -363,6 +363,223 @@ const messages: Record<Locale, Record<string, string>> = {
       "当前仅可信本地手动聊天；原生进程串行，群聊可查询成员/任务，并维护 Owner 指定的任务与成果；文件工具未开放，费用未知，不提供自治资格。",
     "settings.installNote":
       "安装后可从设备应用列表快速打开此工作区。网络与消息仍由当前 GroupBot 服务提供。",
+    "mcp.title": "MCP 服务",
+    "mcp.subtitle": "登记后由 Agent 的 Pi 会话加载；凭证只写 ${ENV} 引用",
+    "mcp.refresh": "刷新 MCP 服务",
+    "mcp.loadFailed": "无法载入 MCP 服务",
+    "mcp.actionFailed": "操作失败",
+    "mcp.loading": "正在读取 MCP 服务…",
+    "mcp.empty":
+      "还没有登记服务。也可以继续使用 Profile 自身 mcp.json 里的服务。",
+    "mcp.enabled": "已启用",
+    "mcp.disabled": "已停用",
+    "mcp.delete": "删除 {name}",
+    "mcp.deleteConfirm": "删除 MCP 服务 {name}？",
+    "mcp.nameLabel": "名称（字母、数字、下划线、连字符）",
+    "mcp.transportLabel": "传输",
+    "mcp.transportHttp": "HTTP（远程）",
+    "mcp.transportStdio": "stdio（本机可执行文件）",
+    "mcp.targetUrl": "服务 URL",
+    "mcp.targetBinary": "可执行文件绝对路径",
+    "mcp.argsLabel": "参数（每行一个）",
+    "mcp.authLabel": "Authorization 头（可选）",
+    "mcp.authHint":
+      "只能填 ${ENV} 引用；直接写 token 会被服务端拒绝，避免凭证进入数据库备份。",
+    "mcp.descriptionLabel": "描述（可选）",
+    "mcp.cancel": "取消",
+    "mcp.save": "保存",
+    "mcp.create": "登记 MCP 服务",
+    "token.title": "访问令牌",
+    "token.subtitle":
+      "供本机脚本或其他 Agent 调用；密钥只显示一次，之后只存哈希",
+    "token.refresh": "刷新访问令牌",
+    "token.loadFailed": "无法载入访问令牌",
+    "token.actionFailed": "操作失败",
+    "token.secretOnce": "这是唯一一次显示。关闭后无法再次查看：",
+    "token.secretSaved": "我已保存，关闭",
+    "token.loading": "正在读取令牌…",
+    "token.empty": "还没有访问令牌。",
+    "token.revoked": "已撤销",
+    "token.active": "有效",
+    "token.conversationOnly": "仅限会话 {id}",
+    "token.expires": "到期 {date}",
+    "token.revokeConfirm": "撤销令牌 {name}？调用方会立即失效。",
+    "token.revoke": "撤销",
+    "token.nameLabel": "名称",
+    "token.scopesLabel": "权限",
+    "token.daysLabel": "有效天数（0 表示不过期）",
+    "token.cancel": "取消",
+    "token.createSubmit": "创建",
+    "token.create": "创建访问令牌",
+    "token.scope.read": "读取会话与消息",
+    "token.scope.send": "发送消息并触发运行",
+    "token.scope.manage": "管理 Agent、小组、目标与记忆",
+    "token.scope.inbox": "读取人工收件箱",
+    "token.scope.usage": "读取用量",
+    "token.scope.knowledge": "读取小组知识与治理",
+    "native.cli.pathUnavailable":
+      "Pi CLI 路径不可用。请输入服务账号可执行的 Pi CLI 绝对路径。",
+    "native.cli.cwdUnavailable":
+      "工作目录不可访问。请检查目录是否存在，以及服务账号是否有权限访问。",
+    "native.cli.agentDirUnavailable":
+      "Pi 配置目录不可访问。请检查路径和服务账号权限。",
+    "native.cli.startFailed":
+      "Pi CLI 在此工作目录下未能启动。请核对入口路径、工作目录和服务账号权限。",
+    "native.cli.startupFailed":
+      "Pi 启动后未应答握手。可能是入口是需派生进程的转发脚本（Volta、nvm、Homebrew、包装脚本）而「严格单进程策略」仍开启，也可能是继承的扩展、包或 MCP 在加载时派生子进程。请关闭严格策略或取消继承扩展。",
+    "native.cli.checkTimeout":
+      "Pi 未在时限内应答启动检查。请核对入口和工作目录后再保存。",
+    "native.cli.versionInvalid":
+      "此入口未返回 Pi 版本。请检查路径是否指向 Pi CLI。",
+    "native.cli.configurationUnavailable":
+      "原生扩展或所选路径对服务账号不可用。请核对扩展与目录。",
+    "native.explain.configurationUnavailable":
+      "原生路径不可用。请检查服务账号可访问的 CLI、工作目录和 Profile 目录。",
+    "native.explain.openFailed":
+      "无法打开原生会话。请检查 Session 文件和引用，系统会保留原有历史。",
+    "native.explain.extensionUnavailable":
+      "产品扩展未能加载。请检查 native_extension 与原生扩展兼容性。",
+    "native.explain.supervisionUnavailable":
+      "无法确认进程监督。请检查服务主机的进程监督。Linux 使用用户级 systemd/cgroup v2，macOS 使用 sandbox-exec，Windows 使用 Job Object。",
+    "native.explain.resourceUnknown":
+      "原生进程资源状态未知。已暂停新的原生执行，需要先核对进程及副作用。",
+    "native.explain.unknown":
+      "投递结果尚未确认。不要重复发送这条指令，请先核对原生会话。",
+    "native.explain.modelFailed":
+      "原生模型请求失败。请在原生工具中检查登录、模型和服务状态。",
+    "native.explain.deadline":
+      "已达到本次运行时限。请查看会话状态，确认资源是否停止。",
+    "native.explain.cancelled":
+      "已请求停止。会话状态会继续反映结算与资源核对结果。",
+    "native.explain.toolApprovalRequired":
+      "当前手动聊天不允许工具执行；本次工具操作已拒绝。",
+    "native.explain.persistenceFailed":
+      "投递状态保存失败。请检查服务存储，不要盲目重发。",
+    "native.explain.referenceUnconfirmed":
+      "原生会话文件尚未确认，不能继续使用此上下文。",
+    "native.explain.recoveryRequired":
+      "服务重启时发现未完成的运行。状态未知，系统没有自动重跑。",
+    "native.explain.cancelRequiresReconciliation":
+      "停止请求已记录，正在等待资源核对；尚不能视为进程已停止。",
+    "native.explain.platformUnsupported":
+      "这台服务器仅支持基础 Web/API。运行原生 Pi 需要 Linux、macOS 或 Windows 上可用的进程监督。",
+    "native.explain.chatUnavailable":
+      "服务尚未接通原生执行端。请配置 native_extension 后重启服务。",
+    "native.explain.fallback": "原生执行异常（{code}）。请检查服务与会话状态。",
+    "native.explain.diagnostic": "（诊断阶段：{stage}）",
+    "native.err.checkBusy":
+      "Pi 正在运行、检查或等待资源核对。请待当前操作结束后再保存。",
+    "native.err.conflict":
+      "配置或状态已变化，或存在排队/运行/未知工作。请刷新后核对；不要重复提交未知指令。",
+    "native.err.requestFailed": "请求失败，请检查连接后重试。",
+    "native.profile.title": "原生 Profile",
+    "native.profile.subtitle": "引用已有配置，不复制模型或凭证",
+    "native.profile.refresh": "刷新 Profile",
+    "native.profile.empty":
+      "尚无 Profile。创建 Agent 时可使用系统 Pi，也可在此登记自定义路径。",
+    "native.profile.versionLine":
+      "版本 {generation} · 每次 {seconds} 秒 · {extensions} · {process}",
+    "native.profile.inheritExtensions": "继承扩展",
+    "native.profile.onlyGroupBot": "仅 GroupBot 扩展",
+    "native.profile.strictProcess": "严格单进程",
+    "native.profile.allowChild": "允许子进程",
+    "native.profile.archiveConfirm":
+      "归档此 Profile？已绑定 Agent 的 Profile 会被拒绝。",
+    "native.profile.archive": "归档 Profile",
+    "native.profile.details": "查看引用",
+    "native.profile.dtCli": "CLI",
+    "native.profile.dtAgentDir": "原生配置目录",
+    "native.profile.dtExtensions": "扩展加载",
+    "native.profile.dtProcess": "进程策略",
+    "native.profile.dtSkills": "技能",
+    "native.profile.inheritDefaultDir": "继承原生默认目录",
+    "native.profile.inheritExtensionsDetail": "继承该配置的扩展、包和 MCP 服务",
+    "native.profile.onlyGroupBotDetail": "仅加载 GroupBot 扩展",
+    "native.profile.strictProcessDetail":
+      "严格单进程（macOS 沙箱禁止派生子进程）",
+    "native.profile.allowChildDetail": "允许 Pi 派生子进程",
+    "native.profile.inheritSkills": "继承该配置自动发现的技能",
+    "native.profile.listSeparator": "、",
+    "native.profile.boundaryTrusted": "可信本地模式，扩展拥有服务账号权限。",
+    "native.profile.boundaryVerify":
+      "保存时会在所填工作目录实际启动一次 Pi 并等待握手。登录需要另外验证。",
+    "native.profile.boundaryNoVerify": "当前执行端未接通，保存时只登记路径。",
+    "native.profile.register": "登记 Profile",
+    "native.profile.discardConfirm": "放弃尚未保存的 Profile 引用？",
+    "native.profile.nameLabel": "Profile 名称",
+    "native.profile.binaryLabel": "Pi CLI 绝对路径",
+    "native.profile.cwdLabel": "工作目录绝对路径",
+    "native.profile.agentDirLabel": "原生配置目录（可选）",
+    "native.profile.dirHint":
+      "这些是服务主机上的已有路径，不是浏览器文件。留空继承 Pi 默认目录；不填写密钥。",
+    "native.profile.inheritLabel": "继承该 Profile 的扩展、包和 MCP 服务",
+    "native.profile.inheritHint":
+      "默认只加载 GroupBot 扩展：技能、模型、登录和项目说明仍照常继承。勾选后 Pi 会加载该配置里的扩展、包与 MCP；加载时会派生子进程的扩展将导致启动失败。保存时会实际启动一次 Pi 来验证，失败则不保存。",
+    "native.profile.strictLabel": "严格单进程策略（macOS 生效）",
+    "native.profile.strictHint":
+      "仅在 macOS 生效，用系统沙箱拒绝 Pi 派生子进程，收紧运行边界。默认关闭：转发脚本入口（Volta、nvm、Homebrew、自建 wrapper）解析自身路径时就要派生子进程，开启后 Pi 往往无法启动。只有入口是真正的可执行文件且不需要子进程时才建议开启。",
+    "native.profile.skillsLabel": "技能目录（每行一个绝对路径，可选）",
+    "native.profile.skillsHint":
+      "以 `--skill` 传给 Pi。技能只在模型判断需要时才读取正文，不会每轮注入。留空则沿用该配置自动发现的技能。",
+    "native.profile.secondsLabel": "每次运行时限（秒）",
+    "native.profile.trustLabel":
+      "我信任该 Profile 的配置和扩展，理解它继承本地账号权限，不是隔离环境。",
+    "native.profile.cancel": "取消登记",
+    "native.profile.checking": "正在检查 Pi CLI…",
+    "native.profile.saving": "保存中…",
+    "native.profile.save": "保存 Profile",
+    "native.binding.summary": "执行 Profile",
+    "native.binding.generationLine":
+      "绑定代次 {generation} · Profile 版本 {profileGeneration}",
+    "native.binding.loading": "正在读取绑定…",
+    "native.binding.changeTo": "更换为",
+    "native.binding.choose": "选择另一 Profile 或新版本",
+    "native.binding.confirmLabel":
+      "我确认启用新上下文。旧聊天和引用保留，但历史不会重放给新 Profile。",
+    "native.binding.switching": "切换中…",
+    "native.binding.rebind": "更换 Profile",
+    "native.state.new.title": "尚未启动",
+    "native.state.new.detail":
+      "目前只有会话引用。首次原生回复后才确认文件持久化。",
+    "native.state.ready.title": "可继续对话",
+    "native.state.ready.detail":
+      "下次输入沿用同一原生会话；模型和历史由 Pi 管理。",
+    "native.state.busy.title": "执行或资源核对中",
+    "native.state.busy.detail":
+      "新输入在服务端排队；停止请求不等于资源已释放。",
+    "native.state.degraded.title": "会话不可继续",
+    "native.state.degraded.detail":
+      "引用或投递结果未确认。请先核对文件与运行，系统不会重建历史或盲目重发。",
+    "native.state.quarantined.title": "资源状态未知",
+    "native.state.quarantined.detail":
+      "已暂停新的原生执行。需要核对进程和副作用，不能通过新建会话绕过。",
+    "native.state.retired.title": "旧上下文已停用",
+    "native.state.retired.detail": "该引用仅保留，不会继续投递或重放旧历史。",
+    "native.summary.pendingState": "状态待确认",
+    "native.summary.globallyBlocked": "原生执行已暂停",
+    "native.summary.notReady": "执行端未接通",
+    "native.summary.loading": "正在读取状态…",
+    "native.summary.cliFailed": "Pi CLI 检查失败",
+    "native.summary.newContext": "新上下文待启动",
+    "native.summary.awaiting": "等待会话引用",
+    "native.summary.errorReason": "{error}。无法确认状态时暂停发送，请刷新。",
+    "native.summary.blockedReason":
+      "有会话的资源状态未知。新会话也不能绕过，需先核对进程与副作用。",
+    "native.status.blocked":
+      "原生执行已暂停：有会话的资源状态未知。当前新会话也不能绕过，需先核对进程与副作用。",
+    "native.status.aria": "原生会话状态",
+    "native.status.heading": "Pi 原生 · {state}",
+    "native.status.refresh": "刷新原生状态",
+    "native.status.replaced":
+      "Profile 已显式更换。首次输入将创建新上下文，旧记录保留但不会重放；这不是恢复旧历史。",
+    "native.status.details": "Profile 与能力边界",
+    "native.status.boundary":
+      "可信本地手动私聊，不是沙箱。GroupBot 记忆、目录与协作工具始终可用；其他原生工具默认被拒绝，需在 Agent 配置中显式开启，被拒的工具不会中断回复。发送会调用原生模型，Token 与费用未知。",
+    "native.status.dtProfile": "Profile",
+    "native.status.dtGeneration": "绑定代次",
+    "native.status.dtNativeId": "原生 ID",
+    "native.status.dtReference": "文件引用",
+    "native.status.unassigned": "尚未分配",
     "state.offline": "离线",
     "state.online": "在线",
     "prefs.title": "外观与语言",
@@ -643,6 +860,237 @@ const messages: Record<Locale, Record<string, string>> = {
       "Trusted local manual chat only. Native processes run serially; group chat can query members and tasks and maintain Owner-assigned tasks and results. File tools are not enabled, cost is unknown, and no autonomy is granted.",
     "settings.installNote":
       "Once installed you can open this workspace from your device's app list. Network and messages still come from the current GroupBot service.",
+    "mcp.title": "MCP servers",
+    "mcp.subtitle":
+      "Loaded by the Agent's Pi session once registered; credentials must be ${ENV} references",
+    "mcp.refresh": "Refresh MCP servers",
+    "mcp.loadFailed": "Could not load MCP servers",
+    "mcp.actionFailed": "The action failed",
+    "mcp.loading": "Reading MCP servers…",
+    "mcp.empty":
+      "No servers registered yet. You can also keep using the servers in the profile's own mcp.json.",
+    "mcp.enabled": "Enabled",
+    "mcp.disabled": "Disabled",
+    "mcp.delete": "Delete {name}",
+    "mcp.deleteConfirm": "Delete the MCP server {name}?",
+    "mcp.nameLabel": "Name (letters, digits, underscore, hyphen)",
+    "mcp.transportLabel": "Transport",
+    "mcp.transportHttp": "HTTP (remote)",
+    "mcp.transportStdio": "stdio (local executable)",
+    "mcp.targetUrl": "Server URL",
+    "mcp.targetBinary": "Absolute path to the executable",
+    "mcp.argsLabel": "Arguments (one per line)",
+    "mcp.authLabel": "Authorization header (optional)",
+    "mcp.authHint":
+      "Only ${ENV} references are accepted; a literal token is rejected by the server so credentials never reach database backups.",
+    "mcp.descriptionLabel": "Description (optional)",
+    "mcp.cancel": "Cancel",
+    "mcp.save": "Save",
+    "mcp.create": "Register MCP server",
+    "token.title": "Access tokens",
+    "token.subtitle":
+      "For local scripts or other Agents; the secret is shown once and only its hash is stored",
+    "token.refresh": "Refresh access tokens",
+    "token.loadFailed": "Could not load access tokens",
+    "token.actionFailed": "The action failed",
+    "token.secretOnce":
+      "This is the only time it is shown. You cannot view it again after closing:",
+    "token.secretSaved": "I saved it, close",
+    "token.loading": "Reading tokens…",
+    "token.empty": "No access tokens yet.",
+    "token.revoked": "Revoked",
+    "token.active": "Active",
+    "token.conversationOnly": "Conversation {id} only",
+    "token.expires": "Expires {date}",
+    "token.revokeConfirm":
+      "Revoke the token {name}? Callers lose access immediately.",
+    "token.revoke": "Revoke",
+    "token.nameLabel": "Name",
+    "token.scopesLabel": "Scopes",
+    "token.daysLabel": "Valid for days (0 means no expiry)",
+    "token.cancel": "Cancel",
+    "token.createSubmit": "Create",
+    "token.create": "Create access token",
+    "token.scope.read": "Read conversations and messages",
+    "token.scope.send": "Send messages and trigger runs",
+    "token.scope.manage": "Manage Agents, groups, goals and memory",
+    "token.scope.inbox": "Read the human inbox",
+    "token.scope.usage": "Read usage",
+    "token.scope.knowledge": "Read group knowledge and governance",
+    "native.cli.pathUnavailable":
+      "The Pi CLI path is not usable. Enter the absolute path of a Pi CLI the service account can execute.",
+    "native.cli.cwdUnavailable":
+      "The working directory is not accessible. Check that it exists and that the service account can read it.",
+    "native.cli.agentDirUnavailable":
+      "The Pi configuration directory is not accessible. Check the path and the service account's permissions.",
+    "native.cli.startFailed":
+      "The Pi CLI did not start in this working directory. Verify the entry point, the working directory and the service account's permissions.",
+    "native.cli.startupFailed":
+      "Pi started but never answered the handshake. The entry point may be a launcher shim (Volta, nvm, Homebrew, a wrapper script) while the strict single-process policy is still on, or an inherited extension, package or MCP server forks a child process while loading. Turn off the strict policy or stop inheriting extensions.",
+    "native.cli.checkTimeout":
+      "Pi did not answer the startup check in time. Verify the entry point and working directory, then save again.",
+    "native.cli.versionInvalid":
+      "This entry point did not report a Pi version. Check that the path points at the Pi CLI.",
+    "native.cli.configurationUnavailable":
+      "The native extension or the chosen path is not available to the service account. Verify the extension and the directory.",
+    "native.explain.configurationUnavailable":
+      "The native path is not usable. Check the CLI, working directory and profile directory the service account can reach.",
+    "native.explain.openFailed":
+      "Could not open the native session. Check the session file and the reference; the system keeps the existing history.",
+    "native.explain.extensionUnavailable":
+      "The product extension failed to load. Check native_extension and its compatibility with the native extension.",
+    "native.explain.supervisionUnavailable":
+      "Process supervision could not be confirmed. Check supervision on the service host: user-level systemd/cgroup v2 on Linux, sandbox-exec on macOS, Job Objects on Windows.",
+    "native.explain.resourceUnknown":
+      "The native process resource state is unknown. New native execution is paused until the process and its side effects are checked.",
+    "native.explain.unknown":
+      "The delivery result is not confirmed. Do not resend this instruction; check the native session first.",
+    "native.explain.modelFailed":
+      "The native model request failed. Check sign-in, the model and the service status in the native tool.",
+    "native.explain.deadline":
+      "The run reached its time limit. Check the session state to confirm the resources stopped.",
+    "native.explain.cancelled":
+      "A stop was requested. The session state keeps reflecting settlement and resource reconciliation.",
+    "native.explain.toolApprovalRequired":
+      "Manual chat does not allow tool execution; this tool call was refused.",
+    "native.explain.persistenceFailed":
+      "The delivery state could not be saved. Check service storage and do not resend blindly.",
+    "native.explain.referenceUnconfirmed":
+      "The native session file is not confirmed, so this context cannot be reused.",
+    "native.explain.recoveryRequired":
+      "An unfinished run was found when the service restarted. The state is unknown and the system did not rerun it.",
+    "native.explain.cancelRequiresReconciliation":
+      "The stop request is recorded and resource reconciliation is pending; the process cannot be considered stopped yet.",
+    "native.explain.platformUnsupported":
+      "This server only supports the basic Web/API surface. Running native Pi needs process supervision available on Linux, macOS or Windows.",
+    "native.explain.chatUnavailable":
+      "The service is not connected to the native execution port. Configure native_extension and restart the service.",
+    "native.explain.fallback":
+      "Native execution failed ({code}). Check the service and the session state.",
+    "native.explain.diagnostic": " (diagnostic stage: {stage})",
+    "native.err.checkBusy":
+      "Pi is running, being checked, or waiting for resource reconciliation. Save again once the current operation finishes.",
+    "native.err.conflict":
+      "The configuration or state changed, or there is queued, running or unknown work. Refresh and verify; do not resubmit unknown instructions.",
+    "native.err.requestFailed":
+      "The request failed. Check the connection and retry.",
+    "native.profile.title": "Native profiles",
+    "native.profile.subtitle":
+      "Reference an existing configuration; models and credentials are not copied",
+    "native.profile.refresh": "Refresh profiles",
+    "native.profile.empty":
+      "No profiles yet. Creating an Agent can use the system Pi, or register a custom path here.",
+    "native.profile.versionLine":
+      "version {generation} · {seconds}s per run · {extensions} · {process}",
+    "native.profile.inheritExtensions": "inherits extensions",
+    "native.profile.onlyGroupBot": "GroupBot extension only",
+    "native.profile.strictProcess": "strict single process",
+    "native.profile.allowChild": "child processes allowed",
+    "native.profile.archiveConfirm":
+      "Archive this profile? A profile bound to an Agent will be refused.",
+    "native.profile.archive": "Archive profile",
+    "native.profile.details": "View references",
+    "native.profile.dtCli": "CLI",
+    "native.profile.dtAgentDir": "Native configuration directory",
+    "native.profile.dtExtensions": "Extension loading",
+    "native.profile.dtProcess": "Process policy",
+    "native.profile.dtSkills": "Skills",
+    "native.profile.inheritDefaultDir": "inherit the native default directory",
+    "native.profile.inheritExtensionsDetail":
+      "inherits that configuration's extensions, packages and MCP servers",
+    "native.profile.onlyGroupBotDetail": "loads the GroupBot extension only",
+    "native.profile.strictProcessDetail":
+      "strict single process (the macOS sandbox forbids forking)",
+    "native.profile.allowChildDetail": "Pi may fork child processes",
+    "native.profile.inheritSkills":
+      "inherit the skills that configuration discovers",
+    "native.profile.listSeparator": ", ",
+    "native.profile.boundaryTrusted":
+      "Trusted local mode; extensions run with the service account's permissions.",
+    "native.profile.boundaryVerify":
+      "Saving actually starts Pi once in the given working directory and waits for the handshake. Sign-in is verified separately.",
+    "native.profile.boundaryNoVerify":
+      "The execution port is not connected, so saving only records the paths.",
+    "native.profile.register": "Register profile",
+    "native.profile.discardConfirm": "Discard the unsaved profile reference?",
+    "native.profile.nameLabel": "Profile name",
+    "native.profile.binaryLabel": "Absolute path to the Pi CLI",
+    "native.profile.cwdLabel": "Absolute working directory",
+    "native.profile.agentDirLabel": "Native configuration directory (optional)",
+    "native.profile.dirHint":
+      "These are existing paths on the service host, not browser files. Leave blank to inherit the Pi default directory; never enter a secret.",
+    "native.profile.inheritLabel":
+      "Inherit this profile's extensions, packages and MCP servers",
+    "native.profile.inheritHint":
+      "By default only the GroupBot extension loads: skills, models, sign-in and project instructions are still inherited. When checked, Pi also loads that configuration's extensions, packages and MCP servers, and an extension that forks while loading makes startup fail. Saving starts Pi once to verify and does not save on failure.",
+    "native.profile.strictLabel": "Strict single-process policy (macOS only)",
+    "native.profile.strictHint":
+      "macOS only. The system sandbox refuses to let Pi fork, tightening the runtime boundary. Off by default: launcher shims (Volta, nvm, Homebrew, custom wrappers) must fork to resolve their own path, so Pi often fails to start with it on. Enable it only when the entry point is a real executable that needs no child processes.",
+    "native.profile.skillsLabel":
+      "Skill directories (one absolute path per line, optional)",
+    "native.profile.skillsHint":
+      "Passed to Pi as `--skill`. A skill's body is read only when the model decides it needs it, so nothing is injected every turn. Leave blank to inherit the skills that configuration discovers.",
+    "native.profile.secondsLabel": "Time limit per run (seconds)",
+    "native.profile.trustLabel":
+      "I trust this profile's configuration and extensions and understand it inherits the local account's permissions rather than being an isolated environment.",
+    "native.profile.cancel": "Cancel registration",
+    "native.profile.checking": "Checking the Pi CLI…",
+    "native.profile.saving": "Saving…",
+    "native.profile.save": "Save profile",
+    "native.binding.summary": "Execution profile",
+    "native.binding.generationLine":
+      "binding generation {generation} · profile version {profileGeneration}",
+    "native.binding.loading": "Reading the binding…",
+    "native.binding.changeTo": "Switch to",
+    "native.binding.choose": "Choose another profile or a new version",
+    "native.binding.confirmLabel":
+      "I confirm enabling a new context. Old chats and references are kept, but history is not replayed to the new profile.",
+    "native.binding.switching": "Switching…",
+    "native.binding.rebind": "Switch profile",
+    "native.state.new.title": "Not started",
+    "native.state.new.detail":
+      "Only a session reference exists so far. File persistence is confirmed after the first native reply.",
+    "native.state.ready.title": "Can continue",
+    "native.state.ready.detail":
+      "The next input reuses the same native session; Pi owns the model and the history.",
+    "native.state.busy.title": "Running or reconciling",
+    "native.state.busy.detail":
+      "New input queues on the server; a stop request does not mean the resources are released.",
+    "native.state.degraded.title": "Session cannot continue",
+    "native.state.degraded.detail":
+      "The reference or the delivery result is unconfirmed. Check the file and the run first; the system will not rebuild history or resend blindly.",
+    "native.state.quarantined.title": "Resource state unknown",
+    "native.state.quarantined.detail":
+      "New native execution is paused. The process and its side effects must be checked; a new session cannot bypass this.",
+    "native.state.retired.title": "Old context retired",
+    "native.state.retired.detail":
+      "The reference is kept only; it is not delivered to and no old history is replayed.",
+    "native.summary.pendingState": "State unconfirmed",
+    "native.summary.globallyBlocked": "Native execution paused",
+    "native.summary.notReady": "Execution port not connected",
+    "native.summary.loading": "Reading state…",
+    "native.summary.cliFailed": "Pi CLI check failed",
+    "native.summary.newContext": "New context pending",
+    "native.summary.awaiting": "Waiting for a session reference",
+    "native.summary.errorReason":
+      "{error}. Sending is paused while the state is unconfirmed; refresh.",
+    "native.summary.blockedReason":
+      "A session's resource state is unknown. A new session cannot bypass this; check the process and its side effects first.",
+    "native.status.blocked":
+      "Native execution is paused: a session's resource state is unknown. A new session cannot bypass this either; check the process and its side effects first.",
+    "native.status.aria": "Native session status",
+    "native.status.heading": "Native Pi · {state}",
+    "native.status.refresh": "Refresh native status",
+    "native.status.replaced":
+      "The profile was changed explicitly. The first input creates a new context; old records are kept but not replayed, so this is not a resumption of old history.",
+    "native.status.details": "Profile and capability boundary",
+    "native.status.boundary":
+      "Trusted local manual chat, not a sandbox. GroupBot memory, the directory and the collaboration tools are always available; other native tools are refused by default and must be enabled explicitly in the Agent settings, and a refused tool does not interrupt the reply. Sending calls the native model, and the tokens and cost are unknown.",
+    "native.status.dtProfile": "Profile",
+    "native.status.dtGeneration": "Binding generation",
+    "native.status.dtNativeId": "Native ID",
+    "native.status.dtReference": "File reference",
+    "native.status.unassigned": "not assigned yet",
     "state.offline": "Offline",
     "state.online": "Online",
     "prefs.title": "Appearance and language",

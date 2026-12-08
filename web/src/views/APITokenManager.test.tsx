@@ -2,11 +2,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { APITokenManager } from "./APITokenManager";
+import { PreferencesProvider } from "../lib/prefs";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
+
+// The manager reads its labels from the preference context. The default locale is
+// Chinese, so the existing assertions still describe what a zh user sees.
+function renderManager(onError = vi.fn()) {
+  return render(
+    <PreferencesProvider>
+      <APITokenManager onError={onError} />
+    </PreferencesProvider>,
+  );
+}
 
 const token = {
   id: "t1",
@@ -36,7 +48,7 @@ describe("APITokenManager", () => {
         return Response.json({});
       }),
     );
-    render(<APITokenManager onError={vi.fn()} />);
+    renderManager();
     await userEvent.click(
       await screen.findByRole("button", { name: /创建访问令牌/ }),
     );
@@ -69,7 +81,7 @@ describe("APITokenManager", () => {
         return Response.json({ items: [token], scopes: ["read", "send"] });
       }),
     );
-    render(<APITokenManager onError={vi.fn()} />);
+    renderManager();
     await userEvent.click(await screen.findByRole("button", { name: "撤销" }));
     await waitFor(() => expect(calls.length).toBe(1));
     expect(calls[0].body).toContain('"expected_revision":1');
@@ -80,7 +92,7 @@ describe("APITokenManager", () => {
       "fetch",
       vi.fn(async () => Response.json({ items: [], scopes: ["read", "send"] })),
     );
-    render(<APITokenManager onError={vi.fn()} />);
+    renderManager();
     await userEvent.click(
       await screen.findByRole("button", { name: /创建访问令牌/ }),
     );
