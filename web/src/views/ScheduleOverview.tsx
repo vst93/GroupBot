@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bot, CalendarClock, Users } from "lucide-react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 import type { Agent, Group, ScheduledTask } from "../lib/types";
 import { nativeRequestError } from "./NativeChat";
 
@@ -15,6 +16,7 @@ export function ScheduleOverview({
   agents: Agent[];
   onError: (message: string) => void;
 }) {
+  const { t, locale } = usePreferences();
   const [items, setItems] = useState<ScheduledTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -26,13 +28,13 @@ export function ScheduleOverview({
       setItems(await api.schedules());
       setError("");
     } catch (e) {
-      const message = nativeRequestError(e);
+      const message = nativeRequestError(e, t);
       setError(message);
       onError(message);
     } finally {
       setLoading(false);
     }
-  }, [onError]);
+  }, [onError, t]);
 
   useEffect(() => {
     void load();
@@ -48,7 +50,7 @@ export function ScheduleOverview({
       });
       await load();
     } catch (e) {
-      const message = nativeRequestError(e);
+      const message = nativeRequestError(e, t);
       setError(message);
       onError(message);
     } finally {
@@ -58,15 +60,17 @@ export function ScheduleOverview({
 
   const targetName = (item: ScheduledTask) =>
     item.scope === "agent"
-      ? (agents.find((a) => a.id === item.agent_id)?.name ?? "已归档 Agent")
-      : (groups.find((g) => g.id === item.group_id)?.name ?? "已归档小组");
+      ? (agents.find((a) => a.id === item.agent_id)?.name ??
+        t("schedule.archivedAgent"))
+      : (groups.find((g) => g.id === item.group_id)?.name ??
+        t("schedule.archivedGroup"));
 
   const intervalLabel = (minutes: number) =>
     minutes % 1440 === 0
-      ? `每 ${minutes / 1440} 天`
+      ? t("schedule.everyDays", { count: minutes / 1440 })
       : minutes % 60 === 0
-        ? `每 ${minutes / 60} 小时`
-        : `每 ${minutes} 分钟`;
+        ? t("schedule.everyHours", { count: minutes / 60 })
+        : t("schedule.everyMinutes", { count: minutes });
 
   const groupCount = items.filter((i) => i.scope === "group").length;
   const agentCount = items.filter((i) => i.scope === "agent").length;
@@ -75,27 +79,27 @@ export function ScheduleOverview({
     <>
       <div className="section-intro">
         <div>
-          <h2>定时任务</h2>
-          <p>
-            按固定间隔派发工作。每个定时任务挂在某个小组或某个 Agent
-            上；到点会生成一次普通运行，仍受自治、预算与归属约束。
-          </p>
+          <h2>{t("schedule.title")}</h2>
+          <p>{t("schedule.intro")}</p>
         </div>
         <button className="secondary-button" onClick={() => void load()}>
-          刷新
+          {t("schedule.refresh")}
         </button>
       </div>
       {items.length > 0 && (
         <div className="schedule-summary">
           <span>
-            <Users size={14} /> {groupCount} 个小组任务
+            <Users size={14} />{" "}
+            {t("schedule.groupCount", { count: groupCount })}
           </span>
           <span>
-            <Bot size={14} /> {agentCount} 个 Agent 任务
+            <Bot size={14} /> {t("schedule.agentCount", { count: agentCount })}
           </span>
           <span>
             <CalendarClock size={14} />{" "}
-            {items.filter((i) => i.enabled).length} 个启用中
+            {t("schedule.enabledCount", {
+              count: items.filter((i) => i.enabled).length,
+            })}
           </span>
         </div>
       )}
@@ -105,14 +109,12 @@ export function ScheduleOverview({
         </p>
       )}
       {loading && items.length === 0 ? (
-        <p className="context-muted">正在读取定时任务…</p>
+        <p className="context-muted">{t("schedule.loading")}</p>
       ) : items.length === 0 ? (
         <div className="management-empty">
           <CalendarClock size={24} />
-          <b>还没有定时任务</b>
-          <span>
-            在小组管理的「定时」分页，或 Agent 配置里为它创建定时任务。
-          </span>
+          <b>{t("schedule.empty")}</b>
+          <span>{t("schedule.emptyHint")}</span>
         </div>
       ) : (
         <ul className="schedule-list">
@@ -130,9 +132,13 @@ export function ScheduleOverview({
                 <small>
                   {targetName(item)} · {intervalLabel(item.interval_minutes)} ·{" "}
                   {item.enabled
-                    ? `下次 ${new Date(item.next_run_at).toLocaleString("zh-CN")}`
-                    : "已暂停"}
-                  {item.created_by !== "owner" ? " · 由 Agent 创建" : ""}
+                    ? t("schedule.nextRun", {
+                        time: new Date(item.next_run_at).toLocaleString(
+                          locale === "zh" ? "zh-CN" : "en-US",
+                        ),
+                      })
+                    : t("schedule.paused")}
+                  {item.created_by !== "owner" ? t("schedule.byAgent") : ""}
                 </small>
                 <p>{item.prompt}</p>
               </div>
@@ -141,7 +147,7 @@ export function ScheduleOverview({
                 disabled={pending === item.id}
                 onClick={() => void toggle(item)}
               >
-                {item.enabled ? "暂停" : "启用"}
+                {item.enabled ? t("schedule.pause") : t("schedule.resume")}
               </button>
             </li>
           ))}

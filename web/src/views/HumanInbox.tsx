@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Ban, CircleAlert, Inbox, RotateCcw } from "lucide-react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 import type { HumanInboxItem } from "../lib/types";
 
-const labels: Record<HumanInboxItem["kind"], string> = {
-  approval: "审批",
-  artifact: "成果审核",
-  task: "任务复核",
-  goal: "目标暂停",
-  job: "调度恢复",
-  memory: "记忆候选",
+// Kinds are a closed set, so each one maps to a dictionary key instead of a
+// literal that would stay Chinese in an English UI.
+const kindKeys: Record<HumanInboxItem["kind"], string> = {
+  approval: "inbox.kindApproval",
+  artifact: "inbox.kindResult",
+  task: "inbox.kindTask",
+  goal: "inbox.kindGoal",
+  job: "inbox.kindSchedule",
+  memory: "inbox.kindMemory",
 };
 
 export function HumanInbox({
@@ -19,6 +22,7 @@ export function HumanInbox({
   onError: (message: string) => void;
   onOpenItem: (item: HumanInboxItem) => void;
 }) {
+  const { t } = usePreferences();
   const [items, setItems] = useState<HumanInboxItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState<string | null>(null);
@@ -27,11 +31,11 @@ export function HumanInbox({
     try {
       setItems(await api.humanInbox());
     } catch (error) {
-      onError(error instanceof Error ? error.message : "无法载入人工收件箱");
+      onError(error instanceof Error ? error.message : t("inbox.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [onError]);
+  }, [onError, t]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -39,13 +43,16 @@ export function HumanInbox({
     item: HumanInboxItem,
     action: "reset" | "cancel",
   ) => {
-    if (action === "cancel" && !window.confirm("取消这个待复核任务？")) return;
+    if (action === "cancel" && !window.confirm(t("inbox.cancelTaskConfirm")))
+      return;
     setActing(`${item.kind}:${item.id}`);
     try {
       await api.resolveTask(item.id, action);
       await refresh();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "任务恢复操作失败");
+      onError(
+        error instanceof Error ? error.message : t("inbox.taskResumeFailed"),
+      );
     } finally {
       setActing(null);
     }
@@ -56,7 +63,11 @@ export function HumanInbox({
       await api.resolveExpiredJob({ id: item.id, fence: item.fence ?? 0 });
       await refresh();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "调度核对失败");
+      onError(
+        error instanceof Error
+          ? error.message
+          : t("inbox.scheduleReconcileFailed"),
+      );
     } finally {
       setActing(null);
     }
@@ -67,22 +78,20 @@ export function HumanInbox({
       <div className="section-intro">
         <div>
           <p className="eyebrow">OWNER REVIEW QUEUE</p>
-          <h2>人工收件箱</h2>
-          <p>
-            集中查看暂停目标、成果、审批和需要核对的后台工作；不展示原始工具参数。
-          </p>
+          <h2>{t("inbox.title")}</h2>
+          <p>{t("inbox.subtitle")}</p>
         </div>
         <button className="secondary-button" onClick={() => void refresh()}>
-          刷新
+          {t("inbox.refresh")}
         </button>
       </div>
       {loading ? (
-        <div className="empty-state">正在读取待处理事项…</div>
+        <div className="empty-state">{t("inbox.loading")}</div>
       ) : items.length === 0 ? (
         <div className="empty-state">
           <Inbox size={22} />
-          <h3>暂时没有待处理事项</h3>
-          <p>规则监督不会在空闲时制造模型调用。</p>
+          <h3>{t("inbox.empty")}</h3>
+          <p>{t("inbox.emptyHint")}</p>
         </div>
       ) : (
         <div className="entity-grid human-inbox-grid">
@@ -99,11 +108,11 @@ export function HumanInbox({
                 )}
               </div>
               <div className="entity-copy">
-                <span className="inbox-kind">{labels[item.kind]}</span>
+                <span className="inbox-kind">{t(kindKeys[item.kind])}</span>
                 <h3>{item.title}</h3>
                 <p>
                   {item.group_name} ·{" "}
-                  {item.kind === "memory" ? "待你确认" : item.status}
+                  {item.kind === "memory" ? t("inbox.pending") : item.status}
                 </p>
               </div>
               <div className="entity-action-row">
@@ -114,14 +123,14 @@ export function HumanInbox({
                       disabled={acting === `${item.kind}:${item.id}`}
                       onClick={() => void resolveTask(item, "reset")}
                     >
-                      <RotateCcw size={14} /> 重置
+                      <RotateCcw size={14} /> {t("common.reset")}
                     </button>
                     <button
                       className="text-button danger-text"
                       disabled={acting === `${item.kind}:${item.id}`}
                       onClick={() => void resolveTask(item, "cancel")}
                     >
-                      <Ban size={14} /> 取消
+                      <Ban size={14} /> {t("common.cancel")}
                     </button>
                   </>
                 )}
@@ -133,7 +142,7 @@ export function HumanInbox({
                       disabled={acting === `${item.kind}:${item.id}`}
                       onClick={() => void resolveJob(item)}
                     >
-                      <RotateCcw size={14} /> 核对并恢复
+                      <RotateCcw size={14} /> {t("inbox.reconcileResume")}
                     </button>
                   )}
                 <button
@@ -141,14 +150,14 @@ export function HumanInbox({
                   onClick={() => onOpenItem(item)}
                 >
                   {item.kind === "task"
-                    ? "查看任务"
+                    ? t("inbox.viewTask")
                     : item.kind === "goal"
-                      ? "查看目标"
+                      ? t("inbox.viewGoal")
                       : item.kind === "job"
-                        ? "核对调度"
+                        ? t("inbox.reconcile")
                         : item.kind === "memory"
-                          ? "审核记忆"
-                          : "打开审核"}
+                          ? t("inbox.reviewMemory")
+                          : t("inbox.openReview")}
                   <ArrowRight size={14} />
                 </button>
               </div>

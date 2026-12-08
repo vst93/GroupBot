@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 import { nativeRequestError } from "./NativeChat";
 
 // Tool execution is deny-by-default at two levels: the Agent must allow it and,
@@ -18,6 +19,7 @@ export function ToolPolicyCard({
   name: string;
   onError?: (message: string) => void;
 }) {
+  const { t } = usePreferences();
   const [allow, setAllow] = useState(false);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -35,7 +37,10 @@ export function ToolPolicyCard({
             .then((p) => ({ allow: p.agent_allow_tools, revision: p.revision }))
         : api
             .groupToolPolicy(id)
-            .then((p) => ({ allow: p.group_allow_tools, revision: p.revision }));
+            .then((p) => ({
+              allow: p.group_allow_tools,
+              revision: p.revision,
+            }));
     void read
       .then((value) => {
         if (!active) return;
@@ -43,7 +48,7 @@ export function ToolPolicyCard({
         setRevision(value.revision);
       })
       .catch((e) => {
-        if (active) setError(nativeRequestError(e));
+        if (active) setError(nativeRequestError(e, t));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -51,7 +56,7 @@ export function ToolPolicyCard({
     return () => {
       active = false;
     };
-  }, [kind, id]);
+  }, [kind, id, t]);
 
   const apply = async (next: boolean) => {
     setPending(true);
@@ -68,7 +73,7 @@ export function ToolPolicyCard({
       );
       setRevision(value.revision);
     } catch (e) {
-      const message = nativeRequestError(e);
+      const message = nativeRequestError(e, t);
       setError(message);
       onError?.(message);
     } finally {
@@ -77,18 +82,23 @@ export function ToolPolicyCard({
   };
 
   return (
-    <section className="tool-policy-card" aria-label={`${name} 工具权限`}>
+    <section
+      className="tool-policy-card"
+      aria-label={t("policy.cardAria", { name })}
+    >
       <div className="tool-policy-heading">
         {allow ? <ShieldAlert size={15} /> : <ShieldCheck size={15} />}
-        <strong>工具执行</strong>
+        <strong>{t("policy.title")}</strong>
         <span className={allow ? "tool-policy-on" : "tool-policy-off"}>
-          {loading ? "读取中…" : allow ? "已允许" : "已拒绝"}
+          {loading
+            ? t("policy.loading")
+            : allow
+              ? t("policy.allowed")
+              : t("policy.denied")}
         </span>
       </div>
       <p className="field-hint">
-        {kind === "agent"
-          ? "允许后，该 Agent 可调用 Pi 的读取、写入与 bash 工具。bash 没有命令白名单，等同于服务账号的 shell 权限；这不是沙箱。"
-          : "小组内还需成员 Agent 自身允许。小组级只能收紧，不能放宽 Agent 的拒绝。"}
+        {kind === "agent" ? t("policy.agentHint") : t("policy.groupHint")}
       </p>
       <label className="tool-policy-toggle">
         <input
@@ -98,9 +108,7 @@ export function ToolPolicyCard({
           onChange={(e) => void apply(e.target.checked)}
         />
         <span>
-          {kind === "agent"
-            ? "允许该 Agent 执行工具"
-            : "允许本小组成员执行工具"}
+          {kind === "agent" ? t("policy.allowAgent") : t("policy.allowGroup")}
         </span>
       </label>
       {error && (

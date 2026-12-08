@@ -2,12 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ToolPolicyCard } from "./ToolPolicy";
+import { PreferencesProvider } from "../lib/prefs";
 
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), {
     status,
     headers: { "Content-Type": "application/json" },
   });
+
+// The card reads its copy from the preference context; the default locale is
+// Chinese, so the existing assertions still describe the zh UI.
+function renderCard(ui: React.ReactElement) {
+  return render(<PreferencesProvider>{ui}</PreferencesProvider>);
+}
 
 afterEach(() => {
   cleanup();
@@ -43,7 +50,7 @@ describe("ToolPolicyCard", () => {
       }),
     );
     const user = userEvent.setup();
-    render(<ToolPolicyCard kind="group" id="g1" name="工程组" />);
+    renderCard(<ToolPolicyCard kind="group" id="g1" name="工程组" />);
     const toggle = await screen.findByRole("checkbox", {
       name: /允许本小组成员执行工具/,
     });
@@ -72,7 +79,7 @@ describe("ToolPolicyCard", () => {
       }),
     );
     const user = userEvent.setup();
-    render(<ToolPolicyCard kind="group" id="g1" name="工程组" />);
+    renderCard(<ToolPolicyCard kind="group" id="g1" name="工程组" />);
     const toggle = await screen.findByRole("checkbox");
     await user.click(toggle);
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -88,7 +95,7 @@ describe("ToolPolicyCard", () => {
         json({ agent_allow_tools: true, revision: 3, is_sandbox: false }),
       ),
     );
-    render(<ToolPolicyCard kind="agent" id="a1" name="原生甲" />);
+    renderCard(<ToolPolicyCard kind="agent" id="a1" name="原生甲" />);
     const toggle = await screen.findByRole("checkbox", {
       name: /允许该 Agent 执行工具/,
     });

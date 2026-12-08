@@ -4012,7 +4012,7 @@ function AgentEditor({
         onClick={() => setOpen(true)}
         aria-expanded={false}
       >
-        <Settings2 size={14} /> 编辑 Agent
+        <Settings2 size={14} /> {t("agents.edit")}
       </button>
     );
 
@@ -4095,7 +4095,7 @@ function AgentEditor({
           type="submit"
           disabled={pending || !dirty}
         >
-          {pending ? "保存中…" : "保存修改"}
+          {pending ? t("common.saving") : t("common.saveChanges")}
         </button>
       </div>
     </form>
@@ -4271,11 +4271,11 @@ function GroupEditor({
   return (
     <form
       className="entity-editor"
-      aria-label={`编辑 ${group.name}`}
+      aria-label={t("groupEditor.editAria", { name: group.name })}
       onSubmit={async (event) => {
         event.preventDefault();
         if (!name.trim()) {
-          setError("小组名称不能为空。");
+          setError(t("groupEditor.nameRequired"));
           return;
         }
         setPending(true);
@@ -4293,7 +4293,9 @@ function GroupEditor({
         }
       }}
     >
-      <label htmlFor={`group-name-${group.id}`}>名称</label>
+      <label htmlFor={`group-name-${group.id}`}>
+        {t("groupEditor.nameLabel")}
+      </label>
       <input
         id={`group-name-${group.id}`}
         required
@@ -4301,21 +4303,23 @@ function GroupEditor({
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
-      <label htmlFor={`group-leader-${group.id}`}>负责人</label>
+      <label htmlFor={`group-leader-${group.id}`}>
+        {t("groupEditor.leaderLabel")}
+      </label>
       <select
         id={`group-leader-${group.id}`}
         value={leader}
         disabled={loading}
         onChange={(e) => setLeader(e.target.value)}
       >
-        <option value="">未指定</option>
+        <option value="">{t("groupEditor.unassigned")}</option>
         {members.map((member) => (
           <option key={member.agent_id} value={member.agent_id}>
             {member.name}
           </option>
         ))}
       </select>
-      <p className="field-hint">负责人必须是当前成员；清空即取消负责人。</p>
+      <p className="field-hint">{t("groupEditor.leaderHint")}</p>
       {error && (
         <p className="field-error" role="alert">
           {error}
@@ -4332,14 +4336,14 @@ function GroupEditor({
           }}
           disabled={pending}
         >
-          还原
+          {t("common.revert")}
         </button>
         <button
           className="primary-button"
           type="submit"
           disabled={pending || !dirty}
         >
-          {pending ? "保存中…" : "保存修改"}
+          {pending ? t("common.saving") : t("common.saveChanges")}
         </button>
       </div>
     </form>
@@ -4374,6 +4378,7 @@ function GroupManagement({
   onRefresh: () => void;
   onError: (message: string) => void;
 }) {
+  const { t } = usePreferences();
   const [selectedID, setSelectedID] = useState(initialGroupId);
   const [tab, setTab] = useState<GroupTab>(initialTab);
   const selected =
@@ -4395,32 +4400,43 @@ function GroupManagement({
     return (
       <div className="management-empty">
         <Users size={24} />
-        <b>还没有小组</b>
-        <span>邀请 Agent 加入一个小组，开启多方讨论。</span>
+        <b>{t("groups.empty")}</b>
+        <span>{t("groups.emptyHint")}</span>
         <button className="text-button" onClick={onCreateGroup}>
-          <Plus size={15} /> 创建小组
+          <Plus size={15} /> {t("groups.create")}
         </button>
       </div>
     );
 
-  const tabs: [GroupTab, string][] = [
-    ["overview", "概览"],
-    ["members", "成员"],
-    ["tasks", "任务"],
-    ["goals", "目标"],
-    ["knowledge", "知识"],
-    ["governance", "治理"],
-    ["schedule", "定时"],
+  // An explicit map keeps each tab's label tied to its id; deriving the key from
+  // the id string produced groups.tabSchedule, which does not exist.
+  const groupTabKeys: Record<GroupTab, string> = {
+    overview: "groups.tabOverview",
+    members: "groups.tabMembers",
+    tasks: "groups.tabTasks",
+    goals: "groups.tabGoals",
+    knowledge: "groups.tabKnowledge",
+    governance: "groups.tabGovernance",
+    schedule: "groups.tabSchedules",
+  };
+  const tabs: GroupTab[] = [
+    "overview",
+    "members",
+    "tasks",
+    "goals",
+    "knowledge",
+    "governance",
+    "schedule",
   ];
 
   return (
     <div className="group-management">
-      <aside className="group-management-list" aria-label="小组列表">
+      <aside className="group-management-list" aria-label={t("groups.list")}>
         <div className="group-list-heading">
-          <span>小组</span>
+          <span>{t("groups.label")}</span>
           <button
             className="icon-button"
-            aria-label="创建小组"
+            aria-label={t("groups.create")}
             onClick={onCreateGroup}
           >
             <Plus size={16} />
@@ -4440,8 +4456,8 @@ function GroupManagement({
                 <span className="group-list-copy">
                   <b>{group.name}</b>
                   <small>
-                    {group.native ? "Pi 原生" : "本地测试"} ·{" "}
-                    {shortId(group.id)}
+                    {group.native ? t("groups.native") : t("groups.localTest")}{" "}
+                    · {shortId(group.id)}
                   </small>
                 </span>
               </button>
@@ -4455,8 +4471,10 @@ function GroupManagement({
             <div>
               <h2>{selected.name}</h2>
               <p>
-                {selected.native ? "Pi 原生 · 手动触发" : "本地测试小组"} ·
-                Group ID {shortId(selected.id)}
+                {selected.native
+                  ? t("groups.nativeManual")
+                  : t("groups.localTestGroup")}{" "}
+                · Group ID {shortId(selected.id)}
               </p>
             </div>
             <button
@@ -4466,18 +4484,18 @@ function GroupManagement({
                   (item) => item.id === selected.main_conversation_id,
                 );
                 if (conversation) onSelectConversation(conversation.id);
-                else onError("找不到该小组的主会话，请刷新后重试。");
+                else onError(t("groups.mainConversationMissing"));
               }}
             >
-              <MessageCircle size={14} /> 开始讨论
+              <MessageCircle size={14} /> {t("groups.startDiscussion")}
             </button>
           </header>
           <div
             className="group-detail-tabs"
             role="tablist"
-            aria-label="小组管理分类"
+            aria-label={t("groups.categoryAria")}
           >
-            {tabs.map(([id, label]) => (
+            {tabs.map((id) => (
               <button
                 key={id}
                 role="tab"
@@ -4485,7 +4503,7 @@ function GroupManagement({
                 className={`context-tab ${tab === id ? "active" : ""}`}
                 onClick={() => setTab(id)}
               >
-                {label}
+                {t(groupTabKeys[id])}
               </button>
             ))}
           </div>
@@ -4499,15 +4517,12 @@ function GroupManagement({
                   name={selected.name}
                   onError={onError}
                 />
-                <p className="field-hint">
-                  归档会保留历史消息、运行与审计记录，但小组不再出现在列表与
-                  会话侧栏中。
-                </p>
+                <p className="field-hint">{t("groups.archiveHint")}</p>
                 <button
                   className="text-button"
                   onClick={() => void onArchiveResource("group", selected.id)}
                 >
-                  <Archive size={14} /> 归档小组
+                  <Archive size={14} /> {t("groups.archive")}
                 </button>
               </div>
             )}
@@ -4770,20 +4785,20 @@ function SectionOverlay({
         <>
           <div className="section-intro">
             <div>
-              <h2>协作成员</h2>
-              <p>管理工作区中可参与私聊与小组的 Agent。</p>
+              <h2>{t("agents.title")}</h2>
+              <p>{t("agents.subtitle")}</p>
             </div>
             <button className="primary-button" onClick={onCreateAgent}>
-              <Plus size={16} /> 创建 Agent
+              <Plus size={16} /> {t("agents.create")}
             </button>
           </div>
           {agents.length === 0 ? (
             <div className="management-empty">
               <Bot size={24} />
-              <b>还没有 Agent</b>
-              <span>创建第一个 Agent，开启私聊或邀请它加入小组。</span>
+              <b>{t("agents.empty")}</b>
+              <span>{t("agents.emptyHint")}</span>
               <button className="text-button" onClick={onCreateAgent}>
-                <Plus size={15} /> 创建 Agent
+                <Plus size={15} /> {t("agents.create")}
               </button>
             </div>
           ) : (
@@ -4797,31 +4812,33 @@ function SectionOverlay({
                     <h3>{agent.name}</h3>
                     <p>
                       {agent.runtime === "pi-native"
-                        ? "Pi 原生 · 可信本地私聊"
+                        ? t("agents.nativeTrusted")
                         : agent.runtime === "pi"
                           ? `${agent.model_id || "Pi runtime"} · Pi`
                           : agent.runtime === "codex"
                             ? `${agent.model_id} · Codex`
                             : agent.runtime === "acp"
                               ? `${agent.model_id} · ACP bridge`
-                              : "本地 Mock runtime"}
+                              : t("agents.mockRuntime")}
                     </p>
                   </div>
                   <span className="entity-state">
                     <span />{" "}
-                    {agent.runtime === "pi-native" ? "引用已绑定" : "可用"}
+                    {agent.runtime === "pi-native"
+                      ? t("agents.bound")
+                      : t("agents.available")}
                   </span>
                   <button
                     className="secondary-button entity-action"
                     onClick={() => onNewConversation(agent.id)}
                   >
-                    <MessageCircle size={14} /> 新建私聊
+                    <MessageCircle size={14} /> {t("agents.newChat")}
                   </button>
                   <button
                     className="text-button entity-action"
                     onClick={() => void onArchiveResource("agent", agent.id)}
                   >
-                    <Archive size={14} /> 归档 Agent
+                    <Archive size={14} /> {t("agents.archive")}
                   </button>
                   <AgentEditor agent={agent} onSaved={onRefresh} />
                   {agent.runtime === "pi-native" && (

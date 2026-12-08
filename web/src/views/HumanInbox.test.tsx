@@ -7,6 +7,13 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { HumanInbox } from "./HumanInbox";
+import { PreferencesProvider } from "../lib/prefs";
+
+// The inbox reads its labels from the preference context; the default locale is
+// Chinese, so the existing assertions still describe the zh UI.
+function renderInbox(ui: React.ReactElement) {
+  return render(<PreferencesProvider>{ui}</PreferencesProvider>);
+}
 
 afterEach(() => {
   cleanup();
@@ -35,7 +42,7 @@ describe("HumanInbox", () => {
       ),
     );
     const onOpenItem = vi.fn();
-    render(<HumanInbox onError={vi.fn()} onOpenItem={onOpenItem} />);
+    renderInbox(<HumanInbox onError={vi.fn()} onOpenItem={onOpenItem} />);
 
     expect(await screen.findByText("Paused release goal")).toBeTruthy();
     expect(screen.getByText("Inbox group · paused")).toBeTruthy();
@@ -102,7 +109,7 @@ describe("HumanInbox", () => {
       "confirm",
       vi.fn(() => true),
     );
-    render(<HumanInbox onError={vi.fn()} onOpenItem={vi.fn()} />);
+    renderInbox(<HumanInbox onError={vi.fn()} onOpenItem={vi.fn()} />);
 
     expect(await screen.findByText("Interrupted task")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /重置/ }));
@@ -153,7 +160,7 @@ describe("HumanInbox", () => {
       ),
     );
     const onOpenItem = vi.fn();
-    render(<HumanInbox onError={vi.fn()} onOpenItem={onOpenItem} />);
+    renderInbox(<HumanInbox onError={vi.fn()} onOpenItem={onOpenItem} />);
     expect(await screen.findByText("用户希望被称为 v")).toBeTruthy();
     expect(screen.getByText("记忆候选 · 待你确认")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /审核记忆/ }));
@@ -167,7 +174,7 @@ describe("HumanInbox", () => {
       "fetch",
       vi.fn(async () => Response.json({ items: [] })),
     );
-    render(<HumanInbox onError={vi.fn()} onOpenItem={vi.fn()} />);
+    renderInbox(<HumanInbox onError={vi.fn()} onOpenItem={vi.fn()} />);
     await waitFor(() =>
       expect(screen.getByText("暂时没有待处理事项")).toBeTruthy(),
     );

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, Play, Plus, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 import type { Agent, Group, Member, ScheduledTask } from "../lib/types";
 import { nativeRequestError } from "./NativeChat";
 
@@ -17,6 +18,7 @@ export function ScheduleManager({
   agent?: Agent;
   onError: (message: string) => void;
 }) {
+  const { t, locale } = usePreferences();
   const scope: "group" | "agent" = group ? "group" : "agent";
   const targetName = group?.name ?? agent?.name ?? "";
   const [items, setItems] = useState<ScheduledTask[]>([]);
@@ -43,7 +45,7 @@ export function ScheduleManager({
       setMembers(nextMembers.filter((m) => !m.archived));
       setError("");
     } catch (e) {
-      const message = nativeRequestError(e);
+      const message = nativeRequestError(e, t);
       setError(message);
       onError(message);
     } finally {
@@ -101,7 +103,7 @@ export function ScheduleManager({
   };
 
   const remove = async (item: ScheduledTask) => {
-    if (!window.confirm(`删除定时任务「${item.name}」？已产生的运行记录会保留。`))
+    if (!window.confirm(t("schedule.deleteConfirm", { name: item.name })))
       return;
     setPending(item.id);
     try {
@@ -118,33 +120,32 @@ export function ScheduleManager({
 
   const intervalLabel = (minutes: number) =>
     minutes % 1440 === 0
-      ? `每 ${minutes / 1440} 天`
+      ? t("schedule.everyDays", { count: minutes / 1440 })
       : minutes % 60 === 0
-        ? `每 ${minutes / 60} 小时`
-        : `每 ${minutes} 分钟`;
+        ? t("schedule.everyHours", { count: minutes / 60 })
+        : t("schedule.everyMinutes", { count: minutes });
 
   return (
-    <section className="schedule-manager" aria-label={`${targetName} 定时任务`}>
+    <section
+      className="schedule-manager"
+      aria-label={t("schedule.managerAria", { target: targetName })}
+    >
       <div className="schedule-heading">
         <div>
-          <h3>定时任务</h3>
-          <p>
-            {group
-              ? "按固定间隔向本组派发工作。每次触发都会成为普通调度作业，仍受自治开关、预算与归属门禁约束。"
-              : "按固定间隔在该 Agent 的私聊里发起一次工作，不需要小组成员关系。"}
-          </p>
+          <h3>{t("schedule.title")}</h3>
+          <p>{group ? t("schedule.groupIntro") : t("schedule.agentIntro")}</p>
         </div>
         <button
           className="secondary-button"
           onClick={() => setCreating((value) => !value)}
           aria-expanded={creating}
         >
-          <Plus size={14} /> 新建定时任务
+          <Plus size={14} /> {t("schedule.newSchedule")}
         </button>
       </div>
       {creating && (
         <form className="schedule-form" onSubmit={create}>
-          <label htmlFor="schedule-name">名称</label>
+          <label htmlFor="schedule-name">{t("schedule.nameLabel")}</label>
           <input
             id="schedule-name"
             required
@@ -152,7 +153,7 @@ export function ScheduleManager({
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <label htmlFor="schedule-prompt">每次执行的指令</label>
+          <label htmlFor="schedule-prompt">{t("schedule.promptLabel")}</label>
           <textarea
             id="schedule-prompt"
             required
@@ -161,7 +162,9 @@ export function ScheduleManager({
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
           />
-          <label htmlFor="schedule-interval">间隔（分钟）</label>
+          <label htmlFor="schedule-interval">
+            {t("schedule.intervalLabel")}
+          </label>
           <input
             id="schedule-interval"
             type="number"
@@ -173,23 +176,22 @@ export function ScheduleManager({
           />
           {group && (
             <>
-              <label htmlFor="schedule-agent">执行成员（可选）</label>
+              <label htmlFor="schedule-agent">
+                {t("schedule.memberLabel")}
+              </label>
               <select
                 id="schedule-agent"
                 value={agentID}
                 onChange={(e) => setAgentID(e.target.value)}
               >
-                <option value="">由小组负责人执行</option>
+                <option value="">{t("schedule.leaderRuns")}</option>
                 {members.map((member) => (
                   <option key={member.agent_id} value={member.agent_id}>
                     {member.name}
                   </option>
                 ))}
               </select>
-              <p className="field-hint">
-                原生小组还需在小组设置里开启自治，并让任务归属某个 Goal 或
-                Task，否则触发时会被门禁拒绝。
-              </p>
+              <p className="field-hint">{t("schedule.gateHint")}</p>
             </>
           )}
           <div className="schedule-form-actions">
@@ -199,14 +201,16 @@ export function ScheduleManager({
               onClick={() => setCreating(false)}
               disabled={pending === "create"}
             >
-              取消
+              {t("schedule.cancel")}
             </button>
             <button
               className="primary-button"
               type="submit"
               disabled={pending === "create"}
             >
-              {pending === "create" ? "创建中…" : "创建"}
+              {pending === "create"
+                ? t("schedule.creating")
+                : t("schedule.create")}
             </button>
           </div>
         </form>
@@ -217,11 +221,9 @@ export function ScheduleManager({
         </p>
       )}
       {loading && items.length === 0 ? (
-        <p className="context-muted">正在读取定时任务…</p>
+        <p className="context-muted">{t("schedule.loading")}</p>
       ) : items.length === 0 ? (
-        <p className="context-muted">
-          尚无定时任务。创建后，到点会向本组派发一次工作。
-        </p>
+        <p className="context-muted">{t("schedule.emptyGroup")}</p>
       ) : (
         <ul className="schedule-list">
           {items.map((item) => (
@@ -234,10 +236,14 @@ export function ScheduleManager({
                 <small>
                   {intervalLabel(item.interval_minutes)} ·{" "}
                   {item.enabled
-                    ? `下次 ${new Date(item.next_run_at).toLocaleString("zh-CN")}`
-                    : "已暂停"}
-                  {item.scope === "agent" ? " · Agent 私聊" : ""}
-                  {item.created_by !== "owner" ? " · 由 Agent 创建" : ""}
+                    ? t("schedule.nextRun", {
+                        time: new Date(item.next_run_at).toLocaleString(
+                          locale === "zh" ? "zh-CN" : "en-US",
+                        ),
+                      })
+                    : t("schedule.paused")}
+                  {item.scope === "agent" ? t("schedule.agentPrivate") : ""}
+                  {item.created_by !== "owner" ? t("schedule.byAgent") : ""}
                 </small>
                 <p>{item.prompt}</p>
               </div>
@@ -246,11 +252,12 @@ export function ScheduleManager({
                 disabled={pending === item.id}
                 onClick={() => void toggle(item)}
               >
-                <Play size={12} /> {item.enabled ? "暂停" : "启用"}
+                <Play size={12} />{" "}
+                {item.enabled ? t("schedule.pause") : t("schedule.resume")}
               </button>
               <button
                 className="icon-button"
-                aria-label={`删除定时任务 ${item.name}`}
+                aria-label={t("schedule.deleteAria", { name: item.name })}
                 disabled={pending === item.id}
                 onClick={() => void remove(item)}
               >
