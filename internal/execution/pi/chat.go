@@ -248,7 +248,10 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 				result.Code = "native_cancelled"
 			} else if lastStop == "error" || lastStop == "aborted" || lastStop == "" {
 				result.Code = "native_model_failed"
-			} else if toolBlocked != "" {
+			} else if toolBlocked != "" && strings.TrimSpace(finalText) == "" {
+				// A refused tool only fails the Run when the model produced no answer.
+				// Otherwise the user gets the reply plus a durable refusal note; ending
+				// the Run on every blocked call turned "remember this" into a bare error.
 				// The stage carries the tool name only; it is not model output and
 				// never includes arguments or results.
 				result.Code = "native_tool_approval_required"
@@ -256,6 +259,10 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 			} else {
 				result.Text = finalText
 				result.Code = ""
+				if toolBlocked != "" {
+					// Kept out of the error code: this Run still succeeded.
+					result.RefusedTool = boundedToolName(toolBlocked)
+				}
 			}
 			// Fast settlement may precede ACK. Consume until both before committing.
 		}

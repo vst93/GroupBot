@@ -165,5 +165,5 @@ func (s *Service) executeNative(ctx context.Context, r storage.Run) {
 		// startup stage in the durable Run record for local diagnosis.
 		code += ":" + result.Diagnostic
 	}
-	outcome = storage.NativeOutcome{Text: result.Text, Code: code, Settled: result.Settled && result.Accepted, Stopped: result.Stopped, Persisted: result.Persisted}
+	outcome = storage.NativeOutcome{Text: result.Text, Code: code, RefusedTool: result.RefusedTool, Settled: result.Settled && result.Accepted, Stopped: result.Stopped, Persisted: result.Persisted}
 }

@@ -603,6 +603,17 @@ func memoryProposeTool(ctx context.Context, tx *sql.Tx, r Run, raw json.RawMessa
 	if args.Sensitivity == "" {
 		args.Sensitivity = "normal"
 	}
+	// A private Agent usually means personal experience; in a group the same
+	// record keeps its origin group, so it does not leak to other groups.
+	if args.Scope == "" {
+		args.Scope = "agent"
+	}
+	// The model does not know server message ids, and it must not be able to
+	// cite arbitrary history. The current user turn is always an authorized,
+	// verifiable source for a record created during that turn.
+	if len(args.Sources) == 0 && r.MessageID != "" {
+		args.Sources = []string{"message:" + r.MessageID}
+	}
 	spec := MemorySpec{ScopeType: args.Scope, Kind: args.Kind, Content: args.Content, SourceRefs: args.Sources, Tags: args.Tags, Sensitivity: args.Sensitivity, Status: "candidate", SupersedesID: args.Supersedes}
 	originGroup, originConversation := "", ""
 	switch args.Scope {

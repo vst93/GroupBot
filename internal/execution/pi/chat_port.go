@@ -28,6 +28,10 @@ type ChatEvent struct {
 	Name string
 }
 type ChatResult struct {
-	NativeID, Text, Code, Diagnostic                 string
+	NativeID, Text, Code, Diagnostic string
+	// RefusedTool names the first tool the product Extension blocked during a
+	// Run that still produced an answer. It is not an error: the reply stands,
+	// and the refusal is surfaced as an advisory instead of a failed Run.
+	RefusedTool                                      string
 	Submitted, Accepted, Settled, Stopped, Persisted bool
 }

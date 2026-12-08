@@ -432,7 +432,7 @@ export type Artifact = {
   revision: number;
 };
 export type HumanInboxItem = {
-  kind: "approval" | "artifact" | "task" | "goal" | "job";
+  kind: "approval" | "artifact" | "task" | "goal" | "job" | "memory";
   id: string;
   group_id: string;
   group_name: string;
@@ -443,6 +443,8 @@ export type HumanInboxItem = {
   revision?: number;
   fence?: number;
   error_code?: string;
+  scope?: string;
+  scope_id?: string;
 };
 export type ApprovalRequest = {
   id: string;
@@ -528,12 +530,14 @@ export type RunEventData = Run & {
   run_id?: string;
   text?: string;
   error_code?: string;
+  tool?: string;
 };
 export type RuntimeEvent = {
   run_id?: string;
   text?: string;
   status?: string;
   error_code?: string;
+  tool?: string;
   conversation_id?: string;
   agent_id?: string;
   role?: string;

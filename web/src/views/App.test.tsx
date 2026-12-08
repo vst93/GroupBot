@@ -292,14 +292,19 @@ describe("GroupBot web shell", () => {
     expect(collaborationAudit).toHaveTextContent("读取成员列表");
     expect(collaborationAudit).toHaveTextContent("已拒绝");
     expect(auditRequested).toBe(true);
-    await user.click(
-      await screen.findByRole("checkbox", { name: nativeAgent.name }),
-    );
-    await user.type(screen.getByLabelText("撰写消息"), "请检查");
+    // Typing "@" opens the member list; picking a member inserts "@Name" into
+    // the text and the mentioned agent is derived from that text.
+    const composer = screen.getByLabelText("撰写消息");
+    await user.type(composer, "@");
+    const option = await screen.findByRole("option", {
+      name: new RegExp(nativeAgent.name),
+    });
+    await user.click(option);
+    await user.type(composer, "请检查");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
     await waitFor(() =>
       expect(sendBody).toEqual({
-        content: "请检查",
+        content: `@${nativeAgent.name} 请检查`,
         mentions: [nativeAgent.id],
       }),
     );

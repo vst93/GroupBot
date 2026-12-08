@@ -5,7 +5,11 @@ import test from "node:test";
 // a private chat (no group id) and forward the capability header unchanged.
 type Tool = {
   name: string;
-  execute: (id: string, params: unknown, signal?: AbortSignal) => Promise<{
+  execute: (
+    id: string,
+    params: unknown,
+    signal?: AbortSignal,
+  ) => Promise<{
     content: { type: string; text: string }[];
     isError: boolean;
   }>;
@@ -83,4 +87,57 @@ test("fails closed when the directory endpoint refuses", async () => {
   assert.equal(result.isError, true);
   delete process.env.GROUPBOT_NATIVE_API_URL;
   delete process.env.GROUPBOT_NATIVE_CAPABILITY;
+});
+
+test("a refused tool blocks the call but never terminates the run", async () => {
+  const handlers: Record<string, (event: unknown) => unknown> = {};
+  globalThis.fetch = (async () =>
+    new Response("{}", { status: 200 })) as typeof fetch;
+  // Env is read while the Extension loads, so set it before importing.
+  process.env.GROUPBOT_NATIVE_API_URL = "http://127.0.0.1:1";
+  process.env.GROUPBOT_NATIVE_CAPABILITY = "cap";
+  delete process.env.GROUPBOT_NATIVE_GROUP_ID;
+  delete process.env.GROUPBOT_NATIVE_TOOLS;
+  const module = await import("./groupbot.ts");
+  module.default({
+    registerCommand: () => undefined,
+    registerTool: () => undefined,
+    on: (name: string, handler: (event: unknown) => unknown) => {
+      handlers[name] = handler;
+    },
+  } as never);
+  const gate = handlers.tool_call;
+  assert.ok(gate, "tool_call handler must be registered");
+  // GroupBot's own tools are always permitted.
+  assert.equal(gate({ toolName: "groupbot_memory", input: {} }), undefined);
+  // A foreign tool is blocked with an actionable reason, but the Run continues
+  // so the model can still answer the user.
+  const refusal = gate({ toolName: "bash", input: {} }) as {
+    block: boolean;
+    reason: string;
+    terminate?: boolean;
+  };
+  assert.equal(refusal.block, true);
+  assert.equal(refusal.terminate, undefined);
+  assert.match(refusal.reason, /bash/);
+  delete process.env.GROUPBOT_NATIVE_API_URL;
+  delete process.env.GROUPBOT_NATIVE_CAPABILITY;
+});
+
+test("the Owner's explicit opt-in allows foreign tools", async () => {
+  const handlers: Record<string, (event: unknown) => unknown> = {};
+  // The policy is read at load time, so this case loads a fresh instance.
+  process.env.GROUPBOT_NATIVE_TOOLS = "allow";
+  delete process.env.GROUPBOT_NATIVE_API_URL;
+  delete process.env.GROUPBOT_NATIVE_CAPABILITY;
+  const module = await import("./groupbot.ts");
+  module.default({
+    registerCommand: () => undefined,
+    registerTool: () => undefined,
+    on: (name: string, handler: (event: unknown) => unknown) => {
+      handlers[name] = handler;
+    },
+  } as never);
+  assert.equal(handlers.tool_call({ toolName: "bash", input: {} }), undefined);
+  delete process.env.GROUPBOT_NATIVE_TOOLS;
 });

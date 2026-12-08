@@ -94,8 +94,17 @@ func recordNativeMemoryExposure(ctx context.Context, tx *sql.Tx, sessionID strin
 	return nil
 }
 
+// nativeMemoryArgumentLimit bounds each operation separately. A propose carries
+// record content, so it needs more room than a search or a read.
+func nativeMemoryArgumentLimit(operation string) int {
+	if operation == "memory_propose" {
+		return 20 * 1024
+	}
+	return 4096
+}
+
 func (s *Store) NativeMemoryQuery(ctx context.Context, runID, sessionID, agentID string, fence int64, operation, operationID string, arguments json.RawMessage) (json.RawMessage, error) {
-	if !s.nativeDevelopment || !nativeOperationID.MatchString(operationID) || len(arguments) > 4096 {
+	if !s.nativeDevelopment || !nativeOperationID.MatchString(operationID) || len(arguments) > nativeMemoryArgumentLimit(operation) {
 		return nil, ErrConflict
 	}
 	r := Run{ID: runID, SessionID: sessionID, AgentID: agentID, Runtime: "pi-native", NativeFence: fence}
@@ -104,7 +113,9 @@ func (s *Store) NativeMemoryQuery(ctx context.Context, runID, sessionID, agentID
 		return nil, err
 	}
 	defer tx.Rollback()
-	if err = tx.QueryRowContext(ctx, `SELECT conversation_id,message_id,COALESCE(group_id,'') FROM runs WHERE id=? AND session_id=? AND agent_id=?`, runID, sessionID, agentID).Scan(&r.ConversationID, &r.MessageID, &r.GroupID); err != nil {
+	// input_seq/context_upper_seq are required so a proposed memory can cite the
+	// current user message as its source without trusting model-supplied ids.
+	if err = tx.QueryRowContext(ctx, `SELECT conversation_id,message_id,COALESCE(group_id,''),input_seq,context_upper_seq FROM runs WHERE id=? AND session_id=? AND agent_id=?`, runID, sessionID, agentID).Scan(&r.ConversationID, &r.MessageID, &r.GroupID, &r.InputSeq, &r.ContextUpperSeq); err != nil {
 		return nil, ErrInactive
 	}
 	r.NativeFence = fence
@@ -124,6 +135,8 @@ func (s *Store) NativeMemoryQuery(ctx context.Context, runID, sessionID, agentID
 		result = memorySearchTool(ctx, tx, r, arguments)
 	case "memory_read":
 		result = memoryReadTool(ctx, tx, r, arguments)
+	case "memory_propose":
+		result = memoryProposeTool(ctx, tx, r, arguments)
 	default:
 		result = toolError("operation_not_authorized")
 	}

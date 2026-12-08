@@ -56,6 +56,7 @@ import { GoalsManager } from "./GoalsManager";
 import { HumanInbox } from "./HumanInbox";
 import { NativeHistoryPanel } from "./NativeHistoryPanel";
 import { ToolPolicyCard } from "./ToolPolicy";
+import { MentionTextarea, mentionedAgentIds } from "./MentionTextarea";
 import { ScheduleManager } from "./ScheduleManager";
 import { ScheduleOverview } from "./ScheduleOverview";
 import type {
@@ -187,7 +188,6 @@ export function App() {
   const [groupMembers, setGroupMembers] = useState<Member[]>([]);
   const [groupMembersLoading, setGroupMembersLoading] = useState(false);
   const [groupMembersError, setGroupMembersError] = useState("");
-  const [groupMentions, setGroupMentions] = useState<string[]>([]);
   const nativeRequest = useRef(0);
   const nativeDeliveryRequest = useRef(0);
   const nativeAuditRequest = useRef(0);
@@ -252,12 +252,21 @@ export function App() {
   const [managementGroupTab, setManagementGroupTab] =
     useState<GroupTab>("overview");
   const [selectedAgent, setSelectedAgent] = useState("");
+  // A Human Inbox memory candidate deep-links to its exact scope instead of
+  // dropping the Owner on the default global tab.
+  const [memoryFocus, setMemoryFocus] = useState<{
+    scope: string;
+    id: string;
+  } | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [deferredMessage, setDeferredMessage] = useState("");
   const listEndRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // The mention composer owns the textarea ref; focus is forwarded by id so the
+  // empty state and the deferred-message button still reach the same field.
+  const focusComposer = () =>
+    document.getElementById("composer-input")?.focus();
   const searchRef = useRef<HTMLInputElement>(null);
   const idempotencyRef = useRef<
     | { key: string; content: string; conversation: string; mentions: string[] }
@@ -398,7 +407,12 @@ export function App() {
   const archiveResource = useCallback(
     async (kind: "agent" | "group" | "conversation", id: string) => {
       const labels = { agent: "Agent", group: "小组", conversation: "会话" };
-      if (!window.confirm(`归档此${labels[kind]}？历史消息、运行和审计记录会保留。`)) return;
+      if (
+        !window.confirm(
+          `归档此${labels[kind]}？历史消息、运行和审计记录会保留。`,
+        )
+      )
+        return;
       try {
         if (kind === "agent") await api.archiveAgent(id);
         else if (kind === "group") await api.archiveGroup(id);
@@ -406,7 +420,9 @@ export function App() {
         await loadWorkspace();
         setNotice(`${labels[kind]}已归档。历史记录仍保留。`);
       } catch (error) {
-        setPageError(error instanceof Error ? error.message : `归档${labels[kind]}失败`);
+        setPageError(
+          error instanceof Error ? error.message : `归档${labels[kind]}失败`,
+        );
       }
     },
     [loadWorkspace],
@@ -644,7 +660,8 @@ export function App() {
             error instanceof Error ? error.message : "无法读取原生运行历史",
           );
       } finally {
-        if (activeRef.current === conversationId) setNativeHistoryLoading(false);
+        if (activeRef.current === conversationId)
+          setNativeHistoryLoading(false);
       }
     },
     [],
@@ -727,7 +744,6 @@ export function App() {
   useEffect(() => {
     let current = true;
     setGroupMembers([]);
-    setGroupMentions([]);
     setGroupMembersError("");
     if (!nativeGroupConversation || !activeGroup) {
       setGroupMembersLoading(false);
@@ -852,6 +868,14 @@ export function App() {
             ? (JSON.parse(event.data) as RuntimeEvent)
             : (event.data as RuntimeEvent);
       } catch {
+        return;
+      }
+      if (event.type === "native.tool_refused") {
+        // The reply still stands; only the refused tool is advisory. Show it
+        // without turning the conversation into an error state.
+        setNotice(
+          `Agent 想调用工具「${typeof data.tool === "string" ? data.tool : "未知"}」，但当前策略拒绝了它。回复仍然有效；如需工具执行，请在 Agent 或小组配置中显式开启。`,
+        );
         return;
       }
       if (event.type === "message.created") {
@@ -1068,6 +1092,9 @@ export function App() {
     event?.preventDefault();
     const content = draft.trim();
     if (!content || !active || sending || nativeBlocked) return;
+    // Mentioned members are read back out of the text, so deleting an "@Name"
+    // always removes the recipient instead of leaving a hidden selection.
+    const mentions = nativeGroupConversation ? groupMentions : [];
     if (nativeConversation && content.startsWith("/")) {
       setPageError("原生聊天只接收对话输入，不执行斜杠命令。");
       return;
@@ -1100,13 +1127,11 @@ export function App() {
     setSending(true);
     setPageError("");
     try {
-      const mentions = nativeGroupConversation ? [...groupMentions].sort() : [];
       const result = await api.send(active.id, content, mentions, key);
       idempotencyRef.current = undefined;
       if (activeRef.current !== active.id) return;
       setDraft("");
       setDeferredMessage("");
-      setGroupMentions([]);
       setRuns((current) => [
         ...current.filter(
           (run) => !result.runs.some((next) => next.id === run.id),
@@ -1283,6 +1308,25 @@ export function App() {
   const activeLabel = active?.group_id
     ? (activeGroup?.name ?? "小组会话")
     : (activeAgent?.name ?? active?.title ?? "私聊");
+  // Only native groups route to specific members. A private chat or a
+  // non-native group never has a recipient picker.
+  const mentionCandidates = useMemo(
+    () =>
+      nativeGroupConversation
+        ? groupMembers.map((member) => ({
+            id: member.agent_id,
+            name: member.name,
+          }))
+        : [],
+    [nativeGroupConversation, groupMembers],
+  );
+  const groupMentions = useMemo(
+    () =>
+      nativeGroupConversation
+        ? mentionedAgentIds(draft, mentionCandidates)
+        : [],
+    [draft, mentionCandidates, nativeGroupConversation],
+  );
 
   return (
     <div className={`app-shell ${activeId ? "has-active" : ""}`}>
@@ -1697,10 +1741,7 @@ export function App() {
                   <span>安全地同步最近消息</span>
                 </div>
               ) : messages.length === 0 ? (
-                <ChatEmpty
-                  name={activeLabel}
-                  onFocus={() => textareaRef.current?.focus()}
-                />
+                <ChatEmpty name={activeLabel} onFocus={focusComposer} />
               ) : (
                 <div className="message-thread">
                   {loadingOlder && (
@@ -1751,7 +1792,7 @@ export function App() {
                     onClick={() => {
                       setDraft(deferredMessage);
                       setDeferredMessage("");
-                      textareaRef.current?.focus();
+                      focusComposer();
                     }}
                   >
                     编辑并重试
@@ -1759,53 +1800,18 @@ export function App() {
                 </div>
               )}
               <form className="composer" onSubmit={submitMessage}>
-                {nativeGroupConversation && (
-                  <fieldset className="native-mention-picker">
-                    <legend>精确 @ 回复成员（可多选）</legend>
-                    <div className="native-mention-options">
-                      {groupMembers.map((member) => (
-                        <label key={member.agent_id}>
-                          <input
-                            type="checkbox"
-                            checked={groupMentions.includes(member.agent_id)}
-                            onChange={(event) =>
-                              setGroupMentions((current) =>
-                                event.target.checked
-                                  ? [...current, member.agent_id]
-                                  : current.filter(
-                                      (id) => id !== member.agent_id,
-                                    ),
-                              )
-                            }
-                            disabled={nativeBlocked || sending}
-                          />
-                          {member.name}
-                        </label>
-                      ))}
-                    </div>
-                    <small>
-                      不选择时由负责人优先响应；选择多位成员时按各自独立会话逐一排队。
-                    </small>
-                  </fieldset>
-                )}
-                <textarea
-                  ref={textareaRef}
-                  rows={1}
+                <MentionTextarea
                   value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === "Enter" &&
-                      !event.shiftKey &&
-                      !event.nativeEvent.isComposing
-                    ) {
-                      event.preventDefault();
-                      void submitMessage();
-                    }
-                  }}
-                  placeholder={`发送给 ${activeLabel}…`}
-                  aria-label="撰写消息"
+                  onChange={setDraft}
+                  onSubmit={() => void submitMessage()}
+                  candidates={mentionCandidates}
                   disabled={!online || nativeBlocked}
+                  placeholder={
+                    nativeGroupConversation
+                      ? `发送给 ${activeLabel}…  输入 @ 选择成员`
+                      : `发送给 ${activeLabel}…`
+                  }
+                  ariaLabel="撰写消息"
                 />
                 <div className="composer-footer">
                   <div className="composer-hints">
@@ -1849,7 +1855,7 @@ export function App() {
                 {nativeConversation
                   ? nativeGroupConversation
                     ? "仅可信本地手动群聊；协作查询及指定任务的维护受 Run 授权和审计约束。文件工具未开放，原生扩展不是沙箱。"
-                    : "仅可信本地手动私聊；模型工具执行拒绝。原生扩展不是沙箱。"
+                    : "仅可信本地手动私聊；其他工具默认拒绝，GroupBot 记忆与目录工具可用。原生扩展不是沙箱。"
                   : "Agent 的输出可能不准确。运行与工具权限由 GroupBot 服务端控制。"}
               </p>
             </div>
@@ -1876,7 +1882,11 @@ export function App() {
               <X size={17} />
             </button>
           </header>
-          <div className="context-tabs" role="tablist" aria-label="会话详情分类">
+          <div
+            className="context-tabs"
+            role="tablist"
+            aria-label="会话详情分类"
+          >
             {(
               [
                 ["overview", "概览"],
@@ -1912,366 +1922,403 @@ export function App() {
             >
               {contextTab === "overview" && (
                 <>
-                      <section className="context-card current-card">
-                        <div className="context-card-heading">
-                          <span className="context-icon blue">
-                            <MessageCircle size={15} />
-                          </span>
-                          <div>
-                            <b>当前会话</b>
-                            <small>{active.group_id ? "小组会话" : "Agent 私聊"}</small>
-                          </div>
-                          <span
-                            className={`mini-status ${connection === "live" ? "healthy" : ""}`}
-                          />
-                        </div>
-                        <dl>
-                          <div>
-                            <dt>会话</dt>
-                            <dd>{active.title}</dd>
-                          </div>
-                          <div>
-                            <dt>运行时</dt>
-                            <dd>{activeAgent?.runtime ?? "—"}</dd>
-                          </div>
-                          <div>
-                            <dt>模型</dt>
-                            <dd>
-                              {isNative
-                                ? "继承原生 Profile"
-                                : activeAgent?.model_id || "未配置"}
-                            </dd>
-                          </div>
-                        </dl>
-                      </section>
-                      {active.group_id && activeGroup && (
-                        <ContextMembers
-                          group={activeGroup}
-                          agents={agents}
-                          onChanged={() => {
-                            void refreshMessages(activeId);
-                            void loadWorkspace();
-                          }}
-                          onManage={() => {
-                            setManagementGroupId(activeGroup.id);
-                            setManagementGroupTab("members");
-                            setSection("groups");
-                          }}
-                        />
-                      )}
+                  <section className="context-card current-card">
+                    <div className="context-card-heading">
+                      <span className="context-icon blue">
+                        <MessageCircle size={15} />
+                      </span>
+                      <div>
+                        <b>当前会话</b>
+                        <small>
+                          {active.group_id ? "小组会话" : "Agent 私聊"}
+                        </small>
+                      </div>
+                      <span
+                        className={`mini-status ${connection === "live" ? "healthy" : ""}`}
+                      />
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>会话</dt>
+                        <dd>{active.title}</dd>
+                      </div>
+                      <div>
+                        <dt>运行时</dt>
+                        <dd>{activeAgent?.runtime ?? "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>模型</dt>
+                        <dd>
+                          {isNative
+                            ? "继承原生 Profile"
+                            : activeAgent?.model_id || "未配置"}
+                        </dd>
+                      </div>
+                    </dl>
+                  </section>
+                  {active.group_id && activeGroup && (
+                    <ContextMembers
+                      group={activeGroup}
+                      agents={agents}
+                      onChanged={() => {
+                        void refreshMessages(activeId);
+                        void loadWorkspace();
+                      }}
+                      onManage={() => {
+                        setManagementGroupId(activeGroup.id);
+                        setManagementGroupTab("members");
+                        setSection("groups");
+                      }}
+                    />
+                  )}
                 </>
               )}
               {contextTab === "runs" && (
                 <>
-                      <section className="context-section">
-                        <div className="context-section-title">
-                          <h3>运行状态</h3>
-                          <Activity size={15} />
-                        </div>
-                        {activeRuns.length === 0 ? (
-                          <div className="quiet-state">
-                            <Check size={15} />
-                            <span>当前没有运行任务</span>
+                  <section className="context-section">
+                    <div className="context-section-title">
+                      <h3>运行状态</h3>
+                      <Activity size={15} />
+                    </div>
+                    {activeRuns.length === 0 ? (
+                      <div className="quiet-state">
+                        <Check size={15} />
+                        <span>当前没有运行任务</span>
+                      </div>
+                    ) : (
+                      activeRuns.map((run) => (
+                        <div className="run-card" key={run.id}>
+                          <div className="run-card-head">
+                            <span className={`run-dot ${run.status}`} />
+                            <b>
+                              {run.status === "running"
+                                ? "正在运行"
+                                : statusText(run.status)}
+                            </b>
+                            <time>{shortId(run.id)}</time>
                           </div>
-                        ) : (
-                          activeRuns.map((run) => (
-                            <div className="run-card" key={run.id}>
-                              <div className="run-card-head">
-                                <span className={`run-dot ${run.status}`} />
-                                <b>
-                                  {run.status === "running"
-                                    ? "正在运行"
-                                    : statusText(run.status)}
-                                </b>
-                                <time>{shortId(run.id)}</time>
-                              </div>
-                              <small>
-                                {agents.find((agent) => agent.id === run.agent_id)
-                                  ?.name ?? "Agent"}{" "}
-                                · {prettyTime(new Date().toISOString())}
-                              </small>
-                              {run.status === "running" && (
-                                <button
-                                  className="run-stop-link"
-                                  onClick={() => void cancelRun(run)}
-                                >
-                                  <Square size={12} fill="currentColor" /> 停止运行
-                                </button>
-                              )}
-                            </div>
-                          ))
-                        )}
-                      </section>
+                          <small>
+                            {agents.find((agent) => agent.id === run.agent_id)
+                              ?.name ?? "Agent"}{" "}
+                            · {prettyTime(new Date().toISOString())}
+                          </small>
+                          {run.status === "running" && (
+                            <button
+                              className="run-stop-link"
+                              onClick={() => void cancelRun(run)}
+                            >
+                              <Square size={12} fill="currentColor" /> 停止运行
+                            </button>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </section>
                 </>
               )}
               {contextTab === "native" && nativeConversation && (
                 <>
-                {active && nativeGroupConversation && (
-                  <section
-                    className="native-group-status"
-                    aria-label="原生小组执行状态"
-                  >
-                    <div className="native-group-status-heading">
-                      <strong>Pi 原生小组 · 手动触发</strong>
-                      <button
-                        className="text-button"
-                        onClick={() => void refreshNative(active.id)}
-                        disabled={nativeLoading}
-                      >
-                        {nativeLoading ? "正在刷新…" : "刷新状态"}
-                      </button>
-                    </div>
-                    <p>
-                      {serviceStatus?.native_execution_blocked
-                        ? "原生执行已暂停：存在资源状态未知的会话。"
-                        : !serviceStatus?.native_chat_ready
-                          ? nativeError(
-                              serviceStatus?.native_chat_unavailable_reason ||
-                                "native_chat_unavailable",
-                            )
-                          : "可信本地手动模式；Agent 各自使用独立 Session。群聊可查询成员/任务，并维护 Owner 指定的任务与成果。文件工具未开放，费用未知。"}
-                    </p>
-                    {nativeLoadError && <p role="alert">{nativeLoadError}</p>}
-                    <ul>
-                      {groupMembers.map((member) => {
-                        const session = [...nativeSessions]
-                          .reverse()
-                          .find(
-                            (item) =>
-                              item.agent_id === member.agent_id &&
-                              item.state !== "retired",
-                          );
-                        const label = session?.state ?? "等待首次消息";
-                        return (
-                          <li key={member.agent_id}>
-                            <span>{member.name}</span>
-                            <span>{label}</span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    <div
-                      className="native-delivery-ledger"
-                      role="region"
-                      aria-label="原生消息投递状态"
+                  {active && nativeGroupConversation && (
+                    <section
+                      className="native-group-status"
+                      aria-label="原生小组执行状态"
                     >
-                      <div className="native-delivery-heading">
-                        <h3>最近消息投递</h3>
-                        {nativeDeliveryLoading && nativeDeliveries.length > 0 && (
-                          <span aria-live="polite">同步中</span>
+                      <div className="native-group-status-heading">
+                        <strong>Pi 原生小组 · 手动触发</strong>
+                        <button
+                          className="text-button"
+                          onClick={() => void refreshNative(active.id)}
+                          disabled={nativeLoading}
+                        >
+                          {nativeLoading ? "正在刷新…" : "刷新状态"}
+                        </button>
+                      </div>
+                      <p>
+                        {serviceStatus?.native_execution_blocked
+                          ? "原生执行已暂停：存在资源状态未知的会话。"
+                          : !serviceStatus?.native_chat_ready
+                            ? nativeError(
+                                serviceStatus?.native_chat_unavailable_reason ||
+                                  "native_chat_unavailable",
+                              )
+                            : "可信本地手动模式；Agent 各自使用独立 Session。群聊可查询成员/任务，并维护 Owner 指定的任务与成果。文件工具未开放，费用未知。"}
+                      </p>
+                      {nativeLoadError && <p role="alert">{nativeLoadError}</p>}
+                      <ul>
+                        {groupMembers.map((member) => {
+                          const session = [...nativeSessions]
+                            .reverse()
+                            .find(
+                              (item) =>
+                                item.agent_id === member.agent_id &&
+                                item.state !== "retired",
+                            );
+                          const label = session?.state ?? "等待首次消息";
+                          return (
+                            <li key={member.agent_id}>
+                              <span>{member.name}</span>
+                              <span>{label}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <div
+                        className="native-delivery-ledger"
+                        role="region"
+                        aria-label="原生消息投递状态"
+                      >
+                        <div className="native-delivery-heading">
+                          <h3>最近消息投递</h3>
+                          {nativeDeliveryLoading &&
+                            nativeDeliveries.length > 0 && (
+                              <span aria-live="polite">同步中</span>
+                            )}
+                        </div>
+                        {nativeDeliveryError ? (
+                          <div className="native-delivery-error" role="alert">
+                            <span>投递状态读取失败：{nativeDeliveryError}</span>
+                            <button
+                              className="text-button"
+                              onClick={() =>
+                                void refreshNativeDeliveries(active.id)
+                              }
+                            >
+                              重试读取
+                            </button>
+                          </div>
+                        ) : nativeDeliveryLoading &&
+                          nativeDeliveries.length === 0 ? (
+                          <p role="status">正在读取投递记录…</p>
+                        ) : nativeDeliveryGroups.length === 0 ? (
+                          <p>
+                            暂无消息投递记录。发送群消息后，这里会显示每位成员的状态。
+                          </p>
+                        ) : (
+                          <ol className="native-delivery-events">
+                            {nativeDeliveryGroups
+                              .slice(0, nativeDeliveryVisibleCount)
+                              .map(({ sequence, items }) => {
+                                const authorID = items.find(
+                                  (item) => item.source_agent_id,
+                                )?.source_agent_id;
+                                const author = authorID
+                                  ? (agents.find((item) => item.id === authorID)
+                                      ?.name ?? "Agent")
+                                  : "用户";
+                                return (
+                                  <li
+                                    className="native-delivery-event"
+                                    key={sequence}
+                                  >
+                                    <div className="native-delivery-event-heading">
+                                      <strong>消息 #{sequence}</strong>
+                                      <span>{author}</span>
+                                    </div>
+                                    <ul>
+                                      {items.map((delivery) => {
+                                        const memberName =
+                                          groupMembers.find(
+                                            (item) =>
+                                              item.agent_id ===
+                                              delivery.agent_id,
+                                          )?.name ??
+                                          agents.find(
+                                            (item) =>
+                                              item.id === delivery.agent_id,
+                                          )?.name ??
+                                          "已退出成员";
+                                        const status =
+                                          nativeDeliveryLabel(delivery);
+                                        const tone =
+                                          delivery.state === "unknown"
+                                            ? "unknown"
+                                            : delivery.exclusion
+                                              ? "excluded"
+                                              : delivery.state;
+                                        return (
+                                          <li
+                                            key={`${delivery.event_id}:${delivery.session_id}`}
+                                          >
+                                            <span>{memberName}</span>
+                                            <span
+                                              className={`native-delivery-state delivery-${tone}`}
+                                            >
+                                              {status}
+                                            </span>
+                                          </li>
+                                        );
+                                      })}
+                                    </ul>
+                                  </li>
+                                );
+                              })}
+                          </ol>
+                        )}
+                        {nativeDeliveryGroups.length >
+                          nativeDeliveryVisibleCount && (
+                          <button
+                            className="text-button native-delivery-more"
+                            onClick={() =>
+                              setNativeDeliveryVisibleCount(
+                                (count) => count + 12,
+                              )
+                            }
+                          >
+                            显示更早记录
+                          </button>
+                        )}
+                        {nativeDeliveryHasMore && (
+                          <button
+                            className="text-button native-delivery-more"
+                            onClick={() =>
+                              void loadMoreNativeDeliveries(active.id)
+                            }
+                            disabled={nativeDeliveryLoading}
+                          >
+                            {nativeDeliveryLoading
+                              ? "正在读取…"
+                              : "读取后续投递"}
+                          </button>
                         )}
                       </div>
-                      {nativeDeliveryError ? (
-                        <div className="native-delivery-error" role="alert">
-                          <span>投递状态读取失败：{nativeDeliveryError}</span>
-                          <button
-                            className="text-button"
-                            onClick={() => void refreshNativeDeliveries(active.id)}
-                          >
-                            重试读取
-                          </button>
+                      <div
+                        className="native-collaboration-audit"
+                        role="region"
+                        aria-label="原生协作操作审计"
+                      >
+                        <div className="native-delivery-heading">
+                          <h3>协作工具审计</h3>
+                          {nativeAuditLoading &&
+                            nativeAuditItems.length > 0 && (
+                              <span aria-live="polite">同步中</span>
+                            )}
                         </div>
-                      ) : nativeDeliveryLoading && nativeDeliveries.length === 0 ? (
-                        <p role="status">正在读取投递记录…</p>
-                      ) : nativeDeliveryGroups.length === 0 ? (
-                        <p>
-                          暂无消息投递记录。发送群消息后，这里会显示每位成员的状态。
-                        </p>
-                      ) : (
-                        <ol className="native-delivery-events">
-                          {nativeDeliveryGroups
-                            .slice(0, nativeDeliveryVisibleCount)
-                            .map(({ sequence, items }) => {
-                              const authorID = items.find(
-                                (item) => item.source_agent_id,
-                              )?.source_agent_id;
-                              const author = authorID
-                                ? (agents.find((item) => item.id === authorID)?.name ??
-                                  "Agent")
-                                : "用户";
+                        {nativeAuditError ? (
+                          <div className="native-delivery-error" role="alert">
+                            <span>协作审计读取失败：{nativeAuditError}</span>
+                            <button
+                              className="text-button"
+                              onClick={() =>
+                                activeGroup &&
+                                void refreshNativeAudit(activeGroup.id)
+                              }
+                            >
+                              重试读取
+                            </button>
+                          </div>
+                        ) : nativeAuditLoading &&
+                          nativeAuditItems.length === 0 ? (
+                          <p role="status">正在读取协作审计…</p>
+                        ) : nativeAuditItems.length === 0 ? (
+                          <p>暂无协作工具调用记录。</p>
+                        ) : (
+                          <ol className="native-collaboration-audit-list">
+                            {nativeAuditItems.map((item) => {
+                              const member = agents.find(
+                                (agent) => agent.id === item.agent_id,
+                              );
                               return (
-                                <li className="native-delivery-event" key={sequence}>
-                                  <div className="native-delivery-event-heading">
-                                    <strong>消息 #{sequence}</strong>
-                                    <span>{author}</span>
-                                  </div>
-                                  <ul>
-                                    {items.map((delivery) => {
-                                      const memberName =
-                                        groupMembers.find(
-                                          (item) => item.agent_id === delivery.agent_id,
-                                        )?.name ??
-                                        agents.find(
-                                          (item) => item.id === delivery.agent_id,
-                                        )?.name ??
-                                        "已退出成员";
-                                      const status = nativeDeliveryLabel(delivery);
-                                      const tone =
-                                        delivery.state === "unknown"
-                                          ? "unknown"
-                                          : delivery.exclusion
-                                            ? "excluded"
-                                            : delivery.state;
-                                      return (
-                                        <li
-                                          key={`${delivery.event_id}:${delivery.session_id}`}
-                                        >
-                                          <span>{memberName}</span>
-                                          <span
-                                            className={`native-delivery-state delivery-${tone}`}
-                                          >
-                                            {status}
-                                          </span>
-                                        </li>
-                                      );
-                                    })}
-                                  </ul>
+                                <li key={item.cursor}>
+                                  <span>{member?.name ?? "已退出成员"}</span>
+                                  <span>
+                                    {nativeCollaborationOperationLabel(
+                                      item.operation,
+                                    )}
+                                  </span>
+                                  <span
+                                    className={
+                                      item.outcome === "refused"
+                                        ? "audit-refused"
+                                        : "audit-succeeded"
+                                    }
+                                  >
+                                    {item.outcome === "refused"
+                                      ? "已拒绝"
+                                      : "已完成"}
+                                  </span>
+                                  <span title={`Run ${item.run_id}`}>
+                                    {prettyTime(item.occurred_at)} ·{" "}
+                                    {shortId(item.run_id)}
+                                  </span>
                                 </li>
                               );
                             })}
-                        </ol>
-                      )}
-                      {nativeDeliveryGroups.length > nativeDeliveryVisibleCount && (
-                        <button
-                          className="text-button native-delivery-more"
-                          onClick={() =>
-                            setNativeDeliveryVisibleCount((count) => count + 12)
-                          }
-                        >
-                          显示更早记录
-                        </button>
-                      )}
-                      {nativeDeliveryHasMore && (
-                        <button
-                          className="text-button native-delivery-more"
-                          onClick={() => void loadMoreNativeDeliveries(active.id)}
-                          disabled={nativeDeliveryLoading}
-                        >
-                          {nativeDeliveryLoading ? "正在读取…" : "读取后续投递"}
-                        </button>
-                      )}
-                    </div>
-                    <div
-                      className="native-collaboration-audit"
-                      role="region"
-                      aria-label="原生协作操作审计"
-                    >
-                      <div className="native-delivery-heading">
-                        <h3>协作工具审计</h3>
-                        {nativeAuditLoading && nativeAuditItems.length > 0 && (
-                          <span aria-live="polite">同步中</span>
+                          </ol>
+                        )}
+                        {nativeAuditHasMore && activeGroup && (
+                          <button
+                            className="text-button native-delivery-more"
+                            onClick={() =>
+                              void loadMoreNativeAudit(activeGroup.id)
+                            }
+                            disabled={nativeAuditLoading}
+                          >
+                            {nativeAuditLoading ? "正在读取…" : "读取更多审计"}
+                          </button>
                         )}
                       </div>
-                      {nativeAuditError ? (
-                        <div className="native-delivery-error" role="alert">
-                          <span>协作审计读取失败：{nativeAuditError}</span>
-                          <button
-                            className="text-button"
-                            onClick={() =>
-                              activeGroup && void refreshNativeAudit(activeGroup.id)
-                            }
-                          >
-                            重试读取
-                          </button>
-                        </div>
-                      ) : nativeAuditLoading && nativeAuditItems.length === 0 ? (
-                        <p role="status">正在读取协作审计…</p>
-                      ) : nativeAuditItems.length === 0 ? (
-                        <p>暂无协作工具调用记录。</p>
-                      ) : (
-                        <ol className="native-collaboration-audit-list">
-                          {nativeAuditItems.map((item) => {
-                            const member = agents.find(
-                              (agent) => agent.id === item.agent_id,
-                            );
-                            return (
-                              <li key={item.cursor}>
-                                <span>{member?.name ?? "已退出成员"}</span>
-                                <span>
-                                  {nativeCollaborationOperationLabel(item.operation)}
-                                </span>
-                                <span
-                                  className={
-                                    item.outcome === "refused"
-                                      ? "audit-refused"
-                                      : "audit-succeeded"
-                                  }
-                                >
-                                  {item.outcome === "refused" ? "已拒绝" : "已完成"}
-                                </span>
-                                <span title={`Run ${item.run_id}`}>
-                                  {prettyTime(item.occurred_at)} ·{" "}
-                                  {shortId(item.run_id)}
-                                </span>
-                              </li>
-                            );
-                          })}
-                        </ol>
+                    </section>
+                  )}
+                  {active && isNative && (
+                    <NativeSessionStatus
+                      sessions={nativeSessions}
+                      loading={nativeLoading}
+                      error={nativeLoadError}
+                      ready={Boolean(serviceStatus?.native_chat_ready)}
+                      unavailableReason={
+                        serviceStatus?.native_chat_unavailable_reason
+                      }
+                      globallyBlocked={Boolean(
+                        serviceStatus?.native_execution_blocked,
                       )}
-                      {nativeAuditHasMore && activeGroup && (
-                        <button
-                          className="text-button native-delivery-more"
-                          onClick={() => void loadMoreNativeAudit(activeGroup.id)}
-                          disabled={nativeAuditLoading}
-                        >
-                          {nativeAuditLoading ? "正在读取…" : "读取更多审计"}
-                        </button>
-                      )}
-                    </div>
-                  </section>
-                )}
-                {active && isNative && (
-                  <NativeSessionStatus
-                    sessions={nativeSessions}
-                    loading={nativeLoading}
-                    error={nativeLoadError}
-                    ready={Boolean(serviceStatus?.native_chat_ready)}
-                    unavailableReason={serviceStatus?.native_chat_unavailable_reason}
-                    globallyBlocked={Boolean(serviceStatus?.native_execution_blocked)}
-                    profiles={profiles}
-                    onRefresh={() => {
-                      void refreshNative(active.id);
-                      void refreshNativeHistory(active.id);
-                      void api
-                        .status()
-                        .then(setServiceStatus)
-                        .catch(() => setNativeLoadError("服务状态读取失败"));
-                    }}
-                  />
-                )}
-                {active && historyConversation && (
-                  <NativeHistoryPanel
-                    items={nativeHistory}
-                    loading={nativeHistoryLoading}
-                    error={nativeHistoryError}
-                    hasMore={nativeHistoryHasMore}
-                    onRefresh={() => void refreshNativeHistory(active.id)}
-                    onMore={() =>
-                      void refreshNativeHistory(active.id, nativeHistoryCursor, true)
-                    }
-                  />
-                )}
+                      profiles={profiles}
+                      onRefresh={() => {
+                        void refreshNative(active.id);
+                        void refreshNativeHistory(active.id);
+                        void api
+                          .status()
+                          .then(setServiceStatus)
+                          .catch(() => setNativeLoadError("服务状态读取失败"));
+                      }}
+                    />
+                  )}
+                  {active && historyConversation && (
+                    <NativeHistoryPanel
+                      items={nativeHistory}
+                      loading={nativeHistoryLoading}
+                      error={nativeHistoryError}
+                      hasMore={nativeHistoryHasMore}
+                      onRefresh={() => void refreshNativeHistory(active.id)}
+                      onMore={() =>
+                        void refreshNativeHistory(
+                          active.id,
+                          nativeHistoryCursor,
+                          true,
+                        )
+                      }
+                    />
+                  )}
                 </>
               )}
               {contextTab === "workspace" && (
                 <>
-                      <section className="context-section usage-section">
-                        <div className="context-section-title">
-                          <h3>工作区</h3>
-                          <Hash size={14} />
-                        </div>
-                        <p>
-                          {isNative
-                            ? "GroupBot 保存组织数据；Pi 管理模型历史和配置。所选原生 Profile 也可能加载工作目录指引和扩展资源。"
-                            : "数据保存在你的本地 GroupBot 服务中。此切片不会向模型发送会话外内容。"}
-                        </p>
-                        <button
-                          className="text-button"
-                          onClick={() => setSection("settings")}
-                        >
-                          查看服务状态 <ArrowRight size={14} />
-                        </button>
-                      </section>
+                  <section className="context-section usage-section">
+                    <div className="context-section-title">
+                      <h3>工作区</h3>
+                      <Hash size={14} />
+                    </div>
+                    <p>
+                      {isNative
+                        ? "GroupBot 保存组织数据；Pi 管理模型历史和配置。所选原生 Profile 也可能加载工作目录指引和扩展资源。"
+                        : "数据保存在你的本地 GroupBot 服务中。此切片不会向模型发送会话外内容。"}
+                    </p>
+                    <button
+                      className="text-button"
+                      onClick={() => setSection("settings")}
+                    >
+                      查看服务状态 <ArrowRight size={14} />
+                    </button>
+                  </section>
                 </>
               )}
             </div>
@@ -2305,10 +2352,20 @@ export function App() {
           onRefresh={loadWorkspace}
           onError={setPageError}
           onOpenInboxItem={(item) => {
+            if (item.kind === "memory") {
+              // A memory candidate belongs to the memory surface, not a group tab.
+              setMemoryFocus({
+                scope: item.scope ?? "global",
+                id: item.scope_id ?? "",
+              });
+              setSection("memories");
+              return;
+            }
             setManagementGroupId(item.group_id);
             setManagementGroupTab(item.kind === "task" ? "tasks" : "goals");
             setSection("groups");
           }}
+          memoryFocus={memoryFocus}
           managementGroupId={managementGroupId}
           managementGroupTab={managementGroupTab}
         />
@@ -2984,14 +3041,27 @@ function CreateModal({
                 {(tools.length
                   ? tools
                   : [
-                      { id: "mock", name: "本地测试工具", description: "", available: true },
-                      { id: "pi-native", name: "Pi 原生工具载体", description: "", available: true },
+                      {
+                        id: "mock",
+                        name: "本地测试工具",
+                        description: "",
+                        available: true,
+                      },
+                      {
+                        id: "pi-native",
+                        name: "Pi 原生工具载体",
+                        description: "",
+                        available: true,
+                      },
                     ]
                 ).map((tool) => (
-                  <option key={tool.id} value={tool.id} disabled={
-                    !tool.available
-                  }>
-                    {tool.name}{tool.available ? "" : "（暂不可用）"}
+                  <option
+                    key={tool.id}
+                    value={tool.id}
+                    disabled={!tool.available}
+                  >
+                    {tool.name}
+                    {tool.available ? "" : "（暂不可用）"}
                   </option>
                 ))}
               </select>
@@ -3028,7 +3098,8 @@ function CreateModal({
                       </p>
                       {discovery.launcher === "volta" && (
                         <p className="field-hint">
-                          此 Volta 入口依赖工作目录。创建前会检查 Pi CLI 是否能启动，也可登记实际安装路径。
+                          此 Volta 入口依赖工作目录。创建前会检查 Pi CLI
+                          是否能启动，也可登记实际安装路径。
                         </p>
                       )}
                       <label className="native-confirm">
@@ -3131,7 +3202,9 @@ function CreateModal({
                     disabled={nativeModelsLoading}
                   >
                     <option value="">
-                      {nativeDefaultModel ? `使用 Profile 默认模型（${nativeDefaultModel}）` : "使用 Pi 默认模型"}
+                      {nativeDefaultModel
+                        ? `使用 Profile 默认模型（${nativeDefaultModel}）`
+                        : "使用 Pi 默认模型"}
                     </option>
                     {nativeModels.map((model) => (
                       <option key={model.id} value={model.id}>
@@ -3139,11 +3212,24 @@ function CreateModal({
                       </option>
                     ))}
                   </select>
-                  {nativeModelsLoading && <p className="field-hint">正在读取所选 Pi Profile 的模型配置…</p>}
-                  {nativeModelsError && <p className="field-hint" role="alert">{nativeModelsError}</p>}
-                  {!nativeModelsLoading && !nativeModelsError && nativeModels.length === 0 && (
-                    <p className="field-hint">没有读到额外的模型目录，将使用 Pi 自己的默认模型。登录信息仍由 Pi 管理。</p>
+                  {nativeModelsLoading && (
+                    <p className="field-hint">
+                      正在读取所选 Pi Profile 的模型配置…
+                    </p>
                   )}
+                  {nativeModelsError && (
+                    <p className="field-hint" role="alert">
+                      {nativeModelsError}
+                    </p>
+                  )}
+                  {!nativeModelsLoading &&
+                    !nativeModelsError &&
+                    nativeModels.length === 0 && (
+                      <p className="field-hint">
+                        没有读到额外的模型目录，将使用 Pi
+                        自己的默认模型。登录信息仍由 Pi 管理。
+                      </p>
+                    )}
                 </>
               )}
             </>
@@ -3631,7 +3717,6 @@ function GroupMembersEditor({
   );
 }
 
-
 // The group name and leader were fixed at creation; PATCH /groups/{id} already
 // supports both. The leader list is limited to current members because the
 // server rejects a leader who is not an active member.
@@ -3747,7 +3832,6 @@ function GroupEditor({
     </form>
   );
 }
-
 
 // Group management is one surface: pick a group on the left, then work inside
 // its overview, members, tasks and goals. Tasks and goals are group-scoped, so
@@ -3944,7 +4028,6 @@ function GroupManagement({
   );
 }
 
-
 // Common IM behaviour: the conversation's own detail rail can add or remove
 // group members without leaving the chat. The full surface stays one click away
 // for leader, rename and tool policy.
@@ -4081,7 +4164,6 @@ function ContextMembers({
   );
 }
 
-
 function SectionOverlay({
   section,
   modalOpen,
@@ -4104,6 +4186,7 @@ function SectionOverlay({
   onRefresh,
   onError,
   onOpenInboxItem,
+  memoryFocus,
   managementGroupId,
   managementGroupTab,
 }: {
@@ -4122,12 +4205,16 @@ function SectionOverlay({
   onCreateGroup: () => void;
   onNewConversation: (agentId?: string) => void;
   onSelectConversation: (id: string) => void;
-  onArchiveResource: (kind: "agent" | "group" | "conversation", id: string) => Promise<void>;
+  onArchiveResource: (
+    kind: "agent" | "group" | "conversation",
+    id: string,
+  ) => Promise<void>;
   onInstall?: () => void;
   onSignOut: () => void;
   onRefresh: () => void;
   onError: (message: string) => void;
   onOpenInboxItem: (item: import("../lib/types").HumanInboxItem) => void;
+  memoryFocus: { scope: string; id: string } | null;
   managementGroupId: string;
   managementGroupTab: GroupTab;
 }) {
@@ -4139,10 +4226,10 @@ function SectionOverlay({
         : section === "schedules"
           ? "定时任务"
           : section === "inbox"
-              ? "人工收件箱"
-              : section === "memories"
-                ? "记忆"
-                : "设置";
+            ? "人工收件箱"
+            : section === "memories"
+              ? "记忆"
+              : "设置";
   return (
     <div className="section-overlay" inert={modalOpen}>
       <header>
@@ -4249,9 +4336,13 @@ function SectionOverlay({
       )}
       {section === "memories" && (
         <MemoryManager
+          key={
+            memoryFocus ? `${memoryFocus.scope}:${memoryFocus.id}` : "memory"
+          }
           agents={agents}
           groups={groups}
           conversations={conversations}
+          focus={memoryFocus}
           onError={onError}
         />
       )}
@@ -4889,15 +4980,17 @@ function MemoryManager({
   agents,
   groups,
   conversations,
+  focus,
   onError,
 }: {
   agents: Agent[];
   groups: Group[];
   conversations: Conversation[];
+  focus?: { scope: string; id: string } | null;
   onError: (message: string) => void;
 }) {
-  const [scope, setScope] = useState("global");
-  const [scopeId, setScopeId] = useState(agents[0]?.id ?? "");
+  const [scope, setScope] = useState(focus?.scope ?? "global");
+  const [scopeId, setScopeId] = useState(focus?.id ?? agents[0]?.id ?? "");
   const [memories, setMemories] = useState<Memory[]>([]);
   const [memberships, setMemberships] = useState<
     Array<{ id: string; name: string }>

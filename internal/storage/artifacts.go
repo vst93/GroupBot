@@ -72,7 +72,22 @@ type HumanInboxItem struct {
 	Revision       int64  `json:"revision,omitempty"`
 	Fence          int64  `json:"fence,omitempty"`
 	ErrorCode      string `json:"error_code,omitempty"`
+	// Scope carries a memory candidate's scope so the UI can open the right tab.
+	Scope   string `json:"scope,omitempty"`
+	ScopeID string `json:"scope_id,omitempty"`
 }
+
+// boundedInboxTitle keeps a memory candidate preview on one line and short, so
+// the inbox never becomes a second copy of stored content.
+func boundedInboxTitle(content string) string {
+	flat := strings.Join(strings.Fields(content), " ")
+	runes := []rune(flat)
+	if len(runes) > 80 {
+		return string(runes[:80]) + "…"
+	}
+	return flat
+}
+
 type artifactArgs struct {
 	TaskID      string `json:"task_id"`
 	Kind        string `json:"kind"`
@@ -211,6 +226,31 @@ func (s *Store) HumanInbox(ctx context.Context, owner string) ([]HumanInboxItem,
 		items = append(items, item)
 	}
 	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	// Agent-proposed memories wait for Owner review; without this they would sit
+	// invisible and the model's "I will remember" would never be honoured.
+	memoryRows, queryErr := s.db.QueryContext(ctx, `
+		SELECT 'memory',m.id,COALESCE(m.scope_group_id,''),COALESCE(g.name,''),'',m.content,m.status,m.updated_at,m.revision,0,'',m.scope_type,COALESCE(m.scope_agent_id,m.scope_group_id,m.scope_session_id,'')
+		FROM memories m LEFT JOIN groups g ON g.id=m.scope_group_id
+		WHERE m.owner_id=? AND m.status='candidate'
+		ORDER BY m.updated_at DESC,m.id LIMIT 200`, owner)
+	if queryErr != nil {
+		return nil, queryErr
+	}
+	defer memoryRows.Close()
+	for memoryRows.Next() {
+		var item HumanInboxItem
+		if err = memoryRows.Scan(&item.Kind, &item.ID, &item.GroupID, &item.GroupName, &item.ConversationID, &item.Title, &item.Status, &item.OccurredAt, &item.Revision, &item.Fence, &item.ErrorCode, &item.Scope, &item.ScopeID); err != nil {
+			return nil, err
+		}
+		item.Title = boundedInboxTitle(item.Title)
+		if item.GroupName == "" {
+			item.GroupName = "记忆候选"
+		}
+		items = append(items, item)
+	}
+	if err = memoryRows.Err(); err != nil {
 		return nil, err
 	}
 	var reflectionTables int

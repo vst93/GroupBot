@@ -147,7 +147,7 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 		return
 	}
 	lastStop := ""
-	toolBlocked := false
+	toolBlocked := ""
 	var finalText string
 	for {
 		r, err := c.Next(runCtx, &cursor)
@@ -227,7 +227,7 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 			// Organization validation failures are returned to Pi for correction
 			// within this Run. They are not an OS/tool approval denial.
 			if r.String("type") == "tool_execution_end" && r.Bool("isError") && r.String("toolName") != "groupbot_collaborate" {
-				toolBlocked = true
+				toolBlocked = r.String("toolName")
 			}
 			// No tool arguments, results, hidden reasoning or raw notifications in UI.
 			if err = emit(ChatEvent{Kind: "tool", Name: r.String("toolName")}); err != nil {
@@ -245,11 +245,16 @@ func (p ChatPort) Run(ctx context.Context, spec ChatSpec, message string, emit f
 				result.Code = "native_cancelled"
 			} else if lastStop == "error" || lastStop == "aborted" || lastStop == "" {
 				result.Code = "native_model_failed"
-			} else if toolBlocked {
+			} else if toolBlocked != "" && strings.TrimSpace(finalText) == "" {
+				// A refused tool only fails the Run when the model produced no answer.
 				result.Code = "native_tool_approval_required"
+				result.Diagnostic = "tool:" + boundedToolName(toolBlocked)
 			} else {
 				result.Text = finalText
 				result.Code = ""
+				if toolBlocked != "" {
+					result.RefusedTool = boundedToolName(toolBlocked)
+				}
 			}
 			// Fast settlement may precede ACK. Consume until both before committing.
 		}

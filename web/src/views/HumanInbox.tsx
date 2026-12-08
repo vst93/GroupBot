@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  ArrowRight,
-  Ban,
-  CircleAlert,
-  Inbox,
-  RotateCcw,
-} from "lucide-react";
+import { ArrowRight, Ban, CircleAlert, Inbox, RotateCcw } from "lucide-react";
 import { api } from "../lib/api";
 import type { HumanInboxItem } from "../lib/types";
 
@@ -15,6 +9,7 @@ const labels: Record<HumanInboxItem["kind"], string> = {
   task: "任务复核",
   goal: "目标暂停",
   job: "调度恢复",
+  memory: "记忆候选",
 };
 
 export function HumanInbox({
@@ -107,7 +102,8 @@ export function HumanInbox({
                 <span className="inbox-kind">{labels[item.kind]}</span>
                 <h3>{item.title}</h3>
                 <p>
-                  {item.group_name} · {item.status}
+                  {item.group_name} ·{" "}
+                  {item.kind === "memory" ? "待你确认" : item.status}
                 </p>
               </div>
               <div className="entity-action-row">
@@ -150,7 +146,9 @@ export function HumanInbox({
                       ? "查看目标"
                       : item.kind === "job"
                         ? "核对调度"
-                        : "打开审核"}
+                        : item.kind === "memory"
+                          ? "审核记忆"
+                          : "打开审核"}
                   <ArrowRight size={14} />
                 </button>
               </div>

@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,14 +125,24 @@ func TestNativeProductPortCancelAndToolDenial(t *testing.T) {
 				text = "blocked until user cancel"
 			}
 			result := port.Run(ctx, input, text, func(native.ChatEvent) error { return nil })
-			if !result.Stopped || result.Code == "" {
+			if !result.Stopped || !result.Settled || !result.Persisted {
 				t.Fatalf("unsafe result: %+v", result)
 			}
 			if scenario == "cancel" && result.Code != "native_cancelled" {
 				t.Fatalf("cancel: %+v", result)
 			}
-			if scenario == "tool-denied" && (result.Code != "native_tool_approval_required" || !result.Settled || !result.Persisted || f.count() != 1) {
-				t.Fatalf("implicit tool authority or extra loop: %+v calls=%d", result, f.count())
+			// A refused tool must not run, but it also must not swallow the answer:
+			// the model gets the refusal reason and still replies to the user.
+			if scenario == "tool-denied" {
+				if result.Code != "" || result.RefusedTool != "groupbot_probe_echo" {
+					t.Fatalf("denial was not surfaced as an advisory: %+v", result)
+				}
+				if result.Text != "fixture reply" {
+					t.Fatalf("user got no answer after a refusal: %+v", result)
+				}
+				if strings.Contains(result.Text, "must not execute fixture tool") {
+					t.Fatal("refused tool executed anyway")
+				}
 			}
 		})
 	}

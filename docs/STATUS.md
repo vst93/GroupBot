@@ -1,6 +1,20 @@
 # 开发状态（v3.0）
 
-更新时间：2026-12-05。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
+更新时间：2026-12-08。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
+
+## 本次切片：记忆写入闭环与输入框 @ 选择器（工程交付，真实模型未复验）
+
+用户说「记住我是 v」时，Agent 报了「当前手动聊天不允许工具执行」。这里其实是两个独立缺陷叠加，不是一个配置项没开。
+
+**缺陷一：记忆只有读，没有写。** `groupbot_memory` 只注册了 `memory_search`/`memory_read`，模型收到「记住」请求时只能退而调用 `bash` 或别的原生工具，于是撞上工具策略被拒。现在补 `memory_propose`：走既有 Run capability 与事务审计，作用域、作者、来源都由服务端决定。模型只提供 scope/kind/content；来源默认取当前用户消息（`message:<id>`，在事务内校验），模型无法引用它没看过的历史。私聊里声明 `group` 作用域会被拒绝（`memory_scope_denied`），凭据形态内容仍被拒（`memory_sensitive_content`）。migration 042 重建 `native_memory_tool_audit` 以容纳新操作，保留既有行与索引。
+
+**缺陷二：被拒的工具会杀掉整个 Run。** Extension 的 `tool_call` 拦截器返回 `terminate: true`，任何一次工具拒绝都让整轮运行以 `native_tool_approval_required` 失败——用户既没有回复，也看不到原因。现在只 `block` 不 `terminate`：模型拿到拒绝理由后可以继续回答。只有「被拒且模型一个字都没输出」时才判失败，其余情况回复照常落库，并把被拒工具名写入 `native.tool_refused` 事件，UI 以提示条说明而不是报错。
+
+**产品侧：@ 选择器取代常驻复选框。** 原先「精确 @ 回复成员」是一个永久占位在输入框上方的多选框区域，既难看又要靠隐藏状态记住选中项。现在改为 IM 惯用的内联自动补全：输入 `@` 在光标处弹出成员列表，方向键/回车或点击插入 `@姓名 `，收件人由文本反推（`mentionedAgentIds`），删掉 `@姓名` 就自动取消投递，不会留下看不见的选中项。`mentionQueryAt` 只认词首的 `@`，邮箱和词中 `@` 不触发。候选按前缀优先排序，长名优先匹配（`@Ann Lee` 不会被读成 `@Ann`）。
+
+**配套：记忆候选进入人工收件箱。** 提议的记忆是 candidate，此前没有任何 UI 入口，Owner 永远不会看到「已记住」。`HumanInbox` 现在列出 candidate 记忆（标题为单行 80 字预览），点「审核记忆」直接落到记忆页对应作用域。
+
+**T**：新增 1 项存储测试（propose 的作用域/作者/服务端来源/审计/幂等冲突/私聊拒绝 group 作用域/凭据内容拒绝/候选作者可回读/Owner 审核后才激活，且激活须先结算 Run）、2 项 Extension 测试（被拒工具 `block` 但无 `terminate`；Owner 显式开启后放行）、3 项 Web 单元测试（`mentionQueryAt` 边界、前缀优先排序、文本反推与长名优先）、1 项 HumanInbox 测试（记忆候选渲染与深链）。`probes/pirpc` 的 tool-denied 断言从「必须失败」改为「不执行、有回复、`RefusedTool` 记录」，并用真实 Pi CLI 跑通（`GROUPBOT_PI_RPC_BINARY` + `GROUPBOT_NATIVE_CHAT_TEST=1`）。`internal/storage`/`api`/`service`/`pi` 共 319 项通过、4 项既有失败不变；`go build`/`go vet`/`gofmt` 通过；Web 类型检查通过，`npm run test:web` 48 项、`npm run test:extension` 7 项通过。**真实模型下模型是否会在「记住」时正确选择 `memory_propose` 而非 bash、以及 @ 选择器在真实触屏设备上的表现仍待复验**；`probes/pirpc` 中 `open_session_identity`、`native_cli_startup_failed`、crash 归因等失败在改动前后完全一致，属既有基线问题。
 
 ## 本次切片：内置只读目录工具（工程交付，真实模型未复验）
 

@@ -680,7 +680,7 @@ export function NativeSessionStatus({
       <details>
         <summary>Profile 与能力边界</summary>
         <p>
-          可信本地手动私聊，不是沙箱；模型工具执行暂不允许。发送会调用原生模型，Token
+          可信本地手动私聊，不是沙箱。GroupBot 记忆、目录与协作工具始终可用；其他原生工具默认被拒绝，需在 Agent 配置中显式开启，被拒的工具不会中断回复。发送会调用原生模型，Token
           与费用未知。
         </p>
         {current && (

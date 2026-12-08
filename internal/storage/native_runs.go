@@ -206,7 +206,10 @@ func (s *Store) NativeProgress(ctx context.Context, r Run, kind, name string) er
 }
 
 type NativeOutcome struct {
-	Text, Code                  string
+	Text, Code string
+	// RefusedTool is set when the Extension blocked a tool but the Run still
+	// produced an answer. It is advisory, never an error code.
+	RefusedTool                 string
 	Settled, Stopped, Persisted bool
 }
 
@@ -321,6 +324,13 @@ func (s *Store) CompleteNative(ctx context.Context, r Run, out NativeOutcome) er
 	}
 	if err = event(ctx, tx, r.ConversationID, "native.session", map[string]string{"session_id": r.SessionID, "state": sessionState, "error_code": out.Code}); err != nil {
 		return err
+	}
+	if out.RefusedTool != "" {
+		// The reply stands. Record which tool the policy blocked so the UI can
+		// explain it without turning a normal answer into a failed Run.
+		if err = event(ctx, tx, r.ConversationID, "native.tool_refused", map[string]string{"run_id": r.ID, "tool": out.RefusedTool}); err != nil {
+			return err
+		}
 	}
 	// Close callback authority atomically. Once the supervisor proves the
 	// process stopped, a degraded Session remains unusable but no longer owns
