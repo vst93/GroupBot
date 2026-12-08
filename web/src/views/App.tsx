@@ -1544,7 +1544,7 @@ export function App() {
       <aside
         className={`nav-rail ${mobileNav ? "nav-open" : ""}`}
         inert={Boolean(modal)}
-        aria-label="主导航"
+        aria-label={t("shell.primaryNav")}
       >
         <div className="rail-brand">
           <div className="brand-mark small">
@@ -1563,15 +1563,13 @@ export function App() {
         <div className="workspace-switch">
           <span className="workspace-avatar">G</span>
           <span className="workspace-meta">
-            <b>我的工作区</b>
-            <small>本地自托管</small>
+            <b>{t("shell.workspace")}</b>
+            <small>{t("shell.workspaceSub")}</small>
           </span>
           <ChevronDown size={15} />
         </div>
-        <nav className="primary-nav" aria-label="工作区">
-          <p className="nav-caption">
-            {locale === "zh" ? "工作区" : "Workspace"}
-          </p>
+        <nav className="primary-nav" aria-label={t("shell.navLabel")}>
+          <p className="nav-caption">{t("shell.navLabel")}</p>
           <button
             className={section === "chats" ? "nav-item active" : "nav-item"}
             onClick={() => setSection("chats")}
@@ -1646,16 +1644,16 @@ export function App() {
             <span
               className={`connection-dot ${connection === "live" ? "healthy" : ""}`}
             />
-            <span>{connectionLabel(connection)}</span>
+            <span>{connectionLabel(connection, t)}</span>
             <span className="connection-tail">
               {connection === "live" ? "LIVE" : ""}
             </span>
           </div>
           <button className="user-card" onClick={signOut}>
-            <span className="user-avatar">我</span>
+            <span className="user-avatar">{t("shell.avatarYou")}</span>
             <span className="user-meta">
-              <b>所有者</b>
-              <small>单用户工作区</small>
+              <b>{t("shell.owner")}</b>
+              <small>{t("shell.ownerSub")}</small>
             </span>
             <MoreHorizontal size={17} />
           </button>
@@ -1677,18 +1675,18 @@ export function App() {
         <header className="sidebar-heading">
           <div>
             <p className="eyebrow">CONVERSATIONS</p>
-            <h2>消息</h2>
+            <h2>{t("shell.sidebarTitle")}</h2>
           </div>
           <button
             className="icon-button create-trigger"
-            aria-label="新建会话"
+            aria-label={t("shell.newConversation")}
             onClick={() => setModal("conversation")}
           >
             <Plus size={19} />
           </button>
           <button
             className="icon-button mobile-menu"
-            aria-label="打开主导航"
+            aria-label={t("shell.openNav")}
             onClick={() => setMobileNav(true)}
           >
             <Menu size={19} />
@@ -1701,7 +1699,7 @@ export function App() {
             aria-label="搜索会话"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="搜索会话…"
+            placeholder={t("shell.searchPlaceholder")}
           />
           <kbd>⌘ K</kbd>
         </label>
@@ -1710,10 +1708,10 @@ export function App() {
             <div className="message-search-results" aria-live="polite">
               <div className="list-section-heading">
                 <span>
-                  <Search size={13} /> 消息内容
+                  <Search size={13} /> {t("shell.messageContent")}
                 </span>
                 <span className="search-count">
-                  {hitsLoading ? "搜索中…" : `${messageHits.length} 条`}
+                  {hitsLoading ? t("shell.searching") : `${messageHits.length}`}
                 </span>
               </div>
               {hitsError && (
@@ -1722,7 +1720,7 @@ export function App() {
                 </p>
               )}
               {!hitsError && !hitsLoading && messageHits.length === 0 && (
-                <p className="search-empty">没有匹配的消息正文。</p>
+                <p className="search-empty">{t("shell.searchEmpty")}</p>
               )}
               {messageHits.map((hit) => (
                 <button
@@ -1754,7 +1752,9 @@ export function App() {
                       <Users size={13} /> {group.name}
                     </span>
                     <button
-                      aria-label={`在 ${group.name} 新建会话`}
+                      aria-label={t("shell.newConversationIn", {
+                        name: group.name,
+                      })}
                       onClick={() => {
                         setSelectedGroup(group.id);
                         setModal("conversation");
@@ -1783,7 +1783,7 @@ export function App() {
                 <div className="list-section">
                   <div className="list-section-heading">
                     <span>
-                      <Bot size={13} /> 私聊
+                      <Bot size={13} /> {t("shell.sectionDirect")}
                     </span>
                   </div>
                   {visibleConversations
@@ -1868,7 +1868,7 @@ export function App() {
             <span
               className={`presence-dot ${connection === "live" ? "healthy" : ""}`}
             />
-            {connectionLabel(connection)}
+            {connectionLabel(connection, t)}
             <span className="toolbar-separator" />
             <span className="model-label">
               {activeAgent?.model_id || activeAgent?.runtime || "—"}
@@ -2261,7 +2261,7 @@ export function App() {
                   ? nativeGroupConversation
                     ? "仅可信本地手动群聊；协作查询及指定任务的维护受 Run 授权和审计约束。文件工具未开放，原生扩展不是沙箱。"
                     : "仅可信本地手动私聊；其他工具默认拒绝，GroupBot 记忆与目录工具可用。原生扩展不是沙箱。"
-                  : "Agent 的输出可能不准确。运行与工具权限由 GroupBot 服务端控制。"}
+                  : t("shell.disclaimer")}
               </p>
             </div>
           </>
@@ -2271,17 +2271,17 @@ export function App() {
       {contextOpen && (
         <aside
           className="context-panel"
-          aria-label="会话上下文"
+          aria-label={t("shell.context")}
           inert={section !== "chats" || Boolean(modal)}
         >
           <header className="context-header">
             <div>
               <p className="eyebrow">CONTEXT</p>
-              <h2>会话详情</h2>
+              <h2>{t("shell.contextTitle")}</h2>
             </div>
             <button
               className="icon-button context-close"
-              aria-label="关闭详情"
+              aria-label={t("shell.closeDetails")}
               onClick={() => setContextOpen(false)}
             >
               <X size={17} />
@@ -2290,14 +2290,16 @@ export function App() {
           <div
             className="context-tabs"
             role="tablist"
-            aria-label="会话详情分类"
+            aria-label={t("shell.contextTabs")}
           >
             {(
               [
-                ["overview", "概览"],
-                ["runs", "运行"],
-                ...(nativeConversation ? [["native", "原生"] as const] : []),
-                ["workspace", "工作区"],
+                ["overview", t("shell.tabOverview")],
+                ["runs", t("shell.tabRuns")],
+                ...(nativeConversation
+                  ? [["native", t("shell.tabNative")] as const]
+                  : []),
+                ["workspace", t("shell.tabWorkspace")],
               ] as [ContextTab, string][]
             ).map(([id, label]) => (
               <button
@@ -2333,9 +2335,11 @@ export function App() {
                         <MessageCircle size={15} />
                       </span>
                       <div>
-                        <b>当前会话</b>
+                        <b>{t("shell.currentConversation")}</b>
                         <small>
-                          {active.group_id ? "小组会话" : "Agent 私聊"}
+                          {active.group_id
+                            ? t("shell.groupConversation")
+                            : t("shell.privateConversation")}
                         </small>
                       </div>
                       <span
@@ -2344,19 +2348,19 @@ export function App() {
                     </div>
                     <dl>
                       <div>
-                        <dt>会话</dt>
+                        <dt>{t("shell.sectionChats")}</dt>
                         <dd>{active.title}</dd>
                       </div>
                       <div>
-                        <dt>运行时</dt>
+                        <dt>{t("shell.runtime")}</dt>
                         <dd>{activeAgent?.runtime ?? "—"}</dd>
                       </div>
                       <div>
-                        <dt>模型</dt>
+                        <dt>{t("shell.model")}</dt>
                         <dd>
                           {isNative
-                            ? "继承原生 Profile"
-                            : activeAgent?.model_id || "未配置"}
+                            ? t("shell.inheritsProfile")
+                            : activeAgent?.model_id || t("shell.notConfigured")}
                         </dd>
                       </div>
                     </dl>
@@ -2880,14 +2884,14 @@ function statusText(status: string) {
     )[status] ?? status
   );
 }
-function connectionLabel(connection: Connection) {
+function connectionLabel(connection: Connection, t: (key: string) => string) {
   return connection === "live"
-    ? "已连接"
+    ? t("state.connected")
     : connection === "connecting"
-      ? "正在连接"
+      ? t("state.connecting")
       : connection === "reconnecting"
-        ? "正在重连"
-        : "离线";
+        ? t("state.reconnecting")
+        : t("state.offline");
 }
 
 function ConversationItem({
@@ -3078,6 +3082,7 @@ function highlight(text: string, query: string) {
 }
 
 function ChatEmpty({ name, onFocus }: { name: string; onFocus: () => void }) {
+  const { t } = usePreferences();
   return (
     <div className="chat-empty">
       <div className="empty-illustration">
@@ -3097,8 +3102,8 @@ function ChatEmpty({ name, onFocus }: { name: string; onFocus: () => void }) {
         </span>
       </div>
       <p className="eyebrow">A CLEAR PLACE TO THINK</p>
-      <h2>从一个问题开始。</h2>
-      <p>向 {name} 描述目标、分享上下文，或提出一个具体问题。</p>
+      <h2>{t("shell.emptyTitle")}</h2>
+      <p>{t("shell.emptyBody", { name })}</p>
       <button className="text-button" onClick={onFocus}>
         开始撰写 <ArrowDown size={15} />
       </button>
@@ -3117,6 +3122,7 @@ function EmptyChat({
   onRetry: () => void;
   onCreate: () => void;
 }) {
+  const { t } = usePreferences();
   return (
     <div className="workspace-empty">
       <div className="workspace-empty-mark">
@@ -3136,7 +3142,7 @@ function EmptyChat({
           ? "正在同步 Agent、小组与最近会话。"
           : error
             ? error
-            : "创建一个 Agent 私聊，或进入小组讨论，让想法和行动并行发生。"}
+            : t("shell.emptyAllTitle")}
       </p>
       {loading ? (
         <LoaderCircle className="spin muted-spinner" size={19} />

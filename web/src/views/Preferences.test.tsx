@@ -101,8 +101,9 @@ describe("theme and language preferences", () => {
     const english = await screen.findByRole("button", { name: "English" });
     await userEvent.click(english);
     // Navigation, the composer and the document language all follow. The rail is
-    // scoped so a conversation titled the same cannot match.
-    const rail = () => screen.getByRole("complementary", { name: "主导航" });
+    // located by its stable class: its accessible name is itself translated, so
+    // matching on the label would make the test depend on the thing under test.
+    const rail = () => document.querySelector(".nav-rail") as HTMLElement;
     expect(
       await within(rail()).findByRole("button", { name: /Messages/ }),
     ).toBeTruthy();
