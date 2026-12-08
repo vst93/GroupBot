@@ -245,9 +245,8 @@ func (s *Store) HumanInbox(ctx context.Context, owner string) ([]HumanInboxItem,
 			return nil, err
 		}
 		item.Title = boundedInboxTitle(item.Title)
-		if item.GroupName == "" {
-			item.GroupName = "记忆候选"
-		}
+		// A memory candidate has no group. Substituting a Chinese placeholder here
+		// put it in front of English users; the client names the case itself.
 		items = append(items, item)
 	}
 	if err = memoryRows.Err(); err != nil {

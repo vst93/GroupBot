@@ -445,7 +445,23 @@ describe("English section views", () => {
         if (path.includes("/proposals")) return json({ items: [] });
         if (path.endsWith("/api/v1/scheduled-tasks"))
           return json({ items: [] });
-        if (path.endsWith("/api/v1/human-inbox")) return json({ items: [] });
+        if (path.endsWith("/api/v1/human-inbox"))
+          return json({
+            items: [
+              {
+                kind: "memory",
+                id: "memory-1",
+                group_id: "",
+                group_name: "",
+                conversation_id: "",
+                title: "Remember the deploy window",
+                status: "candidate",
+                occurred_at: "2026-11-30T12:00:00Z",
+                scope: "agent",
+                scope_id: agent.id,
+              },
+            ],
+          });
         if (path.endsWith("/api/v1/profiles")) return json({ items: [] });
         if (path.endsWith("/api/v1/mcp-servers")) return json({ items: [] });
         if (path.endsWith("/api/v1/api-tokens"))
@@ -457,24 +473,63 @@ describe("English section views", () => {
     );
   });
 
+  // The service no longer sends a label it would have to localise: an empty label
+  // means "the client names this case". An empty by_agent/by_model made the earlier
+  // sweep read zero while the page actually printed Chinese, so the fixture now
+  // carries the payload a real workspace produces.
   const usageReport = {
     days: 30,
     since: "2026-11-01T00:00:00Z",
     total: {
       key: "total",
-      label: "all",
-      runs: 0,
-      input_tokens: null,
-      output_tokens: null,
+      label: "",
+      runs: 3,
+      input_tokens: 1200,
+      output_tokens: 300,
       cached_input_tokens: null,
       cost_usd: null,
-      unknown_runs: 0,
+      unknown_runs: 3,
     },
-    by_day: [],
-    by_agent: [],
-    by_model: [],
-    native_runs: 0,
-    unknown_runs: 0,
+    by_day: [
+      {
+        key: "2026-11-30",
+        label: "2026-11-30",
+        runs: 3,
+        input_tokens: 1200,
+        output_tokens: 300,
+        cached_input_tokens: null,
+        cost_usd: null,
+        unknown_runs: 3,
+      },
+    ],
+    // An unknown bucket is the normal case for a mock or native run: no model was
+    // reported, so the label is empty and the client has to name it.
+    by_agent: [
+      {
+        key: "unknown",
+        label: "",
+        runs: 3,
+        input_tokens: 1200,
+        output_tokens: 300,
+        cached_input_tokens: null,
+        cost_usd: null,
+        unknown_runs: 3,
+      },
+    ],
+    by_model: [
+      {
+        key: "unknown",
+        label: "",
+        runs: 3,
+        input_tokens: 1200,
+        output_tokens: 300,
+        cached_input_tokens: null,
+        cost_usd: null,
+        unknown_runs: 3,
+      },
+    ],
+    native_runs: 3,
+    unknown_runs: 3,
   };
 
   async function openSection(view: string) {
@@ -913,5 +968,60 @@ describe("English component surfaces", () => {
     const strip = container.querySelector(".attachment-strip") as HTMLElement;
     expect(strip).toBeTruthy();
     expect(cjkLeaks(strip).join(" | ")).toBe("");
+  });
+});
+
+// A conversation the scheduler creates has no stored title, because the database
+// must not hold one language. The sidebar therefore has to name it in the reader's
+// language; before this case existed nothing asserted that an empty title does not
+// render as a blank row.
+describe("English untitled conversation", () => {
+  it("names a scheduler-created conversation in English", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path.endsWith("/api/v1/status"))
+          return json({
+            version: "test",
+            runtimes: ["mock"],
+            event_transport: "sse",
+          });
+        if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
+        if (path.endsWith("/api/v1/groups")) return json({ items: [] });
+        if (path.endsWith("/api/v1/conversations/unread"))
+          return json({ items: [], total: 0 });
+        if (path.endsWith("/api/v1/conversations"))
+          return json({
+            items: [
+              {
+                id: "conversation-scheduled",
+                agent_id: agent.id,
+                group_id: "",
+                parent_id: "",
+                title: "",
+                created_at: "2026-11-30T12:00:00Z",
+              },
+            ],
+          });
+        if (path.includes("/messages?"))
+          return json({ items: [], next_cursor: 0 });
+        if (path.includes("/events?after=latest"))
+          return json({ items: [], next_cursor: 0 });
+        if (path.includes("/events"))
+          return new Response(new ReadableStream(), {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          });
+        return json({ items: [] });
+      }),
+    );
+    renderApp();
+    await screen.findByText("Start with a question.");
+    const sidebar = document.querySelector(".conversation-list") as HTMLElement;
+    expect(sidebar).toBeTruthy();
+    expect(cjkLeaks(sidebar, [agent.name]).join(" | ")).toBe("");
+    // The row must not be blank: an empty title is named, not dropped.
+    expect(sidebar.textContent).toContain("Untitled conversation");
   });
 });

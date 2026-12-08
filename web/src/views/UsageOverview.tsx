@@ -145,6 +145,18 @@ function UsageCard({
   );
 }
 
+// The service sends only the facts it knows. A bucket with no label is a case the
+// client names itself, because the server cannot know the reader's language.
+function bucketLabel(
+  bucket: UsageReport["by_agent"][number],
+  t: (key: string) => string,
+) {
+  if (bucket.key === "total") return t("usage.total");
+  if (bucket.label) return bucket.label;
+  if (bucket.key === "unknown") return t("usage.unknownModel");
+  return t("usage.archivedAgent");
+}
+
 function UsageTable({
   title,
   items,
@@ -172,7 +184,7 @@ function UsageTable({
         <tbody>
           {items.map((item) => (
             <tr key={item.key}>
-              <td>{item.label}</td>
+              <td>{bucketLabel(item, t)}</td>
               <td>{item.runs.toLocaleString()}</td>
               <td>{tokens(item.input_tokens, t)}</td>
               <td>{tokens(item.output_tokens, t)}</td>

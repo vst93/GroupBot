@@ -85,6 +85,25 @@ func TestNativeMemoryProposeIsScopedAuditedAndOwnerReviewed(t *testing.T) {
 	if err != nil || !strings.Contains(string(read), proposal.ID) {
 		t.Fatalf("candidate not readable by its author: %s %v", read, err)
 	}
+	// The inbox card must not carry a label the service invented: a memory
+	// candidate has no group, and the client names that case in its own language.
+	inbox, err := s.HumanInbox(ctx, "owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, item := range inbox {
+		if item.Kind != "memory" {
+			continue
+		}
+		found = true
+		if item.GroupName != "" {
+			t.Fatalf("memory candidate inbox item sent a placeholder name %q", item.GroupName)
+		}
+	}
+	if !found {
+		t.Fatal("memory candidate missing from the human inbox")
+	}
 	// The Owner still decides. Activation is a separate audited step and is
 	// refused while the Run may still own the context, so settle the Run first.
 	if err = s.CompleteNative(ctx, run, NativeOutcome{Text: "记住了", Settled: true, Stopped: true, Persisted: true}); err != nil {

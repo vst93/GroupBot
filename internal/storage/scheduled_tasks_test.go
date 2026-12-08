@@ -320,3 +320,44 @@ func TestAgentScheduleRejectsGroupOrMissingAgent(t *testing.T) {
 		t.Fatal("unknown agent accepted")
 	}
 }
+
+// When an Agent has never been chatted with, an Agent-scoped schedule creates the
+// private conversation itself. That title used to be the Chinese "定时任务", which
+// the sidebar then showed to an English user. The database must not store one
+// language, so the title is empty and the client names it.
+func TestAgentScheduleCreatesUntitledConversation(t *testing.T) {
+	s, profile, _, _ := nativeFixture(t)
+	ctx := context.Background()
+	// A freshly created Agent has no conversation, so the schedule must create one.
+	agent, err := s.CreateNativeAgent(ctx, "owner", "Fresh", "Be concise", profile.ID, profile.Generation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := s.CreateScheduledTask(ctx, "owner", ScheduledTaskSpec{
+		Name:            "first contact",
+		Scope:           "agent",
+		AgentID:         agent.ID,
+		Prompt:          "say hello",
+		IntervalMinutes: 30,
+		Enabled:         true,
+		CreatedBy:       "owner",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	due := time.Now().UTC().Add(-time.Minute).Format(time.RFC3339)
+	if _, err = s.db.Exec("UPDATE scheduled_tasks SET next_run_at=? WHERE id=?", due, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	if fired, err := s.MaterializeDueSchedules(ctx); err != nil || fired != 1 {
+		t.Fatalf("fired=%d err=%v", fired, err)
+	}
+	var title string
+	if err = s.db.QueryRow(`SELECT c.title FROM conversations c JOIN runs r ON r.conversation_id=c.id
+		JOIN scheduled_task_firings f ON f.job_id=r.id WHERE f.scheduled_task_id=?`, item.ID).Scan(&title); err != nil {
+		t.Fatal(err)
+	}
+	if title != "" {
+		t.Fatalf("scheduler wrote a title into the database: %q", title)
+	}
+}

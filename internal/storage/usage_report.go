@@ -57,7 +57,9 @@ func (s *Store) UsageReport(ctx context.Context, owner string, days int) (UsageR
 	byDay := map[string]*UsageBucket{}
 	byAgent := map[string]*UsageBucket{}
 	byModel := map[string]*UsageBucket{}
-	total := UsageBucket{Key: "total", Label: "全部"}
+	// Synthetic labels are the client's job: it knows the locale. Sending a
+	// localised label from here is what put Chinese into the English usage page.
+	total := UsageBucket{Key: "total"}
 	for rows.Next() {
 		var agentID, agentName, model, provider, day string
 		var runs, nativeRuns, unknown int64
@@ -74,17 +76,11 @@ func (s *Store) UsageReport(ctx context.Context, owner string, days int) (UsageR
 		if provider != "" && model != "" {
 			modelLabel = provider + "/" + model
 		}
-		if modelLabel == "" {
-			modelLabel = "未知模型"
-		}
 		agentKey := agentID
 		if agentKey == "" {
 			agentKey = "unknown"
 		}
 		agentLabel := agentName
-		if agentLabel == "" {
-			agentLabel = "已归档或未知 Agent"
-		}
 		addBucket(&total, runs, input, output, cached, cost, unknown)
 		addBucket(bucketFor(byDay, day, day), runs, input, output, cached, cost, unknown)
 		addBucket(bucketFor(byAgent, agentKey, agentLabel), runs, input, output, cached, cost, unknown)

@@ -480,7 +480,10 @@ func privateConversation(ctx context.Context, tx *sql.Tx, owner, agent string) (
 		return "", err
 	}
 	conversation = id()
-	_, err = tx.ExecContext(ctx, "INSERT INTO conversations(id,owner_id,title,created_at,agent_id) VALUES(?,?,?,?,?)", conversation, owner, "定时任务", now(), agent)
+	// The title stays empty on purpose: this conversation is created by the
+	// scheduler, not by the Owner, so the client names it in the reader's own
+	// language instead of storing one language in the database.
+	_, err = tx.ExecContext(ctx, "INSERT INTO conversations(id,owner_id,title,created_at,agent_id) VALUES(?,?,?,?,?)", conversation, owner, "", now(), agent)
 	return conversation, err
 }
 

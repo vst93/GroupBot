@@ -111,7 +111,7 @@ export function HumanInbox({
                 <span className="inbox-kind">{t(kindKeys[item.kind])}</span>
                 <h3>{item.title}</h3>
                 <p>
-                  {item.group_name} ·{" "}
+                  {item.group_name || t("inbox.memoryScope")} ·{" "}
                   {item.kind === "memory" ? t("inbox.pending") : item.status}
                 </p>
               </div>

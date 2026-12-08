@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"groupbot/internal/runtime"
@@ -90,5 +91,42 @@ func TestRetryRunRefusesUnknownSideEffects(t *testing.T) {
 	// Another Owner cannot retry this Run.
 	if _, err = s.RetryRun(ctx, "someone-else", run.ID); err == nil {
 		t.Fatal("cross-owner retry accepted")
+	}
+}
+
+// The service must not localise its own copy. It used to send "全部", "未知模型"
+// and "已归档或未知 Agent", which the web client printed verbatim, so an English
+// user read Chinese. Synthetic labels are now empty and the client names them.
+func TestUsageReportSendsNoLocalisedLabels(t *testing.T) {
+	s, c := fixture(t)
+	ctx := context.Background()
+	send(t, s, c, "label-unknown", "unknown usage")
+	run := claimed(t, s)
+	// A mock Run reports no model, which is the normal case for the unknown bucket.
+	if err := s.RecordUsage(ctx, run, resultWithUsageUnknown(), 10); err != nil {
+		t.Fatal(err)
+	}
+	report, err := s.UsageReport(ctx, "owner", 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Total.Label != "" {
+		t.Fatalf("total label must be empty, got %q", report.Total.Label)
+	}
+	// A real Agent name is data and may be anything the Owner typed. What the
+	// service must never do is invent a label of its own, so the check is that no
+	// synthetic bucket carries a fabricated label — and, more directly, that the
+	// service sends no Chinese at all.
+	for _, bucket := range append(append([]UsageBucket{}, report.ByAgent...), report.ByModel...) {
+		if bucket.Key == "unknown" && bucket.Label != "" {
+			t.Fatalf("unknown bucket %q sent a label %q", bucket.Key, bucket.Label)
+		}
+		if strings.ContainsFunc(bucket.Label, func(r rune) bool { return r >= 0x4e00 && r <= 0x9fff }) {
+			t.Fatalf("bucket %q sent localised copy %q", bucket.Key, bucket.Label)
+		}
+	}
+	// The key still identifies the case, so the client can name it.
+	if len(report.ByModel) != 1 || report.ByModel[0].Key != "unknown" {
+		t.Fatalf("unknown model bucket: %+v", report.ByModel)
 	}
 }

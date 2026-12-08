@@ -1,5 +1,9 @@
 package api
 
+// Display names and descriptions are defaults for any consumer that is not the
+// web client. The client maps the stable ids to its own dictionary, because it
+// knows the locale; sending localised copy from here is what put Chinese into an
+// English UI.
 type agentToolView struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -11,13 +15,13 @@ type agentToolView struct {
 
 func (a *API) agentTools() []agentToolView {
 	items := []agentToolView{{
-		ID: "mock", Name: "本地测试工具", Description: "用于界面和流程验证，不调用模型。", Available: true,
+		ID: "mock", Name: "Local test tool", Description: "Used to verify the UI and flow without calling a model.", Available: true,
 	}}
 	piTool := agentToolView{
-		ID: "pi-native", Name: "Pi 原生工具载体", Description: "由服务主机上的 Pi CLI 管理模型、Session 和工具配置。", Available: a.options.NativeDevelopment && a.service.NativeChatEnabled(), ModelSource: "Pi Profile",
+		ID: "pi-native", Name: "Native Pi tool carrier", Description: "The Pi CLI on the service host manages the model, session and tool configuration.", Available: a.options.NativeDevelopment && a.service.NativeChatEnabled(), ModelSource: "Pi Profile",
 	}
 	if !a.options.NativeDevelopment {
-		piTool.Reason = "需要使用新的原生开发工作区"
+		piTool.Reason = "native_development_workspace_required"
 	} else if !a.service.NativeChatEnabled() {
 		piTool.Reason = a.service.NativeChatUnavailableReason()
 	}

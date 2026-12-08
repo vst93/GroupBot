@@ -1586,7 +1586,8 @@ export function App() {
   );
   const activeLabel = active?.group_id
     ? (activeGroup?.name ?? t("app.groupConversation"))
-    : (activeAgent?.name ?? active?.title ?? t("chat.privateFallback"));
+    : (activeAgent?.name ??
+      (active ? conversationLabel(active, t) : t("chat.privateFallback")));
   // Only native groups route to specific members. A private chat or a
   // non-native group never has a recipient picker.
   const mentionCandidates = useMemo(
@@ -1934,7 +1935,11 @@ export function App() {
             </span>
             <div className="chat-title">
               <h1>{activeLabel}</h1>
-              <span>{active?.title ?? t("chat.selectConversation")}</span>
+              <span>
+                {active
+                  ? conversationLabel(active, t)
+                  : t("chat.selectConversation")}
+              </span>
             </div>
           </div>
           <div className="toolbar-status">
@@ -2428,7 +2433,7 @@ export function App() {
                     <dl>
                       <div>
                         <dt>{t("shell.sectionChats")}</dt>
-                        <dd>{active.title}</dd>
+                        <dd>{conversationLabel(active, t)}</dd>
                       </div>
                       <div>
                         <dt>{t("shell.runtime")}</dt>
@@ -2990,6 +2995,16 @@ function connectionLabel(connection: Connection, t: (key: string) => string) {
         : t("state.offline");
 }
 
+// A conversation created by the scheduler has no title: the database must not
+// store one language, so the reader's language decides what an untitled
+// conversation is called.
+function conversationLabel(
+  conversation: { title: string },
+  t: (key: string) => string,
+) {
+  return conversation.title.trim() || t("chat.untitledConversation");
+}
+
 function ConversationItem({
   conversation,
   agent,
@@ -3016,8 +3031,8 @@ function ConversationItem({
         {conversation.group_id ? <Users size={15} /> : <Bot size={15} />}
       </span>
       <span className="conversation-copy">
-        <b>{agent?.name ?? conversation.title}</b>
-        <small>{conversation.title}</small>
+        <b>{agent?.name ?? conversationLabel(conversation, t)}</b>
+        <small>{conversationLabel(conversation, t)}</small>
       </span>
       <span className="conversation-tail">
         <span className="conversation-time">
@@ -5764,7 +5779,7 @@ function MemoryManager({
           : conversations.flatMap((conversation) =>
               (conversation.session_ids ?? []).map((sessionId) => ({
                 id: sessionId,
-                name: `${conversation.title} · ${shortId(sessionId)}`,
+                name: `${conversationLabel(conversation, t)} · ${shortId(sessionId)}`,
               })),
             );
   return (

@@ -205,7 +205,7 @@ func (s *Store) DispatchDriveTask(ctx context.Context, owner, goalID, agentID st
 	payload, err := json.Marshal(map[string]string{
 		"source":  "drive",
 		"task_id": candidate.TaskID,
-		"request": "按当前目标验收标准推进这项任务；只提交可核验的成果，不以模型自报替代独立验证。",
+		"request": "Advance this task against the current goal's acceptance criteria; submit only verifiable results and never substitute the model's own report for independent verification.",
 	})
 	if err != nil {
 		return SchedulerJob{}, false, err
