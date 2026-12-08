@@ -2,6 +2,18 @@
 
 更新时间：2026-12-08。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
+## 本次切片：构建与运行成本治理（工程交付，镜像端到端未验证）
+
+按你的要求处理"持续迭代中的性能消耗与 Go 构建产物堆积"。完整数据见 `docs/BUILD-ECONOMY.md`。
+
+**镜像**：运行时阶段原本是 `node:22-bookworm-slim` 并复制 51 MB 生产依赖，但**这些依赖在运行时没有任何读取方**——Web 产物由 `go:embed` 编进二进制，Pi 扩展也由 `go:embed` 写出到临时目录，而扩展引用的 `typebox` 由 Pi 自身提供（实测：把 `groupbot.ts` 放到没有 `node_modules` 的空目录，Pi 仍能加载并注册命令）。现在运行时只装一个 14 MB 静态二进制，基础镜像降到 `alpine:3.21` + 从构建阶段复制的证书，运行时不再执行 `apk add`。构建阶段用 `--mount=type=cache` 分离 npm / Go 模块 / Go 构建缓存，并且只 `COPY` 真正需要的目录。
+
+**顺带发现既有缺陷**：`go.mod` 要求 Go 1.26.3，而 `golang:1.26-alpine` 是 1.26.2，构建直接失败。原 `Dockerfile` 用 bookworm 也一样——`STATUS` 里"镜像构建两次因网络超时未验证"意味着这个版本错配从未暴露。已改为 `golang:1.26.3-alpine`。
+
+**Go 缓存**：本机 `GOCACHE` 曾达 **28 GB / 84575 文件**。清空后全量构建 50 秒 / 178 MB，说明膨胀来自变体累积。实测 `-race` 变体一次 +77 MB 是主因。新增 `scripts/clean-build-cache.sh`（报告/回收两种模式）与 `npm run clean:cache`，只清编译缓存、保留内容寻址的模块缓存。
+
+**T**：`docker build --check` 无警告；静态二进制 14 MB 构建并运行通过（`--help` 正常返回命令列表）；清空 GOCACHE 后 `go build ./...` 50s、`internal/execution/pi` 测试通过。**完整 `docker build` 未能在本机跑通**（Go 模块代理与 Alpine 包源均不可达），镜像实际体积、`compose.yaml` 起容器后的运行行为仍待有网络的环境复验。
+
 ## 本次切片：图片识别作为底层能力（工程交付，真实 Pi CLI 已验证传输）
 
 按你的要求把图片识别做成**存储层的底层能力**，而不是附件的一个可选分支。

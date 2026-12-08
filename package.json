@@ -16,7 +16,9 @@
     "format": "prettier --write \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" \"web/**/*.{ts,tsx,css,json,html}\" package.json",
     "format:check": "prettier --check \"probes/protocol/*.mjs\" \"scripts/*.mjs\" \"benchmarks/*.{mjs,json}\" \"web/**/*.{ts,tsx,css,json,html}\" package.json",
     "benchmark:long-duration": "node benchmarks/native-long-duration.mjs",
-    "test:extension": "node --test extensions/pi/*.test.ts"
+    "test:extension": "node --test extensions/pi/*.test.ts",
+    "clean:cache": "bash scripts/clean-build-cache.sh --apply",
+    "clean:cache:docker": "bash scripts/clean-build-cache.sh --apply --docker"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

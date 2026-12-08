@@ -1,4 +1,7 @@
+# Only what the build stages read is sent to the daemon. Anything ignored here
+# is also invisible to COPY, so a stale local build output cannot leak in.
 .git
+.github
 .pi
 .tmp
 node_modules
@@ -9,7 +12,14 @@ internal/webui/dist
 docs
 design-previews
 plan
+plan-v3
 benchmarks
 probes
 scripts
 coverage
+*.test
+Dockerfile
+compose.yaml
+README.md
+DESIGN.md
+AGENTS.md
