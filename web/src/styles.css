@@ -3946,7 +3946,10 @@ kbd {
   font-size: 14px;
 }
 .native-profiles .primary-button {
-  background: var(--blue-ink);
+  /* --blue-ink is ink (a dark blue in light, a light blue in dark). Using it as
+     a fill under white text reads 1.90:1 in the dark theme, so a filled button
+     uses the fill token like every other white-on-blue surface. */
+  background: var(--blue-fill);
   color: white;
 }
 .native-group-status {

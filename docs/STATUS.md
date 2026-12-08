@@ -73,13 +73,21 @@
 
 变异验证：把侧栏按钮改回 `新建会话` → 报 `sidebar-create: 新建会话`。
 
+### 3. 自查同一类缺陷：`--blue-ink` 被当作填充色
+
+修完主按钮后我把所有"白字 + `var()` 背景"的规则列了一遍，发现 `.native-profiles .primary-button` 用的是 `background: var(--blue-ink)`。`--blue-ink` 是墨色（浅色深蓝、深色浅蓝），深色下白字压在上面只有 **1.90:1**。这个按钮只在原生模式下渲染，浏览器扫描覆盖不到，所以它一直是盲区。
+
+修复：改用 `--blue-fill`（浅色 5.89:1、深色 5.18:1）。现在所有白字填充表面统一使用 `--blue-fill`。
+
+**并把这条约束做成静态不变量测试**（`theme.test.ts` 第 4 条）：扫描 `styles.css` 里所有"白字 + `background: var(--token)`"的规则，逐个用两套主题的令牌值算对比度，低于 4.5:1 即失败。这样即使某个表面只在原生模式渲染、浏览器扫描永远看不到，静态检查也能抓住。变异验证：把该按钮改回 `--blue-ink` → 报 `is white on --blue-ink (#9cbcff) in dark: 1.90:1`。
+
 ### 修正后的实测覆盖率
 
 口径改成"文本节点 + 无障碍名称"，此前的数字（只数无子元素元素）偏低：
 
 **chats 0/80**、agents 8/93、groups 4/87、schedules 6/89、inbox 6/90、memories 30/115、usage 23/110、settings 43/151。
 
-**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api`、`internal/service` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、**83 项**测试通过（i18n 套件 5 项，含模态框与引用选择器）；`npm run test:extension` 9 项；`npm run check:theme` 3 场景 996 个文本节点 × 2 套主题，0 个深色专属回归。
+**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api`、`internal/service` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、**84 项**测试通过（i18n 套件 5 项，含模态框与引用选择器；主题不变量 4 项，含白字填充色检查）；`npm run test:extension` 9 项；`npm run check:theme` 3 场景 996 个文本节点 × 2 套主题，0 个深色专属回归。
 
 ## 第二轮审计驳回后的返工（两处仍然真实）
 

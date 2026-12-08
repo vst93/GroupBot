@@ -75,6 +75,69 @@ describe("generated dark theme", () => {
     expect([...used].filter((name) => !defined.has(name))).toEqual([]);
   });
 
+  it("keeps every white-on-token fill dark enough in both themes", () => {
+    // A filled button pairs a white label with a token background. The token must
+    // stay dark enough for white in BOTH themes. This was broken twice: --blue
+    // became the ink colour and lightened in dark (primary button 2.67:1), and
+    // --blue-ink was used as a fill while being a light blue in dark (1.90:1).
+    // A rendered check cannot see a surface that only appears in native mode, so
+    // the pairing is asserted statically over the whole stylesheet.
+    const tokenValue = (css: string, name: string): string | undefined => {
+      const match = new RegExp(`--${name}\\s*:\\s*(#[0-9a-fA-F]{3,8})`).exec(
+        css,
+      );
+      return match?.[1];
+    };
+    const luminance = (hex: string) => {
+      const body =
+        hex.length === 4
+          ? hex
+              .slice(1)
+              .split("")
+              .map((c) => c + c)
+              .join("")
+          : hex.slice(1, 7);
+      const channels = [0, 2, 4].map(
+        (i) => parseInt(body.slice(i, i + 2), 16) / 255,
+      );
+      const [r, g, b] = channels.map((v) =>
+        v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+      );
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const whiteOn = (hex: string) => {
+      const l = luminance(hex);
+      return 1.05 / (l + 0.05);
+    };
+    const rules = [...light.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const problems: string[] = [];
+    for (const [, selector, body] of rules) {
+      const white = /color:\s*(white|#fff\b|#ffffff)/i.test(body);
+      const fill = /background:\s*var\(--([a-z0-9-]+)\)/i.exec(body);
+      if (!white || !fill) continue;
+      const name = fill[1];
+      for (const [theme, css] of [
+        ["light", light],
+        ["dark", dark],
+      ] as const) {
+        const value = tokenValue(css, name);
+        if (!value) {
+          problems.push(
+            `${selector.trim()} uses --${name} with no ${theme} value`,
+          );
+          continue;
+        }
+        const ratio = whiteOn(value);
+        if (ratio < 4.5) {
+          problems.push(
+            `${selector.trim()} is white on --${name} (${value}) in ${theme}: ${ratio.toFixed(2)}:1`,
+          );
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
   it("leaves the light theme free of dark values", () => {
     // The dark file must be the only place a dark-theme colour appears; if a
     // generated value leaked into styles.css, the light theme would be broken
