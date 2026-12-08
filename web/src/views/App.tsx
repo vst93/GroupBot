@@ -283,6 +283,12 @@ export function App() {
   // The notice bar used to decide its tone by substring-matching the Chinese
   // copy, which breaks as soon as the copy is translated. The tone is explicit.
   const [noticeTone, setNoticeTone] = useState<"" | "warning">("");
+  // Setting the text and the tone separately let a warning style outlive the
+  // message that caused it, so they are set together.
+  const notify = useCallback((text: string, tone: "" | "warning" = "") => {
+    setNotice(text);
+    setNoticeTone(tone);
+  }, []);
   // Wide layouts show the detail rail by default; narrow layouts start closed
   // because there the panel is an overlay drawer, not a column.
   const [contextOpen, setContextOpen] = useState(() =>
@@ -328,8 +334,7 @@ export function App() {
   useOnlineStatus((value) => {
     setOnline(value);
     if (value) {
-      setNotice(t("offline.replaying"));
-      setNoticeTone("");
+      notify(t("offline.replaying"));
       if (activeRef.current) {
         void refreshMessages(activeRef.current);
         if (nativeConversation) void refreshNative(activeRef.current);
@@ -348,7 +353,9 @@ export function App() {
   }, [activeId, section, authenticated]);
   useEffect(() => {
     if (online && connection === "live")
-      setNotice((value) => (value.startsWith(t("offline.recovered")) ? "" : value));
+      setNotice((value) =>
+        value.startsWith(t("offline.recovered")) ? "" : value,
+      );
   }, [online, connection, notice]);
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
@@ -466,10 +473,12 @@ export function App() {
         else if (kind === "group") await api.archiveGroup(id);
         else await api.archiveConversation(id);
         await loadWorkspace();
-        setNotice(`${labels[kind]}已归档。历史记录仍保留。`);
+        notify(t("notice.archived", { kind: labels[kind] }));
       } catch (error) {
         setPageError(
-          error instanceof Error ? error.message : `归档${labels[kind]}失败`,
+          error instanceof Error
+            ? error.message
+            : t("notice.archiveFailed", { kind: labels[kind] }),
         );
       }
     },
@@ -928,8 +937,13 @@ export function App() {
       if (event.type === "native.tool_refused") {
         // The reply still stands; only the refused tool is advisory. Show it
         // without turning the conversation into an error state.
-        setNotice(
-          `Agent 想调用工具「${typeof data.tool === "string" ? data.tool : "未知"}」，但当前策略拒绝了它。回复仍然有效；如需工具执行，请在 Agent 或小组配置中显式开启。`,
+        notify(
+          t("notice.toolRefused", {
+            tool:
+              typeof data.tool === "string"
+                ? data.tool
+                : t("notice.toolUnknown"),
+          }),
         );
         return;
       }
@@ -1160,8 +1174,7 @@ export function App() {
     }
     if (!online) {
       setDeferredMessage(content);
-      setNotice(t("offline.sendRefused"));
-      setNoticeTone("warning");
+      notify(t("offline.sendRefused"), "warning");
       return;
     }
     if (
@@ -1225,9 +1238,7 @@ export function App() {
         (error.status === 0 || error.status >= 500)
       ) {
         if (activeRef.current === active.id)
-          setNotice(
-            "发送结果尚未确认。请保留原内容重试，系统会复用同一请求 ID 核对投递。",
-          );
+          notify(t("notice.sendUnconfirmed"), "warning");
       } else {
         idempotencyRef.current = undefined;
         if (activeRef.current === active.id)
@@ -1920,7 +1931,7 @@ export function App() {
           >
             <Wifi size={15} />
             {notice}
-            <button aria-label="关闭提示" onClick={() => setNotice("")}>
+            <button aria-label={t("notice.close")} onClick={() => notify("")}>
               <X size={15} />
             </button>
           </div>
@@ -2873,11 +2884,7 @@ export function App() {
         <div className="offline-dock" role="status">
           <WifiOff size={15} /> {t("offline.mode")}{" "}
           <span>{t("offline.paused")}</span>
-          <button
-            onClick={() =>
-              setNotice(t("offline.notice"))
-            }
-          >
+          <button onClick={() => notify(t("offline.notice"), "warning")}>
             {t("offline.learn")}
           </button>
         </div>

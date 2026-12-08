@@ -288,6 +288,14 @@ const messages: Record<Locale, Record<string, string>> = {
     "offline.sendRefused": "当前离线。消息未发送，请联网后重试。",
     "offline.recovered": "网络已恢复",
     "offline.replaying": "网络已恢复，正在补发会话事件…",
+    "notice.archived": "{kind}已归档。历史记录仍保留。",
+    "notice.archiveFailed": "归档{kind}失败",
+    "notice.toolRefused":
+      "Agent 想调用工具「{tool}」，但当前策略拒绝了它。回复仍然有效；如需工具执行，请在 Agent 或小组配置中显式开启。",
+    "notice.toolUnknown": "未知",
+    "notice.sendUnconfirmed":
+      "发送结果尚未确认。请保留原内容重试，系统会复用同一请求 ID 核对投递。",
+    "notice.close": "关闭提示",
     "state.offline": "离线",
     "state.online": "在线",
     "prefs.title": "外观与语言",
@@ -486,10 +494,20 @@ const messages: Record<Locale, Record<string, string>> = {
     "offline.mode": "Offline",
     "offline.paused": "Sending paused",
     "offline.learn": "Learn more",
-    "offline.notice": "Messages are not sent while offline. You can retry once you reconnect.",
-    "offline.sendRefused": "You are offline. The message was not sent; retry once you reconnect.",
+    "offline.notice":
+      "Messages are not sent while offline. You can retry once you reconnect.",
+    "offline.sendRefused":
+      "You are offline. The message was not sent; retry once you reconnect.",
     "offline.recovered": "Back online",
     "offline.replaying": "Back online, replaying conversation events…",
+    "notice.archived": "{kind} archived. History is kept.",
+    "notice.archiveFailed": "Could not archive {kind}",
+    "notice.toolRefused":
+      'The Agent tried to call the tool "{tool}" but the current policy refused it. The reply still stands; enable tool execution explicitly in the Agent or group settings if you want it to run.',
+    "notice.toolUnknown": "unknown",
+    "notice.sendUnconfirmed":
+      "The send result is not confirmed. Retry with the same content; the same request id is reused to check delivery.",
+    "notice.close": "Close notice",
     "state.offline": "Offline",
     "state.online": "Online",
     "prefs.title": "Appearance and language",
