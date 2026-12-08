@@ -23,6 +23,9 @@ type NativeInput struct {
 	// Attachments are this turn's files. Text is appended to Text; images are
 	// sent as ImageContent blocks by the transport.
 	Attachments []AttachmentContext
+	// MCPServers is the Owner's enabled server list, serialized once here so the
+	// Extension does not need another round trip before the first prompt.
+	MCPServers string
 }
 
 func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
@@ -78,6 +81,9 @@ func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 	if len(attachments) != 0 {
 		in.Attachments = attachments
 		in.Text += AttachmentPrompt(attachments)
+	}
+	if in.MCPServers, err = s.mcpServersEnvTx(ctx, tx, owner, r.AgentID); err != nil {
+		return in, err
 	}
 	if n.NativeID == "" {
 		// One organizational bootstrap, not a system prompt or historical transcript.

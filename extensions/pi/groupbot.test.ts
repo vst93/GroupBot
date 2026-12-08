@@ -141,3 +141,61 @@ test("the Owner's explicit opt-in allows foreign tools", async () => {
   assert.equal(handlers.tool_call({ toolName: "bash", input: {} }), undefined);
   delete process.env.GROUPBOT_NATIVE_TOOLS;
 });
+
+test("registers Owner-approved MCP servers from the run environment", async () => {
+  const registered: { name: string; config: Record<string, unknown> }[] = [];
+  process.env.GROUPBOT_NATIVE_MCP_SERVERS = JSON.stringify([
+    {
+      name: "docs",
+      transport: "http",
+      target: "https://example.com/mcp",
+      headers: { Authorization: "Bearer ${DOCS_TOKEN}" },
+      description: "Product docs",
+    },
+    {
+      name: "files",
+      transport: "stdio",
+      target: "/usr/bin/mcp-files",
+      args: ["--root", "/work"],
+    },
+  ]);
+  delete process.env.GROUPBOT_NATIVE_API_URL;
+  delete process.env.GROUPBOT_NATIVE_CAPABILITY;
+  const module = await import("./groupbot.ts");
+  module.default({
+    registerCommand: () => undefined,
+    registerTool: () => undefined,
+    on: () => undefined,
+    registerMcpServer: (name: string, config: Record<string, unknown>) => {
+      registered.push({ name, config });
+    },
+  } as never);
+  assert.equal(registered.length, 2);
+  // HTTP keeps the ${ENV} reference rather than a literal secret.
+  assert.equal(registered[0].name, "docs");
+  assert.equal(registered[0].config.url, "https://example.com/mcp");
+  assert.deepEqual(registered[0].config.headers, {
+    Authorization: "Bearer ${DOCS_TOKEN}",
+  });
+  // stdio maps to command/args, not a shell string.
+  assert.equal(registered[1].name, "files");
+  assert.equal(registered[1].config.command, "/usr/bin/mcp-files");
+  assert.deepEqual(registered[1].config.args, ["--root", "/work"]);
+  delete process.env.GROUPBOT_NATIVE_MCP_SERVERS;
+});
+
+test("a malformed MCP list does not stop the run", async () => {
+  const registered: string[] = [];
+  process.env.GROUPBOT_NATIVE_MCP_SERVERS = "{not json";
+  delete process.env.GROUPBOT_NATIVE_API_URL;
+  delete process.env.GROUPBOT_NATIVE_CAPABILITY;
+  const module = await import("./groupbot.ts");
+  module.default({
+    registerCommand: () => undefined,
+    registerTool: () => undefined,
+    on: () => undefined,
+    registerMcpServer: (name: string) => registered.push(name),
+  } as never);
+  assert.deepEqual(registered, []);
+  delete process.env.GROUPBOT_NATIVE_MCP_SERVERS;
+});

@@ -29,6 +29,7 @@ import type {
   Member,
   Memory,
   MessageSearchHit,
+  MCPServer,
   UsageReport,
   Mission,
   Message,
@@ -142,6 +143,38 @@ export const api = {
   retryRun: (id: string) =>
     request<Run>(`/api/v1/runs/${encodeURIComponent(id)}/retry`, {
       method: "POST",
+    }),
+  mcpServers: () => list<MCPServer>("/api/v1/mcp-servers"),
+  createMCPServer: (body: {
+    name: string;
+    transport: "http" | "stdio";
+    target: string;
+    args?: string[];
+    headers?: Record<string, string>;
+    description?: string;
+    enabled?: boolean;
+  }) =>
+    request<MCPServer>("/api/v1/mcp-servers", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateMCPServer: (
+    id: string,
+    body: {
+      expected_revision: number;
+      enabled?: boolean;
+      description?: string;
+      headers?: Record<string, string>;
+    },
+  ) =>
+    request<MCPServer>(`/api/v1/mcp-servers/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deleteMCPServer: (id: string, expectedRevision: number) =>
+    request<void>(`/api/v1/mcp-servers/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      body: JSON.stringify({ expected_revision: expectedRevision }),
     }),
   searchMessages: (q: string, limit = 20) =>
     request<{ items: MessageSearchHit[] }>(

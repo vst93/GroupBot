@@ -104,7 +104,9 @@
 
 | P2-C | 图片识别（底层能力）：存储层统一做类型嗅探（不信任 Content-Type）、像素上限、按 `--skill` 同级的 `ImageContent` 块送到 Pi；超出边长自动缩放，重编码丢弃 EXIF/GPS；WebP 识别但不假装能解码 | `TestPrepareImageValidatesSniffsAndBounds`、`TestImageUploadIsSniffedAndPromptedAsImageData`、`TestWebPIsRecognizedButNotFakedAsDecoded`、`TestNativePortSendsImageBlocks`（真实 Pi CLI） |
 
-仍待实现：MCP 管理界面、IM 多平台、scoped API token、多语言与主题、未读状态、引用回复、引用其他会话作上下文、PDF 文本解析。
+| P2-D | MCP 管理界面：Owner 可登记/启停/删除远程与 stdio MCP 服务；**只存引用不存凭证**（auth 头必须写 `${ENV}`，字面 token 被拒）；name/transport/target 不可变，改目标须重新登记；revision 绑定防并发覆盖；扩展经 `pi.registerMcpServer` 加载，无需改 Profile 文件 | `TestMCPServerRegistersReferencesOnlyAndNeverStoresSecrets`、`TestMCPServerToggleIsRevisionBoundAndDrivesTheRunEnv`、`TestMCPServerAPIRejectsSecretsAndKeepsRevisionDiscipline`、`MCPServerManager.test.tsx` 3 项、Extension 2 项 |
+
+仍待实现：IM 多平台、scoped API token、多语言与主题、未读状态、引用回复、引用其他会话作上下文、PDF 文本解析。
 
 ### 图片识别的三个决定
 

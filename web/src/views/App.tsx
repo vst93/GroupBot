@@ -66,6 +66,7 @@ import type { Attachment, MessageSearchHit } from "../lib/types";
 import { ScheduleManager } from "./ScheduleManager";
 import { ScheduleOverview } from "./ScheduleOverview";
 import { UsageOverview } from "./UsageOverview";
+import { MCPServerManager } from "./MCPServerManager";
 import type {
   Agent,
   NativeProfile,
@@ -4561,6 +4562,7 @@ function SectionOverlay({
               onRefresh={onRefreshProfiles}
             />
           )}
+          <MCPServerManager onError={onError} />
           <section className="settings-card">
             <div className="settings-card-head">
               <div className="context-icon blue">

@@ -92,7 +92,9 @@ func (s *Service) nativeEnv() []string {
 	clean := env[:0]
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
-		if key != "GROUPBOT_NATIVE_API_URL" && key != "GROUPBOT_NATIVE_CAPABILITY" && key != "GROUPBOT_NATIVE_GROUP_ID" {
+		// These are injected per Run; a value inherited from the server
+		// environment would let one Run act as another.
+		if key != "GROUPBOT_NATIVE_API_URL" && key != "GROUPBOT_NATIVE_CAPABILITY" && key != "GROUPBOT_NATIVE_GROUP_ID" && key != "GROUPBOT_NATIVE_MCP_SERVERS" {
 			clean = append(clean, entry)
 		}
 	}
@@ -131,6 +133,9 @@ func (s *Service) executeNative(ctx context.Context, r storage.Run) {
 		env = append(env, "GROUPBOT_NATIVE_API_URL="+s.native.APIURL, "GROUPBOT_NATIVE_CAPABILITY="+credential)
 		if r.GroupID != "" {
 			env = append(env, "GROUPBOT_NATIVE_GROUP_ID="+r.GroupID)
+		}
+		if input.MCPServers != "" && input.MCPServers != "[]" {
+			env = append(env, "GROUPBOT_NATIVE_MCP_SERVERS="+input.MCPServers)
 		}
 		// The Extension refuses every non-GroupBot tool unless this Run was
 		// explicitly allowed by both the Agent and, in a group, the group.

@@ -25,6 +25,58 @@ export default function (pi: ExtensionAPI) {
   const apiURL = process.env.GROUPBOT_NATIVE_API_URL;
   const capability = process.env.GROUPBOT_NATIVE_CAPABILITY;
   const groupID = process.env.GROUPBOT_NATIVE_GROUP_ID;
+  // Owner-registered MCP servers are passed as data, not fetched: the Extension
+  // must not make an extra HTTP call before the first prompt, and a Run that
+  // cannot reach GroupBot must still start with the servers it was given.
+  const registeredServers = (() => {
+    const raw = process.env.GROUPBOT_NATIVE_MCP_SERVERS;
+    if (!raw) return [];
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (item): item is {
+          name: string;
+          transport: string;
+          target: string;
+          args?: string[];
+          headers?: Record<string, string>;
+          description?: string;
+        } =>
+          typeof item === "object" &&
+          item !== null &&
+          typeof (item as { name?: unknown }).name === "string" &&
+          typeof (item as { target?: unknown }).target === "string",
+      );
+    } catch {
+      // A malformed list must not stop the Run; it is reported by omission.
+      return [];
+    }
+  })();
+  for (const server of registeredServers) {
+    try {
+      // Pi validates names and configs itself and throws on an invalid entry, so
+      // one bad server cannot take the whole session down.
+      pi.registerMcpServer(
+        server.name,
+        server.transport === "stdio"
+          ? {
+              command: server.target,
+              args: server.args ?? [],
+              ...(server.description ? { description: server.description } : {}),
+            }
+          : {
+              url: server.target,
+              ...(server.headers && Object.keys(server.headers).length
+                ? { headers: server.headers }
+                : {}),
+              ...(server.description ? { description: server.description } : {}),
+            },
+      );
+    } catch {
+      // Registration failures are surfaced by Pi's own MCP status, not here.
+    }
+  }
   if (apiURL && capability) {
     pi.registerTool({
       name: "groupbot_memory",

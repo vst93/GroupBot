@@ -311,6 +311,19 @@ export type UsageReport = {
   native_runs: number;
   unknown_runs: number;
 };
+export type MCPServer = {
+  id: string;
+  name: string;
+  transport: "http" | "stdio";
+  target: string;
+  args: string[];
+  headers: Record<string, string>;
+  description: string;
+  enabled: boolean;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
 export type Attachment = {
   id: string;
   message_id: string;

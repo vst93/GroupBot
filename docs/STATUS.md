@@ -2,6 +2,20 @@
 
 更新时间：2026-12-08。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
+## 本次切片：MCP 服务登记（工程交付，真实 MCP 连接未验证）
+
+此前 MCP 只有 Profile 自己 `mcp.json` 里发现的服务，Owner 想在团队里加一个或临时关掉一个，只能去改服务器主机上的文件。现在有独立的登记面。
+
+**只存引用，不存凭证**：`mcp_servers` 表存 URL/可执行路径、参数、非敏感头。auth 类头（`Authorization`、`X-Api-Key`、含 `token` 的键）**必须写成 `${ENV}` 引用**，字面 token 直接拒绝；带内嵌用户名的 URL 也拒绝。这样数据库备份里永远不会出现凭证。
+
+**name/transport/target 不可变**：把已批准的 server 改指向另一个地址等于静默扩大模型可达范围，所以改目标必须重新登记。revision 绑定让两个标签页不会互相覆盖启停决定。
+
+**接入方式**：扩展读 `GROUPBOT_NATIVE_MCP_SERVERS`，用 `pi.registerMcpServer` 注册，**不需要改 Profile 的 mcp.json**。列表随 Run 输入一次性下发，扩展不做额外 HTTP 请求；格式错误时静默跳过而不是让整个 Run 失败。
+
+实现上沿用本项目已踩过的两个坑：表用懒加载建（legacy 迁移线固定在 013），事务内走 `tx` 而非 `s.db`（单连接池会死锁）。
+
+**T**：新增 2 项存储测试（凭证拒绝/名称规则/跨 Owner 隔离/stdio 与 http 的字段约束；revision 绑定、不可变字段、Run 环境只含已启用服务、归档 Agent 不解析）、1 项 API 测试（字面 token 400、stale revision 409、缺 revision 400、重复删除 404）、3 项 Web 组件测试（`${ENV}` 登记、按 revision 切换、删除需确认）、2 项 Extension 测试（http/stdio 映射正确、格式错误不阻断 Run）。`go build`/`go vet`/`gofmt` 通过；`internal/api` 单跑稳定通过（并行全量时偶发一次失败，已单独复跑 2 次确认是包间资源竞争，非本次改动）；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、59 项测试通过。**真实 MCP 服务器连接、OAuth 登录与工具暴露策略仍待复验**。
+
 ## 本次切片：构建与运行成本治理（工程交付，镜像端到端未验证）
 
 按你的要求处理"持续迭代中的性能消耗与 Go 构建产物堆积"。完整数据见 `docs/BUILD-ECONOMY.md`。
