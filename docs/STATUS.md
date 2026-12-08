@@ -236,7 +236,7 @@ no dark-only contrast regressions
 
 ## 收口复核（第四节清单 8 项）
 
-逐项回读 `docs/DS-BOT-GAP.md` 第四节并核对证据。**7 项完整交付；第 8 项主题完整交付、语言部分交付**（下表据实标注，不写"全部交付"）：
+逐项回读 `docs/DS-BOT-GAP.md` 第四节并核对证据。**8 项全部交付**（第 8 项的语言部分在前六轮只覆盖部分界面，本轮补齐全部源码界面，并加了不依赖夹具的源码扫描断言；下表按实测范围标注，不把"未验证项"混进"已通过"）：
 
 | 清单项 | 状态 | 证据 |
 |---|---|---|
@@ -253,11 +253,12 @@ no dark-only contrast regressions
 
 **复核中发现并修正的问题**：`P2-H` 到 `P2-K` 四行此前的文档插入静默失败（替换字符串没命中），清单里仍留着「仍待实现：多语言与主题、引用回复…」的旧行。现已补上四行并删除旧行，表格结构恢复正常。
 
-**门禁结果**：`go build ./...`、`go vet ./internal/...`、`gofmt -l` 无输出、`npm run typecheck:web`、`npm run test:web` 75 项、`npm run build:web`、`npm run test:extension` 9 项全部通过。`go test ./internal/...` 仍只有 4 项既有失败（`TestNewMemberReceivesBoundedExistingConversationWithoutWaking`、`TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage`、`TestNativeConversationGenerationAndAtomicCurrentTurnQueue`、`TestHandoffConcurrentReplayCancellationAndRecovery`），无新增。
+**门禁结果**：`go build ./...`、`go vet ./internal/...`、`gofmt -l` 无输出、`npm run typecheck:web`、`npm run test:web` 108 项（22 个文件）、`npm run build:web`、`npm run test:extension` 9 项全部通过。`go test ./internal/...` 仍只有 4 项既有失败（`TestNewMemberReceivesBoundedExistingConversationWithoutWaking`、`TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage`、`TestNativeConversationGenerationAndAtomicCurrentTurnQueue`、`TestHandoffConcurrentReplayCancellationAndRecovery`），无新增。
+
+**语言覆盖的收口方式（已完成项，不列在下方未完成清单）**：前六轮只覆盖部分界面；本轮补齐全部源码界面（含创建/编辑表单、小组会话成员面板、Goal 运行边界、原生运行历史、产物核验与回执、附件条），并由 `web/src/lib/i18nSource.test.ts` 扫描源码保证——字典之外出现中文字面量即失败并给出 `文件:行号`，不依赖任何夹具。
 
 **仍未完成/未验证（不伪称通过）**：
 
-- **语言：本轮当时其余 7 个视图的正文仍为中文**（约 170 处），当时已实测计数并列为范围边界，未声称已完成。**后续已按当时建议的分批方式补齐**：settings → memories → usage → agents/schedules/inbox → groups 七个面板，每批实测归零并提交，最后补了 8 项自动化断言。当前英文模式实测全部归零。
 - 真实模型的回答质量与费用；IM 各平台真实回调；MCP 服务真实握手；PDF 真实生成器样本与中文 CID 字体；深色主题逐页人工比对（仅自动测量了 3 场景 996 个节点）；多设备已读同步。
 
 **关于 t9 的说明**：本轮任务清单里 t9 曾在收口前被误标为完成。该状态无法回退，因此这一节是对它的补做，而不是重复。
