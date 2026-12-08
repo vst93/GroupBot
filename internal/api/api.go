@@ -773,6 +773,12 @@ func (a *API) run(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, item)
 }
 func (a *API) cancel(w http.ResponseWriter, r *http.Request) {
+	// Cancelling is a state change, so a conversation-bound token must be
+	// checked here too: stopping another conversation's Run is exactly the
+	// control the binding is supposed to prevent.
+	if !a.runInBoundConversation(w, r) {
+		return
+	}
 	item, err := a.service.Cancel(r.Context(), owner, r.PathValue("id"))
 	if err != nil {
 		failure(w, err)
@@ -784,6 +790,10 @@ func (a *API) cancel(w http.ResponseWriter, r *http.Request) {
 // retryRun re-queues a failed Run whose message is already durable. It refuses
 // unknown side effects so a retry cannot duplicate work.
 func (a *API) retryRun(w http.ResponseWriter, r *http.Request) {
+	// Retrying re-queues work, so it is a write on the same footing as cancel.
+	if !a.runInBoundConversation(w, r) {
+		return
+	}
 	item, err := a.service.Store.RetryRun(r.Context(), owner, r.PathValue("id"))
 	if errors.Is(err, storage.ErrConflict) {
 		problem(w, 409, "retry_refused", "Only failed or cancelled Runs without unknown side effects can be retried")
@@ -942,4 +952,25 @@ func (a *API) toolAudit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	write(w, 200, map[string]any{"items": items})
+}
+
+// runInBoundConversation loads the Run and refuses a conversation-bound token
+// that does not own it. It writes the response and returns false when the caller
+// must stop. Loading the Run first is unavoidable because only the record knows
+// its conversation, but the check happens before any state change.
+func (a *API) runInBoundConversation(w http.ResponseWriter, r *http.Request) bool {
+	token := scopedTokenFrom(r)
+	if token == nil || token.ConversationID == "" {
+		return true
+	}
+	run, err := a.service.Store.Run(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		failure(w, err)
+		return false
+	}
+	if !token.AllowsConversation(run.ConversationID) {
+		problem(w, 403, "conversation_not_allowed", "The token is bound to a different conversation")
+		return false
+	}
+	return true
 }

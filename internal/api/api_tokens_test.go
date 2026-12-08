@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -199,7 +200,9 @@ func TestScopedTokenReadPathsRespectConversationBinding(t *testing.T) {
 	}
 	attachment := decodeInto[storage.Attachment](t, uploadBody)
 
-	status, body = f.request(t, "POST", "/api/v1/api-tokens", map[string]any{"name": "bound reader", "scopes": []string{"read"}, "conversation_id": allowed.ID}, "")
+	// The token carries send as well as read, so the cancel and retry assertions
+	// below fail on the conversation binding rather than on a missing scope.
+	status, body = f.request(t, "POST", "/api/v1/api-tokens", map[string]any{"name": "bound reader", "scopes": []string{"read", "send"}, "conversation_id": allowed.ID}, "")
 	if status != 201 {
 		t.Fatalf("mint: %d %s", status, body)
 	}
@@ -239,6 +242,25 @@ func TestScopedTokenReadPathsRespectConversationBinding(t *testing.T) {
 	// A bound token must not reach group-level endpoints at all.
 	if got := call("/api/v1/groups"); got.Code != 403 {
 		t.Fatalf("bound token reached groups: %d", got.Code)
+	}
+	// Writes on another conversation's Run are the same boundary: a bound token
+	// must not be able to stop or re-queue work it cannot even read.
+	post := func(path string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		request := httptest.NewRequest(http.MethodPost, f.server.URL+path, nil)
+		request.Header.Set("Authorization", "Bearer "+minted.Secret)
+		f.server.Config.Handler.ServeHTTP(recorder, request)
+		return recorder
+	}
+	if got := post("/api/v1/runs/" + seeded.Run.ID + "/cancel"); got.Code != 403 {
+		t.Fatalf("cancel across binding: %d %s", got.Code, got.Body.String())
+	}
+	// The Run must still be completed, not cancelled by the refused call.
+	if after, err := f.store.Run(context.Background(), "owner", seeded.Run.ID); err != nil || after.Status != "completed" {
+		t.Fatalf("run state changed by refused cancel: %+v %v", after, err)
+	}
+	if got := post("/api/v1/runs/" + seeded.Run.ID + "/retry"); got.Code != 403 {
+		t.Fatalf("retry across binding: %d %s", got.Code, got.Body.String())
 	}
 	// Its own conversation still works.
 	if got := call("/api/v1/conversations/" + allowed.ID + "/messages"); got.Code != 200 {

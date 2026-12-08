@@ -12,12 +12,36 @@ const root = resolve(__dirname, "../..");
 const light = readFileSync(resolve(root, "src/styles.css"), "utf8");
 const dark = readFileSync(resolve(root, "src/dark-theme.css"), "utf8");
 
-function selectorLists(css: string): string[] {
-  const out: string[] = [];
+// selectorLists returns every selector a rule is applied to, skipping @-rule
+// preludes. Keyframe steps (`0%`, `50%`) are not selectors and must stay bare:
+// `:root[data-theme="dark"] 0%` is invalid CSS and breaks the animation, so the
+// enclosing @keyframes carries the theme instead.
+function selectorLists(
+  css: string,
+): { selector: string; inKeyframes: boolean }[] {
+  const out: { selector: string; inKeyframes: boolean }[] = [];
+  let atStack: string[] = [];
+  let inKeyframes = false;
   for (const line of css.split("\n")) {
     const trimmed = line.trim();
-    if (!trimmed.endsWith("{") || trimmed.startsWith("@")) continue;
-    out.push(trimmed.slice(0, -1));
+    if (trimmed.startsWith("@keyframes")) {
+      inKeyframes = true;
+      continue;
+    }
+    if (trimmed.startsWith("@")) {
+      atStack.push(trimmed);
+      continue;
+    }
+    if (trimmed === "}" || trimmed === "};") {
+      // A closing brace at column 0 ends an at-rule block.
+      if (line.startsWith("}") && atStack.length) {
+        const closed = atStack.pop();
+        if (closed?.startsWith("@keyframes")) inKeyframes = false;
+      }
+      continue;
+    }
+    if (!trimmed.endsWith("{")) continue;
+    out.push({ selector: trimmed.slice(0, -1), inKeyframes });
   }
   return out;
 }
@@ -25,7 +49,9 @@ function selectorLists(css: string): string[] {
 describe("generated dark theme", () => {
   it("scopes every selector to the dark theme", () => {
     const bare: string[] = [];
-    for (const list of selectorLists(dark)) {
+    for (const { selector: list, inKeyframes } of selectorLists(dark)) {
+      // A keyframe step is intentionally unscoped; the enclosing block is scoped.
+      if (inKeyframes) continue;
       for (const part of list.split(",")) {
         const selector = part.trim();
         if (!selector) continue;

@@ -98,6 +98,86 @@ export function invertColour(token) {
   return hslToHex([h, damped, inverted]);
 }
 
+// namedColours maps the CSS colour keywords this stylesheet actually uses to
+// hex. `white` is used for surfaces, so missing it leaves a light panel with
+// inverted text. `transparent` and `currentColor` are keywords, not colours to
+// invert, and must be left alone.
+const namedColours = {
+  white: "#ffffff",
+  black: "#000000",
+  silver: "#c0c0c0",
+  gray: "#808080",
+  grey: "#808080",
+};
+
+// invertNamed replaces a standalone colour keyword. The word boundary check
+// avoids rewriting a class name or a value such as `white-space`.
+function invertNamed(value) {
+  return value.replace(/\b(white|black|silver|gray|grey)\b/gi, (token) =>
+    invertColour(namedColours[token.toLowerCase()]),
+  );
+}
+
+// invertRgba inverts an rgb()/rgba() colour. Surfaces in this stylesheet are
+// written both ways, so handling only hex left every rgba() surface white while
+// its text was inverted, which is unreadable. Alpha is preserved: a translucent
+// overlay stays translucent, it just flips to a dark tint.
+function invertRgba(token) {
+  const match = /^rgba?\(\s*([0-9.]+)[,\s]+([0-9.]+)[,\s]+([0-9.]+)(?:[,\s/]+([0-9.]+))?\s*\)$/i.exec(
+    token,
+  );
+  if (!match) return token;
+  const rgb = [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (rgb.some((value) => Number.isNaN(value))) return token;
+  const [h, s, l] = rgbToHsl(rgb);
+  const inverted = Math.min(MAX_L, Math.max(MIN_L, 1 - l));
+  const hex = hslToHex([h, s * 0.75, inverted]);
+  const [r, g, b] = [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ];
+  const alpha = match[4] === undefined ? "" : `, ${match[4]}`;
+  return `rgba(${r}, ${g}, ${b}${alpha})`;
+}
+
+// railSelectors are the navigation rail's own rules. The rail is already a dark
+// surface in the light theme, so inverting its colours produces dark text on a
+// dark background: the brand, workspace name and connection label become
+// invisible. The rail keeps its light-theme colours in dark mode.
+const railSelectors = [
+  ".nav-rail",
+  ".rail-brand",
+  ".rail-close",
+  ".workspace-switch",
+  ".workspace-avatar",
+  ".workspace-meta",
+  ".user-avatar",
+  ".user-meta",
+  ".primary-nav",
+  ".nav-caption",
+  ".nav-item",
+  ".nav-count",
+  ".nav-shortcut",
+  ".nav-unread",
+  ".rail-bottom",
+  ".connection-row",
+  ".connection-dot",
+  ".connection-tail",
+  ".rail-install",
+  ".nav-section",
+  ".nav-flyout",
+];
+
+// isRailSelector reports whether a selector targets the rail subtree. Matching is
+// by class token so compound selectors such as `.nav-item.active svg` count.
+function isRailSelector(selector) {
+  return railSelectors.some((rail) => {
+    const name = rail.slice(1);
+    return new RegExp(`\\.${name}(?![a-zA-Z0-9_-])`).test(selector);
+  });
+}
+
 // splitRules walks the stylesheet and yields each rule with the at-rule prelude
 // stack it sits inside, so a colour inside @media stays inside @media.
 function splitRules(css) {
@@ -242,14 +322,25 @@ for (const block of blocks) {
     if (colon < 0) continue;
     const property = declaration.slice(0, colon).trim();
     const value = declaration.slice(colon + 1).trim();
-    if (!/#[0-9a-fA-F]{3,8}\b/.test(value)) continue;
-    const next = value.replace(/#[0-9a-fA-F]{3,8}\b/g, (token) => {
-      if (token.length === 9) {
-        // #rrggbbaa keeps its alpha.
-        return `${invertColour(token.slice(0, 7))}${token.slice(7)}`;
-      }
-      return invertColour(token);
-    });
+    // Both notations appear in this stylesheet, and a rule that mixes them (a
+    // dark hex text colour on an rgba surface) must have both inverted or the
+    // result is unreadable.
+    const hasColour =
+      /#[0-9a-fA-F]{3,8}\b/.test(value) ||
+      /rgba?\(/i.test(value) ||
+      /\b(white|black|silver|gray|grey)\b/i.test(value);
+    if (!hasColour) continue;
+    const next = invertNamed(
+      value
+        .replace(/#[0-9a-fA-F]{3,8}\b/g, (token) => {
+          if (token.length === 9) {
+            // #rrggbbaa keeps its alpha.
+            return `${invertColour(token.slice(0, 7))}${token.slice(7)}`;
+          }
+          return invertColour(token);
+        })
+        .replace(/rgba?\([^)]*\)/gi, (token) => invertRgba(token)),
+    );
     if (next !== value) {
       changed.push(`  ${property}: ${next};`);
       converted += 1;
@@ -257,12 +348,20 @@ for (const block of blocks) {
   }
   if (!changed.length) continue;
   if (!block.head) continue;
-  // Every selector in a comma-separated rule needs the prefix. Prefixing only
-  // the first one leaves the rest applying in the light theme, which silently
-  // repaints elements dark for users who never asked for dark.
-  const selector = splitSelectorList(block.head)
-    .map((part) => scopeSelector(part))
-    .join(",\n");
+  // The rail is already dark; inverting it would make it unreadable, so its
+  // rules are left exactly as the light theme defines them.
+  if (isRailSelector(block.head)) continue;
+  // A keyframe step such as `0%` is not a selector and must never be prefixed:
+  // `:root[data-theme="dark"] 0%` is invalid CSS and breaks the animation. The
+  // enclosing @keyframes already carries the theme, so the step stays bare.
+  const inKeyframes = block.at.some((wrapper) =>
+    wrapper.startsWith("@keyframes"),
+  );
+  const selector = inKeyframes
+    ? block.head
+    : splitSelectorList(block.head)
+        .map((part) => scopeSelector(part))
+        .join(",\n");
   const rule = `${selector} {\n${changed.join("\n")}\n}`;
   const at = block.at;
   if (!at.length) {

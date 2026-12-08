@@ -36,7 +36,53 @@
 - 让 `conversationReadable` 恒真 → 测试报 `attachment read across binding: 200 private bytes`
 - 删掉 `isKnowledgeRead` 分支 → 测试报 `knowledge scope denied .../charter: 403`
 
-**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、**78 项**测试通过（新增 3 项主题不变量测试）；`npm run test:extension` 9 项通过。文档里 P2-F 与 P2-K 的描述已按实际行为改写，不再有"浅色规则逐字节不变"这类未经测试支撑的断言。
+**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、78 项测试通过（新增 3 项主题不变量测试）；`npm run test:extension` 9 项通过。
+
+**这一轮的自我评价有误，记录在此**：当时我声称"不再有未经测试支撑的断言"，但 `docs/STATUS.md` 本节的正文里仍留着"浅色规则逐字节不变"，而那个不变量当时只在文本层被测过。下一轮审计据此驳回是对的。该句已删除，替换为对两次真实回归的说明与渲染层测量结果。
+
+## 第二轮审计驳回后的返工（两处仍然真实）
+
+第二轮审计确认上一轮三项已修好（search 压进 SQL、`isKnowledgeRead` 生效、33 个裸选择器归零），但指出返工本身仍有两处不成立。
+
+### 1. 会话绑定没覆盖写路径：`cancel` 与 `retryRun`
+
+`conversationReadable` 只加到了 `run`/`usage`/`toolAudit`/两个附件处理函数上，**漏了 `cancel` 和 `retryRun`**。审计用绑定到 A 的令牌实测：`POST /runs/{B}/cancel` 返回 200 且 B 的 Run 变成 `cancelled`；`POST /runs/{B}/retry` 返回 200 并重新排队。能停掉或重排一个自己读不到的会话，和读得到是同一种越界。
+
+修复：新增 `runInBoundConversation`，先加载 Run 取它的会话，再校验绑定，**在任何状态变更之前**返回 403；`cancel` 与 `retryRun` 都调用它。
+
+**测试本身也有缺陷，一并修了**：第一版断言用的是只有 `read` scope 的绑定令牌，于是 `cancel` 是被 scope 拦住的（409/403），根本没测到绑定——变异验证时把守卫删掉测试依然通过，暴露了这一点。现在令牌同时带 `read` 和 `send`，删掉守卫后测试报 `cancel across binding: 409`，并额外断言 Run 状态仍是 `completed`，确认被拒的调用没有改到状态。
+
+### 2. 深色主题仍然不可读（比它替换掉的逗号 bug 更严重）
+
+第一版生成器只反转含 hex 的规则，所以用 `rgba()` 或命名颜色声明的表面保持浅色而文字被反转；第二版又把导航栏一起反转了，而导航栏在浅色主题里本来就是深色区。审计在真实 Chromium 里测到：会话标题 1.32:1、登录标题 1.36:1、品牌名 1.03:1、工作区名 1.02:1、连接状态 1.68:1。
+
+修复三处根因：
+- **`rgba()` 参与反转**（`invertRgba`，保留 alpha）：这是会话标题、登录卡片这类表面的实际写法。
+- **命名颜色参与反转**（`white` 在本样式表出现 10 次，全是表面）：漏掉它，新建会话按钮在深色下仍是白底。
+- **导航栏整棵子树跳过**（`isRailSelector`，按类名 token 匹配，复合选择器也算）：它在浅色主题里已经是深色表面，反转只会得到深底深字。
+- 顺带修掉 `@keyframes` 里的 `0%`/`50%` 被当成选择器加前缀的问题——那会生成无效 CSS 并打断动画，`vite build` 已经在报警告。
+
+### 关键：这次不靠人工测量，靠可重复的渲染检查
+
+前两轮都栽在"生成的 CSS 合法但屏幕不可读"，而 `theme.test.ts` 只看文本。新增 `scripts/check-theme-contrast.mjs`（`npm run check:theme`）：启动真实服务 + Chromium，按 WCAG AA 的 **4.5:1** 测量两套主题下的 7 个表面（会话标题、导航栏品牌、工作区名/副标题、连接状态、导航项、新建会话按钮），背景按祖先链合成 alpha，选择器消失也算失败。
+
+当前结果（`npm run check:theme`）：
+
+```
+light: conversation title=14.54, rail brand=14.22, workspace name=11.43,
+       workspace subtitle=6.06, connection label=8.49, navigation item=11.37,
+       new conversation button=6.08
+dark:  conversation title=12.45, rail brand=18.49, workspace name=15.66,
+       workspace subtitle=8.3, connection label=11.04, navigation item=11.37,
+       new conversation button=6.53
+all measured surfaces meet 4.5:1 in both themes
+```
+
+**两次变异验证它真的会失败**（不是摆设）：
+- 去掉 `rgba()` 反转 → `dark: conversation title is 1.32:1`（与审计实测一致）
+- 去掉导航栏跳过 → `rail brand is 1.03:1`、`workspace name is 1.02:1`、`connection label is 1.68:1`（与审计实测一致）
+
+**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、78 项测试通过；`npm run test:extension` 9 项通过；`npm run check:theme` 两套主题 7 个表面全部 ≥4.5:1。**仍未测量**：Agent/小组/用量/记忆等页面在深色下的对比度，以及语言切换覆盖范围之外的页面正文。这两项写在 P2-K 行里，不再声称主题已全面可用。
 
 ## 收口复核（第四节清单 8 项）
 
@@ -63,17 +109,23 @@
 
 **关于 t9 的说明**：本轮任务清单里 t9 曾在收口前被误标为完成。该状态无法回退，因此这一节是对它的补做，而不是重复。
 
-## 本次切片：多语言与主题（工程交付，逐屏深色比对未做）
+## 本次切片：多语言与主题（工程交付，核心表面经真实渲染测量）
 
 偏好存在 `localStorage`，并在**首帧渲染前**由 `main.tsx` 调用 `applyPrefs` 写到 `<html>` 上——否则深色用户会先看到一帧白色，英文用户会先看到一帧中文。同时设置 `color-scheme`，让浏览器自绘的滚动条和表单控件跟着变。
 
-**深色主题是生成出来的，不是手写的。** 浅色主题是 5800 行手写 CSS、约 600 个字面颜色。手写一份深色版本会在任何人改动浅色主题的当天就漂移。`scripts/generate-dark-theme.mjs` 读出 `styles.css` 里所有声明颜色的规则，按**明度反转**（保留色相、轻微降低饱和度、并把明度夹在 0.07–0.95 之间）输出到 `dark-theme.css`，全部挂在 `:root[data-theme="dark"]` 下。这样浅色规则逐字节不变，深色永远跟着浅色走；改完样式跑 `npm run theme:dark`。
+**深色主题是生成出来的，不是手写的。** 浅色主题是 5800 行手写 CSS、约 600 个字面颜色。手写一份深色版本会在任何人改动浅色主题的当天就漂移。`scripts/generate-dark-theme.mjs` 读出 `styles.css` 里所有声明颜色的规则，按**明度反转**（保留色相、轻微降低饱和度、明度夹在 0.07–0.95）输出到 `dark-theme.css`，全部挂在 `:root[data-theme="dark"]` 下。改完样式跑 `npm run theme:dark`。
 
-生成脚本本身修了三处真实缺陷：块解析器丢了 `body` 初始值导致输出 `undefined`；`html` 不能写成 `:root` 的后代选择器；注释残片被当成声明。
+**"浅色规则不变"这句话本身被两次推翻过，所以现在用真实浏览器测量而不是靠文本断言。** 第一版生成器只反转 hex，于是所有用 `rgba()` 或命名颜色声明的表面保持浅色、而文字被反转：会话标题 1.32:1、登录标题 1.36:1。第二版把导航栏也反转了，而导航栏在浅色主题里本来就是深色区，结果品牌名 1.03:1、工作区名 1.02:1、连接状态 1.68:1——深底深字。两轮都是"生成的 CSS 合法但屏幕不可读"，`theme.test.ts` 检查选择器作用域和 `var()` 定义，看不出对比度。
+
+现在有两层：
+- `theme.test.ts`（文本层）锁定生成结果的作用域与令牌不变量；
+- `scripts/check-theme-contrast.mjs`（渲染层，`npm run check:theme`）启动真实服务 + Chromium，按 WCAG AA 的 4.5:1 测量两套主题下的会话标题、导航栏品牌、工作区名/副标题、连接状态、导航项、新建会话按钮。**用两次变异验证过它真的会失败**：去掉 `rgba()` 反转 → 报 `dark: conversation title is 1.32:1`；去掉导航栏跳过 → 报 `rail brand is 1.03:1`，与审计实测数字一致。
+
+生成脚本另外修了四处缺陷：块解析器丢了 `body` 初始值导致输出 `undefined`；`html` 不能写成 `:root` 的后代选择器；注释残片被当成声明；`@keyframes` 里的 `0%` 被当成选择器加了前缀（产生无效 CSS 并打断动画）。
 
 **语言只覆盖外壳，且界面里明说了。** 字典包含导航、会话外壳、输入框占位与提示、引用/取消引用、外观设置。其余页面文案仍是中文——设置卡片里有一行 `prefs.note` 直接写明这一点，不假装已经完整本地化。两套字典的键集合有测试断言必须一致，缺键时 `translate` 返回键名本身，这样缺口在界面上可见而不是渲染成空白。
 
-**T**：新增 4 项 Web 测试（切换深色并写入 `data-theme`/`color-scheme`/`localStorage`、再切回浅色；切换英文后导航与 `lang` 与 `localStorage` 同步、再切回中文；两套字典键集合相同且每个键都有非键名文案、未知键返回自身、参数替换与未知占位符保留；已存深色+英文时挂载即生效）。`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、75 项测试通过。**深色主题未逐屏人工比对**，生成本质上是近似；**语言切换未覆盖 Agent/小组/用量等页面的正文**。
+**T**：新增 4 项 Web 测试（切换深色并写入 `data-theme`/`color-scheme`/`localStorage`、再切回浅色；切换英文后导航与 `lang` 与 `localStorage` 同步、再切回中文；两套字典键集合相同且每个键都有非键名文案、未知键返回自身、参数替换与未知占位符保留；已存深色+英文时挂载即生效）、3 项主题不变量测试，以及真实渲染的 `npm run check:theme`（7 个表面 × 2 套主题，全部 ≥4.5:1，并经两次变异确认会失败）。`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、78 项测试通过。**未被 `check:theme` 覆盖的页面（Agent/小组/用量/记忆等）仍未逐个测量**；**语言切换未覆盖这些页面的正文**。
 
 ## 本次切片：PDF 文本解析（工程交付，真实生成器样本未验证）
 
