@@ -42,19 +42,21 @@ describe("service error copy", () => {
     expect(message).toBe("找不到该资源。");
   });
 
-  it("uses the English generic sentence for an English reader", async () => {
+  it("passes the service sentence through unchanged for an English reader", async () => {
     applyPrefs("en", "light");
     failWith({
       error: { code: "not_found", message: "Resource not found" },
     });
     const message = await messageFrom(() => api.conversation("missing"));
-    expect(message).toBe("The resource could not be found.");
+    // English needs no translation table, and the service's own wording is the
+    // most accurate description of what it refused.
+    expect(message).toBe("Resource not found");
   });
 
-  it("keeps a specific server reason instead of overwriting it", async () => {
+  it("keeps a sentence the table does not know", async () => {
     applyPrefs("zh", "light");
-    // "conflict" is the generic wording for this code; anything else is detail the
-    // server deliberately provided, such as which work blocks the archive.
+    // A sentence written for this refusal only, with no entry in the table: the
+    // reader gets the service's own wording rather than a generic paraphrase.
     failWith({ error: { code: "conflict", message: "存在活动工作" } });
     const message = await messageFrom(() =>
       api.archiveConversation("conversation-1"),

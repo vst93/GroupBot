@@ -57,6 +57,16 @@ export function tNow(
   return translate(activeLocale, key, params);
 }
 
+// serverMessage translates a sentence the service wrote. The sentence is the key
+// because one error code covers several distinct meanings; an unknown sentence is
+// returned unchanged so a new one degrades to English instead of disappearing.
+export function serverMessage(sentence: string): string {
+  const text = sentence.trim();
+  if (!text) return text;
+  if (activeLocale === "en") return text;
+  return serverMessageZh[text] ?? text;
+}
+
 type Preferences = {
   locale: Locale;
   theme: Theme;
@@ -121,6 +131,133 @@ export function usePreferences(): Preferences {
 // Messages are keyed by a dotted path. Only shell-level copy is translated so
 // far; the docs record which surfaces are still Chinese-only rather than
 // pretending the whole app is localised.
+// The service answers with an error code plus an English sentence. The code alone
+// cannot be localised because one code carries several distinct meanings (there are
+// four different "invalid_revision" sentences), so the sentence itself is the key:
+// a Chinese reader sees the translation, and any sentence this table does not know
+// falls through to the service's own wording rather than showing nothing.
+// web/src/lib/i18nSource.test.ts asserts every sentence the API can emit has an
+// entry here, so a new one cannot ship untranslated.
+export const serverMessageZh: Record<string, string> = {
+  "A Profile revision requires its current generation":
+    "修改 Profile 修订版本时必须提供其当前代次。",
+  "A run-scoped credential is required": "需要本次运行范围内的凭证。",
+  "A schedule change requires its current revision":
+    "修改定时任务时必须提供其当前修订版本。",
+  "A tool policy change requires its current revision":
+    "修改工具策略时必须提供其当前修订版本。",
+  "Add an active member before sending a group message":
+    "请先添加一名活跃成员，再发送小组消息。",
+  "Artifact exceeds the check limit": "成果文件超过核验上限。",
+  "At most 5 attachments per message": "一条消息最多 5 个附件。",
+  "Attachments are limited to 8 MiB": "附件上限为 8 MiB。",
+  "Body must be a JSON object": "请求体必须是 JSON 对象。",
+  "Body must be a valid JSON object with supported fields":
+    "请求体必须是包含受支持字段的合法 JSON 对象。",
+  "Cannot determine the server working directory": "无法确定服务端工作目录。",
+  "Configure the trusted test runner public key":
+    "请配置受信任的测试执行者公钥。",
+  "Could not read artifact bytes": "无法读取成果文件内容。",
+  "Explicitly confirm a new native context; old references and chat records are retained, not replayed":
+    "请显式确认启用新的原生上下文；旧引用与聊天记录会保留，但不会重放。",
+  "Idempotency-Key must be 1..128 bytes": "Idempotency-Key 必须为 1–128 字节。",
+  "If-Match must contain the current numeric revision":
+    "If-Match 必须包含当前数字修订版本。",
+  "Last-Event-ID must be a nonnegative integer":
+    "Last-Event-ID 必须是非负整数。",
+  "Native Profile was not found": "找不到该原生 Profile。",
+  "Native Profiles can only be attached to the Pi native tool":
+    "原生 Profile 只能绑定到 Pi 原生工具载体。",
+  "Native collaboration is unavailable": "原生协作当前不可用。",
+  "Native directory is unavailable": "原生目录不可访问。",
+  "Native memory tools are unavailable": "原生记忆工具当前不可用。",
+  "Only failed or cancelled Runs without unknown side effects can be retried":
+    "只有失败或已取消、且不存在未知副作用的运行才能重试。",
+  "Only one JSON object is allowed": "只允许一个 JSON 对象。",
+  "Operation conflicts with current state or idempotency key":
+    "操作与当前状态或幂等键冲突。",
+  "Origin is not allowed": "来源不被允许。",
+  "Pending run limit reached": "排队运行已达上限。",
+  "Personal Profile inherits local account, environment and extensions; it is not a sandbox or autonomous authorization":
+    "个人 Profile 会继承本地账号、环境与扩展；它不是沙箱，也不构成自治授权。",
+  "Provide a name and an existing absolute directory path":
+    "请提供名称与一个已存在的绝对目录路径。",
+  "Provide a name and at least one known scope":
+    "请提供名称与至少一个已知权限。",
+  "Provide a name up to 120 characters and at most 32 members":
+    "请提供不超过 120 字符的名称与最多 32 名成员。",
+  "Provide a supported platform and a chat_id, and bind a chat to only one Group":
+    "请提供受支持的平台与 chat_id；一个聊天只能绑定一个小组。",
+  "Provide a title up to 120 characters": "请提供不超过 120 字符的标题。",
+  "Provide a valid name or leader_id; empty leader_id clears the leader":
+    "请提供有效的名称或 leader_id；leader_id 为空表示取消负责人。",
+  "Provide a valid name, transport and target; auth headers must reference ${ENV} rather than embed a secret":
+    "请提供有效的名称、传输方式与目标；auth 头必须引用 ${ENV}，不能内嵌密钥。",
+  "Provide an allowed media type and a nonempty file up to 8 MiB; a PDF must be unencrypted and parseable":
+    "请提供受支持的媒体类型与非空文件（不超过 8 MiB）；PDF 必须未加密且可解析。",
+  "Provide bounded task identity, target and version fields":
+    "请提供长度受限的任务标识、目标与版本字段。",
+  "Provide expected_revision and at least one change":
+    "请提供 expected_revision 与至少一项修改。",
+  "Provide supported fields within their limits":
+    "请提供受支持且长度在限制内的字段。",
+  "Request body exceeds the limit": "请求体超过上限。",
+  "Request could not be completed": "请求未能完成。",
+  "Requested tool carrier is not available": "请求的工具载体不可用。",
+  "Resource not found": "找不到该资源。",
+  "Select a configured model id for the selected tool":
+    "请为所选工具选择一个已配置的模型 ID。",
+  "Select a model configured in the chosen Pi Profile, or use its default":
+    "请选择所选 Pi Profile 中已配置的模型，或使用其默认模型。",
+  "Select an existing native Pi Profile": "请选择一个已存在的原生 Pi Profile。",
+  "Streaming is unavailable": "事件流当前不可用。",
+  "The attachment does not exist": "该附件不存在。",
+  "The binding changed since it was read": "该绑定在读取后已变更。",
+  "The conversation does not exist": "该会话不存在。",
+  "The conversation does not exist or is archived": "该会话不存在或已归档。",
+  "The local test tool does not use a model": "本地测试工具不使用模型。",
+  "The native execution no longer holds this capability":
+    "原生执行已不再持有该能力。",
+  "The run-scoped credential is invalid or expired":
+    "本次运行范围内的凭证无效或已过期。",
+  "The server changed since it was read, or the patch is invalid; refresh and retry":
+    "该服务在读取后已变更，或修改无效；请刷新后重试。",
+  "The server does not exist or its revision changed":
+    "该服务不存在，或其修订版本已变更。",
+  "The token does not exist, is already revoked, or its revision changed":
+    "该令牌不存在、已撤销，或其修订版本已变更。",
+  "The token is bound to a different conversation": "该令牌绑定到其他会话。",
+  "Token management requires the Owner token": "令牌管理需要所有者令牌。",
+  "Use an explicitly enabled new development data directory; existing data is not converted":
+    "请使用显式启用的新开发数据目录；已有数据不会被转换。",
+  "Use application/json": "请使用 application/json。",
+  "Use application/octet-stream with the exact artifact bytes":
+    "请使用 application/octet-stream 并发送精确的成果字节。",
+  "X-GroupBot-Filename must name the file":
+    "X-GroupBot-Filename 必须指明文件名。",
+  "after must be a nonnegative integer": "after 必须是非负整数。",
+  "after must be a nonnegative sequence and limit must be 1..199":
+    "after 必须是非负序号，limit 必须在 1–199 之间。",
+  "after must be nonnegative and limit must be 1..199":
+    "after 必须非负，limit 必须在 1–199 之间。",
+  "before must be latest or a positive message sequence":
+    "before 必须是 latest 或正的消息序号。",
+  "content must be nonempty and at most 8000 bytes":
+    "内容不能为空，且不超过 8000 字节。",
+  "days must be 1..365": "days 必须在 1–365 之间。",
+  "expected_revision is required": "必须提供 expected_revision。",
+  "expires_in_days must be 0 (no expiry) or 1..365":
+    "expires_in_days 必须为 0（不过期）或 1–365。",
+  "generation must be a positive integer": "代次必须是正整数。",
+  "limit must be 1..200": "limit 必须在 1–200 之间。",
+  "limit must be 1..50": "limit 必须在 1–50 之间。",
+  "name must be 1..80 characters; personality and instructions at most 8000 bytes":
+    "名称须为 1–80 个字符；性格与指令不超过 8000 字节。",
+  "q must be 1..200 characters": "q 必须为 1–200 个字符。",
+  "through_seq must be nonnegative": "through_seq 必须非负。",
+  "title must be 1..120 characters": "标题须为 1–120 个字符。",
+};
+
 const messages: Record<Locale, Record<string, string>> = {
   zh: {
     "nav.chats": "消息",

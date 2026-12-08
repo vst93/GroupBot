@@ -180,3 +180,29 @@ describe("Chinese UI carries no English interface copy", () => {
     expect(offenders.join("\n")).toBe("");
   });
 });
+
+// The service answers with an error code plus an English sentence, and the sentence
+// is what the client translates. That only works if every sentence the service can
+// emit has an entry: a new one would silently reach a Chinese reader in English.
+// This reads the Go sources and checks the table covers them, so the class cannot
+// come back through a new handler.
+describe("every service error sentence is translatable", () => {
+  it("has a Chinese entry for each sentence the API can return", () => {
+    const sentences = new Set<string>();
+    const pattern = /problem\(w, \d+, "[a-z_]+", "([^"]*)"/g;
+    for (const file of goFiles(join(repo, "internal"))) {
+      const source = stripComments(readFileSync(file, "utf8"));
+      let match: RegExpExecArray | null;
+      while ((match = pattern.exec(source)) !== null) sentences.add(match[1]);
+    }
+    // A guard on the guard: if the pattern stops matching, this test would pass
+    // vacuously and stop protecting anything.
+    expect(sentences.size).toBeGreaterThan(50);
+
+    const prefs = readFileSync(join(root, "lib", "prefs.tsx"), "utf8");
+    const missing = [...sentences].filter(
+      (sentence) => !prefs.includes(`"${sentence}":`),
+    );
+    expect(missing.join("\n")).toBe("");
+  });
+});

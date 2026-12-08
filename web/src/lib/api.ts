@@ -1,4 +1,4 @@
-import { tNow } from "./prefs";
+import { serverMessage, tNow } from "./prefs";
 import type {
   Agent,
   Attachment,
@@ -67,16 +67,6 @@ export type DrivePatch = {
   enabled: boolean;
 };
 
-// The exact sentences the service sends for the codes whose wording is fixed. A
-// message that differs from this is specific detail and must not be replaced.
-const genericServerMessages: Record<string, string> = {
-  not_found: "Resource not found",
-  conflict: "Operation conflicts with current state or idempotency key",
-  group_empty: "Add an active member before sending a group message",
-  queue_full: "Pending run limit reached",
-  internal_error: "Request could not be completed",
-};
-
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -141,21 +131,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       };
       code = body.error?.code ?? code;
       const server = body.error?.message?.trim() ?? "";
-      // The service sends a code plus an English sentence. A code can carry more
-      // than one meaning — "conflict" covers several distinct refusals — so the
-      // client only replaces the *generic* sentence for that code and passes a
-      // specific one through. Translating an unknown sentence would lose detail the
-      // server deliberately provided.
-      const generic = genericServerMessages[code];
-      const key = `api.err.${code}`;
-      const localised = tNow(key);
-      if (server && server !== generic) {
-        message = server;
-      } else if (localised !== key) {
-        message = localised;
-      } else if (server) {
-        message = server;
-      }
+      // The sentence, not the code, is the translation key: "invalid_revision"
+      // alone covers four different sentences, so keying on the code would force
+      // them to share one wording and lose what actually went wrong. A sentence
+      // with no entry falls through to the service's own English.
+      if (server) message = serverMessage(server);
     } catch {
       // The response may be an empty 204 or non-JSON proxy error.
     }
