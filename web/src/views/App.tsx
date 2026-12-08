@@ -867,31 +867,34 @@ export function App() {
   const refreshProfiles = useCallback(async () => {
     setProfiles(await api.profiles());
   }, []);
-  const refreshMessages = useCallback(async (conversationId: string) => {
-    const request = ++messageRequest.current;
-    try {
-      const page = await api.messages(conversationId, "latest");
-      if (
-        activeRef.current !== conversationId ||
-        messageRequest.current !== request
-      )
-        return;
-      setMessageError("");
-      setHasOlder(page.items.length === 200);
-      setMessages((current) => {
-        const byId = new Map(current.map((message) => [message.id, message]));
-        for (const message of page.items) byId.set(message.id, message);
-        messageMap.current = byId;
-        return [...byId.values()].sort((a, b) => a.seq - b.seq);
-      });
-    } catch (error) {
-      if (
-        activeRef.current === conversationId &&
-        messageRequest.current === request
-      )
-        setMessageError(t("chat.syncFailed"));
-    }
-  }, []);
+  const refreshMessages = useCallback(
+    async (conversationId: string) => {
+      const request = ++messageRequest.current;
+      try {
+        const page = await api.messages(conversationId, "latest");
+        if (
+          activeRef.current !== conversationId ||
+          messageRequest.current !== request
+        )
+          return;
+        setMessageError("");
+        setHasOlder(page.items.length === 200);
+        setMessages((current) => {
+          const byId = new Map(current.map((message) => [message.id, message]));
+          for (const message of page.items) byId.set(message.id, message);
+          messageMap.current = byId;
+          return [...byId.values()].sort((a, b) => a.seq - b.seq);
+        });
+      } catch (error) {
+        if (
+          activeRef.current === conversationId &&
+          messageRequest.current === request
+        )
+          setMessageError(t("chat.syncFailed"));
+      }
+    },
+    [t],
+  );
 
   const streamEvent = useCallback(
     (event: StreamEvent) => {

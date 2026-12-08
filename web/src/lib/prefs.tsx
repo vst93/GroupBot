@@ -270,6 +270,7 @@ const messages: Record<Locale, Record<string, string>> = {
     "chat.interruptedLegacy": "本次运行没有完成。你可以检查消息后重新发送。",
     "chat.preparingWorkspace": "正在准备工作区…",
     "chat.connectionTrouble": "连接遇到一点问题。",
+    "chat.syncFailed": "无法同步会话消息。请检查连接后重试。",
     "chat.startClear": "从清晰的对话开始。",
     "chat.syncingWorkspace": "正在同步 Agent、小组与最近会话。",
     "status.queued": "排队中",
@@ -1213,6 +1214,8 @@ const messages: Record<Locale, Record<string, string>> = {
       "This run did not finish. You can review the message and send it again.",
     "chat.preparingWorkspace": "Preparing the workspace…",
     "chat.connectionTrouble": "There was a problem connecting.",
+    "chat.syncFailed":
+      "Could not sync the conversation. Check the connection and retry.",
     "chat.startClear": "Start with a clear conversation.",
     "chat.syncingWorkspace": "Syncing Agents, groups and recent conversations.",
     "status.queued": "Queued",
