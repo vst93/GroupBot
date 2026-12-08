@@ -6,8 +6,14 @@ import {
   mentionQueryAt,
   mentionedAgentIds,
 } from "./MentionTextarea";
+import { PreferencesProvider } from "../lib/prefs";
 
 afterEach(cleanup);
+
+// The composer reads its attachment labels from the preference context.
+function renderWithPrefs(ui: React.ReactElement) {
+  return render(<PreferencesProvider>{ui}</PreferencesProvider>);
+}
 
 const members = [
   { id: "a1", name: "Ann" },
@@ -54,7 +60,7 @@ describe("mention autocomplete", () => {
 describe("attachment strip", () => {
   it("lists pending uploads and removes one by id", async () => {
     const onRemove = vi.fn();
-    const { getByRole, getByText } = render(
+    const { getByRole, getByText } = renderWithPrefs(
       <MentionTextarea
         value=""
         onChange={() => undefined}
@@ -88,7 +94,7 @@ describe("attachment strip", () => {
   });
 
   it("shows an attachment error without blocking the input", () => {
-    const { getByRole, getByText } = render(
+    const { getByRole, getByText } = renderWithPrefs(
       <MentionTextarea
         value=""
         onChange={() => undefined}

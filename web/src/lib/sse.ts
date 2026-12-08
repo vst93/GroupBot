@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { api, getToken, handleUnauthorized } from "./api";
+import { tNow } from "./prefs";
 import type { Event, Message, RuntimeEvent } from "./types";
 
 export type StreamHandlers = {
@@ -8,6 +9,10 @@ export type StreamHandlers = {
 };
 
 type Frame = { id: number; event: string; data: string };
+
+// A dedicated error type keeps the reconnect loop from matching on the message
+// text, which is translated and would therefore change with the locale.
+class TokenExpiredError extends Error {}
 function parseFrame(block: string): Frame | undefined {
   let id = 0;
   let event = "message";
@@ -92,9 +97,11 @@ export function useConversationStream(
           if (!response.ok || !response.body) {
             if (response.status === 401) {
               handleUnauthorized();
-              throw new Error("owner token 已失效，请重新登录");
+              throw new TokenExpiredError(tNow("sse.tokenExpired"));
             }
-            throw new Error(`事件流不可用 (${response.status})`);
+            throw new Error(
+              tNow("sse.streamUnavailable", { status: response.status }),
+            );
           }
           retry = 0;
           heartbeatAt = Date.now();
@@ -126,10 +133,7 @@ export function useConversationStream(
           }
         } catch (error) {
           if (stopped) break;
-          if (
-            error instanceof Error &&
-            error.message.includes("token 已失效")
-          ) {
+          if (error instanceof TokenExpiredError) {
             callback.current.onState("offline");
             break;
           }

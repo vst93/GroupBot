@@ -120,32 +120,48 @@ type GroupTab =
   | "schedule";
 type Modal = "agent" | "group" | "conversation" | null;
 
-function nativeCollaborationOperationLabel(operation: string) {
-  if (operation === "list_members") return "读取成员列表";
-  if (operation === "get_group_state") return "读取小组状态";
-  if (operation === "list_tasks") return "读取任务列表";
-  if (operation === "claim_task") return "认领任务";
-  if (operation === "update_task") return "更新任务";
-  if (operation === "register_artifact") return "登记成果";
-  return "未授权操作";
+// Operation and delivery codes are a closed set from the service, so each maps
+// to a dictionary key; an unknown code still gets a readable label.
+const operationKeys: Record<string, string> = {
+  list_members: "app.op.list_members",
+  get_group_state: "app.op.get_group_state",
+  list_tasks: "app.op.list_tasks",
+  claim_task: "app.op.claim_task",
+  update_task: "app.op.update_task",
+  register_artifact: "app.op.register_artifact",
+};
+
+function nativeCollaborationOperationLabel(
+  operation: string,
+  t: (key: string, params?: Record<string, string | number>) => string,
+) {
+  const key = operationKeys[operation];
+  return key ? t(key) : t("app.op.unauthorized");
 }
 
-function nativeDeliveryLabel(delivery: NativeMessageDelivery) {
-  if (delivery.exclusion === "native_self_origin") return "自身回复 · 不唤醒";
-  if (delivery.exclusion === "not_selected") return "未路由";
+function nativeDeliveryLabel(
+  delivery: NativeMessageDelivery,
+  t: (key: string, params?: Record<string, string | number>) => string,
+) {
+  if (delivery.exclusion === "native_self_origin")
+    return t("app.delivery.selfOrigin");
+  if (delivery.exclusion === "not_selected")
+    return t("app.delivery.notSelected");
   switch (delivery.state) {
     case "pending":
-      return delivery.run_id ? "已路由 · 等待提交" : "待投递";
+      return delivery.run_id
+        ? t("app.delivery.routed")
+        : t("app.delivery.pending");
     case "submitted":
-      return "已提交 · 结果待确认";
+      return t("app.delivery.submitted");
     case "accepted":
-      return "已接受 · 尚未结算";
+      return t("app.delivery.accepted");
     case "settled":
-      return "已确认";
+      return t("app.delivery.settled");
     case "unknown":
-      return "结果未知 · 需核对";
+      return t("app.delivery.unknown");
     default:
-      return "状态不可用";
+      return t("app.delivery.unavailable");
   }
 }
 
@@ -449,7 +465,9 @@ export function App() {
           : (nextConversations[0]?.id ?? ""),
       );
     } catch (error) {
-      setPageError(error instanceof Error ? error.message : "工作区加载失败");
+      setPageError(
+        error instanceof Error ? error.message : t("app.workspaceLoadFailed"),
+      );
     } finally {
       setLoading(false);
     }
@@ -461,12 +479,12 @@ export function App() {
 
   const archiveResource = useCallback(
     async (kind: "agent" | "group" | "conversation", id: string) => {
-      const labels = { agent: "Agent", group: "小组", conversation: "会话" };
-      if (
-        !window.confirm(
-          `归档此${labels[kind]}？历史消息、运行和审计记录会保留。`,
-        )
-      )
+      const labels = {
+        agent: t("app.kindAgent"),
+        group: t("app.kindGroup"),
+        conversation: t("app.kindConversation"),
+      };
+      if (!window.confirm(t("app.archiveConfirm", { kind: labels[kind] })))
         return;
       try {
         if (kind === "agent") await api.archiveAgent(id);
@@ -566,7 +584,9 @@ export function App() {
           nativeDeliveryRequest.current === request
         )
           setNativeDeliveryError(
-            error instanceof Error ? error.message : "无法读取投递状态",
+            error instanceof Error
+              ? error.message
+              : t("app.deliveryLoadFailed"),
           );
       } finally {
         if (
@@ -617,7 +637,9 @@ export function App() {
           nativeDeliveryRequest.current === request
         )
           setNativeDeliveryError(
-            error instanceof Error ? error.message : "无法读取更多投递记录",
+            error instanceof Error
+              ? error.message
+              : t("app.deliveryMoreFailed"),
           );
       } finally {
         if (
@@ -650,7 +672,7 @@ export function App() {
           nativeAuditRequest.current === request
         )
           setNativeAuditError(
-            error instanceof Error ? error.message : "无法读取协作审计",
+            error instanceof Error ? error.message : t("app.auditLoadFailed"),
           );
       } finally {
         if (
@@ -687,7 +709,7 @@ export function App() {
           nativeAuditRequest.current === request
         )
           setNativeAuditError(
-            error instanceof Error ? error.message : "无法读取更多协作审计",
+            error instanceof Error ? error.message : t("app.auditMoreFailed"),
           );
       } finally {
         if (
@@ -714,7 +736,7 @@ export function App() {
       } catch (error) {
         if (activeRef.current === conversationId)
           setNativeHistoryError(
-            error instanceof Error ? error.message : "无法读取原生运行历史",
+            error instanceof Error ? error.message : t("app.historyLoadFailed"),
           );
       } finally {
         if (activeRef.current === conversationId)
@@ -749,7 +771,9 @@ export function App() {
           activeRef.current === conversationId &&
           nativeRequest.current === request
         )
-          setNativeLoadError(e instanceof Error ? e.message : "状态读取失败");
+          setNativeLoadError(
+            e instanceof Error ? e.message : t("app.statusLoadFailed"),
+          );
       } finally {
         if (
           activeRef.current === conversationId &&
@@ -825,7 +849,7 @@ export function App() {
       .catch((error) => {
         if (current)
           setGroupMembersError(
-            error instanceof Error ? error.message : "无法读取小组成员",
+            error instanceof Error ? error.message : t("app.membersLoadFailed"),
           );
       })
       .finally(() => {
@@ -1048,7 +1072,9 @@ export function App() {
         scroller.scrollTop += scroller.scrollHeight - oldHeight;
       });
     } catch (error) {
-      setPageError(error instanceof Error ? error.message : "无法载入更早消息");
+      setPageError(
+        error instanceof Error ? error.message : t("app.olderMessagesFailed"),
+      );
     } finally {
       setLoadingOlder(false);
     }
@@ -1088,7 +1114,11 @@ export function App() {
       })
       .catch((error) => {
         if (current)
-          setPageError(error instanceof Error ? error.message : "会话加载失败");
+          setPageError(
+            error instanceof Error
+              ? error.message
+              : t("app.conversationLoadFailed"),
+          );
       })
       .finally(() => {
         if (current) setLoadingMessages(false);
@@ -1131,7 +1161,9 @@ export function App() {
       setToken("");
     } catch (error) {
       clearToken();
-      setLoginError(error instanceof Error ? error.message : "无法验证 token");
+      setLoginError(
+        error instanceof Error ? error.message : t("app.tokenFailed"),
+      );
     } finally {
       setLoginPending(false);
     }
@@ -1172,7 +1204,7 @@ export function App() {
     // always removes the recipient instead of leaving a hidden selection.
     const mentions = nativeGroupConversation ? groupMentions : [];
     if (nativeConversation && content.startsWith("/")) {
-      setPageError("原生聊天只接收对话输入，不执行斜杠命令。");
+      setPageError(t("app.slashRefused"));
       return;
     }
     if (!online) {
@@ -1187,9 +1219,7 @@ export function App() {
         idempotencyRef.current.mentions.join("\\0") !==
           [...groupMentions].sort().join("\\0"))
     ) {
-      setPageError(
-        "上一条发送结果尚未确认。请回到原会话，以原内容重试以核对投递，不要换内容重发。",
-      );
+      setPageError(t("app.previousUnconfirmed"));
       return;
     }
     if (!idempotencyRef.current)
@@ -1245,7 +1275,9 @@ export function App() {
       } else {
         idempotencyRef.current = undefined;
         if (activeRef.current === active.id)
-          setPageError(error instanceof Error ? error.message : "发送失败");
+          setPageError(
+            error instanceof Error ? error.message : t("app.sendFailed"),
+          );
       }
     } finally {
       setSending(false);
@@ -1264,7 +1296,9 @@ export function App() {
       if (nativeConversation) void refreshNative(run.conversation_id);
     } catch (error) {
       if (activeRef.current === run.conversation_id)
-        setPageError(error instanceof Error ? error.message : "停止失败");
+        setPageError(
+          error instanceof Error ? error.message : t("app.stopFailed"),
+        );
     }
   };
 
@@ -1327,21 +1361,23 @@ export function App() {
     setAttachmentError("");
     const room = 5 - pendingAttachments.length;
     if (room <= 0) {
-      setAttachmentError("一条消息最多 5 个附件。");
+      setAttachmentError(t("app.tooManyAttachments"));
       return;
     }
     const chosen = Array.from(files).slice(0, room);
     const uploaded: Attachment[] = [];
     for (const file of chosen) {
       if (file.size > 8 * 1024 * 1024) {
-        setAttachmentError(`${file.name} 超过 8 MiB 上限。`);
+        setAttachmentError(t("app.fileTooLarge", { name: file.name }));
         continue;
       }
       try {
         uploaded.push(await api.uploadAttachment(active.id, file));
       } catch (error) {
         setAttachmentError(
-          error instanceof Error ? error.message : `${file.name} 上传失败`,
+          error instanceof Error
+            ? error.message
+            : t("app.uploadFailed", { name: file.name }),
         );
       }
     }
@@ -1364,9 +1400,7 @@ export function App() {
     } catch (error) {
       if (activeRef.current === run.conversation_id)
         setPageError(
-          error instanceof Error
-            ? error.message
-            : "重试被拒绝；若结果未知，请先核对再重试。",
+          error instanceof Error ? error.message : t("app.retryRefused"),
         );
     }
   };
@@ -1495,7 +1529,7 @@ export function App() {
           if (!current) return;
           setMessageHits([]);
           setHitsError(
-            error instanceof Error ? error.message : "搜索失败，请重试",
+            error instanceof Error ? error.message : t("app.searchFailed"),
           );
         })
         .finally(() => {
@@ -1539,7 +1573,7 @@ export function App() {
     0,
   );
   const activeLabel = active?.group_id
-    ? (activeGroup?.name ?? "小组会话")
+    ? (activeGroup?.name ?? t("app.groupConversation"))
     : (activeAgent?.name ?? active?.title ?? t("chat.privateFallback"));
   // Only native groups route to specific members. A private chat or a
   // non-native group never has a recipient picker.
@@ -1763,7 +1797,8 @@ export function App() {
           )}
           {loading ? (
             <div className="sidebar-loading">
-              <LoaderCircle className="spin" size={18} /> 正在整理工作区…
+              <LoaderCircle className="spin" size={18} />{" "}
+              {t("app.preparingWorkspace")}
             </div>
           ) : (
             <>
@@ -1967,17 +2002,15 @@ export function App() {
                         cursor: snapshot.cursor,
                       });
                     })
-                    .catch(() =>
-                      setPageError("运行状态读取失败，请检查连接后重试。"),
-                    );
+                    .catch(() => setPageError(t("app.runStateFailed")));
                 }
               }}
             >
-              重试
+              {t("app.retry")}
             </button>
             <button
               className="bare-icon"
-              aria-label="关闭错误"
+              aria-label={t("app.closeError")}
               onClick={() => {
                 setPageError("");
                 setMessageError("");
@@ -1992,7 +2025,9 @@ export function App() {
           <div className="native-blocking-banner" role="status">
             <CircleAlert size={15} />
             <div>
-              <strong>Pi 原生 · {nativeSummary.title}</strong>
+              <strong>
+                {t("app.nativeHeading", { state: nativeSummary.title })}
+              </strong>
               <span>{nativeSummary.reason}</span>
             </div>
             <button
@@ -2002,7 +2037,7 @@ export function App() {
                 setContextTab("native");
               }}
             >
-              查看详情
+              {t("app.viewDetails")}
             </button>
           </div>
         )}
@@ -2041,7 +2076,7 @@ export function App() {
                   {loadingOlder && (
                     <div className="older-loading">
                       <LoaderCircle className="spin" size={14} />{" "}
-                      正在载入更早消息…
+                      {t("app.loadingOlder")}
                     </div>
                   )}
                   <div className="thread-day">
@@ -2072,7 +2107,7 @@ export function App() {
                       agent={agents.find((item) => item.id === run.agent_id)}
                       text={
                         (previewTruncated[run.id]
-                          ? "[仅显示部分流式预览]\n"
+                          ? t("app.streamPartial")
                           : "") + (streamingText[run.id] ?? "")
                       }
                       onCancel={() => void cancelRun(run)}
@@ -2087,7 +2122,7 @@ export function App() {
               {deferredMessage && (
                 <div className="deferred-row">
                   <span>
-                    <WifiOff size={14} /> 待发送
+                    <WifiOff size={14} /> {t("app.pendingSend")}
                   </span>
                   <span>{deferredMessage}</span>
                   <button
@@ -2097,7 +2132,7 @@ export function App() {
                       focusComposer();
                     }}
                   >
-                    编辑并重试
+                    {t("app.editAndRetry")}
                   </button>
                 </div>
               )}
@@ -2168,7 +2203,9 @@ export function App() {
                     />
                     <div className="ref-picker-results">
                       {refSearching && (
-                        <span className="ref-picker-hint">搜索中…</span>
+                        <span className="ref-picker-hint">
+                          {t("app.searching")}
+                        </span>
                       )}
                       {!refSearching && refQuery.trim().length < 2 && (
                         <span className="ref-picker-hint">
@@ -2260,13 +2297,13 @@ export function App() {
                     </button>
                     <span className="composer-model">
                       {isNative
-                        ? "Pi 原生 · 费用未知"
+                        ? t("app.nativeCostUnknown")
                         : activeAgent?.runtime === "pi"
                           ? "Pi runtime"
                           : activeAgent?.runtime === "codex"
                             ? "Codex App Server"
                             : activeAgent?.runtime === "acp"
-                              ? "ACP bridge · 费用未知"
+                              ? t("app.acpCostUnknown")
                               : "GroupBot"}
                     </span>
                     <button
@@ -2289,8 +2326,8 @@ export function App() {
               <p className="composer-disclaimer">
                 {nativeConversation
                   ? nativeGroupConversation
-                    ? "仅可信本地手动群聊；协作查询及指定任务的维护受 Run 授权和审计约束。文件工具未开放，原生扩展不是沙箱。"
-                    : "仅可信本地手动私聊；其他工具默认拒绝，GroupBot 记忆与目录工具可用。原生扩展不是沙箱。"
+                    ? t("app.groupBoundary")
+                    : t("app.privateBoundary")
                   : t("shell.disclaimer")}
               </p>
             </div>
@@ -2461,28 +2498,30 @@ export function App() {
                   {active && nativeGroupConversation && (
                     <section
                       className="native-group-status"
-                      aria-label="原生小组执行状态"
+                      aria-label={t("app.nativeGroupAria")}
                     >
                       <div className="native-group-status-heading">
-                        <strong>Pi 原生小组 · 手动触发</strong>
+                        <strong>{t("app.nativeGroupHeading")}</strong>
                         <button
                           className="text-button"
                           onClick={() => void refreshNative(active.id)}
                           disabled={nativeLoading}
                         >
-                          {nativeLoading ? "正在刷新…" : "刷新状态"}
+                          {nativeLoading
+                            ? t("app.refreshing")
+                            : t("app.refreshStatus")}
                         </button>
                       </div>
                       <p>
                         {serviceStatus?.native_execution_blocked
-                          ? "原生执行已暂停：存在资源状态未知的会话。"
+                          ? t("app.blockedSessions")
                           : !serviceStatus?.native_chat_ready
                             ? nativeError(
                                 serviceStatus?.native_chat_unavailable_reason ||
                                   "native_chat_unavailable",
                                 t,
                               )
-                            : "可信本地手动模式；Agent 各自使用独立 Session。群聊可查询成员/任务，并维护 Owner 指定的任务与成果。文件工具未开放，费用未知。"}
+                            : t("app.nativeManualBoundary")}
                       </p>
                       {nativeLoadError && <p role="alert">{nativeLoadError}</p>}
                       <ul>
@@ -2494,7 +2533,8 @@ export function App() {
                                 item.agent_id === member.agent_id &&
                                 item.state !== "retired",
                             );
-                          const label = session?.state ?? "等待首次消息";
+                          const label =
+                            session?.state ?? t("app.awaitingFirstMessage");
                           return (
                             <li key={member.agent_id}>
                               <span>{member.name}</span>
@@ -2506,34 +2546,36 @@ export function App() {
                       <div
                         className="native-delivery-ledger"
                         role="region"
-                        aria-label="原生消息投递状态"
+                        aria-label={t("app.deliveryAria")}
                       >
                         <div className="native-delivery-heading">
-                          <h3>最近消息投递</h3>
+                          <h3>{t("app.recentDelivery")}</h3>
                           {nativeDeliveryLoading &&
                             nativeDeliveries.length > 0 && (
-                              <span aria-live="polite">同步中</span>
+                              <span aria-live="polite">{t("app.syncing")}</span>
                             )}
                         </div>
                         {nativeDeliveryError ? (
                           <div className="native-delivery-error" role="alert">
-                            <span>投递状态读取失败：{nativeDeliveryError}</span>
+                            <span>
+                              {t("app.deliveryError", {
+                                error: nativeDeliveryError,
+                              })}
+                            </span>
                             <button
                               className="text-button"
                               onClick={() =>
                                 void refreshNativeDeliveries(active.id)
                               }
                             >
-                              重试读取
+                              {t("app.retryRead")}
                             </button>
                           </div>
                         ) : nativeDeliveryLoading &&
                           nativeDeliveries.length === 0 ? (
-                          <p role="status">正在读取投递记录…</p>
+                          <p role="status">{t("app.readingDeliveries")}</p>
                         ) : nativeDeliveryGroups.length === 0 ? (
-                          <p>
-                            暂无消息投递记录。发送群消息后，这里会显示每位成员的状态。
-                          </p>
+                          <p>{t("app.noDeliveries")}</p>
                         ) : (
                           <ol className="native-delivery-events">
                             {nativeDeliveryGroups
@@ -2545,14 +2587,16 @@ export function App() {
                                 const author = authorID
                                   ? (agents.find((item) => item.id === authorID)
                                       ?.name ?? "Agent")
-                                  : "用户";
+                                  : t("app.user");
                                 return (
                                   <li
                                     className="native-delivery-event"
                                     key={sequence}
                                   >
                                     <div className="native-delivery-event-heading">
-                                      <strong>消息 #{sequence}</strong>
+                                      <strong>
+                                        {t("app.messageSeq", { seq: sequence })}
+                                      </strong>
                                       <span>{author}</span>
                                     </div>
                                     <ul>
@@ -2567,9 +2611,11 @@ export function App() {
                                             (item) =>
                                               item.id === delivery.agent_id,
                                           )?.name ??
-                                          "已退出成员";
-                                        const status =
-                                          nativeDeliveryLabel(delivery);
+                                          t("app.leftMember");
+                                        const status = nativeDeliveryLabel(
+                                          delivery,
+                                          t,
+                                        );
                                         const tone =
                                           delivery.state === "unknown"
                                             ? "unknown"
@@ -2605,7 +2651,7 @@ export function App() {
                               )
                             }
                           >
-                            显示更早记录
+                            {t("app.showEarlier")}
                           </button>
                         )}
                         {nativeDeliveryHasMore && (
@@ -2617,26 +2663,28 @@ export function App() {
                             disabled={nativeDeliveryLoading}
                           >
                             {nativeDeliveryLoading
-                              ? "正在读取…"
-                              : "读取后续投递"}
+                              ? t("app.reading")
+                              : t("app.readLater")}
                           </button>
                         )}
                       </div>
                       <div
                         className="native-collaboration-audit"
                         role="region"
-                        aria-label="原生协作操作审计"
+                        aria-label={t("app.auditAria")}
                       >
                         <div className="native-delivery-heading">
-                          <h3>协作工具审计</h3>
+                          <h3>{t("app.auditTitle")}</h3>
                           {nativeAuditLoading &&
                             nativeAuditItems.length > 0 && (
-                              <span aria-live="polite">同步中</span>
+                              <span aria-live="polite">{t("app.syncing")}</span>
                             )}
                         </div>
                         {nativeAuditError ? (
                           <div className="native-delivery-error" role="alert">
-                            <span>协作审计读取失败：{nativeAuditError}</span>
+                            <span>
+                              {t("app.auditError", { error: nativeAuditError })}
+                            </span>
                             <button
                               className="text-button"
                               onClick={() =>
@@ -2644,14 +2692,14 @@ export function App() {
                                 void refreshNativeAudit(activeGroup.id)
                               }
                             >
-                              重试读取
+                              {t("app.retryRead")}
                             </button>
                           </div>
                         ) : nativeAuditLoading &&
                           nativeAuditItems.length === 0 ? (
-                          <p role="status">正在读取协作审计…</p>
+                          <p role="status">{t("app.readingAudit")}</p>
                         ) : nativeAuditItems.length === 0 ? (
-                          <p>暂无协作工具调用记录。</p>
+                          <p>{t("app.noAudit")}</p>
                         ) : (
                           <ol className="native-collaboration-audit-list">
                             {nativeAuditItems.map((item) => {
@@ -2660,10 +2708,13 @@ export function App() {
                               );
                               return (
                                 <li key={item.cursor}>
-                                  <span>{member?.name ?? "已退出成员"}</span>
+                                  <span>
+                                    {member?.name ?? t("app.leftMember")}
+                                  </span>
                                   <span>
                                     {nativeCollaborationOperationLabel(
                                       item.operation,
+                                      t,
                                     )}
                                   </span>
                                   <span
@@ -2674,8 +2725,8 @@ export function App() {
                                     }
                                   >
                                     {item.outcome === "refused"
-                                      ? "已拒绝"
-                                      : "已完成"}
+                                      ? t("app.refused")
+                                      : t("app.completed")}
                                   </span>
                                   <span title={`Run ${item.run_id}`}>
                                     {prettyTime(item.occurred_at)} ·{" "}
@@ -2694,7 +2745,9 @@ export function App() {
                             }
                             disabled={nativeAuditLoading}
                           >
-                            {nativeAuditLoading ? "正在读取…" : "读取更多审计"}
+                            {nativeAuditLoading
+                              ? t("app.reading")
+                              : t("app.readMoreAudit")}
                           </button>
                         )}
                       </div>
@@ -2719,7 +2772,9 @@ export function App() {
                         void api
                           .status()
                           .then(setServiceStatus)
-                          .catch(() => setNativeLoadError("服务状态读取失败"));
+                          .catch(() =>
+                            setNativeLoadError(t("app.serviceStatusFailed")),
+                          );
                       }}
                     />
                   )}
@@ -3179,7 +3234,7 @@ function EmptyChat({
         <LoaderCircle className="spin muted-spinner" size={19} />
       ) : error ? (
         <button className="secondary-button" onClick={onRetry}>
-          <RefreshCw size={15} /> 重试连接
+          <RefreshCw size={15} /> {t("app.retryConnection")}
         </button>
       ) : (
         <button className="primary-button" onClick={onCreate}>
@@ -3357,7 +3412,9 @@ function CreateModal({
       .catch((reason) => {
         if (current) {
           setNativeModelsError(
-            reason instanceof Error ? reason.message : "读取 Pi 模型失败",
+            reason instanceof Error
+              ? reason.message
+              : t("create.readModelsFailed"),
           );
           setNativeModels([]);
           setNativeDefaultModel("");
@@ -3402,14 +3459,12 @@ function CreateModal({
             ? profiles.find((p) => p.id === profileId)
             : undefined;
         if (runtime === "pi-native" && (!nativeDevelopment || !nativeReady))
-          throw new Error(
-            "当前工作区尚未启用原生 Pi，请按表单说明启动原生工作区。",
-          );
+          throw new Error(t("create.nativeNotEnabledShort"));
         if (runtime === "pi-native" && usingSystem) {
           if (!offerSystem || !discovery || !trustSystem)
-            throw new Error("请确认使用这台服务主机的 Pi 配置。");
+            throw new Error(t("create.confirmHostPi"));
           profile = await api.createProfile({
-            name: "系统 Pi",
+            name: t("create.systemPiName"),
             binary_path: discovery.binary_path,
             cwd: discovery.cwd,
             agent_dir: "",
@@ -3441,8 +3496,12 @@ function CreateModal({
         groups.length &&
         (selected.includes("__group__") || initialGroupId)
       )
-        await onCreateThread(groupId, name.trim() || "新讨论");
-      else await onCreateConversation(agentId, name.trim() || "新会话");
+        await onCreateThread(groupId, name.trim() || t("create.newDiscussion"));
+      else
+        await onCreateConversation(
+          agentId,
+          name.trim() || t("create.newConversation"),
+        );
     } catch (reason) {
       setError(nativeRequestError(reason, t));
       setPending(false);
@@ -3503,38 +3562,42 @@ function CreateModal({
         <form onSubmit={submit}>
           {modal === "agent" ? (
             <>
-              <label htmlFor="new-agent-name">Agent 名称</label>
+              <label htmlFor="new-agent-name">{t("create.agentName")}</label>
               <input
                 id="new-agent-name"
                 autoFocus
                 maxLength={80}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="例如：研究伙伴…"
+                placeholder={t("create.agentNamePlaceholder")}
                 required
               />
-              <label htmlFor="new-agent-personality">性格与交流方式</label>
+              <label htmlFor="new-agent-personality">
+                {t("create.agentPersonality")}
+              </label>
               <textarea
                 id="new-agent-personality"
                 maxLength={8000}
                 value={personality}
                 onChange={(event) => setPersonality(event.target.value)}
-                placeholder="例如：冷静、直接，先说明依据再给建议…"
+                placeholder={t("create.agentPersonalityPlaceholder")}
                 rows={3}
               />
-              <label htmlFor="new-agent-instructions">职责与工作指令</label>
+              <label htmlFor="new-agent-instructions">
+                {t("create.agentInstructions")}
+              </label>
               <textarea
                 id="new-agent-instructions"
                 maxLength={8000}
                 value={instructions}
                 onChange={(event) => setInstructions(event.target.value)}
-                placeholder="例如：负责整理研究结论，并标注仍需核实的事实…"
+                placeholder={t("create.agentInstructionsPlaceholder")}
                 rows={4}
               />
-              <label htmlFor="new-agent-tool">工具载体</label>
+              <label htmlFor="new-agent-tool">{t("create.tool")}</label>
               <select
                 id="new-agent-tool"
-                aria-label="工具载体"
+                aria-label={t("create.tool")}
                 value={runtime}
                 onChange={(event) => {
                   const nextTool = event.target.value;
@@ -3547,13 +3610,13 @@ function CreateModal({
                   : [
                       {
                         id: "mock",
-                        name: "本地测试工具",
+                        name: t("create.toolLocal"),
                         description: "",
                         available: true,
                       },
                       {
                         id: "pi-native",
-                        name: "Pi 原生工具载体",
+                        name: t("create.toolNative"),
                         description: "",
                         available: true,
                       },
@@ -3565,16 +3628,16 @@ function CreateModal({
                     disabled={!tool.available}
                   >
                     {tool.name}
-                    {tool.available ? "" : "（暂不可用）"}
+                    {tool.available ? "" : t("create.toolUnavailable")}
                   </option>
                 ))}
               </select>
-              <p className="field-hint">
-                工具载体负责执行方式；模型属于所选工具的配置。
-              </p>
+              <p className="field-hint">{t("create.toolHint")}</p>
               {runtime === "pi-native" && nativeDevelopment && (
                 <>
-                  <label htmlFor="new-agent-profile">已有 Profile</label>
+                  <label htmlFor="new-agent-profile">
+                    {t("create.existingProfile")}
+                  </label>
                   <select
                     id="new-agent-profile"
                     value={profileId}
@@ -3582,10 +3645,10 @@ function CreateModal({
                     required
                   >
                     {offerSystem && !systemProfile && (
-                      <option value="system">系统 Pi（当前配置）</option>
+                      <option value="system">{t("create.systemPi")}</option>
                     )}
                     {!offerSystem && !profiles.length && (
-                      <option value="">尚无 Profile</option>
+                      <option value="">{t("create.noProfile")}</option>
                     )}
                     {profiles.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -3596,15 +3659,14 @@ function CreateModal({
                   {usingSystem && discovery && (
                     <>
                       <p className="field-hint">
-                        使用服务账号当前的 Pi 模型和登录。CLI{" "}
-                        <code>{discovery.binary_path}</code>，工作目录{" "}
-                        <code>{discovery.cwd}</code>。
+                        {t("create.systemPiHintPrefix")}{" "}
+                        <code>{discovery.binary_path}</code>
+                        {t("create.systemPiHintMiddle")}{" "}
+                        <code>{discovery.cwd}</code>
+                        {t("create.systemPiHintSuffix")}
                       </p>
                       {discovery.launcher === "volta" && (
-                        <p className="field-hint">
-                          此 Volta 入口依赖工作目录。创建前会检查 Pi CLI
-                          是否能启动，也可登记实际安装路径。
-                        </p>
+                        <p className="field-hint">{t("create.voltaHint")}</p>
                       )}
                       <label className="native-confirm">
                         <input
@@ -3612,15 +3674,15 @@ function CreateModal({
                           checked={trustSystem}
                           onChange={(e) => setTrustSystem(e.target.checked)}
                         />
-                        我信任此配置和工作目录中的扩展使用服务账号权限。
+                        {t("create.trust")}
                       </label>
                     </>
                   )}
                   {modal === "agent" && !nativeReady && (
                     <p className="field-hint">
                       {unsupported
-                        ? "这台服务主机暂不支持原生 Pi 聊天。"
-                        : "运行服务时需启用原生聊天扩展。"}
+                        ? t("create.platformUnsupported")
+                        : t("create.extensionRequired")}
                     </p>
                   )}
                   <button
@@ -3628,7 +3690,7 @@ function CreateModal({
                     className="text-button"
                     onClick={onProfiles}
                   >
-                    自定义 Profile
+                    {t("create.customProfile")}
                   </button>
                 </>
               )}
@@ -3636,17 +3698,14 @@ function CreateModal({
                 (runtime === "pi-native" || !nativeDevelopment) && (
                   <>
                     {discoveryFailed ? (
-                      <p role="alert">未能检测服务主机上的 Pi。</p>
+                      <p role="alert">{t("create.discoveryFailed")}</p>
                     ) : discovery && !discovery.binary_path ? (
                       <p className="field-hint">
-                        服务账号的 PATH 中未找到 Pi。请在运行 GroupBot
-                        的电脑上安装 Node.js 22.19+，执行{" "}
-                        <code>
-                          npm install -g --ignore-scripts
-                          @earendil-works/pi-coding-agent
-                        </code>
-                        ，然后运行 <code>pi</code>{" "}
-                        完成登录或模型配置。若已安装，可登记 CLI 的绝对路径。
+                        {t("create.discoveryHint", {
+                          command:
+                            "npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
+                          pi: "pi",
+                        })}
                       </p>
                     ) : null}
                     {(discoveryFailed ||
@@ -3656,7 +3715,7 @@ function CreateModal({
                         className="text-button"
                         onClick={() => setAttempt((n) => n + 1)}
                       >
-                        重新检测 Pi
+                        {t("create.redetect")}
                       </button>
                     )}
                     {!nativeDevelopment && (
@@ -3664,41 +3723,33 @@ function CreateModal({
                         <p>
                           {discovery?.binary_path ? (
                             <>
-                              服务已找到 Pi：
-                              <code>{discovery.binary_path}</code>。
+                              {t("create.foundPi")}
+                              <code>{discovery.binary_path}</code>.
                             </>
                           ) : (
-                            "当前工作区尚未启用原生 Pi。"
+                            t("create.nativeNotEnabled")
                           )}{" "}
-                          当前工作区使用旧版数据模式，安装 Pi
-                          不会自动切换已有数据。
+                          {t("create.nativeNotEnabledHint")}
                         </p>
-                        <p>
-                          在运行 GroupBot
-                          的主机上停止当前服务，然后用新的数据目录启动：
-                        </p>
+                        <p>{t("create.restartSteps")}</p>
                         <pre>
                           <code>
                             groupbot desktop --data-dir "$HOME/.groupbot-native"
                           </code>
                         </pre>
-                        <p>
-                          请使用该目录的 owner.token
-                          登录新工作区。原工作区的数据会保留；不要直接修改旧库的
-                          native_development 开关。
-                        </p>
+                        <p>{t("create.loginHint")}</p>
                       </div>
                     )}
                   </>
                 )}
               {unsupported && !nativeDevelopment && (
-                <p className="field-hint">
-                  此服务主机暂不支持原生 Pi 聊天，可连接 Linux 或 macOS 服务。
-                </p>
+                <p className="field-hint">{t("create.unsupportedHost")}</p>
               )}
               {runtime === "pi-native" && nativeDevelopment && (
                 <>
-                  <label htmlFor="new-agent-model">Pi 已配置模型（可选）</label>
+                  <label htmlFor="new-agent-model">
+                    {t("create.modelLabel")}
+                  </label>
                   <select
                     id="new-agent-model"
                     value={modelId}
@@ -3707,8 +3758,10 @@ function CreateModal({
                   >
                     <option value="">
                       {nativeDefaultModel
-                        ? `使用 Profile 默认模型（${nativeDefaultModel}）`
-                        : "使用 Pi 默认模型"}
+                        ? t("create.useProfileDefault", {
+                            model: nativeDefaultModel,
+                          })
+                        : t("create.usePiDefault")}
                     </option>
                     {nativeModels.map((model) => (
                       <option key={model.id} value={model.id}>
@@ -3717,9 +3770,7 @@ function CreateModal({
                     ))}
                   </select>
                   {nativeModelsLoading && (
-                    <p className="field-hint">
-                      正在读取所选 Pi Profile 的模型配置…
-                    </p>
+                    <p className="field-hint">{t("create.readingModels")}</p>
                   )}
                   {nativeModelsError && (
                     <p className="field-hint" role="alert">
@@ -3729,28 +3780,25 @@ function CreateModal({
                   {!nativeModelsLoading &&
                     !nativeModelsError &&
                     nativeModels.length === 0 && (
-                      <p className="field-hint">
-                        没有读到额外的模型目录，将使用 Pi
-                        自己的默认模型。登录信息仍由 Pi 管理。
-                      </p>
+                      <p className="field-hint">{t("create.noExtraModels")}</p>
                     )}
                 </>
               )}
             </>
           ) : modal === "group" ? (
             <>
-              <label htmlFor="new-group-name">小组名称</label>
+              <label htmlFor="new-group-name">{t("create.groupName")}</label>
               <input
                 id="new-group-name"
                 autoFocus
                 maxLength={80}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="例如：产品研发组…"
+                placeholder={t("create.groupNamePlaceholder")}
                 required
               />
               <span className="field-label">
-                {nativeGroup ? "原生成员（至少一名）" : "添加成员（可选）"}
+                {nativeGroup ? t("create.nativeMembers") : t("create.members")}
               </span>
               {nativeDevelopment && (
                 <div className="native-group-choice">
@@ -3772,17 +3820,14 @@ function CreateModal({
                         );
                       }}
                     />
-                    使用 Pi 原生成员
+                    {t("create.useNativeMembers")}
                   </label>
-                  <p className="field-hint">
-                    手动触发、可信本地模式；按成员隔离
-                    Session，模型工具暂不开放。
-                  </p>
+                  <p className="field-hint">{t("create.groupNativeHint")}</p>
                 </div>
               )}
               <div className="member-picker">
                 {agents.length === 0 ? (
-                  <p>创建 Agent 后，可以将成员添加到小组。</p>
+                  <p>{t("create.groupAfterCreate")}</p>
                 ) : (
                   agents
                     .filter((agent) =>
@@ -3812,7 +3857,7 @@ function CreateModal({
                         <Bot size={15} />
                         <span>
                           {agent.name}
-                          {nativeGroup ? " · Pi 原生" : ""}
+                          {nativeGroup ? t("create.nativeTag") : ""}
                         </span>
                       </label>
                     ))
@@ -3820,18 +3865,20 @@ function CreateModal({
               </div>
               {nativeGroup && selected.length === 0 && (
                 <p className="field-hint native-group-hint">
-                  至少选择一名原生 Agent，才能创建原生小组。
+                  {t("create.groupNeedsNative")}
                 </p>
               )}
               {selected.length > 1 && (
                 <>
-                  <label htmlFor="new-group-leader">负责人（可选）</label>
+                  <label htmlFor="new-group-leader">
+                    {t("create.groupLeader")}
+                  </label>
                   <select
                     id="new-group-leader"
                     value={selected.includes(leaderId) ? leaderId : ""}
                     onChange={(event) => setLeaderId(event.target.value)}
                   >
-                    <option value="">不指定</option>
+                    <option value="">{t("create.noLeader")}</option>
                     {selected.map((id) => {
                       const member = agents.find((agent) => agent.id === id);
                       return (
@@ -3841,9 +3888,7 @@ function CreateModal({
                       );
                     })}
                   </select>
-                  <p className="field-hint">
-                    负责人须为所选成员；创建后仍可在小组管理的成员页调整。
-                  </p>
+                  <p className="field-hint">{t("create.groupLeaderHint")}</p>
                 </>
               )}
             </>
@@ -4022,11 +4067,11 @@ function AgentEditor({
   return (
     <form
       className="entity-editor"
-      aria-label={`编辑 ${agent.name}`}
+      aria-label={t("agentEdit.aria", { name: agent.name })}
       onSubmit={async (event) => {
         event.preventDefault();
         if (!name.trim()) {
-          setError("Agent 名称不能为空。");
+          setError(t("agentEdit.nameRequired"));
           return;
         }
         setPending(true);
@@ -4046,7 +4091,7 @@ function AgentEditor({
         }
       }}
     >
-      <label htmlFor={`agent-name-${agent.id}`}>名称</label>
+      <label htmlFor={`agent-name-${agent.id}`}>{t("agentEdit.name")}</label>
       <input
         id={`agent-name-${agent.id}`}
         required
@@ -4054,7 +4099,9 @@ function AgentEditor({
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
-      <label htmlFor={`agent-personality-${agent.id}`}>风格（可选）</label>
+      <label htmlFor={`agent-personality-${agent.id}`}>
+        {t("agentEdit.style")}
+      </label>
       <textarea
         id={`agent-personality-${agent.id}`}
         rows={2}
@@ -4062,7 +4109,9 @@ function AgentEditor({
         value={personality}
         onChange={(e) => setPersonality(e.target.value)}
       />
-      <label htmlFor={`agent-instructions-${agent.id}`}>工作说明（可选）</label>
+      <label htmlFor={`agent-instructions-${agent.id}`}>
+        {t("agentEdit.instructions")}
+      </label>
       <textarea
         id={`agent-instructions-${agent.id}`}
         rows={3}
@@ -4070,9 +4119,7 @@ function AgentEditor({
         value={instructions}
         onChange={(e) => setInstructions(e.target.value)}
       />
-      <p className="field-hint">
-        说明与风格属于组织数据；原生模型的系统提示、历史与压缩仍由 Pi 持有。
-      </p>
+      <p className="field-hint">{t("agentEdit.hint")}</p>
       {agent.runtime === "pi-native" && (
         <ToolPolicyCard kind="agent" id={agent.id} name={agent.name} />
       )}
@@ -4091,7 +4138,7 @@ function AgentEditor({
           onClick={close}
           disabled={pending}
         >
-          取消
+          {t("agentEdit.cancel")}
         </button>
         <button
           className="primary-button"
@@ -4634,20 +4681,20 @@ function ContextMembers({
   return (
     <section className="context-section">
       <div className="context-section-title">
-        <h3>小组成员</h3>
+        <h3>{t("ctxMembers.title")}</h3>
         <button
           className="text-button"
           onClick={() => setAdding((value) => !value)}
           aria-expanded={adding}
           disabled={addable.length === 0}
         >
-          {adding ? "收起" : "添加"}
+          {adding ? t("ctxMembers.collapse") : t("ctxMembers.add")}
         </button>
       </div>
       {loading && members.length === 0 ? (
-        <p className="context-muted">正在读取成员…</p>
+        <p className="context-muted">{t("ctxMembers.loading")}</p>
       ) : members.length === 0 ? (
-        <p className="context-muted">暂无成员信息</p>
+        <p className="context-muted">{t("ctxMembers.empty")}</p>
       ) : (
         members.map((member, index) => (
           <div className="member-row" key={member.agent_id}>
@@ -4656,12 +4703,12 @@ function ContextMembers({
             </span>
             <span className="member-name">{member.name}</span>
             {group.leader_id === member.agent_id && (
-              <span className="owner-tag">负责人</span>
+              <span className="owner-tag">{t("ctxMembers.leader")}</span>
             )}
             <button
               className="member-remove"
-              aria-label={`将 ${member.name} 移出小组`}
-              title="移出小组"
+              aria-label={t("ctxMembers.removeAria", { name: member.name })}
+              title={t("ctxMembers.removeTitle")}
               disabled={pending === member.agent_id}
               onClick={() => void toggle(member.agent_id, false)}
             >
@@ -4683,7 +4730,9 @@ function ContextMembers({
                 disabled={pending === agent.id}
                 onClick={() => void toggle(agent.id, true)}
               >
-                {pending === agent.id ? "加入中…" : "加入"}
+                {pending === agent.id
+                  ? t("ctxMembers.adding")
+                  : t("ctxMembers.addMember")}
               </button>
             </div>
           ))}
@@ -4691,9 +4740,7 @@ function ContextMembers({
       )}
       {addable.length === 0 && (
         <p className="context-muted">
-          {group.native
-            ? "没有可加入的 Pi 原生 Agent。"
-            : "没有可加入的本地测试 Agent。"}
+          {group.native ? t("ctxMembers.noNative") : t("ctxMembers.noMock")}
         </p>
       )}
       {error && (
@@ -4702,7 +4749,7 @@ function ContextMembers({
         </p>
       )}
       <button className="text-button context-manage" onClick={onManage}>
-        管理小组 <ArrowRight size={13} />
+        {t("ctxMembers.manage")} <ArrowRight size={13} />
       </button>
     </section>
   );

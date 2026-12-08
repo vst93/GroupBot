@@ -2,6 +2,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ArtifactFileCheck } from "./ArtifactFileCheck";
+import { PreferencesProvider } from "../lib/prefs";
+
+// The component reads its copy from the preference context. The default locale is
+// Chinese, so the existing assertions still describe the zh UI.
+function renderWithPrefs(ui: React.ReactElement) {
+  return render(<PreferencesProvider>{ui}</PreferencesProvider>);
+}
 
 afterEach(() => {
   cleanup();
@@ -16,7 +23,7 @@ it("uploads exact bytes with the owner token and distinguishes failed checks fro
   vi.stubGlobal("fetch", fetch);
   localStorage.setItem("groupbot.owner-token", "fixture-token");
   const user = userEvent.setup();
-  render(<ArtifactFileCheck artifactId="a1" />);
+  renderWithPrefs(<ArtifactFileCheck artifactId="a1" />);
   const file = new File(["{}"], "manifest.json");
   const input = screen.getByLabelText(/核验成果文件/);
   for (const message of [

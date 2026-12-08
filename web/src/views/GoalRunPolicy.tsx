@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pause, ShieldCheck } from "lucide-react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 import type { GoalBudget, GoalLoopControl } from "../lib/types";
 
 export function GoalRunPolicy({
@@ -10,6 +11,7 @@ export function GoalRunPolicy({
   goalId: string;
   onError: (message: string) => void;
 }) {
+  const { t } = usePreferences();
   const [budget, setBudget] = useState<GoalBudget | null>(null);
   const [loop, setLoop] = useState<GoalLoopControl | null>(null);
   const [dailyRuns, setDailyRuns] = useState("");
@@ -41,7 +43,7 @@ export function GoalRunPolicy({
       .catch((cause) => {
         if (!current) return;
         const message =
-          cause instanceof Error ? cause.message : "无法载入目标运行策略";
+          cause instanceof Error ? cause.message : t("policy2.loadFailed");
         setError(message);
         onError(message);
       })
@@ -51,7 +53,7 @@ export function GoalRunPolicy({
     return () => {
       current = false;
     };
-  }, [goalId, onError]);
+  }, [goalId, onError, t]);
 
   const save = async (kind: "budget" | "loop") => {
     if (!budget || !loop) return;
@@ -65,9 +67,9 @@ export function GoalRunPolicy({
           runs !== null &&
           (!Number.isInteger(runs) || runs < 1 || runs > 10000)
         )
-          throw new Error("每日运行次数须为 1–10000，留空表示不限。 ");
+          throw new Error(t("policy2.runsInvalid"));
         if (cost !== null && (!Number.isFinite(cost) || cost <= 0))
-          throw new Error("成本上限须为正数，留空表示不设置成本上限。");
+          throw new Error(t("policy2.costInvalid"));
         const next = await api.setGoalBudget(budget, runs, cost);
         setBudget(next);
       } else {
@@ -82,7 +84,7 @@ export function GoalRunPolicy({
           policy.failure_limit < 1 ||
           policy.failure_limit > 100
         )
-          throw new Error("连续失败暂停阈值须为 1–100。");
+          throw new Error(t("policy2.failureInvalid"));
         if (
           !Number.isInteger(policy.base_backoff_seconds) ||
           policy.base_backoff_seconds < 1 ||
@@ -91,21 +93,19 @@ export function GoalRunPolicy({
           policy.max_backoff_seconds < policy.base_backoff_seconds ||
           policy.max_backoff_seconds > 604800
         )
-          throw new Error(
-            "退避范围无效；基础须为 1 秒以上，最大值不得小于基础值且不得超过 7 天。",
-          );
+          throw new Error(t("policy2.backoffInvalid"));
         if (
           !Number.isInteger(policy.no_progress_seconds) ||
           policy.no_progress_seconds < 0 ||
           policy.no_progress_seconds > 2592000
         )
-          throw new Error("无进展暂停须为 0（关闭）或不超过 30 天的秒数。");
+          throw new Error(t("policy2.noProgressInvalid"));
         const next = await api.setGoalLoop(loop, policy);
         setLoop(next);
       }
     } catch (cause) {
       const message =
-        cause instanceof Error ? cause.message : "保存目标运行策略失败";
+        cause instanceof Error ? cause.message : t("policy2.saveFailed");
       setError(message);
       onError(message);
     } finally {
@@ -116,7 +116,7 @@ export function GoalRunPolicy({
   if (loading)
     return (
       <section className="settings-card" aria-busy="true">
-        <p className="goal-muted">正在读取运行限制…</p>
+        <p className="goal-muted">{t("policy2.loading")}</p>
       </section>
     );
   if (!budget || !loop) return null;
@@ -131,11 +131,11 @@ export function GoalRunPolicy({
           <ShieldCheck size={16} />
         </div>
         <div>
-          <h2 id="goal-run-policy-title">目标运行边界</h2>
+          <h2 id="goal-run-policy-title">{t("policy2.title")}</h2>
           <p>
             {budget.revision === 0 && loop.revision === 0
-              ? "默认不限运行次数且不启动监督；保存策略后才对该 Goal 生效。"
-              : "仅约束此 Goal；达到预算或失败阈值后停止新调度，不自动重放不确定工作。"}
+              ? t("policy2.defaultNote")
+              : t("policy2.scopeNote")}
           </p>
         </div>
       </div>
@@ -151,9 +151,9 @@ export function GoalRunPolicy({
           void save("budget");
         }}
       >
-        <h3>每日预算（UTC）</h3>
+        <h3>{t("policy2.dailyBudget")}</h3>
         <label>
-          调度运行上限
+          {t("policy2.runLimit")}
           <input
             type="number"
             min="1"
@@ -162,11 +162,11 @@ export function GoalRunPolicy({
             inputMode="numeric"
             value={dailyRuns}
             onChange={(event) => setDailyRuns(event.target.value)}
-            placeholder="不限"
+            placeholder={t("policy2.unlimited")}
           />
         </label>
         <label>
-          每日成本上限（USD）
+          {t("policy2.dailyCost")}
           <input
             type="number"
             min="0.01"
@@ -174,17 +174,19 @@ export function GoalRunPolicy({
             inputMode="decimal"
             value={dailyCost}
             onChange={(event) => setDailyCost(event.target.value)}
-            placeholder="不设置"
+            placeholder={t("policy2.notSet")}
           />
         </label>
         <p className="goal-muted">
-          成本未知时会停止该目标后续调度，不会按零费用继续。成本控制是保守事后对账，不是供应商实时限额。今日运行{" "}
-          {budget.runs_used_today} 次，租约预留 {budget.runs_reserved}{" "}
-          次；已知费用{" "}
-          {budget.cost_used_today_usd == null
-            ? "未知"
-            : `$${budget.cost_used_today_usd.toFixed(4)}`}{" "}
-          {budget.cost_usage_unknown && "· 存在未知用量"}
+          {t("policy2.usageNote", {
+            runs: budget.runs_used_today,
+            reserved: budget.runs_reserved,
+            cost:
+              budget.cost_used_today_usd == null
+                ? t("policy2.costUnknown")
+                : `$${budget.cost_used_today_usd.toFixed(4)}`,
+            unknown: budget.cost_usage_unknown ? t("policy2.unknownUsage") : "",
+          })}
         </p>
         <button
           className="secondary-button"
@@ -193,7 +195,7 @@ export function GoalRunPolicy({
             (budget.revision === 0 && !dailyRuns.trim() && !dailyCost.trim())
           }
         >
-          保存预算
+          {t("policy2.saveBudget")}
         </button>
       </form>
       <form
@@ -204,15 +206,15 @@ export function GoalRunPolicy({
         }}
       >
         <h3>
-          <Pause size={14} /> 失败与停滞保护
+          <Pause size={14} /> {t("policy2.protection")}
         </h3>
         {loop.pause_reason && (
           <p className="goal-muted" role="status">
-            当前暂停原因：{loop.pause_reason}。需由 Owner 显式恢复目标。
+            {t("policy2.pauseReason", { reason: loop.pause_reason })}
           </p>
         )}
         <label>
-          连续失败后暂停
+          {t("policy2.failureLimit")}
           <input
             type="number"
             min="1"
@@ -225,7 +227,7 @@ export function GoalRunPolicy({
         </label>
         <div className="goal-policy-grid">
           <label>
-            基础退避（秒）
+            {t("policy2.baseBackoff")}
             <input
               type="number"
               min="1"
@@ -237,7 +239,7 @@ export function GoalRunPolicy({
             />
           </label>
           <label>
-            最大退避（秒）
+            {t("policy2.maxBackoff")}
             <input
               type="number"
               min="1"
@@ -250,7 +252,7 @@ export function GoalRunPolicy({
           </label>
         </div>
         <label>
-          无进展自动暂停（秒；0 关闭）
+          {t("policy2.noProgress")}
           <input
             type="number"
             min="0"
@@ -261,12 +263,9 @@ export function GoalRunPolicy({
             onChange={(event) => setNoProgress(event.target.value)}
           />
         </label>
-        <p className="goal-muted">
-          退避不会自动重试失败或未知副作用。watchdog
-          依据持久任务状态判断停滞，不判断语义质量，也不会创建任务或在空闲时调用模型。
-        </p>
+        <p className="goal-muted">{t("policy2.watchdogNote")}</p>
         <button className="secondary-button" disabled={saving}>
-          保存监督策略
+          {t("policy2.saveLoop")}
         </button>
       </form>
     </section>

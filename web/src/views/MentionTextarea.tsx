@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 
 export type MentionCandidate = { id: string; name: string };
 
@@ -76,7 +77,7 @@ export function MentionTextarea({
   disabled,
   placeholder,
   ariaLabel,
-  attachLabel = "附件",
+  attachLabel,
   attachments,
   onAttach,
   onRemoveAttachment,
@@ -102,6 +103,7 @@ export function MentionTextarea({
   onRemoveAttachment?: (id: string) => void;
   attachmentError?: string;
 }) {
+  const { t } = usePreferences();
   const ref = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [picker, setPicker] = useState<{
@@ -170,7 +172,10 @@ export function MentionTextarea({
   return (
     <div className="mention-composer">
       {(attachments?.length ?? 0) > 0 && (
-        <ul className="attachment-strip" aria-label="待发送附件">
+        <ul
+          className="attachment-strip"
+          aria-label={t("composer.pendingAttachments")}
+        >
           {attachments?.map((item) => (
             <li key={item.id}>
               {isImage(item) && (
@@ -182,7 +187,9 @@ export function MentionTextarea({
               </span>
               <button
                 type="button"
-                aria-label={`移除附件 ${item.filename}`}
+                aria-label={t("composer.removeAttachment", {
+                  name: item.filename,
+                })}
                 onClick={() => onRemoveAttachment?.(item.id)}
                 disabled={disabled}
               >
@@ -268,7 +275,7 @@ export function MentionTextarea({
               event.target.value = "";
             }}
           />
-          {attachLabel}
+          {attachLabel ?? t("composer.attach")}
         </label>
       )}
       {visible && options.length > 0 && (
@@ -276,7 +283,7 @@ export function MentionTextarea({
           className="mention-options"
           id="mention-options"
           role="listbox"
-          aria-label="可 @ 的成员"
+          aria-label={t("composer.mentionMembers")}
           ref={listRef}
         >
           {options.map((candidate, index) => (

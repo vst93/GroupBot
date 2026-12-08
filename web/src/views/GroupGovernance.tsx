@@ -68,7 +68,7 @@ export function GroupGovernance({
     }
   };
 
-  if (loading) return <p className="field-hint">正在读取治理状态…</p>;
+  if (loading) return <p className="field-hint">{t("gov.loading")}</p>;
 
   return (
     <div className="group-knowledge">

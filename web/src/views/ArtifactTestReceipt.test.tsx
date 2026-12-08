@@ -2,6 +2,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ArtifactTestReceipt } from "./ArtifactTestReceipt";
+import { PreferencesProvider } from "../lib/prefs";
+
+// The component reads its copy from the preference context. The default locale is
+// Chinese, so the existing assertions still describe the zh UI.
+function renderWithPrefs(ui: React.ReactElement) {
+  return render(<PreferencesProvider>{ui}</PreferencesProvider>);
+}
 
 afterEach(() => {
   cleanup();
@@ -28,7 +35,7 @@ it("imports signed receipts without changing their bytes and keeps failures dist
   vi.stubGlobal("fetch", fetch);
   localStorage.setItem("groupbot.owner-token", "fixture-token");
   const user = userEvent.setup();
-  render(<ArtifactTestReceipt artifactId="artifact" />);
+  renderWithPrefs(<ArtifactTestReceipt artifactId="artifact" />);
   const file = new File(['{"signature":"runner-signature"}'], "receipt.json", {
     type: "application/json",
   });

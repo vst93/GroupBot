@@ -1,16 +1,19 @@
 import { RefreshCw } from "lucide-react";
+import { usePreferences } from "../lib/prefs";
 import type { NativeHistoryItem } from "../lib/types";
 
-const labels: Record<string, string> = {
-  "run.queued": "已排队",
-  "run.started": "已开始",
-  "run.delta": "输出更新",
-  "run.completed": "已完成",
-  "run.failed": "已失败",
-  "run.cancelled": "已取消",
-  "run.interrupted": "已中断 · 需核对",
-  "native.session": "会话状态更新",
-  "native.profile_changed": "Profile 已变更",
+// Event types are a closed set, so each one maps to a dictionary key. An
+// unrecognised type is shown verbatim rather than as an invented label.
+const typeKeys: Record<string, string> = {
+  "run.queued": "history.type.run.queued",
+  "run.started": "history.type.run.started",
+  "run.delta": "history.type.run.delta",
+  "run.completed": "history.type.run.completed",
+  "run.failed": "history.type.run.failed",
+  "run.cancelled": "history.type.run.cancelled",
+  "run.interrupted": "history.type.run.interrupted",
+  "native.session": "history.type.native.session",
+  "native.profile_changed": "history.type.native.profile_changed",
 };
 
 export function NativeHistoryPanel({
@@ -28,45 +31,50 @@ export function NativeHistoryPanel({
   onRefresh: () => void;
   onMore: () => void;
 }) {
+  const { t, locale } = usePreferences();
   return (
-    <section className="native-history-panel" aria-label="原生运行历史">
+    <section className="native-history-panel" aria-label={t("history.aria")}>
       <div className="native-history-heading">
         <div>
-          <strong>原生运行历史</strong>
-          <span>仅显示 GroupBot 的运行与状态投影</span>
+          <strong>{t("history.title")}</strong>
+          <span>{t("history.sub")}</span>
         </div>
         <button
           className="icon-button"
-          aria-label="刷新原生运行历史"
+          aria-label={t("history.refresh")}
           onClick={onRefresh}
           disabled={loading}
         >
           <RefreshCw size={15} />
         </button>
       </div>
-      <p className="native-history-boundary">
-        Pi/ACP 的模型 transcript 由原生 Agent
-        持有；此处不读取、不重放，也不把历史回灌给模型。
-      </p>
+      <p className="native-history-boundary">{t("history.boundary")}</p>
       {error ? (
         <p className="native-error" role="alert">
           {error}
         </p>
       ) : loading && items.length === 0 ? (
-        <p role="status">正在读取运行历史…</p>
+        <p role="status">{t("history.loading")}</p>
       ) : items.length === 0 ? (
-        <p>暂无 GroupBot 运行记录。</p>
+        <p>{t("history.empty")}</p>
       ) : (
         <ol className="native-history-list">
           {items.map((item) => (
             <li key={item.cursor}>
-              <span>{labels[item.type] ?? item.type}</span>
-              <span>{item.status ?? item.error_code ?? "已记录"}</span>
+              <span>
+                {typeKeys[item.type] ? t(typeKeys[item.type]) : item.type}
+              </span>
+              <span>
+                {item.status ?? item.error_code ?? t("history.recorded")}
+              </span>
               <time dateTime={item.occurred_at}>
-                {new Date(item.occurred_at).toLocaleTimeString("zh-CN", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
+                {new Date(item.occurred_at).toLocaleTimeString(
+                  locale === "zh" ? "zh-CN" : "en-US",
+                  {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  },
+                )}
               </time>
             </li>
           ))}
@@ -78,7 +86,7 @@ export function NativeHistoryPanel({
           onClick={onMore}
           disabled={loading}
         >
-          {loading ? "正在读取…" : "读取更早记录"}
+          {loading ? t("history.loadingMore") : t("history.loadMore")}
         </button>
       )}
     </section>

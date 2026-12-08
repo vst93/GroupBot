@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { GoalRunPolicy } from "./GoalRunPolicy";
+import { PreferencesProvider } from "../lib/prefs";
 
 const budget = {
   goal_id: "goal-1",
@@ -32,6 +33,12 @@ const loop = {
   revision: 4,
   updated_at: "2026-12-02T00:00:00Z",
 };
+
+// The component reads its copy from the preference context. The default locale is
+// Chinese, so the existing assertions still describe the zh UI.
+function renderWithPrefs(ui: React.ReactElement) {
+  return render(<PreferencesProvider>{ui}</PreferencesProvider>);
+}
 
 afterEach(() => {
   cleanup();
@@ -66,7 +73,7 @@ describe("GoalRunPolicy", () => {
         );
       }),
     );
-    render(<GoalRunPolicy goalId="goal-1" onError={vi.fn()} />);
+    renderWithPrefs(<GoalRunPolicy goalId="goal-1" onError={vi.fn()} />);
 
     expect(await screen.findByText(/存在未知用量/)).toBeTruthy();
     expect(screen.getByText(/租约预留 1 次/)).toBeTruthy();

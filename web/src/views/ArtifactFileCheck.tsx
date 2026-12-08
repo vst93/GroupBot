@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { api, ApiError } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 
 export function ArtifactFileCheck({ artifactId }: { artifactId: string }) {
+  const { t } = usePreferences();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   return (
     <div>
       <label>
-        核验成果文件（UTF-8 JSON，最大 1 MiB）
+        {t("artifactFile.label")}
         <input
           type="file"
           disabled={pending}
@@ -16,23 +18,23 @@ export function ArtifactFileCheck({ artifactId }: { artifactId: string }) {
             event.currentTarget.value = "";
             if (!file) return;
             if (file.size > 1048576) {
-              setMessage("文件超过 1 MiB，请选择提交此成果时使用的文件。");
+              setMessage(t("artifactFile.tooLarge"));
               return;
             }
             setPending(true);
-            setMessage("正在核对摘要与文件语法…");
+            setMessage(t("artifactFile.checking"));
             try {
               const receipt = await api.verifyArtifactJSON(artifactId, file);
               setMessage(
                 receipt.passed
-                  ? "文件摘要一致，JSON 语法通过。"
-                  : "文件摘要一致，UTF-8 或 JSON 语法检查失败。",
+                  ? t("artifactFile.passed")
+                  : t("artifactFile.failed"),
               );
             } catch (error) {
               setMessage(
                 error instanceof ApiError && error.status === 409
-                  ? "文件摘要与成果记录不一致。请核对文件版本。"
-                  : "核验失败，请检查连接与访问权限后重试。",
+                  ? t("artifactFile.mismatch")
+                  : t("artifactFile.error"),
               );
             } finally {
               setPending(false);

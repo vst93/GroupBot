@@ -1,3 +1,4 @@
+import { tNow } from "./prefs";
 import type {
   Agent,
   Attachment,
@@ -115,7 +116,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(
       0,
       "network_error",
-      error instanceof Error ? error.message : "网络连接失败",
+      error instanceof Error ? error.message : tNow("api.networkError"),
     );
   }
   if (response.status === 401) {
@@ -123,7 +124,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (!response.ok) {
     let code = "request_failed";
-    let message = `请求失败 (${response.status})`;
+    let message = tNow("api.requestFailed", { status: response.status });
     try {
       const body = (await response.json()) as {
         error?: { code?: string; message?: string };
@@ -241,7 +242,9 @@ export const api = {
     request<NativeModelCatalog>("/api/v1/profiles/discover-pi/models"),
   profiles: () => list<NativeProfile>("/api/v1/profiles"),
   archiveProfile: (id: string) =>
-    request<void>(`/api/v1/profiles/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    request<void>(`/api/v1/profiles/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
   tools: () => list<AgentTool>("/api/v1/tools"),
   profileModels: (id: string, generation?: number) =>
     request<NativeModelCatalog>(
@@ -335,23 +338,35 @@ export const api = {
       method: "DELETE",
     }),
   agentToolPolicy: (id: string) =>
-    request<{ agent_allow_tools: boolean; revision: number; is_sandbox: boolean }>(
-      `/api/v1/agents/${encodeURIComponent(id)}/tool-policy`,
-    ),
+    request<{
+      agent_allow_tools: boolean;
+      revision: number;
+      is_sandbox: boolean;
+    }>(`/api/v1/agents/${encodeURIComponent(id)}/tool-policy`),
   setAgentToolPolicy: (id: string, allow: boolean, revision: number) =>
-    request<{ agent_allow_tools: boolean; revision: number; is_sandbox: boolean }>(
-      `/api/v1/agents/${encodeURIComponent(id)}/tool-policy`,
-      { method: "PATCH", body: JSON.stringify({ allow_tools: allow, expected_revision: revision }) },
-    ),
+    request<{
+      agent_allow_tools: boolean;
+      revision: number;
+      is_sandbox: boolean;
+    }>(`/api/v1/agents/${encodeURIComponent(id)}/tool-policy`, {
+      method: "PATCH",
+      body: JSON.stringify({ allow_tools: allow, expected_revision: revision }),
+    }),
   groupToolPolicy: (id: string) =>
-    request<{ group_allow_tools: boolean; revision: number; is_sandbox: boolean }>(
-      `/api/v1/groups/${encodeURIComponent(id)}/tool-policy`,
-    ),
+    request<{
+      group_allow_tools: boolean;
+      revision: number;
+      is_sandbox: boolean;
+    }>(`/api/v1/groups/${encodeURIComponent(id)}/tool-policy`),
   setGroupToolPolicy: (id: string, allow: boolean, revision: number) =>
-    request<{ group_allow_tools: boolean; revision: number; is_sandbox: boolean }>(
-      `/api/v1/groups/${encodeURIComponent(id)}/tool-policy`,
-      { method: "PATCH", body: JSON.stringify({ allow_tools: allow, expected_revision: revision }) },
-    ),
+    request<{
+      group_allow_tools: boolean;
+      revision: number;
+      is_sandbox: boolean;
+    }>(`/api/v1/groups/${encodeURIComponent(id)}/tool-policy`, {
+      method: "PATCH",
+      body: JSON.stringify({ allow_tools: allow, expected_revision: revision }),
+    }),
   updateAgent: (
     id: string,
     body: { name?: string; instructions?: string; personality?: string },
@@ -361,7 +376,9 @@ export const api = {
       body: JSON.stringify(body),
     }),
   archiveAgent: (id: string) =>
-    request<void>(`/api/v1/agents/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    request<void>(`/api/v1/agents/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
   groups: () => list<Group>("/api/v1/groups"),
   updateGroup: (id: string, body: { name?: string; leader_id?: string }) =>
     request<Group>(`/api/v1/groups/${encodeURIComponent(id)}`, {
@@ -374,12 +391,16 @@ export const api = {
       { method: member ? "PUT" : "DELETE" },
     ),
   archiveGroup: (id: string) =>
-    request<void>(`/api/v1/groups/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    request<void>(`/api/v1/groups/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
   conversations: () => list<Conversation>("/api/v1/conversations"),
   conversation: (id: string) =>
     request<Conversation>(`/api/v1/conversations/${encodeURIComponent(id)}`),
   archiveConversation: (id: string) =>
-    request<void>(`/api/v1/conversations/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    request<void>(`/api/v1/conversations/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
   messages: (id: string, before: number | "latest" = "latest") =>
     request<Page<Message>>(
       `/api/v1/conversations/${encodeURIComponent(id)}/messages?before=${before}&limit=200`,
@@ -496,7 +517,10 @@ export const api = {
     ),
   setReflectionControl: (
     groupId: string,
-    control: Pick<ReflectionControl, "enabled" | "daily_run_limit" | "revision">,
+    control: Pick<
+      ReflectionControl,
+      "enabled" | "daily_run_limit" | "revision"
+    >,
   ) =>
     request<ReflectionControl>(
       `/api/v1/groups/${encodeURIComponent(groupId)}/reflection-control`,
@@ -515,7 +539,12 @@ export const api = {
     ),
   completeReflection: (
     reflectionId: string,
-    body: { worker: string; status: string; result?: string; error_code?: string },
+    body: {
+      worker: string;
+      status: string;
+      result?: string;
+      error_code?: string;
+    },
   ) =>
     request<ReflectionRequest>(
       `/api/v1/reflections/${encodeURIComponent(reflectionId)}/complete`,
@@ -535,7 +564,10 @@ export const api = {
   ) =>
     request<StrategyProposal>(
       `/api/v1/reflections/${encodeURIComponent(reflectionId)}/strategy`,
-      { method: "POST", body: JSON.stringify({ ...body, reflection_id: reflectionId }) },
+      {
+        method: "POST",
+        body: JSON.stringify({ ...body, reflection_id: reflectionId }),
+      },
     ),
   reviewStrategyProposal: (
     proposal: StrategyProposal,
@@ -545,30 +577,158 @@ export const api = {
       `/api/v1/strategy-proposals/${encodeURIComponent(proposal.id)}/review`,
       {
         method: "POST",
-        body: JSON.stringify({ decision, expected_revision: proposal.revision }),
+        body: JSON.stringify({
+          decision,
+          expected_revision: proposal.revision,
+        }),
       },
     ),
-  groupCharter: (groupId: string) => request<GroupCharter>(`/api/v1/groups/${encodeURIComponent(groupId)}/charter`),
-  setGroupCharter: (groupId: string, body: Partial<GroupCharter> & { expected_revision: number }) => request<GroupCharter>(`/api/v1/groups/${encodeURIComponent(groupId)}/charter`, { method: "PATCH", body: JSON.stringify(body) }),
-  groupProposals: (groupId: string, limit = 50) => request<{ items: GroupProposal[] }>(`/api/v1/groups/${encodeURIComponent(groupId)}/proposals?after=0&limit=${limit}`),
-  createGroupProposal: (groupId: string, body: { title: string; body: string }) => request<GroupProposal>(`/api/v1/groups/${encodeURIComponent(groupId)}/proposals`, { method: "POST", body: JSON.stringify(body) }),
-  transitionGroupProposal: (proposal: GroupProposal, status: string, decision = "", decision_basis = "") => request<GroupProposal>(`/api/v1/proposals/${encodeURIComponent(proposal.id)}`, { method: "PATCH", body: JSON.stringify({ status, decision, decision_basis, expected_revision: proposal.revision }) }),
-  groupCapabilities: (groupId: string, body: { tag: string; description: string; constraints?: string }) => request<GroupCapability>(`/api/v1/groups/${encodeURIComponent(groupId)}/capabilities`, { method: "POST", body: JSON.stringify(body) }),
-  listGroupCapabilities: (groupId: string, limit = 50) => request<{ items: GroupCapability[] }>(`/api/v1/groups/${encodeURIComponent(groupId)}/capabilities?after=0&limit=${limit}`),
-  discoverCapabilities: (groupId: string, tag = "", limit = 20) => request<{ items: GroupCapability[] }>(`/api/v1/groups/${encodeURIComponent(groupId)}/capabilities/discover?tag=${encodeURIComponent(tag)}&limit=${limit}`),
-  createCrossGroupRequest: (groupId: string, body: { capability_id: string; title: string; request_text: string }) => request<CrossGroupRequest>(`/api/v1/groups/${encodeURIComponent(groupId)}/cross-group-requests`, { method: "POST", body: JSON.stringify(body) }),
-  crossGroupRequests: (groupId: string, limit = 50) => request<{ items: CrossGroupRequest[] }>(`/api/v1/groups/${encodeURIComponent(groupId)}/cross-group-requests?after=0&limit=${limit}`),
-  crossGroupExchanges: (groupId: string, limit = 50) => request<{ items: CrossGroupExchange[] }>(`/api/v1/groups/${encodeURIComponent(groupId)}/cross-group-exchanges?after=0&limit=${limit}`),
-  reviewCrossGroupRequest: (item: CrossGroupRequest, status: "accepted" | "rejected") => request<CrossGroupRequest>(`/api/v1/cross-group-requests/${encodeURIComponent(item.id)}/review`, { method: "POST", body: JSON.stringify({ status, expected_revision: item.revision }) }),
-  offerCrossGroupExchange: (requestId: string, artifactId: string) => request<CrossGroupExchange>(`/api/v1/cross-group-requests/${encodeURIComponent(requestId)}/exchange`, { method: "POST", body: JSON.stringify({ artifact_id: artifactId }) }),
-  reviewCrossGroupExchange: (item: CrossGroupExchange, status: "accepted" | "rejected" | "revoked") => request<CrossGroupExchange>(`/api/v1/cross-group-exchanges/${encodeURIComponent(item.id)}/review`, { method: "POST", body: JSON.stringify({ status, expected_revision: item.revision }) }),
-  groupStrategyPolicy: (groupId: string) => request<GroupStrategyPolicy>(`/api/v1/groups/${encodeURIComponent(groupId)}/strategy`),
-  groupStrategyHistory: (groupId: string, limit = 50) => request<{ items: P2StrategyHistory[] }>(`/api/v1/groups/${encodeURIComponent(groupId)}/strategy/history?after=0&limit=${limit}`),
-  applyGroupStrategy: (groupId: string, body: { proposal_id: string; policy_text: string; expected_revision: number }) => request<GroupStrategyPolicy>(`/api/v1/groups/${encodeURIComponent(groupId)}/strategy/apply`, { method: "POST", body: JSON.stringify(body) }),
-  rollbackGroupStrategy: (groupId: string, body: { history_id: string; expected_revision: number }) => request<GroupStrategyPolicy>(`/api/v1/groups/${encodeURIComponent(groupId)}/strategy/rollback`, { method: "POST", body: JSON.stringify(body) }),
-  feishuBindings: (groupId: string) => request<{ items: FeishuBinding[] }>(`/api/v1/groups/${encodeURIComponent(groupId)}/feishu-bindings`),
-  bindFeishuGroup: (groupId: string, chatId: string) => request<FeishuBinding>(`/api/v1/groups/${encodeURIComponent(groupId)}/feishu-bindings`, { method: "POST", body: JSON.stringify({ chat_id: chatId }) }),
-  revokeFeishuBinding: (binding: FeishuBinding) => request<FeishuBinding>(`/api/v1/feishu-bindings/${encodeURIComponent(binding.id)}/revoke`, { method: "POST", body: JSON.stringify({ expected_revision: binding.revision }) }),
+  groupCharter: (groupId: string) =>
+    request<GroupCharter>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/charter`,
+    ),
+  setGroupCharter: (
+    groupId: string,
+    body: Partial<GroupCharter> & { expected_revision: number },
+  ) =>
+    request<GroupCharter>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/charter`,
+      { method: "PATCH", body: JSON.stringify(body) },
+    ),
+  groupProposals: (groupId: string, limit = 50) =>
+    request<{ items: GroupProposal[] }>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/proposals?after=0&limit=${limit}`,
+    ),
+  createGroupProposal: (
+    groupId: string,
+    body: { title: string; body: string },
+  ) =>
+    request<GroupProposal>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/proposals`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  transitionGroupProposal: (
+    proposal: GroupProposal,
+    status: string,
+    decision = "",
+    decision_basis = "",
+  ) =>
+    request<GroupProposal>(
+      `/api/v1/proposals/${encodeURIComponent(proposal.id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          status,
+          decision,
+          decision_basis,
+          expected_revision: proposal.revision,
+        }),
+      },
+    ),
+  groupCapabilities: (
+    groupId: string,
+    body: { tag: string; description: string; constraints?: string },
+  ) =>
+    request<GroupCapability>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/capabilities`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  listGroupCapabilities: (groupId: string, limit = 50) =>
+    request<{ items: GroupCapability[] }>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/capabilities?after=0&limit=${limit}`,
+    ),
+  discoverCapabilities: (groupId: string, tag = "", limit = 20) =>
+    request<{ items: GroupCapability[] }>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/capabilities/discover?tag=${encodeURIComponent(tag)}&limit=${limit}`,
+    ),
+  createCrossGroupRequest: (
+    groupId: string,
+    body: { capability_id: string; title: string; request_text: string },
+  ) =>
+    request<CrossGroupRequest>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/cross-group-requests`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  crossGroupRequests: (groupId: string, limit = 50) =>
+    request<{ items: CrossGroupRequest[] }>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/cross-group-requests?after=0&limit=${limit}`,
+    ),
+  crossGroupExchanges: (groupId: string, limit = 50) =>
+    request<{ items: CrossGroupExchange[] }>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/cross-group-exchanges?after=0&limit=${limit}`,
+    ),
+  reviewCrossGroupRequest: (
+    item: CrossGroupRequest,
+    status: "accepted" | "rejected",
+  ) =>
+    request<CrossGroupRequest>(
+      `/api/v1/cross-group-requests/${encodeURIComponent(item.id)}/review`,
+      {
+        method: "POST",
+        body: JSON.stringify({ status, expected_revision: item.revision }),
+      },
+    ),
+  offerCrossGroupExchange: (requestId: string, artifactId: string) =>
+    request<CrossGroupExchange>(
+      `/api/v1/cross-group-requests/${encodeURIComponent(requestId)}/exchange`,
+      { method: "POST", body: JSON.stringify({ artifact_id: artifactId }) },
+    ),
+  reviewCrossGroupExchange: (
+    item: CrossGroupExchange,
+    status: "accepted" | "rejected" | "revoked",
+  ) =>
+    request<CrossGroupExchange>(
+      `/api/v1/cross-group-exchanges/${encodeURIComponent(item.id)}/review`,
+      {
+        method: "POST",
+        body: JSON.stringify({ status, expected_revision: item.revision }),
+      },
+    ),
+  groupStrategyPolicy: (groupId: string) =>
+    request<GroupStrategyPolicy>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/strategy`,
+    ),
+  groupStrategyHistory: (groupId: string, limit = 50) =>
+    request<{ items: P2StrategyHistory[] }>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/strategy/history?after=0&limit=${limit}`,
+    ),
+  applyGroupStrategy: (
+    groupId: string,
+    body: {
+      proposal_id: string;
+      policy_text: string;
+      expected_revision: number;
+    },
+  ) =>
+    request<GroupStrategyPolicy>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/strategy/apply`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  rollbackGroupStrategy: (
+    groupId: string,
+    body: { history_id: string; expected_revision: number },
+  ) =>
+    request<GroupStrategyPolicy>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/strategy/rollback`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  feishuBindings: (groupId: string) =>
+    request<{ items: FeishuBinding[] }>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/feishu-bindings`,
+    ),
+  bindFeishuGroup: (groupId: string, chatId: string) =>
+    request<FeishuBinding>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/feishu-bindings`,
+      { method: "POST", body: JSON.stringify({ chat_id: chatId }) },
+    ),
+  revokeFeishuBinding: (binding: FeishuBinding) =>
+    request<FeishuBinding>(
+      `/api/v1/feishu-bindings/${encodeURIComponent(binding.id)}/revoke`,
+      {
+        method: "POST",
+        body: JSON.stringify({ expected_revision: binding.revision }),
+      },
+    ),
   drive: (agentId: string) =>
     request<Drive>(`/api/v1/agents/${encodeURIComponent(agentId)}/drive`),
   driveCandidate: (goalId: string, agentId: string) =>
@@ -904,7 +1064,12 @@ export const api = {
       `/api/v1/attachments/${encodeURIComponent(id)}`,
       { headers, credentials: "same-origin" },
     );
-    if (!response.ok) throw new ApiError(response.status, "attachment_failed", "附件下载失败");
+    if (!response.ok)
+      throw new ApiError(
+        response.status,
+        "attachment_failed",
+        tNow("api.attachmentFailed"),
+      );
     return response.blob();
   },
   messageAttachments: (messageId: string) =>

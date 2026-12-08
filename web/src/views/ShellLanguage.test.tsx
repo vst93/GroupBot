@@ -34,9 +34,15 @@ function cjkLeaks(root: Element, userData: string[] = []): string[] {
       node.textContent,
     );
   }
-  for (const element of root.querySelectorAll(
-    "[aria-label], [title], [placeholder]",
-  )) {
+  // The root itself is not returned by querySelectorAll, so an aria-label on the
+  // element under test was never checked — the attachment strip's own label was
+  // the case that exposed it.
+  for (const element of [
+    root,
+    ...Array.from(
+      root.querySelectorAll("[aria-label], [title], [placeholder]"),
+    ),
+  ]) {
     const name = (element.className || element.tagName).toString();
     consider(`${name}[aria-label]`, element.getAttribute("aria-label"));
     consider(`${name}[title]`, element.getAttribute("title"));
@@ -532,5 +538,359 @@ describe("English section views", () => {
         `${tab.textContent}: `,
       );
     }
+  });
+});
+
+// The auditor's rejection found the same blind spot a sixth time: every fixture used
+// a private conversation and the default panel of each view, so the create/edit
+// forms, the group conversation's member panel and the goal run-policy panel never
+// mounted. A dictionary test cannot catch strings that were never moved into the
+// dictionary, so these cases open each surface by hand.
+describe("English surfaces behind an interaction", () => {
+  // A GROUP conversation is what mounts ContextMembers; a private one never does.
+  const groupConversation = {
+    id: "conversation-group",
+    agent_id: agent.id,
+    group_id: "group-1",
+    parent_id: "",
+    title: "Group thread",
+    created_at: "2026-11-30T12:00:00Z",
+  };
+  const group = {
+    id: "group-1",
+    name: "Fixture Group",
+    leader_id: agent.id,
+    main_conversation_id: groupConversation.id,
+    native: true,
+  };
+  const activeGoal = {
+    id: "goal-1",
+    group_id: group.id,
+    mission_id: "",
+    title: "Ship the slice",
+    objective: "Ship it",
+    acceptance_criteria: ["tests pass"],
+    status: "active",
+    revision: 1,
+    created_at: "2026-11-30T12:00:00Z",
+    updated_at: "2026-11-30T12:00:00Z",
+  };
+  const submittedArtifact = {
+    id: "artifact-1",
+    group_id: group.id,
+    goal_id: activeGoal.id,
+    task_id: "task-1",
+    source_run_id: "run-1",
+    kind: "diff",
+    title: "The change",
+    summary: "Does the thing",
+    uri: "",
+    version: "git:abc",
+    content_hash: "abc",
+    status: "submitted",
+    review_note: "",
+    revision: 1,
+    created_at: "2026-11-30T12:00:00Z",
+  };
+  // A submitted artifact on a task that requires the checks is what mounts
+  // ArtifactFileCheck and ArtifactTestReceipt.
+  const reviewedTask = {
+    id: "task-1",
+    group_id: group.id,
+    goal_id: activeGoal.id,
+    title: "Task one",
+    target: "do it",
+    target_version: "git:abc",
+    work_type: "code",
+    lane: "execute",
+    variant: "",
+    status: "completed",
+    claimed_by: agent.id,
+    native_agent_id: agent.id,
+    required_check: true,
+    required_test: true,
+    result_note: "",
+    revision: 1,
+    created_at: "2026-11-30T12:00:00Z",
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path.endsWith("/api/v1/status"))
+          return json({
+            version: "test",
+            runtimes: ["mock", "pi-native"],
+            event_transport: "sse",
+            native_development: true,
+            native_chat_ready: true,
+          });
+        if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
+        if (path.endsWith("/api/v1/groups")) return json({ items: [group] });
+        if (path.endsWith("/api/v1/conversations/unread"))
+          return json({ items: [], total: 0 });
+        if (path.endsWith("/api/v1/conversations"))
+          return json({ items: [groupConversation] });
+        if (path.includes("/messages?"))
+          return json({ items: [assistantMessage], next_cursor: 0 });
+        if (path.includes("/run-state"))
+          return json({
+            cursor: 0,
+            runs: [],
+            previews: {},
+            preview_truncated: {},
+          });
+        if (path.includes("/events?after=latest"))
+          return json({ items: [], next_cursor: 0 });
+        if (path.includes("/events"))
+          return new Response(new ReadableStream(), {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          });
+        if (path.includes("/members"))
+          return json({
+            items: [{ agent_id: agent.id, name: agent.name, archived: false }],
+          });
+        if (path.includes("/goals")) return json({ items: [activeGoal] });
+        if (path.includes("/tasks")) return json({ items: [reviewedTask] });
+        if (path.includes("/artifacts"))
+          return json({ items: [submittedArtifact] });
+        if (path.includes("/budget"))
+          return json({
+            goal_id: activeGoal.id,
+            daily_run_limit: null,
+            daily_cost_limit_usd: null,
+            runs_used_today: 0,
+            runs_reserved: 0,
+            cost_used_today_usd: null,
+            cost_usage_unknown: false,
+            revision: 0,
+          });
+        if (path.includes("/loop"))
+          return json({
+            goal_id: activeGoal.id,
+            failure_limit: 3,
+            base_backoff_seconds: 30,
+            max_backoff_seconds: 600,
+            no_progress_seconds: 0,
+            failure_count: 0,
+            next_dispatch_at: "",
+            last_progress_at: "",
+            pause_reason: "",
+            revision: 0,
+            updated_at: "2026-11-30T12:00:00Z",
+          });
+        if (path.includes("/control"))
+          return json({
+            group_id: group.id,
+            execution_state: "running",
+            revision: 1,
+            stop_reason: "",
+          });
+        if (path.includes("/native-autonomy"))
+          return json({
+            group_id: group.id,
+            enabled: false,
+            revision: 1,
+            updated_at: "2026-11-30T12:00:00Z",
+          });
+        if (path.includes("/drive"))
+          return json({
+            agent_id: agent.id,
+            initiative_level: 0,
+            focus: "",
+            enabled: false,
+            revision: 1,
+            updated_at: "2026-11-30T12:00:00Z",
+          });
+        if (path.includes("/native-history"))
+          return json({ items: [], next_cursor: 0 });
+        return json({ items: [] });
+      }),
+    );
+  });
+
+  const userData = [agent.name, group.name, groupConversation.title];
+
+  function overlay() {
+    const element = document.querySelector(".section-overlay") as HTMLElement;
+    expect(element).toBeTruthy();
+    return element;
+  }
+
+  it("renders the create-agent form without Chinese text", async () => {
+    history.replaceState(null, "", "/?view=agents");
+    renderApp();
+    await screen.findByText("Start with a question.");
+    await waitFor(() => expect(overlay()).toBeTruthy());
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Create Agent" }),
+    );
+    const modal = (await waitFor(() => {
+      const element = document.querySelector(".create-modal");
+      expect(element).toBeTruthy();
+      return element as HTMLElement;
+    })) as HTMLElement;
+    const leaked = cjkLeaks(modal, userData);
+    expect(leaked.join(" | ")).toBe("");
+  });
+
+  it("renders the create-group form without Chinese text", async () => {
+    history.replaceState(null, "", "/?view=groups");
+    renderApp();
+    await screen.findByText("Start with a question.");
+    await waitFor(() => expect(overlay()).toBeTruthy());
+    // The overlay's own create button opens the group modal.
+    const create = await screen.findByRole("button", { name: /Create group/ });
+    await userEvent.click(create);
+    const modal = (await waitFor(() => {
+      const element = document.querySelector(".create-modal");
+      expect(element).toBeTruthy();
+      return element as HTMLElement;
+    })) as HTMLElement;
+    const leaked = cjkLeaks(modal, userData);
+    expect(leaked.join(" | ")).toBe("");
+  });
+
+  it("renders the Agent edit form without Chinese text", async () => {
+    history.replaceState(null, "", "/?view=agents");
+    renderApp();
+    await screen.findByText("Start with a question.");
+    await waitFor(() => expect(overlay()).toBeTruthy());
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Edit Agent$/ }),
+    );
+    const form = (await waitFor(() => {
+      const element = document.querySelector(".entity-editor");
+      expect(element).toBeTruthy();
+      return element as HTMLElement;
+    })) as HTMLElement;
+    const leaked = cjkLeaks(form, userData);
+    expect(leaked.join(" | ")).toBe("");
+  });
+
+  it("renders a group conversation's member panel without Chinese text", async () => {
+    renderApp();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Group thread/ }),
+    );
+    await screen.findByText("Here is the plan.");
+    const members = (await waitFor(() => {
+      const element = document.querySelector(".context-section");
+      expect(element).toBeTruthy();
+      return element as HTMLElement;
+    })) as HTMLElement;
+    const leaked = cjkLeaks(members, userData);
+    expect(leaked.join(" | ")).toBe("");
+  });
+
+  it("renders the selected goal's run policy without Chinese text", async () => {
+    history.replaceState(null, "", "/?view=groups");
+    renderApp();
+    await screen.findByText("Start with a question.");
+    await waitFor(() => expect(overlay()).toBeTruthy());
+    const tabs = document.querySelectorAll(
+      ".group-detail-tabs [role='tab']",
+    ) as NodeListOf<HTMLElement>;
+    const goalsTab = Array.from(tabs).find(
+      (tab) => tab.textContent === "Goals",
+    ) as HTMLElement;
+    await userEvent.click(goalsTab);
+    // An active goal is auto-selected, which is what mounts the run policy.
+    const policy = (await waitFor(() => {
+      const element = document.querySelector(".goal-run-policy");
+      expect(element).toBeTruthy();
+      return element as HTMLElement;
+    })) as HTMLElement;
+    const leaked = cjkLeaks(policy, userData);
+    expect(leaked.join(" | ")).toBe("");
+  });
+
+  it("renders the artifact review forms without Chinese text", async () => {
+    history.replaceState(null, "", "/?view=groups");
+    renderApp();
+    await screen.findByText("Start with a question.");
+    await waitFor(() => expect(overlay()).toBeTruthy());
+    const tabs = document.querySelectorAll(
+      ".group-detail-tabs [role='tab']",
+    ) as NodeListOf<HTMLElement>;
+    const goalsTab = Array.from(tabs).find(
+      (tab) => tab.textContent === "Goals",
+    ) as HTMLElement;
+    await userEvent.click(goalsTab);
+    // The file check and the receipt form mount only for a submitted artifact on a
+    // task that requires those checks.
+    await waitFor(() => {
+      expect(document.querySelector(".artifact-test-receipt")).toBeTruthy();
+    });
+    const receipts = document.querySelector(
+      ".artifact-test-receipt",
+    ) as HTMLElement;
+    expect(cjkLeaks(receipts, userData).join(" | ")).toBe("");
+    const card = receipts.closest(".review-card") as HTMLElement;
+    expect(cjkLeaks(card, userData).join(" | ")).toBe("");
+  });
+});
+
+// These two surfaces render only from a component-level mount: the history panel
+// needs a native or ACP conversation, and the attachment strip needs an upload. A
+// full-shell sweep reached neither, so each is mounted directly in English.
+describe("English component surfaces", () => {
+  it("renders the native run history panel without Chinese text", async () => {
+    const { NativeHistoryPanel } = await import("./NativeHistoryPanel");
+    const { renderWithPrefs } = await import("./testRender");
+    const { container } = renderWithPrefs(
+      <NativeHistoryPanel
+        items={[
+          {
+            cursor: 7,
+            type: "run.interrupted",
+            occurred_at: "2026-12-03T00:00:00Z",
+            run_id: "run-1",
+            status: "interrupted",
+            error_code: "recovery_required",
+          },
+        ]}
+        loading={false}
+        error=""
+        hasMore
+        onRefresh={() => undefined}
+        onMore={() => undefined}
+      />,
+    );
+    const panel = container.querySelector(
+      ".native-history-panel",
+    ) as HTMLElement;
+    expect(panel).toBeTruthy();
+    expect(cjkLeaks(panel).join(" | ")).toBe("");
+  });
+
+  it("renders the composer attachment strip without Chinese text", async () => {
+    const { MentionTextarea } = await import("./MentionTextarea");
+    const { renderWithPrefs } = await import("./testRender");
+    const { container } = renderWithPrefs(
+      <MentionTextarea
+        value=""
+        onChange={() => undefined}
+        onSubmit={() => undefined}
+        candidates={[]}
+        placeholder="Message"
+        ariaLabel="Message"
+        attachments={[
+          {
+            id: "att-1",
+            filename: "notes.txt",
+            size_bytes: 12,
+            media_type: "text/plain",
+          },
+        ]}
+        onRemoveAttachment={() => undefined}
+      />,
+    );
+    const strip = container.querySelector(".attachment-strip") as HTMLElement;
+    expect(strip).toBeTruthy();
+    expect(cjkLeaks(strip).join(" | ")).toBe("");
   });
 });
