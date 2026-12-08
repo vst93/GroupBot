@@ -1717,7 +1717,7 @@ export function App() {
             />
             <span>{connectionLabel(connection, t)}</span>
             <span className="connection-tail">
-              {connection === "live" ? "LIVE" : ""}
+              {connection === "live" ? t("state.live") : ""}
             </span>
           </div>
           <button className="user-card" onClick={signOut}>
