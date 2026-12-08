@@ -308,6 +308,7 @@ describe("GroupBot web shell", () => {
         mentions: [nativeAgent.id],
         attachments: [],
         reply_to: "",
+        context_refs: [],
       }),
     );
   });

@@ -690,6 +690,9 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 		Attachments []string `json:"attachments"`
 		// ReplyTo quotes an earlier message in the same conversation.
 		ReplyTo string `json:"reply_to"`
+		// ContextRefs names excerpts from other conversations the Owner chose to
+		// bring in. Only ids are accepted; the server reads the text.
+		ContextRefs []storage.ContextRef `json:"context_refs"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -731,7 +734,7 @@ func (a *API) send(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "too_many_attachments", "At most 5 attachments per message")
 		return
 	}
-	m, runs, replayed, err := a.service.Store.SendMessageWithReply(r.Context(), owner, r.PathValue("id"), key, body.Content, body.Mentions, body.ReplyTo, body.Attachments...)
+	m, runs, replayed, err := a.service.Store.SendMessageWithContext(r.Context(), owner, r.PathValue("id"), key, body.Content, body.Mentions, body.ReplyTo, body.ContextRefs, body.Attachments...)
 	if err != nil {
 		failure(w, err)
 		return

@@ -29,6 +29,7 @@ import type {
   Member,
   Memory,
   APIToken,
+  ContextRef,
   ConversationUnread,
   IMBinding,
   MessageSearchHit,
@@ -863,6 +864,7 @@ export const api = {
     key: string,
     attachments: string[] = [],
     replyTo = "",
+    contextRefs: ContextRef[] = [],
   ) =>
     request<{
       message: Message;
@@ -872,7 +874,13 @@ export const api = {
     }>(`/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`, {
       method: "POST",
       headers: { "Idempotency-Key": key },
-      body: JSON.stringify({ content, mentions, attachments, reply_to: replyTo }),
+      body: JSON.stringify({
+        content,
+        mentions,
+        attachments,
+        reply_to: replyTo,
+        context_refs: contextRefs,
+      }),
     }),
   uploadAttachment: (conversationId: string, file: File) =>
     request<Attachment>(

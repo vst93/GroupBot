@@ -388,7 +388,18 @@ func deliverReply(ctx context.Context, tx *sql.Tx, r Run, m Message) error {
 // same conversation. The quote is validated here rather than in the handler so
 // every caller (web, IM, tools) gets the same rule.
 func (s *Store) SendMessageWithReply(ctx context.Context, owner, conversation, key, content string, mentions []string, replyTo string, attachmentIDs ...string) (Message, []Run, bool, error) {
+	return s.SendMessageWithContext(ctx, owner, conversation, key, content, mentions, replyTo, nil, attachmentIDs...)
+}
+
+// SendMessageWithContext sends a message that may quote an earlier message and
+// may reference excerpts from other conversations. Both are validated against
+// the Owner inside the same transaction that records the Runs, so a reference
+// can never be stored without being authorized.
+func (s *Store) SendMessageWithContext(ctx context.Context, owner, conversation, key, content string, mentions []string, replyTo string, refs []ContextRef, attachmentIDs ...string) (Message, []Run, bool, error) {
 	if err := s.ensureResourceArchives(ctx); err != nil {
+		return Message{}, nil, false, err
+	}
+	if err := s.ensureMessageContextRefs(ctx); err != nil {
 		return Message{}, nil, false, err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -400,10 +411,17 @@ func (s *Store) SendMessageWithReply(ctx context.Context, owner, conversation, k
 	if err != nil || replayed {
 		return m, runs, replayed, err
 	}
+	if err = attachContextRefsTx(ctx, tx, owner, m.ID, refs); err != nil {
+		return Message{}, nil, false, err
+	}
 	if err = s.attachToMessageTx(ctx, tx, owner, conversation, m.ID, attachmentIDs); err != nil {
 		return Message{}, nil, false, err
 	}
-	return m, runs, false, tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return Message{}, nil, false, err
+	}
+	m.ContextRefs = refs
+	return m, runs, false, nil
 }
 
 func (s *Store) SendMessage(ctx context.Context, owner, conversation, key, content string, mentions []string, attachmentIDs ...string) (Message, []Run, bool, error) {

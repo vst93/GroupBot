@@ -62,16 +62,19 @@ type Conversation struct {
 type Message struct {
 	// ReplyToID points at the quoted message in the same conversation. Empty for
 	// an ordinary message.
-	ReplyToID      string   `json:"reply_to_id,omitempty"`
-	SourceRunID    string   `json:"source_run_id,omitempty"`
-	AuthorAgentID  string   `json:"author_agent_id"`
-	Mentions       []string `json:"mentions"`
-	ID             string   `json:"id"`
-	ConversationID string   `json:"conversation_id"`
-	Seq            int64    `json:"seq"`
-	Role           string   `json:"role"`
-	Content        string   `json:"content"`
-	CreatedAt      string   `json:"created_at"`
+	ReplyToID string `json:"reply_to_id,omitempty"`
+	// ContextRefs names excerpts from other conversations that were brought into
+	// this message's turn. Stored as references, never as copied text.
+	ContextRefs    []ContextRef `json:"context_refs,omitempty"`
+	SourceRunID    string       `json:"source_run_id,omitempty"`
+	AuthorAgentID  string       `json:"author_agent_id"`
+	Mentions       []string     `json:"mentions"`
+	ID             string       `json:"id"`
+	ConversationID string       `json:"conversation_id"`
+	Seq            int64        `json:"seq"`
+	Role           string       `json:"role"`
+	Content        string       `json:"content"`
+	CreatedAt      string       `json:"created_at"`
 }
 type Run struct {
 	NativeFence     int64   `json:"native_fence,omitempty"`
@@ -706,7 +709,19 @@ func (s *Store) Messages(ctx context.Context, owner, conversation string, after 
 		}
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	// References are resolved in one query for the page, so a long page does not
+	// turn into one lookup per message.
+	if err = s.ensureMessageContextRefs(ctx); err != nil {
+		return nil, err
+	}
+	if err = s.contextRefsForConversation(ctx, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 func (s *Store) EventCursor(ctx context.Context, owner, conversation string) (int64, error) {
 	if _, err := s.Conversation(ctx, owner, conversation); err != nil {

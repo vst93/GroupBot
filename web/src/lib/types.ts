@@ -311,6 +311,11 @@ export type UsageReport = {
   native_runs: number;
   unknown_runs: number;
 };
+export type ContextRef = {
+  conversation_id: string;
+  message_id: string;
+  conversation_title?: string;
+};
 export type MessageQuote = {
   id: string;
   content: string;
@@ -382,6 +387,7 @@ export type Message = {
   author_agent_id: string;
   created_at: string;
   reply_to_id?: string;
+  context_refs?: ContextRef[];
 };
 export type Run = {
   id: string;

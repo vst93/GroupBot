@@ -15,6 +15,7 @@ import {
   Hash,
   Inbox as InboxIcon,
   LoaderCircle,
+  Link2,
   LockKeyhole,
   RotateCcw,
   Search,
@@ -62,7 +63,7 @@ import { NativeHistoryPanel } from "./NativeHistoryPanel";
 import { ToolPolicyCard } from "./ToolPolicy";
 import { MentionTextarea, mentionedAgentIds } from "./MentionTextarea";
 import { CopyMessage, MarkdownBlock } from "./MarkdownBlock";
-import type { Attachment, MessageSearchHit } from "../lib/types";
+import type { Attachment, ContextRef, MessageSearchHit } from "../lib/types";
 import { ScheduleManager } from "./ScheduleManager";
 import { ScheduleOverview } from "./ScheduleOverview";
 import { UsageOverview } from "./UsageOverview";
@@ -211,6 +212,14 @@ export function App() {
   // The message being quoted, if any. Cleared on send and on conversation
   // switch so a quote can never leak into the next message by accident.
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  // Cross-conversation excerpts the Owner explicitly picked. Only ids travel to
+  // the server, which reads the text, so a client cannot inject arbitrary
+  // "context" into a prompt.
+  const [contextRefs, setContextRefs] = useState<ContextRef[]>([]);
+  const [refPickerOpen, setRefPickerOpen] = useState(false);
+  const [refQuery, setRefQuery] = useState("");
+  const [refResults, setRefResults] = useState<MessageSearchHit[]>([]);
+  const [refSearching, setRefSearching] = useState(false);
   const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>(
     [],
   );
@@ -775,6 +784,8 @@ export function App() {
     setPendingAttachments([]);
     setAttachmentError("");
     setReplyTo(null);
+    setContextRefs([]);
+    setRefPickerOpen(false);
   }, [activeId]);
   useEffect(() => {
     let current = true;
@@ -1172,6 +1183,7 @@ export function App() {
         key,
         pendingAttachments.map((item) => item.id),
         replyTo?.id ?? "",
+        contextRefs,
       );
       idempotencyRef.current = undefined;
       if (activeRef.current !== active.id) return;
@@ -1179,6 +1191,7 @@ export function App() {
       setDeferredMessage("");
       setPendingAttachments([]);
       setReplyTo(null);
+      setContextRefs([]);
       setRuns((current) => [
         ...current.filter(
           (run) => !result.runs.some((next) => next.id === run.id),
@@ -1262,6 +1275,27 @@ export function App() {
   useEffect(() => {
     void refreshUnread();
   }, [refreshUnread, conversations.length]);
+
+  // Referencing another conversation starts from the Owner's own search, so a
+  // message can only be picked from conversations they already own.
+  const searchRefs = useCallback(async (query: string) => {
+    setRefQuery(query);
+    if (query.trim().length < 2) {
+      setRefResults([]);
+      return;
+    }
+    setRefSearching(true);
+    try {
+      const page = await api.searchMessages(query, 20);
+      setRefResults(
+        page.items.filter((hit) => hit.conversation_id !== activeId),
+      );
+    } catch {
+      setRefResults([]);
+    } finally {
+      setRefSearching(false);
+    }
+  }, []);
 
   const attachFiles = async (files: FileList) => {
     if (!active) return;
@@ -2051,6 +2085,95 @@ export function App() {
                     </button>
                   </div>
                 )}
+                {contextRefs.length > 0 && (
+                  <div className="ref-chips">
+                    {contextRefs.map((ref) => (
+                      <span className="ref-chip" key={ref.message_id}>
+                        <b>其他会话</b>
+                        <span>{ref.conversation_title || "未命名会话"}</span>
+                        <button
+                          type="button"
+                          aria-label="移除引用片段"
+                          onClick={() =>
+                            setContextRefs((current) =>
+                              current.filter(
+                                (item) => item.message_id !== ref.message_id,
+                              ),
+                            )
+                          }
+                        >
+                          <X size={11} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {refPickerOpen && (
+                  <div className="ref-picker">
+                    <div className="ref-picker-head">
+                      <b>引用其他会话</b>
+                      <button
+                        type="button"
+                        aria-label="关闭引用片段选择"
+                        onClick={() => setRefPickerOpen(false)}
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                    <input
+                      className="ref-picker-input"
+                      value={refQuery}
+                      placeholder="搜索你其他会话里的消息…"
+                      aria-label="搜索引用片段"
+                      onChange={(event) => void searchRefs(event.target.value)}
+                    />
+                    <div className="ref-picker-results">
+                      {refSearching && (
+                        <span className="ref-picker-hint">搜索中…</span>
+                      )}
+                      {!refSearching && refQuery.trim().length < 2 && (
+                        <span className="ref-picker-hint">
+                          输入至少 2 个字符
+                        </span>
+                      )}
+                      {!refSearching &&
+                        refQuery.trim().length >= 2 &&
+                        refResults.length === 0 && (
+                          <span className="ref-picker-hint">
+                            没有匹配的消息
+                          </span>
+                        )}
+                      {refResults.map((hit) => (
+                        <button
+                          type="button"
+                          key={hit.id}
+                          className="ref-picker-hit"
+                          onClick={() => {
+                            setContextRefs((current) =>
+                              current.some((item) => item.message_id === hit.id)
+                                ? current
+                                : [
+                                    ...current,
+                                    {
+                                      conversation_id: hit.conversation_id,
+                                      message_id: hit.id,
+                                      conversation_title:
+                                        hit.conversation_title,
+                                    },
+                                  ].slice(0, 5),
+                            );
+                            setRefPickerOpen(false);
+                            setRefQuery("");
+                            setRefResults([]);
+                          }}
+                        >
+                          <b>{hit.conversation_title || "未命名会话"}</b>
+                          <span>{hit.content.slice(0, 120)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <MentionTextarea
                   value={draft}
                   onChange={setDraft}
@@ -2082,6 +2205,19 @@ export function App() {
                     </span>
                   </div>
                   <div className="composer-actions">
+                    <button
+                      type="button"
+                      className="composer-ref"
+                      aria-label="引用其他会话"
+                      title="引用其他会话的片段"
+                      onClick={() => {
+                        setRefPickerOpen((open) => !open);
+                        setRefQuery("");
+                        setRefResults([]);
+                      }}
+                    >
+                      <Link2 size={14} />
+                    </button>
                     <span className="composer-model">
                       {isNative
                         ? "Pi 原生 · 费用未知"

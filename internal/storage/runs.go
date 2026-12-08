@@ -199,6 +199,11 @@ func (s *Store) Input(ctx context.Context, r Run) (Input, error) {
 	if err = s.db.QueryRowContext(ctx, "SELECT owner_id FROM conversations WHERE id=?", r.ConversationID).Scan(&owner); err != nil {
 		return in, err
 	}
+	// Cross-conversation references reach the legacy runtime the same way: as
+	// bounded, labelled excerpts in this turn's prompt.
+	if excerpts, refErr := s.resolveContextRefsDB(ctx, r.MessageID); refErr == nil {
+		in.Current.Content += ContextRefsPrompt(excerpts)
+	}
 	in.Attachments, err = s.attachmentsForMessage(ctx, owner, r.MessageID)
 	return in, err
 }

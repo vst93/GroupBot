@@ -5685,3 +5685,140 @@ kbd {
   background: rgba(255, 255, 255, 0.08);
   color: var(--fg);
 }
+/* Cross-conversation context: chips in the composer and a compact picker.
+   The picker searches only the Owner's own messages, so it cannot be used to
+   probe another account. */
+.composer-ref {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.composer-ref:hover {
+  color: var(--fg);
+  border-color: var(--line-strong, rgba(255, 255, 255, 0.24));
+}
+.ref-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 5px 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2, rgba(255, 255, 255, 0.03));
+  font-size: 10px;
+  max-width: 100%;
+}
+.ref-chip b {
+  color: var(--blue);
+  font-weight: 600;
+}
+.ref-chip span {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 180px;
+}
+.ref-chip button {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ref-chip button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--fg);
+}
+.ref-picker {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel, #14161a);
+  margin-bottom: 6px;
+  overflow: hidden;
+}
+.ref-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+}
+.ref-picker-head button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ref-picker-input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  font-size: 11px;
+  outline: none;
+}
+.ref-picker-results {
+  max-height: 190px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.ref-picker-hint {
+  padding: 9px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.ref-picker-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-size: 10px;
+}
+.ref-picker-hit:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.ref-picker-hit b {
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 10px;
+}
+.ref-picker-hit span {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

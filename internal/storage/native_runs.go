@@ -97,6 +97,11 @@ func (s *Store) NativeInput(ctx context.Context, r Run) (NativeInput, error) {
 			in.Text += QuotePrompt(quoted, author)
 		}
 	}
+	// Referenced excerpts from other conversations are added as labelled data,
+	// the same way a quote is: this turn's text grows, history is untouched.
+	if excerpts, refErr := resolveContextRefs(ctx, tx, r.MessageID); refErr == nil {
+		in.Text += ContextRefsPrompt(excerpts)
+	}
 	if in.MCPServers, err = s.mcpServersEnvTx(ctx, tx, owner, r.AgentID); err != nil {
 		return in, err
 	}
