@@ -81,7 +81,11 @@ describe("interface strings live in the dictionary", () => {
 
   it("has no Chinese literal in the Go service either", () => {
     const offenders: string[] = [];
-    for (const file of goFiles(join(repo, "internal"))) {
+    // cmd and extensions are part of the shipped surface too: the CLI prints help
+    // text and the extension is loaded by the native Agent, so neither may carry
+    // copy that only one language can read.
+    const dirs = [join(repo, "internal"), join(repo, "cmd")].flatMap(goFiles);
+    for (const file of dirs) {
       const rel = relative(repo, file).split("\\").join("/");
       const lines = stripComments(readFileSync(file, "utf8")).split("\n");
       lines.forEach((line, index) => {
