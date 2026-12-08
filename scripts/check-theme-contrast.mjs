@@ -162,18 +162,24 @@ try {
   });
 
   browser = await chromium.launch();
-  const sweep = async (theme) => {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+
+  // sweep measures a set of pages in one theme and returns the worst instance of
+  // each element. `scenario` decides which pages and which viewport, because the
+  // surfaces differ: the workspace needs an owner token, the login page must not
+  // have one, and the narrow viewport exercises different layout rules.
+  const sweep = async (theme, scenario) => {
+    const page = await browser.newPage({ viewport: scenario.viewport });
     await page.addInitScript(
-      ([ownerToken, chosen]) => {
-        localStorage.setItem("groupbot.owner-token", ownerToken);
+      ([ownerToken, chosen, signedIn]) => {
+        if (signedIn) localStorage.setItem("groupbot.owner-token", ownerToken);
         localStorage.setItem("groupbot.theme", chosen);
       },
-      [token, theme],
+      [token, theme, scenario.signedIn],
     );
     const seen = new Map();
-    for (const view of VIEWS) {
-      await page.goto(`${base}/?view=${view}`);
+    for (const view of scenario.views) {
+      const url = view === "login" ? base + "/" : `${base}/?view=${view}`;
+      await page.goto(url);
       await page.waitForTimeout(1300);
       for (const row of await page.evaluate(measureInPage)) {
         const key = `${view}::${row.key}`;
@@ -185,8 +191,46 @@ try {
     return seen;
   };
 
-  const light = await sweep("light");
-  const dark = await sweep("dark");
+  // Three scenarios, because each one was a blind spot at some point: the
+  // workspace at desktop width, the login page (which needs no token and was
+  // never rendered before), and the workspace at phone width.
+  const scenarios = [
+    {
+      name: "desktop",
+      signedIn: true,
+      viewport: { width: 1440, height: 900 },
+      views: VIEWS,
+    },
+    {
+      name: "login",
+      signedIn: false,
+      viewport: { width: 1440, height: 900 },
+      views: ["login"],
+    },
+    {
+      name: "narrow",
+      signedIn: true,
+      viewport: { width: 390, height: 844 },
+      views: VIEWS,
+    },
+  ];
+
+  const light = new Map();
+  const dark = new Map();
+  for (const scenario of scenarios) {
+    for (const [row, theme] of [
+      [await sweep("light", scenario), "light"],
+      [await sweep("dark", scenario), "dark"],
+    ]) {
+      const target = theme === "light" ? light : dark;
+      for (const [key, value] of row) {
+        const scoped = `${scenario.name}::${key}`;
+        if (!target.has(scoped) || value.ratio < target.get(scoped).ratio) {
+          target.set(scoped, value);
+        }
+      }
+    }
+  }
 
   const regressions = [];
   const preExisting = [];
@@ -201,7 +245,9 @@ try {
   }
 
   console.log(
-    `measured ${light.size} text nodes per theme across ${VIEWS.length} views`,
+    `measured ${light.size} text nodes per theme across ${scenarios.length} scenarios (${scenarios
+      .map((scenario) => `${scenario.name}:${scenario.views.length}`)
+      .join(", ")})`,
   );
   console.log(`dark-only regressions below ${AA}:1: ${regressions.length}`);
   for (const item of regressions.sort((a, b) => a.darkRow.ratio - b.darkRow.ratio)) {
