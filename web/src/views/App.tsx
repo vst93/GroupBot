@@ -139,6 +139,18 @@ function nativeCollaborationOperationLabel(
   return key ? t(key) : t("app.op.unauthorized");
 }
 
+// The service names its runtimes in one language, so the client maps the known ids
+// to the dictionary and only falls back to the server's own name for an id it does
+// not know. Otherwise an English UI would show Chinese runtime names.
+function toolLabel(
+  tool: { id: string; name: string },
+  t: (key: string) => string,
+) {
+  if (tool.id === "mock") return t("create.toolLocal");
+  if (tool.id === "pi-native") return t("create.toolNative");
+  return tool.name;
+}
+
 function nativeDeliveryLabel(
   delivery: NativeMessageDelivery,
   t: (key: string, params?: Record<string, string | number>) => string,
@@ -3627,7 +3639,7 @@ function CreateModal({
                     value={tool.id}
                     disabled={!tool.available}
                   >
-                    {tool.name}
+                    {toolLabel(tool, t)}
                     {tool.available ? "" : t("create.toolUnavailable")}
                   </option>
                 ))}

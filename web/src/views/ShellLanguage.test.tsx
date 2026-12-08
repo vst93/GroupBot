@@ -628,6 +628,27 @@ describe("English surfaces behind an interaction", () => {
             native_chat_ready: true,
           });
         if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
+        // The service names its runtimes in Chinese. Returning an empty list here
+        // made the modal fall back to its own local list, so the real defect — the
+        // server's Chinese runtime names reaching an English UI — stayed hidden.
+        if (path.endsWith("/api/v1/tools"))
+          return json({
+            items: [
+              {
+                id: "mock",
+                name: "本地测试工具",
+                description: "用于界面和流程验证，不调用模型。",
+                available: true,
+              },
+              {
+                id: "pi-native",
+                name: "Pi 原生工具载体",
+                description:
+                  "由服务主机上的 Pi CLI 管理模型、Session 和工具配置。",
+                available: true,
+              },
+            ],
+          });
         if (path.endsWith("/api/v1/groups")) return json({ items: [group] });
         if (path.endsWith("/api/v1/conversations/unread"))
           return json({ items: [], total: 0 });
