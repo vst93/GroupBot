@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Gavel, Plus, RefreshCw, Sparkles, X } from "lucide-react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 import type {
   Group,
   GroupCapability,
@@ -20,6 +21,7 @@ export function GroupGovernance({
   group: Group;
   onError: (message: string) => void;
 }) {
+  const { t } = usePreferences();
   const [proposals, setProposals] = useState<GroupProposal[]>([]);
   const [reflections, setReflections] = useState<ReflectionRequest[]>([]);
   const [control, setControl] = useState<ReflectionControl | null>(null);
@@ -44,7 +46,7 @@ export function GroupGovernance({
       setControl(reflectionControl);
       setCapabilities(capabilityPage.items);
     } catch (error) {
-      onError(error instanceof Error ? error.message : "无法载入小组治理");
+      onError(error instanceof Error ? error.message : t("gov.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -60,7 +62,7 @@ export function GroupGovernance({
       await action();
       await refresh();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "操作失败");
+      onError(error instanceof Error ? error.message : t("gov.actionFailed"));
     } finally {
       setBusy(false);
     }
@@ -76,12 +78,12 @@ export function GroupGovernance({
             <Gavel size={16} />
           </div>
           <div>
-            <h2>提案</h2>
-            <p>成员提出的变更，由负责人或你决定</p>
+            <h2>{t("gov.proposalsTitle")}</h2>
+            <p>{t("gov.proposalsSub")}</p>
           </div>
           <button
             className="icon-button"
-            aria-label="刷新治理状态"
+            aria-label={t("gov.refresh")}
             onClick={() => void refresh()}
             disabled={busy}
           >
@@ -89,7 +91,7 @@ export function GroupGovernance({
           </button>
         </div>
         {proposals.length === 0 ? (
-          <p className="field-hint">还没有提案。</p>
+          <p className="field-hint">{t("gov.noProposals")}</p>
         ) : (
           <ul className="knowledge-board">
             {proposals.map((proposal) => (
@@ -99,14 +101,16 @@ export function GroupGovernance({
                   <p>{proposal.body}</p>
                   <span className={`memory-state ${proposal.status}`}>
                     {proposal.status === "open"
-                      ? "待决"
+                      ? t("gov.status.open")
                       : proposal.status === "accepted"
-                        ? "已采纳"
+                        ? t("gov.status.accepted")
                         : proposal.status === "rejected"
-                          ? "已拒绝"
+                          ? t("gov.status.rejected")
                           : proposal.status}
                   </span>
-                  {proposal.decision && <p>决定：{proposal.decision}</p>}
+                  {proposal.decision && (
+                    <p>{t("gov.decision", { decision: proposal.decision })}</p>
+                  )}
                 </div>
                 {proposal.status === "open" && (
                   <div className="governance-actions">
@@ -123,7 +127,7 @@ export function GroupGovernance({
                         )
                       }
                     >
-                      <Check size={13} /> 采纳
+                      <Check size={13} /> {t("gov.approve")}
                     </button>
                     <button
                       className="text-button danger-text"
@@ -138,7 +142,7 @@ export function GroupGovernance({
                         )
                       }
                     >
-                      <X size={13} /> 拒绝
+                      <X size={13} /> {t("gov.reject")}
                     </button>
                   </div>
                 )}
@@ -159,7 +163,7 @@ export function GroupGovernance({
             });
           }}
         >
-          <label htmlFor="proposal-title">提案标题</label>
+          <label htmlFor="proposal-title">{t("gov.titleLabel")}</label>
           <input
             id="proposal-title"
             required
@@ -169,7 +173,7 @@ export function GroupGovernance({
               setDraft((current) => ({ ...current, title: event.target.value }))
             }
           />
-          <label htmlFor="proposal-body">内容</label>
+          <label htmlFor="proposal-body">{t("gov.bodyLabel")}</label>
           <textarea
             id="proposal-body"
             rows={3}
@@ -184,7 +188,7 @@ export function GroupGovernance({
             type="submit"
             disabled={busy || !draft.title.trim() || !draft.body.trim()}
           >
-            <Plus size={14} /> 提交提案
+            <Plus size={14} /> {t("gov.submit")}
           </button>
         </form>
       </section>
@@ -195,8 +199,8 @@ export function GroupGovernance({
             <Sparkles size={16} />
           </div>
           <div>
-            <h2>反思</h2>
-            <p>按成果复盘的记录与策略提案</p>
+            <h2>{t("gov.reflectionsTitle")}</h2>
+            <p>{t("gov.reflectionsSub")}</p>
           </div>
         </div>
         {control && (
@@ -216,20 +220,19 @@ export function GroupGovernance({
               }
             />
             <span>
-              允许该小组自动反思（每日上限 {control.daily_run_limit} 次，消耗
-              模型额度）
+              {t("gov.reflectionToggle", { limit: control.daily_run_limit })}
             </span>
           </label>
         )}
         {reflections.length === 0 ? (
-          <p className="field-hint">还没有反思记录。</p>
+          <p className="field-hint">{t("gov.noReflections")}</p>
         ) : (
           <ul className="knowledge-board">
             {reflections.map((reflection) => (
               <li key={reflection.id}>
                 <div>
                   <b>{reflection.trigger}</b>
-                  <p>{reflection.result || "尚无结果"}</p>
+                  <p>{reflection.result || t("gov.noResult")}</p>
                   <span className={`memory-state ${reflection.status}`}>
                     {reflection.status}
                   </span>
@@ -238,9 +241,7 @@ export function GroupGovernance({
             ))}
           </ul>
         )}
-        <p className="field-hint">
-          策略提案由反思产出，采纳后才会改变小组运行策略。
-        </p>
+        <p className="field-hint">{t("gov.reflectionHint")}</p>
       </section>
 
       <section className="settings-card">
@@ -249,12 +250,12 @@ export function GroupGovernance({
             <Gavel size={16} />
           </div>
           <div>
-            <h2>能力目录</h2>
-            <p>供其他小组发现与委托的能力描述</p>
+            <h2>{t("gov.capabilitiesTitle")}</h2>
+            <p>{t("gov.capabilitiesSub")}</p>
           </div>
         </div>
         {capabilities.length === 0 ? (
-          <p className="field-hint">还没有公开能力。</p>
+          <p className="field-hint">{t("gov.noCapabilities")}</p>
         ) : (
           <ul className="knowledge-board">
             {capabilities.map((item) => (
@@ -264,7 +265,9 @@ export function GroupGovernance({
                   <p>{item.description}</p>
                 </div>
                 <span className={`memory-state ${item.status}`}>
-                  {item.status === "active" ? "有效" : "已撤销"}
+                  {item.status === "active"
+                    ? t("gov.capabilityActive")
+                    : t("gov.capabilityRetired")}
                 </span>
               </li>
             ))}
@@ -283,7 +286,7 @@ export function GroupGovernance({
             });
           }}
         >
-          <label htmlFor="capability-tag">能力标签</label>
+          <label htmlFor="capability-tag">{t("gov.tagLabel")}</label>
           <input
             id="capability-tag"
             required
@@ -296,7 +299,9 @@ export function GroupGovernance({
               }))
             }
           />
-          <label htmlFor="capability-description">描述</label>
+          <label htmlFor="capability-description">
+            {t("gov.descriptionLabel")}
+          </label>
           <textarea
             id="capability-description"
             rows={2}
@@ -316,7 +321,7 @@ export function GroupGovernance({
               busy || !capability.tag.trim() || !capability.description.trim()
             }
           >
-            <Plus size={14} /> 登记能力
+            <Plus size={14} /> {t("gov.registerCapability")}
           </button>
         </form>
       </section>

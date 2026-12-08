@@ -247,7 +247,7 @@ no dark-only contrast regressions
 | 引用回复 | 已交付 | 3 存储 + 1 API + 2 Web，实跑通过 |
 | 引用其他会话作上下文 | 已交付 | 2 存储 + 1 API + 2 Web，实跑通过 |
 | PDF 文本解析 | 已交付 | 4 存储 + 1 API，实跑通过 |
-| 多语言与主题 | **主题已交付；语言部分交付** | 主题：4 不变量 + `check:theme`（3 场景 996 节点 × 2 套主题，0 个深色专属回归）。语言：12 项 i18n 用例；chats 视图 8 个状态实测 0 处残留；**其余 7 个视图正文仍为中文**（chats / usage / settings / memories / agents / schedules / inbox 及 groups 的 Overview 与 Schedules 面板均已归零；groups 的 Members 4/30、Tasks 26/53、Goals 49/79、Knowledge 19/44、Governance 30/61 仍为中文（合计 128 处，settings 的 1 处命中是语言切换按钮自身标签「中文」）），为明确边界而非遗漏 |
+| 多语言与主题 | **主题已交付；语言部分交付** | 主题：4 不变量 + `check:theme`（3 场景 996 节点 × 2 套主题，0 个深色专属回归）。语言：12 项 i18n 用例；chats 视图 8 个状态实测 0 处残留；**其余 7 个视图正文仍为中文**（英文模式逐面实测（真实二进制 + 真实 Chromium）已全部归零：chats 0、agents 0/13、schedules 0/9、inbox 0/10、memories 0/34、usage 0/28、settings 1/65、groups 的 Overview 0/40、Members 0/30、Tasks 0/52、Goals 0/79、Knowledge 0/44、Governance 0/59、Schedules 0/30。全部被测表面合计仅 1 处命中，即语言切换按钮自身的「中文」标签（必须保持中文）。），为明确边界而非遗漏 |
 
 复核时实际执行了 30 项 Go 证据测试与 19 项 Web 证据测试，全部 PASS（不是引用历史结果）。
 

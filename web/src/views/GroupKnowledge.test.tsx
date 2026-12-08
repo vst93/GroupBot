@@ -5,6 +5,12 @@ import { GroupKnowledge } from "./GroupKnowledge";
 import { UsageOverview } from "./UsageOverview";
 import { PreferencesProvider } from "../lib/prefs";
 
+// The panel reads its copy from the preference context; the default locale is
+// Chinese, so the existing assertions still describe the zh UI.
+function renderKnowledge(ui: React.ReactElement) {
+  return render(<PreferencesProvider>{ui}</PreferencesProvider>);
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -76,7 +82,7 @@ describe("GroupKnowledge", () => {
         return Response.json({});
       }),
     );
-    render(<GroupKnowledge group={group} onError={vi.fn()} />);
+    renderKnowledge(<GroupKnowledge group={group} onError={vi.fn()} />);
     expect(await screen.findByText("完成登录改造")).toBeTruthy();
     expect(screen.getByText("待审核")).toBeTruthy();
     expect(screen.getByText("灰度比例？")).toBeTruthy();

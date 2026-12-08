@@ -11,6 +11,7 @@ import {
   Square,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 import { ArtifactTestReceipt } from "./ArtifactTestReceipt";
 import { ArtifactFileCheck } from "./ArtifactFileCheck";
 import { GoalRunPolicy } from "./GoalRunPolicy";
@@ -38,6 +39,7 @@ export function GoalsManager({
   onError: (message: string) => void;
   initialGroupId?: string;
 }) {
+  const { t } = usePreferences();
   const [groupID, setGroupID] = useState(initialGroupId || groups[0]?.id || "");
   useEffect(() => {
     if (groups.length)
@@ -138,7 +140,7 @@ export function GoalsManager({
           : (nextMembers.find((m) => !m.archived)?.agent_id ?? ""),
       );
     } catch (e) {
-      const message = e instanceof Error ? e.message : "目标工作区加载失败";
+      const message = e instanceof Error ? e.message : t("goal.loadFailed");
       setError(message);
       onError(message);
     } finally {
@@ -168,7 +170,8 @@ export function GoalsManager({
         }
       })
       .catch((e) => {
-        if (current) onError(e instanceof Error ? e.message : "无法载入 Drive");
+        if (current)
+          onError(e instanceof Error ? e.message : t("goal.driveLoadFailed"));
       });
     return () => {
       current = false;
@@ -180,8 +183,7 @@ export function GoalsManager({
       await fn();
       await refresh();
     } catch (e) {
-      const message =
-        e instanceof Error ? e.message : "操作失败，请检查状态后重试";
+      const message = e instanceof Error ? e.message : t("goal.actionFailed");
       setError(message);
       onError(message);
     } finally {
@@ -195,7 +197,8 @@ export function GoalsManager({
     try {
       setDriveSelection(await api.driveCandidate(selectedGoal, selectedAgent));
     } catch (e) {
-      const message = e instanceof Error ? e.message : "无法读取 Drive 候选";
+      const message =
+        e instanceof Error ? e.message : t("goal.driveCandidateFailed");
       setError(message);
       onError(message);
     } finally {
@@ -209,7 +212,7 @@ export function GoalsManager({
         .map((x) => x.trim())
         .filter(Boolean);
       if (!title.trim() || !objective.trim() || !acceptance_criteria.length)
-        throw new Error("请填写目标、说明和至少一条验收标准。");
+        throw new Error(t("goal.formIncomplete"));
       await api.createGoal(groupID, {
         title: title.trim(),
         objective: objective.trim(),
@@ -235,40 +238,41 @@ export function GoalsManager({
       )
     );
   };
+  // The dictionary covers the states the service emits; anything else is shown
+  // verbatim instead of being hidden behind a made-up label.
+  const knownStates = [
+    "draft",
+    "active",
+    "paused",
+    "cancelled",
+    "completed",
+    "needs_review",
+    "queued",
+    "leased",
+    "waiting",
+    "failed",
+    "interrupted",
+    "submitted",
+    "approved",
+    "rejected",
+    "pending",
+    "expired",
+  ];
   const stateLabel = (value: string) =>
-    ({
-      draft: "草稿",
-      active: "进行中",
-      paused: "已暂停",
-      cancelled: "已取消",
-      completed: "已完成",
-      needs_review: "待复核",
-      queued: "排队中",
-      leased: "租约中",
-      waiting: "等待成员",
-      failed: "失败",
-      interrupted: "中断",
-      submitted: "待审核",
-      approved: "已批准",
-      rejected: "已拒绝",
-      pending: "待处理",
-      expired: "已过期",
-    })[value] ?? value;
+    knownStates.includes(value) ? t(`goal.state.${value}`) : value;
   return (
     <div className="goal-manager">
       <div className="section-intro">
         <div>
-          <h2>目标与运行控制</h2>
-          <p>
-            只在明确入队时启动一次协作 Run；审批记录本身不会执行动作或扩大权限。
-          </p>
+          <h2>{t("goal.title")}</h2>
+          <p>{t("goal.intro")}</p>
         </div>
         <button
           className="secondary-button"
           onClick={() => void refresh()}
           disabled={loading}
         >
-          <RefreshCw size={15} /> 刷新
+          <RefreshCw size={15} /> {t("goal.refresh")}
         </button>
       </div>
       {error && (
@@ -277,7 +281,7 @@ export function GoalsManager({
           <span>{error}</span>
           <button
             className="icon-button"
-            aria-label="关闭错误"
+            aria-label={t("goal.closeError")}
             onClick={() => setError("")}
           >
             ×
@@ -287,14 +291,14 @@ export function GoalsManager({
       {groups.length === 0 ? (
         <div className="management-empty">
           <CircleCheck size={24} />
-          <b>先创建一个小组</b>
-          <span>Mission、Goal 和调度任务均属于一个小组。</span>
+          <b>{t("goal.needGroup")}</b>
+          <span>{t("goal.needGroupHint")}</span>
         </div>
       ) : (
         <>
           <div className="goal-toolbar">
             <label>
-              小组
+              {t("goal.groupLabel")}
               <select
                 value={groupID}
                 onChange={(e) => setGroupID(e.target.value)}
@@ -310,20 +314,24 @@ export function GoalsManager({
               <div className={`group-control-state ${control.execution_state}`}>
                 <span aria-hidden="true" />
                 {control.execution_state === "running"
-                  ? "接受新工作"
+                  ? t("goal.controlRunning")
                   : control.execution_state === "paused"
-                    ? "已暂停"
-                    : "紧急停止"}
+                    ? t("goal.controlPaused")
+                    : t("goal.controlStopped")}
               </div>
             )}
           </div>
           <section className="goal-control-card mission-card">
             <div>
-              <h3>{mission ? `Mission · ${mission.title}` : "可选 Mission"}</h3>
+              <h3>
+                {mission
+                  ? `Mission · ${mission.title}`
+                  : t("goal.missionOptional")}
+              </h3>
               <p>
                 {mission
-                  ? mission.description || "小组长期方向"
-                  : "为小组设定长期方向；不设置 Mission 也可以使用 Goals。"}
+                  ? mission.description || t("goal.missionFallback")
+                  : t("goal.missionHint")}
               </p>
             </div>
             {!mission && (
@@ -342,22 +350,22 @@ export function GoalsManager({
                 }}
               >
                 <input
-                  aria-label="Mission 名称"
+                  aria-label={t("goal.missionName")}
                   value={missionTitle}
                   onChange={(e) => setMissionTitle(e.target.value)}
-                  placeholder="长期方向"
+                  placeholder={t("goal.missionPlaceholder")}
                   maxLength={300}
                   required
                 />
                 <input
-                  aria-label="Mission 说明"
+                  aria-label={t("goal.missionDescription")}
                   value={missionDescription}
                   onChange={(e) => setMissionDescription(e.target.value)}
-                  placeholder="可选说明"
+                  placeholder={t("goal.missionDescriptionPlaceholder")}
                   maxLength={8000}
                 />
                 <button className="secondary-button" disabled={saving}>
-                  <Plus size={14} /> 创建 Mission
+                  <Plus size={14} /> {t("goal.createMission")}
                 </button>
               </form>
             )}
@@ -368,11 +376,8 @@ export function GoalsManager({
               aria-labelledby="control-heading"
             >
               <div>
-                <h3 id="control-heading">小组运行控制</h3>
-                <p>
-                  {control.stop_reason ||
-                    "暂停会取消未开始的 Job；停止会取消 Run 并等待 Worker 退出。"}
-                </p>
+                <h3 id="control-heading">{t("goal.runControl")}</h3>
+                <p>{control.stop_reason || t("goal.pauseHint")}</p>
               </div>
               <div className="goal-action-row">
                 {control.execution_state === "running" ? (
@@ -391,17 +396,13 @@ export function GoalsManager({
                         )
                       }
                     >
-                      <Pause size={15} /> 暂停新工作
+                      <Pause size={15} /> {t("goal.pauseNew")}
                     </button>
                     <button
                       className="danger-button"
                       disabled={saving}
                       onClick={() => {
-                        if (
-                          window.confirm(
-                            "紧急停止将取消本组正在执行的 Run，并且不能通过此页面恢复。继续？",
-                          )
-                        )
+                        if (window.confirm(t("goal.stopConfirm")))
                           void act(() =>
                             api.setGroupControl(
                               groupID,
@@ -412,7 +413,7 @@ export function GoalsManager({
                           );
                       }}
                     >
-                      <Square size={14} /> 紧急停止
+                      <Square size={14} /> {t("goal.stop")}
                     </button>
                   </>
                 ) : control.execution_state === "paused" ? (
@@ -430,11 +431,11 @@ export function GoalsManager({
                       )
                     }
                   >
-                    <Play size={15} /> 恢复接单
+                    <Play size={15} /> {t("goal.resumeAccepting")}
                   </button>
                 ) : (
                   <span className="goal-stop-note">
-                    已紧急停止。普通恢复不可用，请先人工核对运行状态。
+                    {t("goal.stoppedNote")}
                   </span>
                 )}
               </div>
@@ -448,8 +449,8 @@ export function GoalsManager({
                     <ShieldCheck size={16} />
                   </div>
                   <div>
-                    <h2>Native 受监督自治</h2>
-                    <p>默认关闭。开启后只允许绑定 Goal 或 Task 的后台 Job 进入 Claim。</p>
+                    <h2>{t("goal.autonomyTitle")}</h2>
+                    <p>{t("goal.autonomySub")}</p>
                   </div>
                 </div>
                 <label className="native-autonomy-toggle">
@@ -469,16 +470,14 @@ export function GoalsManager({
                   />
                   <span>
                     <strong>
-                      {nativeAutonomy.enabled ? "已允许后台 Claim" : "保持手动模式"}
+                      {nativeAutonomy.enabled
+                        ? t("goal.autonomyAllowed")
+                        : t("goal.autonomyManual")}
                     </strong>
-                    <small>
-                      Goal/Task 预算、失败退避、无进展 Watchdog、暂停/停止、native fencing 和 settlement barrier 仍然生效。
-                    </small>
+                    <small>{t("goal.autonomyStillApplies")}</small>
                   </span>
                 </label>
-                <p className="goal-muted">
-                  关闭策略不会终止已经租约中的工作；它会阻止后续 Native Job Claim。每次变更都会记录 Owner 审计事件。
-                </p>
+                <p className="goal-muted">{t("goal.autonomyOffNote")}</p>
               </section>
             )}
             <section className="settings-card">
@@ -488,15 +487,15 @@ export function GoalsManager({
                 </div>
                 <div>
                   <h2>Agent Drive</h2>
-                  <p>L0–L3 是配置偏好；目前不会自行创建周期工作或提高权限</p>
+                  <p>{t("goal.levelsNote")}</p>
                 </div>
               </div>
               {!members.length ? (
-                <p className="goal-muted">当前小组没有可配置成员。</p>
+                <p className="goal-muted">{t("goal.noMembers")}</p>
               ) : (
                 <>
                   <label className="goal-select-label">
-                    小组成员
+                    {t("goal.members")}
                     <select
                       value={selectedAgent}
                       onChange={(e) => setSelectedAgent(e.target.value)}
@@ -525,23 +524,21 @@ export function GoalsManager({
                       }}
                     >
                       <label>
-                        主动性
+                        {t("goal.initiative")}
                         <select
                           value={driveLevel}
                           onChange={(e) =>
                             setDriveLevel(Number(e.target.value))
                           }
                         >
-                          <option value={0}>L0 · 被动响应</option>
-                          <option value={1}>L1 · 定期检查（当前未调度）</option>
-                          <option value={2}>L2 · 主动发现（当前未调度）</option>
-                          <option value={3}>
-                            L3 · 授权内自主行动（当前未启用）
-                          </option>
+                          <option value={0}>{t("goal.level0")}</option>
+                          <option value={1}>{t("goal.level1")}</option>
+                          <option value={2}>{t("goal.level2")}</option>
+                          <option value={3}>{t("goal.level3")}</option>
                         </select>
                       </label>
                       <label>
-                        关注方向
+                        {t("goal.focus")}
                         <textarea
                           value={driveFocus}
                           onChange={(e) => setDriveFocus(e.target.value)}
@@ -555,10 +552,10 @@ export function GoalsManager({
                           checked={driveEnabled}
                           onChange={(e) => setDriveEnabled(e.target.checked)}
                         />
-                        允许未来阶段使用此 Drive 设置（不授予工具权限）
+                        {t("goal.driveAllow")}
                       </label>
                       <button className="secondary-button" disabled={saving}>
-                        <Check size={14} /> 保存 Drive 配置
+                        <Check size={14} /> {t("goal.saveDrive")}
                       </button>
                     </form>
                   )}
@@ -572,7 +569,7 @@ export function GoalsManager({
                 </div>
                 <div>
                   <h2>Goals</h2>
-                  <p>每个目标必须具备可验证的验收标准</p>
+                  <p>{t("goal.requireCriteria")}</p>
                 </div>
               </div>
               <form
@@ -583,7 +580,7 @@ export function GoalsManager({
                 }}
               >
                 <label>
-                  目标名称
+                  {t("goal.nameLabel")}
                   <input
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
@@ -592,7 +589,7 @@ export function GoalsManager({
                   />
                 </label>
                 <label>
-                  目标说明
+                  {t("goal.descLabel")}
                   <textarea
                     value={objective}
                     onChange={(e) => setObjective(e.target.value)}
@@ -602,7 +599,8 @@ export function GoalsManager({
                   />
                 </label>
                 <label>
-                  验收标准 <span>每行一条</span>
+                  {t("goal.criteriaLabel")}{" "}
+                  <span>{t("goal.criteriaHint")}</span>
                   <textarea
                     value={criteria}
                     onChange={(e) => setCriteria(e.target.value)}
@@ -615,18 +613,16 @@ export function GoalsManager({
                   className="primary-button"
                   disabled={!groupID || saving}
                 >
-                  <Plus size={15} /> 创建草稿
+                  <Plus size={15} /> {t("goal.createDraft")}
                 </button>
               </form>
               {loading ? (
                 <div className="management-empty">
                   <span className="spinner" />
-                  正在加载目标…
+                  {t("goal.loading")}
                 </div>
               ) : goals.length === 0 ? (
-                <div className="goal-empty">
-                  还没有目标。创建草稿后，可在检查边界和验收条件后显式启动。
-                </div>
+                <div className="goal-empty">{t("goal.empty")}</div>
               ) : (
                 <div className="goal-list">
                   {goals.map((g) => (
@@ -660,7 +656,7 @@ export function GoalsManager({
                                 void act(() => api.transitionGoal(g, "start"))
                               }
                             >
-                              <Play size={14} /> 启动
+                              <Play size={14} /> {t("goal.start")}
                             </button>
                           )}
                           {g.status === "active" && (
@@ -672,14 +668,14 @@ export function GoalsManager({
                                   void act(() => api.transitionGoal(g, "pause"))
                                 }
                               >
-                                <Pause size={14} /> 暂停目标
+                                <Pause size={14} /> {t("goal.pause")}
                               </button>
                               <button
                                 className="secondary-button"
                                 disabled={saving || !canComplete(g)}
                                 title={
                                   !canComplete(g)
-                                    ? "完成目标需要所有关联任务已完成，并且每项任务至少有一个已审核通过的 Artifact。"
+                                    ? t("goal.completeHint")
                                     : undefined
                                 }
                                 onClick={() =>
@@ -688,23 +684,19 @@ export function GoalsManager({
                                   )
                                 }
                               >
-                                <Check size={14} /> 完成目标
+                                <Check size={14} /> {t("goal.complete")}
                               </button>
                               <button
                                 className="text-button danger-text"
                                 disabled={saving}
                                 onClick={() => {
-                                  if (
-                                    window.confirm(
-                                      "取消目标会关闭未开始的任务，此操作不可撤销。继续？",
-                                    )
-                                  )
+                                  if (window.confirm(t("goal.cancelConfirm")))
                                     void act(() =>
                                       api.transitionGoal(g, "cancel"),
                                     );
                                 }}
                               >
-                                取消
+                                {t("goal.cancel")}
                               </button>
                             </>
                           )}
@@ -719,19 +711,21 @@ export function GoalsManager({
                                   )
                                 }
                               >
-                                <Play size={14} /> 恢复
+                                <Play size={14} /> {t("goal.resume")}
                               </button>
                               <button
                                 className="text-button danger-text"
                                 disabled={saving}
                                 onClick={() => {
-                                  if (window.confirm("取消这个目标？"))
+                                  if (
+                                    window.confirm(t("goal.cancelGoalConfirm"))
+                                  )
                                     void act(() =>
                                       api.transitionGoal(g, "cancel"),
                                     );
                                 }}
                               >
-                                取消
+                                {t("goal.cancel")}
                               </button>
                             </>
                           )}
@@ -748,8 +742,8 @@ export function GoalsManager({
                   <ShieldCheck size={16} />
                 </div>
                 <div>
-                  <h2>Drive 受控触发</h2>
-                  <p>先查看候选，再由 Owner 核对快照并明确入队；不会因 Drive 配置自动运行。</p>
+                  <h2>{t("goal.driveTitle")}</h2>
+                  <p>{t("goal.driveSub")}</p>
                 </div>
               </div>
               <button
@@ -764,7 +758,9 @@ export function GoalsManager({
                 onClick={() => void checkDrive()}
               >
                 <RefreshCw size={15} />
-                {driveChecking ? "正在检查候选…" : "查看 Drive 候选"}
+                {driveChecking
+                  ? t("goal.driveChecking")
+                  : t("goal.driveCandidates")}
               </button>
               {driveSelection && (
                 <div className="goal-job-list">
@@ -772,7 +768,11 @@ export function GoalsManager({
                     <div className="goal-row">
                       <span>
                         <strong>{driveSelection.candidate.title}</strong>
-                        <small>候选任务 · {driveSelection.candidate.task_id}</small>
+                        <small>
+                          {t("goal.candidateTask", {
+                            id: driveSelection.candidate.task_id,
+                          })}
+                        </small>
                       </span>
                       <button
                         className="primary-button"
@@ -788,12 +788,14 @@ export function GoalsManager({
                           })
                         }
                       >
-                        <Check size={14} /> 核对并入队一次
+                        <Check size={14} /> {t("goal.enqueueOnce")}
                       </button>
                     </div>
                   ) : (
                     <p className="goal-muted">
-                      当前没有可安全入队的候选（{driveSelection.reason}）。
+                      {t("goal.noSafeCandidate", {
+                        reason: driveSelection.reason,
+                      })}
                     </p>
                   )}
                 </div>
@@ -805,17 +807,17 @@ export function GoalsManager({
                   <Play size={16} />
                 </div>
                 <div>
-                  <h2>明确调度</h2>
-                  <p>每次创建只会排队一次，不会自动循环运行</p>
+                  <h2>{t("goal.scheduleTitle")}</h2>
+                  <p>{t("goal.scheduleSub")}</p>
                 </div>
               </div>
               <label className="goal-select-label">
-                活动目标
+                {t("goal.activeGoal")}
                 <select
                   value={selectedGoal}
                   onChange={(e) => setSelectedGoal(e.target.value)}
                 >
-                  <option value="">选择活动目标</option>
+                  <option value="">{t("goal.pickGoal")}</option>
                   {goals
                     .filter((g) => g.status === "active")
                     .map((g) => (
@@ -826,7 +828,7 @@ export function GoalsManager({
                 </select>
               </label>
               <label className="goal-select-label">
-                负责 Agent
+                {t("goal.ownerAgent")}
                 <select
                   value={selectedAgent}
                   onChange={(e) => setSelectedAgent(e.target.value)}
@@ -854,18 +856,17 @@ export function GoalsManager({
                       agent_id: selectedAgent,
                       event_key: `owner-${crypto.randomUUID()}`,
                       payload: {
-                        request:
-                          "请检查目标验收标准、查看关联任务，并仅在授权范围内推进；不得自报独立验证。",
+                        request: t("goal.promptHint"),
                       },
                     }),
                   )
                 }
               >
-                <Plus size={15} /> 入队一次协作 Run
+                <Plus size={15} /> {t("goal.enqueueRun")}
               </button>
               <div className="goal-job-list">
                 {jobs.length === 0 ? (
-                  <p className="goal-muted">暂无调度记录。</p>
+                  <p className="goal-muted">{t("goal.noJobs")}</p>
                 ) : (
                   jobs
                     .slice()
@@ -883,11 +884,11 @@ export function GoalsManager({
                             className="text-button danger-text"
                             disabled={saving}
                             onClick={() => {
-                              if (window.confirm("取消这条尚未完成的调度？"))
+                              if (window.confirm(t("goal.cancelJobConfirm")))
                                 void act(() => api.cancelJob(job.id));
                             }}
                           >
-                            取消调度
+                            {t("goal.cancelJob")}
                           </button>
                         )}
                         {job.status === "interrupted" &&
@@ -896,15 +897,11 @@ export function GoalsManager({
                               className="text-button"
                               disabled={saving}
                               onClick={() => {
-                                if (
-                                  window.confirm(
-                                    "这会使用相同 scheduler Job 幂等键重新核对投递：若原 Run 已持久化，将复用该 Run；不会盲目重放模型副作用。继续？",
-                                  )
-                                )
+                                if (window.confirm(t("goal.reconcileConfirm")))
                                   void act(() => api.resolveExpiredJob(job));
                               }}
                             >
-                              核对并恢复投递
+                              {t("goal.reconcileDelivery")}
                             </button>
                           )}
                       </div>
@@ -928,15 +925,12 @@ export function GoalsManager({
                   <ShieldCheck size={16} />
                 </div>
                 <div>
-                  <h2>成果证据</h2>
-                  <p>Agent 提交内容为声明；owner 审核并决定是否采纳</p>
+                  <h2>{t("goal.artifactsTitle")}</h2>
+                  <p>{t("goal.artifactsSub")}</p>
                 </div>
               </div>
               {artifacts.length === 0 ? (
-                <p className="goal-muted">
-                  暂无 Artifact。关联 Goal 的 Task 需要提交 Artifact
-                  才可完成；Goal 完成还要求每项任务至少有一个已批准 Artifact。
-                </p>
+                <p className="goal-muted">{t("goal.noArtifacts")}</p>
               ) : (
                 artifacts
                   .slice()
@@ -957,7 +951,7 @@ export function GoalsManager({
                       </small>
                       {a.version && (
                         <p className="artifact-test-version">
-                          成果版本 · <code>{a.version}</code>
+                          {t("goal.artifactVersion")} <code>{a.version}</code>
                         </p>
                       )}
                       {a.status === "submitted" &&
@@ -976,7 +970,7 @@ export function GoalsManager({
                             void act(() => api.resolveTask(a.task_id, "reset"))
                           }
                         >
-                          重置任务并重新提交
+                          {t("goal.resetAndResubmit")}
                         </button>
                       )}
                       {a.status === "submitted" && (
@@ -994,7 +988,7 @@ export function GoalsManager({
                               )
                             }
                           >
-                            <Check size={14} /> 审核通过
+                            <Check size={14} /> {t("goal.approveArtifact")}
                           </button>
                           <button
                             className="secondary-button"
@@ -1009,7 +1003,7 @@ export function GoalsManager({
                               )
                             }
                           >
-                            退回
+                            {t("goal.rejectArtifact")}
                           </button>
                         </div>
                       )}
@@ -1023,28 +1017,33 @@ export function GoalsManager({
                   <ShieldCheck size={16} />
                 </div>
                 <div>
-                  <h2>审批收件箱</h2>
-                  <p>批准只记录授权决策，不会执行请求或授予新权限</p>
+                  <h2>{t("goal.approvalsTitle")}</h2>
+                  <p>{t("goal.approvalsSub")}</p>
                 </div>
               </div>
               {approvals.filter((x) => x.status === "pending").length === 0 &&
               approvals.filter((x) => x.status === "approved").length === 0 ? (
-                <p className="goal-muted">没有待处理审批。</p>
+                <p className="goal-muted">{t("goal.noApprovals")}</p>
               ) : (
                 approvals
-                  .filter((x) => x.status === "pending" || x.status === "approved")
+                  .filter(
+                    (x) => x.status === "pending" || x.status === "approved",
+                  )
                   .map((a) => (
                     <article className="review-card" key={a.id}>
                       <div className="goal-row">
                         <strong>{a.action}</strong>
                         <em className={`status-pill ${a.status}`}>
-                          {a.status === "pending" ? "待处理" : "已批准"}
+                          {a.status === "pending"
+                            ? t("goal.state.pending")
+                            : t("goal.state.approved")}
                         </em>
                       </div>
                       <p>{a.rationale}</p>
                       <pre>{JSON.stringify(a.arguments, null, 2)}</pre>
                       <small>
-                        Run {a.source_run_id.slice(0, 8)} · 参数摘要{" "}
+                        Run {a.source_run_id.slice(0, 8)} ·{" "}
+                        {t("goal.approvalParams")}{" "}
                         {a.arguments_hash.slice(0, 12)}
                       </small>
                       <div className="goal-action-row">
@@ -1063,7 +1062,7 @@ export function GoalsManager({
                                 )
                               }
                             >
-                              <Check size={14} /> 批准提案
+                              <Check size={14} /> {t("goal.approve")}
                             </button>
                             <button
                               className="secondary-button"
@@ -1078,7 +1077,7 @@ export function GoalsManager({
                                 )
                               }
                             >
-                              拒绝
+                              {t("goal.reject")}
                             </button>
                           </>
                         ) : (
@@ -1094,7 +1093,7 @@ export function GoalsManager({
                               )
                             }
                           >
-                            撤销授权
+                            {t("goal.revoke")}
                           </button>
                         )}
                       </div>

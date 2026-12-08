@@ -4162,18 +4162,21 @@ function GroupMembersEditor({
   };
 
   return (
-    <section className="entity-editor" aria-label={`${group.name} 成员管理`}>
+    <section
+      className="entity-editor"
+      aria-label={t("members.aria", { name: group.name })}
+    >
       {loading && members.length === 0 ? (
-        <p role="status">正在读取成员…</p>
+        <p role="status">{t("members.loading")}</p>
       ) : (
         <ul className="member-editor-list">
-          {members.length === 0 && <li>暂无成员。</li>}
+          {members.length === 0 && <li>{t("members.empty")}</li>}
           {members.map((member) => (
             <li key={member.agent_id}>
               <span>
                 {member.name}
                 {group.leader_id === member.agent_id && (
-                  <span className="owner-tag">负责人</span>
+                  <span className="owner-tag">{t("members.leader")}</span>
                 )}
               </span>
               <button
@@ -4181,7 +4184,9 @@ function GroupMembersEditor({
                 disabled={pendingAgent === member.agent_id}
                 onClick={() => void toggle(member.agent_id, false)}
               >
-                {pendingAgent === member.agent_id ? "移除中…" : "移出小组"}
+                {pendingAgent === member.agent_id
+                  ? t("members.removing")
+                  : t("members.remove")}
               </button>
             </li>
           ))}
@@ -4189,17 +4194,13 @@ function GroupMembersEditor({
       )}
       {addable.length === 0 && (
         <p className="field-hint">
-          {group.native
-            ? "没有可加入的 Pi 原生 Agent；原生小组只接受原生成员。"
-            : "没有可加入的 Mock Agent；本地测试小组只接受本地成员。"}
+          {group.native ? t("members.noNative") : t("members.noMock")}
         </p>
       )}
       {addable.length > 0 && (
         <>
           <p className="field-hint">
-            {group.native
-              ? "原生小组只接受 Pi 原生 Agent。"
-              : "本地测试小组只接受 Mock Agent。"}
+            {group.native ? t("members.onlyNative") : t("members.onlyMock")}
           </p>
           <ul className="member-editor-list">
             {addable.map((agent) => (
@@ -4210,16 +4211,16 @@ function GroupMembersEditor({
                   disabled={pendingAgent === agent.id}
                   onClick={() => void toggle(agent.id, true)}
                 >
-                  {pendingAgent === agent.id ? "加入中…" : "加入小组"}
+                  {pendingAgent === agent.id
+                    ? t("members.adding")
+                    : t("members.add")}
                 </button>
               </li>
             ))}
           </ul>
         </>
       )}
-      <p className="field-hint">
-        正在运行或有待审任务的成员无法移出；移除负责人会同时清空负责人。
-      </p>
+      <p className="field-hint">{t("members.removeHint")}</p>
       {error && (
         <p className="field-error" role="alert">
           {error}
@@ -5114,6 +5115,7 @@ function TaskManager({
   onError: (message: string) => void;
   initialGroupId?: string;
 }) {
+  const { t } = usePreferences();
   const [groupId, setGroupId] = useState(initialGroupId || groups[0]?.id || "");
   const [nativeAgentId, setNativeAgentId] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
@@ -5171,7 +5173,7 @@ function TaskManager({
           : (nextGoals.find((g) => g.status === "active")?.id ?? ""),
       );
     } catch (error) {
-      onError(error instanceof Error ? error.message : "无法载入任务");
+      onError(error instanceof Error ? error.message : t("task.loadFailed"));
     }
   }, [groupId, onError]);
   useEffect(() => {
@@ -5215,7 +5217,7 @@ function TaskManager({
       setResourcePath("");
       await refresh();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "创建任务失败");
+      onError(error instanceof Error ? error.message : t("task.createFailed"));
     } finally {
       setBusy(false);
     }
@@ -5225,20 +5227,20 @@ function TaskManager({
       await api.resolveTask(task.id, action);
       await refresh();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "更新任务失败");
+      onError(error instanceof Error ? error.message : t("task.updateFailed"));
     }
   };
   return (
     <>
       <div className="section-intro">
         <div>
-          <h2>小组任务</h2>
-          <p>任务认领与执行状态来自 Go 服务端；结果说明仍是执行者自报。</p>
+          <h2>{t("task.title")}</h2>
+          <p>{t("task.subtitle")}</p>
         </div>
         <label className="inline-select">
-          <span>当前小组</span>
+          <span>{t("task.currentGroup")}</span>
           <select
-            aria-label="选择任务小组"
+            aria-label={t("task.pickGroup")}
             value={groupId}
             onChange={(event) => {
               setGroupId(event.target.value);
@@ -5257,8 +5259,8 @@ function TaskManager({
       {groups.length === 0 ? (
         <div className="management-empty">
           <Check size={24} />
-          <b>需要先创建小组</b>
-          <span>Task 属于小组范围。创建小组和成员后再添加任务。</span>
+          <b>{t("task.needGroup")}</b>
+          <span>{t("task.needGroupHint")}</span>
         </div>
       ) : (
         <div className="task-layout">
@@ -5268,17 +5270,17 @@ function TaskManager({
                 <Plus size={16} />
               </div>
               <div>
-                <h2>创建任务</h2>
-                <p>定义可识别、可去重的工作目标</p>
+                <h2>{t("task.createTitle")}</h2>
+                <p>{t("task.createSub")}</p>
               </div>
             </div>
-            <label htmlFor="task-goal">关联活动目标（可选）</label>
+            <label htmlFor="task-goal">{t("task.goalLabel")}</label>
             <select
               id="task-goal"
               value={goalId}
               onChange={(event) => setGoalId(event.target.value)}
             >
-              <option value="">独立任务（不属于 Goal）</option>
+              <option value="">{t("task.standalone")}</option>
               {goals
                 .filter((goal) => goal.status === "active")
                 .map((goal) => (
@@ -5290,7 +5292,7 @@ function TaskManager({
             {nativeGroup && (
               <>
                 <label htmlFor="task-native-agent">
-                  允许维护此任务的原生成员（可选）
+                  {t("task.membersLabel")}
                 </label>
                 <select
                   id="task-native-agent"
@@ -5301,30 +5303,28 @@ function TaskManager({
                     setResourcePath("");
                   }}
                 >
-                  <option value="">暂不授权</option>
+                  <option value="">{t("task.noGrant")}</option>
                   {members.map((m) => (
                     <option key={m.agent_id} value={m.agent_id}>
                       {m.name}
                     </option>
                   ))}
                 </select>
-                <p className="native-task-hint">
-                  所选成员可认领任务、登记成果并按要求完成。创建后，请在群聊中手动发送指令；此授权不开放文件操作或后台运行。
-                </p>
+                <p className="native-task-hint">{t("task.grantHint")}</p>
               </>
             )}
-            <label htmlFor="task-title">任务标题</label>
+            <label htmlFor="task-title">{t("task.titleLabel")}</label>
             <input
               id="task-title"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={300}
-              placeholder="例如：完善登录页错误状态…"
+              placeholder={t("task.titlePlaceholder")}
               required
             />
             <div className="form-grid">
               <div>
-                <label htmlFor="task-type">工作类型</label>
+                <label htmlFor="task-type">{t("task.typeLabel")}</label>
                 <input
                   id="task-type"
                   value={workType}
@@ -5334,15 +5334,17 @@ function TaskManager({
                 />
               </div>
               <div>
-                <label htmlFor="task-lane">工作泳道</label>
+                <label htmlFor="task-lane">{t("task.laneLabel")}</label>
                 <select
                   id="task-lane"
                   value={lane}
                   onChange={(event) => setLane(event.target.value)}
                 >
-                  <option value="execute">执行</option>
-                  <option value="review">评审</option>
-                  <option value="experiment">实验</option>
+                  <option value="execute">{t("task.lane.execute")}</option>
+                  <option value="review">{t("task.lane.review")}</option>
+                  <option value="experiment">
+                    {t("task.lane.experiment")}
+                  </option>
                 </select>
               </div>
             </div>
@@ -5353,7 +5355,7 @@ function TaskManager({
                   checked={requireJSON}
                   onChange={(e) => setRequireJSON(e.target.checked)}
                 />
-                完成任务前，要求成果文件通过 UTF-8 JSON 语法检查
+                {t("task.checkJSON")}
               </label>
             )}
             {checksEnabled && (
@@ -5363,21 +5365,21 @@ function TaskManager({
                   checked={requireTest}
                   onChange={(e) => setRequireTest(e.target.checked)}
                 />
-                完成任务前，要求独立执行者签名确认 Go 项目测试通过
+                {t("task.checkGoTests")}
               </label>
             )}
-            <label htmlFor="task-target">目标</label>
+            <label htmlFor="task-target">{t("task.targetLabel")}</label>
             <input
               id="task-target"
               value={target}
               onChange={(event) => setTarget(event.target.value)}
               maxLength={500}
-              placeholder="要解决的问题或目标…"
+              placeholder={t("task.targetPlaceholder")}
               required
             />
             <div className="form-grid">
               <div>
-                <label htmlFor="task-version">目标版本</label>
+                <label htmlFor="task-version">{t("task.versionLabel")}</label>
                 <input
                   id="task-version"
                   pattern={
@@ -5387,7 +5389,7 @@ function TaskManager({
                   }
                   title={
                     checksEnabled && requireTest
-                      ? "填写 git: 加完整的小写 Git 提交哈希"
+                      ? t("task.versionHint")
                       : undefined
                   }
                   aria-describedby={
@@ -5403,12 +5405,12 @@ function TaskManager({
               </div>
               {lane === "experiment" && (
                 <div>
-                  <label htmlFor="task-variant">实验变体</label>
+                  <label htmlFor="task-variant">{t("task.variantLabel")}</label>
                   <input
                     id="task-variant"
                     value={variant}
                     onChange={(event) => setVariant(event.target.value)}
-                    placeholder="例如：approach-b…"
+                    placeholder={t("task.variantPlaceholder")}
                     required
                   />
                 </div>
@@ -5416,19 +5418,20 @@ function TaskManager({
             </div>
             {checksEnabled && requireTest && (
               <p id="task-test-version-hint" className="field-hint">
-                目标版本填写 git:
-                加完整提交哈希。成果须绑定此提交及本次执行；所选检查须在同一成果上全部通过。
+                {t("task.versionNote")}
               </p>
             )}
             {workspaces.length > 0 && !nativeAgentId && (
               <>
-                <label htmlFor="task-workspace">授权 workspace（可选）</label>
+                <label htmlFor="task-workspace">
+                  {t("task.workspaceLabel")}
+                </label>
                 <select
                   id="task-workspace"
                   value={workspaceRootId}
                   onChange={(event) => setWorkspaceRootId(event.target.value)}
                 >
-                  <option value="">不绑定资源锁</option>
+                  <option value="">{t("task.noLock")}</option>
                   {workspaces.map((workspace) => (
                     <option key={workspace.id} value={workspace.id}>
                       {workspace.name}
@@ -5437,21 +5440,20 @@ function TaskManager({
                 </select>
                 {workspaceRootId && (
                   <>
-                    <label htmlFor="task-resource">相对资源路径</label>
+                    <label htmlFor="task-resource">
+                      {t("task.resourceLabel")}
+                    </label>
                     <input
                       id="task-resource"
                       value={resourcePath}
                       onChange={(event) => setResourcePath(event.target.value)}
                       maxLength={1000}
-                      placeholder="例如：src/app.ts"
+                      placeholder={t("task.resourcePlaceholder")}
                       required
                     />
                   </>
                 )}
-                <p className="field-hint">
-                  仅绑定到授权 workspace 与单一相对文件时，Agent
-                  才能通过写工具原子更新该文件。
-                </p>
+                <p className="field-hint">{t("task.resourceHint")}</p>
               </>
             )}
             <button
@@ -5464,18 +5466,18 @@ function TaskManager({
               ) : (
                 <Plus size={15} />
               )}{" "}
-              创建任务
+              {t("task.create")}
             </button>
           </form>
           <section className="task-list-panel">
             <div className="task-list-heading">
               <div>
-                <h2>任务队列</h2>
-                <span>{tasks.length} 项</span>
+                <h2>{t("task.queue")}</h2>
+                <span>{t("task.count", { count: tasks.length })}</span>
               </div>
               <button
                 className="icon-button"
-                aria-label="刷新任务"
+                aria-label={t("task.refresh")}
                 onClick={() => void refresh()}
               >
                 <RefreshCw size={15} />
@@ -5484,8 +5486,8 @@ function TaskManager({
             {tasks.length === 0 ? (
               <div className="management-empty compact-empty">
                 <Check size={21} />
-                <b>队列目前为空</b>
-                <span>创建任务后会显示认领与执行状态。</span>
+                <b>{t("task.emptyTitle")}</b>
+                <span>{t("task.emptyHint")}</span>
               </div>
             ) : (
               <div className="task-list">
@@ -5498,7 +5500,7 @@ function TaskManager({
                       <div>
                         <b>{task.title}</b>
                         <span className={`task-status ${task.status}`}>
-                          {taskStatus(task.status)}
+                          {taskStatus(task.status, t)}
                         </span>
                       </div>
                       <p>
@@ -5510,41 +5512,43 @@ function TaskManager({
                       </small>
                       {task.native_agent_id && (
                         <small>
-                          授权成员 ·{" "}
+                          {t("task.granted")} ·{" "}
                           {members.find(
                             (m) => m.agent_id === task.native_agent_id,
                           )?.name ?? task.native_agent_id}
                         </small>
                       )}
                       {task.required_test && (
-                        <small>验收要求 · 独立签名的 Go 测试通过</small>
+                        <small>{t("task.checkGoShort")}</small>
                       )}
                       {task.required_check && (
-                        <small>验收要求 · UTF-8 JSON 语法检查</small>
+                        <small>{t("task.checkJSONShort")}</small>
                       )}
                       {task.goal_id && (
                         <small>
-                          关联 Goal ·{" "}
+                          {t("task.linkedGoal")} ·{" "}
                           {goals.find((goal) => goal.id === task.goal_id)
                             ?.title ?? task.goal_id.slice(0, 8)}
                         </small>
                       )}
                       {task.claimed_by && (
-                        <small>认领者 · {agentsName(task.claimed_by)}</small>
+                        <small>
+                          {t("task.claimedBy")} · {agentsName(task.claimed_by)}
+                        </small>
                       )}
                       {task.result_note && (
                         <p className="task-result">
-                          执行者说明：{task.result_note}
+                          {t("task.resultNote", { note: task.result_note })}
                         </p>
                       )}
                     </div>
                     {["claimed", "needs_review"].includes(task.status) && (
                       <div className="task-controls">
                         <button onClick={() => void resolve(task, "reset")}>
-                          重置
+                          {t("common.reset")}
                         </button>
                         <button onClick={() => void resolve(task, "cancel")}>
-                          取消
+                          {t("common.cancel")}
                         </button>
                       </div>
                     )}
@@ -5562,18 +5566,16 @@ function TaskManager({
 function agentsName(id: string) {
   return id.slice(0, 8);
 }
-function taskStatus(status: string) {
-  return (
-    (
-      {
-        pending: "待认领",
-        claimed: "执行中",
-        completed: "已完成",
-        cancelled: "已取消",
-        needs_review: "需复核",
-      } as Record<string, string>
-    )[status] ?? status
-  );
+function taskStatus(status: string, t: (key: string) => string) {
+  const known = [
+    "pending",
+    "claimed",
+    "completed",
+    "cancelled",
+    "needs_review",
+  ];
+  // An unknown status is shown verbatim rather than as a made-up label.
+  return known.includes(status) ? t(`task.status.${status}`) : status;
 }
 
 function MemoryManager({

@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { MessagesSquare, Plus, RefreshCw } from "lucide-react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 import type { Group, IMBinding } from "../lib/types";
 
 // Platforms are a closed set because each needs its own callback secret on the
 // server. Listing only what the server can verify keeps the UI from offering a
 // binding that could never receive a verified event.
-const platforms = [
-  { id: "feishu", label: "飞书" },
-  { id: "dingtalk", label: "钉钉" },
-  { id: "telegram", label: "Telegram" },
-];
+const platforms = ["feishu", "dingtalk", "telegram"];
 
 export function IMBindings({
   group,
@@ -19,6 +16,7 @@ export function IMBindings({
   group: Group;
   onError: (message: string) => void;
 }) {
+  const { t } = usePreferences();
   const [bindings, setBindings] = useState<IMBinding[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -30,11 +28,11 @@ export function IMBindings({
     try {
       setBindings(await api.imBindings(group.id));
     } catch (error) {
-      onError(error instanceof Error ? error.message : "无法载入 IM 绑定");
+      onError(error instanceof Error ? error.message : t("im.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [group.id, onError]);
+  }, [group.id, onError, t]);
 
   useEffect(() => {
     void refresh();
@@ -46,7 +44,7 @@ export function IMBindings({
       await action();
       await refresh();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "操作失败");
+      onError(error instanceof Error ? error.message : t("im.actionFailed"));
     } finally {
       setBusy(false);
     }
@@ -59,12 +57,12 @@ export function IMBindings({
           <MessagesSquare size={16} />
         </div>
         <div>
-          <h2>IM 绑定</h2>
-          <p>把外部聊天接到这个小组；回调密钥只存在服务端配置</p>
+          <h2>{t("im.title")}</h2>
+          <p>{t("im.subtitle")}</p>
         </div>
         <button
           className="icon-button"
-          aria-label="刷新 IM 绑定"
+          aria-label={t("im.refresh")}
           onClick={() => void refresh()}
           disabled={busy}
         >
@@ -72,22 +70,22 @@ export function IMBindings({
         </button>
       </div>
       {loading ? (
-        <p className="field-hint">正在读取绑定…</p>
+        <p className="field-hint">{t("im.loading")}</p>
       ) : bindings.length === 0 ? (
-        <p className="field-hint">
-          还没有绑定。绑定后该聊天的消息会进入小组主会话。
-        </p>
+        <p className="field-hint">{t("im.empty")}</p>
       ) : (
         <ul className="mcp-list">
           {bindings.map((binding) => (
             <li key={binding.id}>
               <div className="mcp-copy">
-                <b>{platformLabel(binding.platform)}</b>
+                <b>{t(`im.platform.${binding.platform}`)}</b>
                 <code>{binding.chat_id}</code>
                 <span
                   className={`memory-state ${binding.status === "active" ? "active" : "archived"}`}
                 >
-                  {binding.status === "active" ? "已启用" : "已撤销"}
+                  {binding.status === "active"
+                    ? t("im.active")
+                    : t("im.revoked")}
                 </span>
               </div>
               {binding.status === "active" && (
@@ -95,18 +93,13 @@ export function IMBindings({
                   className="text-button danger-text"
                   disabled={busy}
                   onClick={() => {
-                    if (
-                      !window.confirm(
-                        "撤销这个绑定？之后该聊天的消息不再进入小组。",
-                      )
-                    )
-                      return;
+                    if (!window.confirm(t("im.revokeConfirm"))) return;
                     void run(() =>
                       api.revokeIMBinding(binding.id, binding.revision),
                     );
                   }}
                 >
-                  撤销
+                  {t("im.revoke")}
                 </button>
               )}
             </li>
@@ -123,19 +116,19 @@ export function IMBindings({
           });
         }}
       >
-        <label htmlFor="im-platform">平台</label>
+        <label htmlFor="im-platform">{t("im.platformLabel")}</label>
         <select
           id="im-platform"
           value={platform}
           onChange={(event) => setPlatform(event.target.value)}
         >
-          {platforms.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.label}
+          {platforms.map((id) => (
+            <option key={id} value={id}>
+              {t(`im.platform.${id}`)}
             </option>
           ))}
         </select>
-        <label htmlFor="im-chat">会话 ID</label>
+        <label htmlFor="im-chat">{t("im.chatLabel")}</label>
         <input
           id="im-chat"
           required
@@ -145,22 +138,18 @@ export function IMBindings({
           placeholder={platform === "telegram" ? "-1001234567890" : "oc_xxx"}
         />
         <p className="field-hint">
-          一个外部聊天只能绑定一个小组。回调地址为
+          {t("im.hintPrefix")}
           <code> /api/v1/integrations/im/{platform}/webhook</code>
-          ，签名密钥需在服务端环境变量中配置；未配置的平台会拒绝所有回调。
+          {t("im.hintSuffix")}
         </p>
         <button
           className="secondary-button"
           type="submit"
           disabled={busy || !chatId.trim()}
         >
-          <Plus size={14} /> 绑定
+          <Plus size={14} /> {t("im.bind")}
         </button>
       </form>
     </section>
   );
-}
-
-function platformLabel(id: string) {
-  return platforms.find((item) => item.id === id)?.label ?? id;
 }

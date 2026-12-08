@@ -2,6 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { GroupGovernance } from "./GroupGovernance";
+import { PreferencesProvider } from "../lib/prefs";
+
+// The panel reads its copy from the preference context; the default locale is
+// Chinese, so the existing assertions still describe the zh UI.
+function renderGovernance(ui: React.ReactElement) {
+  return render(<PreferencesProvider>{ui}</PreferencesProvider>);
+}
 
 afterEach(() => {
   cleanup();
@@ -60,7 +67,7 @@ describe("GroupGovernance", () => {
         return Response.json({});
       }),
     );
-    render(<GroupGovernance group={group} onError={vi.fn()} />);
+    renderGovernance(<GroupGovernance group={group} onError={vi.fn()} />);
     expect(await screen.findByText("改用灰度发布")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: /采纳/ }));
     await waitFor(() =>

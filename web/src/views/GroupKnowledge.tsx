@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { BookOpen, Check, Plus, RefreshCw, ScrollText, X } from "lucide-react";
 import { api } from "../lib/api";
+import { usePreferences } from "../lib/prefs";
 import type {
   Group,
   GroupBlackboardEntry,
@@ -19,6 +20,7 @@ export function GroupKnowledge({
   group: Group;
   onError: (message: string) => void;
 }) {
+  const { t } = usePreferences();
   const [checkpoint, setCheckpoint] = useState<GroupCheckpoint | null>(null);
   const [history, setHistory] = useState<GroupCheckpoint[]>([]);
   const [blackboard, setBlackboard] = useState<GroupBlackboardEntry[]>([]);
@@ -50,11 +52,13 @@ export function GroupKnowledge({
       setCharter(groupCharter);
       setRules(groupCharter.decision_rules.join("\n"));
     } catch (error) {
-      onError(error instanceof Error ? error.message : "无法载入小组知识");
+      onError(
+        error instanceof Error ? error.message : t("knowledge.loadFailed"),
+      );
     } finally {
       setLoading(false);
     }
-  }, [group.id, onError]);
+  }, [group.id, onError, t]);
 
   useEffect(() => {
     void refresh();
@@ -66,13 +70,15 @@ export function GroupKnowledge({
       await action();
       await refresh();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "操作失败");
+      onError(
+        error instanceof Error ? error.message : t("knowledge.actionFailed"),
+      );
     } finally {
       setBusy(false);
     }
   };
 
-  if (loading) return <p className="field-hint">正在读取小组知识…</p>;
+  if (loading) return <p className="field-hint">{t("knowledge.loading")}</p>;
 
   return (
     <div className="group-knowledge">
@@ -82,12 +88,12 @@ export function GroupKnowledge({
             <BookOpen size={16} />
           </div>
           <div>
-            <h2>当前检查点</h2>
-            <p>小组共享的认知快照，成员后续按它工作</p>
+            <h2>{t("knowledge.checkpointTitle")}</h2>
+            <p>{t("knowledge.checkpointSub")}</p>
           </div>
           <button
             className="icon-button"
-            aria-label="刷新小组知识"
+            aria-label={t("knowledge.refresh")}
             onClick={() => void refresh()}
             disabled={busy}
           >
@@ -99,9 +105,9 @@ export function GroupKnowledge({
             <div className="knowledge-status">
               <span className={`memory-state ${checkpoint.status}`}>
                 {checkpoint.status === "current"
-                  ? "当前"
+                  ? t("knowledge.statusCurrent")
                   : checkpoint.status === "candidate"
-                    ? "待审核"
+                    ? t("knowledge.statusCandidate")
                     : checkpoint.status}
               </span>
               <span>r{checkpoint.revision}</span>
@@ -116,7 +122,7 @@ export function GroupKnowledge({
             )}
             {checkpoint.open_questions.length > 0 && (
               <div className="knowledge-questions">
-                <b>待解问题</b>
+                <b>{t("knowledge.openQuestions")}</b>
                 <ul>
                   {checkpoint.open_questions.map((item) => (
                     <li key={item}>{item}</li>
@@ -133,7 +139,7 @@ export function GroupKnowledge({
                     void run(() => api.reviewCheckpoint(checkpoint, "approve"))
                   }
                 >
-                  <Check size={14} /> 采纳
+                  <Check size={14} /> {t("knowledge.approve")}
                 </button>
                 <button
                   className="text-button danger-text"
@@ -142,13 +148,13 @@ export function GroupKnowledge({
                     void run(() => api.reviewCheckpoint(checkpoint, "reject"))
                   }
                 >
-                  <X size={14} /> 拒绝
+                  <X size={14} /> {t("knowledge.reject")}
                 </button>
               </div>
             )}
           </div>
         ) : (
-          <p className="field-hint">这个小组还没有检查点。</p>
+          <p className="field-hint">{t("knowledge.noCheckpoint")}</p>
         )}
         <form
           className="knowledge-form"
@@ -171,7 +177,9 @@ export function GroupKnowledge({
             });
           }}
         >
-          <label htmlFor="checkpoint-objective">新检查点目标</label>
+          <label htmlFor="checkpoint-objective">
+            {t("knowledge.objectiveLabel")}
+          </label>
           <textarea
             id="checkpoint-objective"
             rows={2}
@@ -183,9 +191,11 @@ export function GroupKnowledge({
                 objective: event.target.value,
               }))
             }
-            placeholder="这一阶段小组要达成什么…"
+            placeholder={t("knowledge.objectivePlaceholder")}
           />
-          <label htmlFor="checkpoint-constraints">约束（每行一条）</label>
+          <label htmlFor="checkpoint-constraints">
+            {t("knowledge.constraintsLabel")}
+          </label>
           <textarea
             id="checkpoint-constraints"
             rows={2}
@@ -197,7 +207,9 @@ export function GroupKnowledge({
               }))
             }
           />
-          <label htmlFor="checkpoint-questions">待解问题（每行一条）</label>
+          <label htmlFor="checkpoint-questions">
+            {t("knowledge.questionsLabel")}
+          </label>
           <textarea
             id="checkpoint-questions"
             rows={2}
@@ -214,12 +226,14 @@ export function GroupKnowledge({
             type="submit"
             disabled={busy || !form.objective.trim()}
           >
-            <Plus size={14} /> 提交检查点
+            <Plus size={14} /> {t("knowledge.submitCheckpoint")}
           </button>
         </form>
         {history.length > 1 && (
           <details className="knowledge-history">
-            <summary>历史版本（{history.length}）</summary>
+            <summary>
+              {t("knowledge.history", { count: history.length })}
+            </summary>
             <ul>
               {history.slice(1).map((item) => (
                 <li key={item.id}>
@@ -241,12 +255,12 @@ export function GroupKnowledge({
             <ScrollText size={16} />
           </div>
           <div>
-            <h2>共享工作台</h2>
-            <p>成员共同维护的键值结论</p>
+            <h2>{t("knowledge.boardTitle")}</h2>
+            <p>{t("knowledge.boardSub")}</p>
           </div>
         </div>
         {blackboard.length === 0 ? (
-          <p className="field-hint">还没有共享条目。</p>
+          <p className="field-hint">{t("knowledge.boardEmpty")}</p>
         ) : (
           <ul className="knowledge-board">
             {blackboard.map((item) => (
@@ -277,7 +291,7 @@ export function GroupKnowledge({
             });
           }}
         >
-          <label htmlFor="board-key">键</label>
+          <label htmlFor="board-key">{t("knowledge.keyLabel")}</label>
           <input
             id="board-key"
             required
@@ -287,7 +301,7 @@ export function GroupKnowledge({
               setEntry((current) => ({ ...current, key: event.target.value }))
             }
           />
-          <label htmlFor="board-value">值</label>
+          <label htmlFor="board-value">{t("knowledge.valueLabel")}</label>
           <textarea
             id="board-value"
             rows={2}
@@ -302,7 +316,7 @@ export function GroupKnowledge({
             type="submit"
             disabled={busy || !entry.key.trim() || !entry.value.trim()}
           >
-            <Plus size={14} /> 写入工作台
+            <Plus size={14} /> {t("knowledge.writeBoard")}
           </button>
         </form>
       </section>
@@ -313,13 +327,16 @@ export function GroupKnowledge({
             <ScrollText size={16} />
           </div>
           <div>
-            <h2>小组规则</h2>
-            <p>决策规则与质量要求，随版本保存</p>
+            <h2>{t("knowledge.charterTitle")}</h2>
+            <p>{t("knowledge.charterSub")}</p>
           </div>
         </div>
         {charter && (
           <p className="field-hint">
-            当前 r{charter.revision} · 边界 {charter.boundaries.length} 条
+            {t("knowledge.charterMeta", {
+              revision: charter.revision,
+              count: charter.boundaries.length,
+            })}
           </p>
         )}
         <form
@@ -338,7 +355,7 @@ export function GroupKnowledge({
             );
           }}
         >
-          <label htmlFor="charter-rules">决策规则（每行一条）</label>
+          <label htmlFor="charter-rules">{t("knowledge.rulesLabel")}</label>
           <textarea
             id="charter-rules"
             rows={4}
@@ -350,7 +367,7 @@ export function GroupKnowledge({
             type="submit"
             disabled={busy || !charter}
           >
-            保存规则
+            {t("knowledge.saveRules")}
           </button>
         </form>
       </section>

@@ -2,6 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { IMBindings } from "./IMBindings";
+import { PreferencesProvider } from "../lib/prefs";
+
+// The card reads its copy from the preference context; the default locale is
+// Chinese, so the existing assertions still describe the zh UI.
+function renderBindings(ui: React.ReactElement) {
+  return render(<PreferencesProvider>{ui}</PreferencesProvider>);
+}
 
 afterEach(() => {
   cleanup();
@@ -41,7 +48,7 @@ describe("IMBindings", () => {
         return Response.json({ items: [] });
       }),
     );
-    render(<IMBindings group={group} onError={vi.fn()} />);
+    renderBindings(<IMBindings group={group} onError={vi.fn()} />);
     // The webhook path is shown so the Owner knows what to configure upstream.
     expect(
       await screen.findByText(/\/api\/v1\/integrations\/im\/feishu\/webhook/),
@@ -68,7 +75,7 @@ describe("IMBindings", () => {
         return Response.json({ items: [binding] });
       }),
     );
-    render(<IMBindings group={group} onError={vi.fn()} />);
+    renderBindings(<IMBindings group={group} onError={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: "撤销" }));
     expect(confirm).toHaveBeenCalled();
     await waitFor(() => expect(calls.length).toBe(1));
@@ -86,7 +93,7 @@ describe("IMBindings", () => {
         Response.json({ items: [binding] }),
     );
     vi.stubGlobal("fetch", fetchMock);
-    render(<IMBindings group={group} onError={vi.fn()} />);
+    renderBindings(<IMBindings group={group} onError={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: "撤销" }));
     expect(
       fetchMock.mock.calls.some(([, init]) => init?.method === "POST"),
