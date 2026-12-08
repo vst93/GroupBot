@@ -247,7 +247,7 @@ no dark-only contrast regressions
 | 引用回复 | 已交付 | 3 存储 + 1 API + 2 Web，实跑通过 |
 | 引用其他会话作上下文 | 已交付 | 2 存储 + 1 API + 2 Web，实跑通过 |
 | PDF 文本解析 | 已交付 | 4 存储 + 1 API，实跑通过 |
-| 多语言与主题 | **已交付** | 主题：4 不变量 + `check:theme`（3 场景 996 节点 × 2 套主题，0 个深色专属回归）。语言：20 项 i18n 用例，其中新增 8 项覆盖全部 7 个视图与小组 7 个面板（逐个点击标签页）；英文模式逐面实测（真实二进制 + 真实 Chromium）全部归零：chats 0、agents 0/13、schedules 0/9、inbox 0/10、memories 0/34、usage 0/28、settings 1/65、groups 的 Overview 0/40、Members 0/30、Tasks 0/52、Goals 0/79、Knowledge 0/44、Governance 0/59、Schedules 0/30；全部被测表面合计仅 1 处命中，即语言切换按钮自身的「中文」标签（必须保持中文）。变异验证：Tasks 面板标题改回中文报 `Tasks: H2: 小组任务`，治理提案标题改回报 `Governance: H2: 提案` |
+| 多语言与主题 | **已交付** | 主题：4 不变量 + `check:theme`（3 场景 996 节点 × 2 套主题，0 个深色专属回归）。语言：27 项 i18n 用例，含逐个点击小组 7 个面板、打开创建/编辑表单、小组会话成员面板、已选中 Goal 的运行边界、产物核验与回执表单、原生运行历史、附件条；**并由 `web/src/lib/i18nSource.test.ts` 扫描源码，字典之外出现中文字面量即失败并给出 `文件:行号`**（不依赖夹具，故不会再有"没人打开过的界面"盲区）。英文模式实测（真实二进制 + 真实 Chromium）：chats 0、agents 0/13、schedules 0/9、inbox 0/10、memories 0/34、usage 0/28、settings 1/65、create-agent 0/1986、create-group 0/11、Agent 编辑 0/9、小组会话成员 0/7、groups Overview 0/40、Members 0/30、Tasks 0/53、Goals 0/102（含已选中 Goal 运行边界 0/16）、Knowledge 0/44、Governance 0/59、Schedules 0/30；合计仅 1 处命中，即语言切换按钮自身的「中文」（必须保持中文）。变异验证：工具名映射去掉报 `OPTION: 本地测试工具 \| OPTION: Pi 原生工具载体`；MCP 标题改回中文报 `views/MCPServerManager.tsx:64` |
 
 复核时实际执行了 30 项 Go 证据测试与 19 项 Web 证据测试，全部 PASS（不是引用历史结果）。
 

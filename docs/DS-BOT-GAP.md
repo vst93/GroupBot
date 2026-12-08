@@ -122,9 +122,11 @@
 - **完整交付（8 项）**：MCP 管理界面、IM 多平台、scoped API token、多语言与主题、未读状态、引用回复、引用其他会话作上下文、PDF 文本解析。
 - **主题：完整交付**。浅色/深色两套，`check:theme` 3 场景 996 个文本节点 × 2 套主题实测 0 个深色专属回归；剩余低于 4.5:1 的只有 `.nav-count`（2.81:1）与 `.nav-shortcut`（3.48:1），两套主题同值，属既有配色。
 - **语言：完整交付**。覆盖导航、会话外壳（消息线程、用户/Agent 头像与作者标签、复制控件、未读徽标、run 状态与停止/重试、上下文面板三标签、新建会话模态框、引用选择器）、输入框、外观设置、登录页、离线提示条，以及 agents / schedules / inbox / memories / usage 五个视图、settings 页内嵌的 Profile / MCP / 访问令牌卡片、groups 的全部七个面板（含 IM 绑定、工具执行策略、任务与 Goal 状态、知识检查点与治理提案）。chats 视图在**全新工作区 / 未选中 / 线程+用户消息+运行中 Run / 加载中 / 面板三标签 / 搜索无结果 / 离线**状态下实测 0 处中文残留。
-- **语言覆盖（已实测归零）**：口径为文本节点 + 无障碍名称（`aria-label`/`title`/`placeholder`），用户数据用 ASCII 命名以免误计。用真实二进制 + 真实 Chromium，英文模式逐面实测：chats 0、agents 0/13、schedules 0/9、inbox 0/10、memories 0/34–102、usage 0/28–85、settings 1/65–122、groups 的 Overview 0/40、Members 0/30、Tasks 0/52、Goals 0/79、Knowledge 0/44、Governance 0/59、Schedules 0/30。**跨全部被测表面合计仅 1 处命中，即设置页语言切换按钮自身的「中文」标签——它必须保持中文，否则用户无法辨认该选项**。小组各面板通过逐个点击标签页测量，而非只测默认页。
+- **语言覆盖**：口径为文本节点 + 无障碍名称（`aria-label`/`title`/`placeholder`），根元素自身的无障碍名称也计入（此前 `querySelectorAll` 不含根元素，导致被测元素自己的 `aria-label` 从未被检查）。用真实二进制 + 真实 Chromium，英文模式逐面实测（含打开表单后的界面）：chats 0、agents 0/13、schedules 0/9、inbox 0/10、memories 0/34–102、usage 0/28–85、settings 1/65–122、**create-agent 模态框 0/1986**、**create-group 模态框 0/11**、**Agent 编辑表单 0/9**、**小组会话成员面板 0/7**、groups 的 Overview 0/40、Members 0/30、Tasks 0/53、Goals 0/102（含**已选中 Goal 的运行边界面板 0/16**）、Knowledge 0/44、Governance 0/59、Schedules 0/30。跨全部被测表面合计仅 1 处命中，即设置页语言切换按钮自身的「中文」标签——它必须保持中文，否则用户无法辨认该选项。
+- **这类遗漏为何反复发生，以及现在的结构性防护**：前六轮的检查都只渲染夹具恰好挂载的表面，于是"没人打开过的界面"可以一直是中文。渲染测试无法证明某个屏幕上不存在它从没访问过的字符串。因此新增 `web/src/lib/i18nSource.test.ts`：它不渲染任何东西，而是扫描 `web/src` 的源码，一旦字典之外出现中文字面量就失败并给出 `文件:行号`（字典本身与测试夹具除外）。**变异验证**：把 MCP 卡片标题改回中文，立即报 `views/MCPServerManager.tsx:64: <h2>MCP 服务</h2>`。这条断言不依赖任何夹具，所以不会再有第七个盲区。
+- **仍需人工确认、未自动化**：真实模型输出质量、供应商费用数值、IM 回调端到端、MCP 握手、PDF 真实生成器样本、深色主题的人工观感、多设备读游标同步——这些不是文案覆盖问题，不能用计数证明。
 
-**建议的后续做法**：按视图分批推进（每批一个视图：抽取文案 → 换 `t()` → 实测计数归零再提交）。**已全部按此法完成**：usage、settings、memories、agents、schedules、inbox，以及 groups 的全部七个面板（Overview / Members / Tasks / Goals / Knowledge / Governance / Schedules），含设置页内嵌的 Profile / MCP / 访问令牌与 IM 绑定卡片。每批完成后同步更新本行计数。
+**建议的后续做法**：按视图分批推进（每批一个视图：抽取文案 → 换 `t()` → 实测计数归零再提交）。**已全部完成**：usage、settings、memories、agents、schedules、inbox，groups 的全部七个面板，设置页内嵌的 Profile / MCP / 访问令牌与 IM 绑定卡片，以及创建/编辑表单、小组会话成员面板、Goal 运行边界、原生运行历史、产物核验与回执表单、附件条。**收口由源码扫描测试保证**，不再依赖逐面手测。
 ### 图片识别的三个决定
 
 - **能力放在存储层，不放在附件里**：嗅探、像素上限、缩放、重编码都是"任何能附加文件的地方都必须一致"的行为。放在附件层会让后续第二个入口重新实现一遍。
