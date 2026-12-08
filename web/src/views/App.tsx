@@ -66,7 +66,7 @@ import { ToolPolicyCard } from "./ToolPolicy";
 import { MentionTextarea, mentionedAgentIds } from "./MentionTextarea";
 import { CopyMessage, MarkdownBlock } from "./MarkdownBlock";
 import type { Attachment, ContextRef, MessageSearchHit } from "../lib/types";
-import { usePreferences } from "../lib/prefs";
+import { translate, usePreferences } from "../lib/prefs";
 import type { Locale, Theme } from "../lib/prefs";
 import { ScheduleManager } from "./ScheduleManager";
 import { ScheduleOverview } from "./ScheduleOverview";
@@ -5572,6 +5572,7 @@ function MemoryManager({
   focus?: { scope: string; id: string } | null;
   onError: (message: string) => void;
 }) {
+  const { t } = usePreferences();
   const [scope, setScope] = useState(focus?.scope ?? "global");
   const [scopeId, setScopeId] = useState(focus?.id ?? agents[0]?.id ?? "");
   const [memories, setMemories] = useState<Memory[]>([]);
@@ -5594,9 +5595,9 @@ function MemoryManager({
     try {
       setMemories(await api.memories(scope, scopeId));
     } catch (error) {
-      onError(error instanceof Error ? error.message : "无法载入记忆");
+      onError(error instanceof Error ? error.message : t("memory.loadFailed"));
     }
-  }, [scope, scopeId, onError]);
+  }, [scope, scopeId, onError, t]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -5616,12 +5617,14 @@ function MemoryManager({
         if (active) setMemberships(items.flat());
       })
       .catch((error) =>
-        onError(error instanceof Error ? error.message : "无法载入小组成员"),
+        onError(
+          error instanceof Error ? error.message : t("memory.membersFailed"),
+        ),
       );
     return () => {
       active = false;
     };
-  }, [groups, onError]);
+  }, [groups, onError, t]);
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -5649,7 +5652,9 @@ function MemoryManager({
       setTags("");
       await refresh();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "创建记忆失败");
+      onError(
+        error instanceof Error ? error.message : t("memory.createFailed"),
+      );
     } finally {
       setBusy(false);
     }
@@ -5662,16 +5667,12 @@ function MemoryManager({
       await api.updateMemory(memory.id, memory.revision, patch);
       await refresh();
     } catch (error) {
-      onError(error instanceof Error ? error.message : "更新记忆失败");
+      onError(
+        error instanceof Error ? error.message : t("memory.updateFailed"),
+      );
     }
   };
-  const scopes = [
-    { id: "global", label: "全局" },
-    { id: "agent", label: "Agent" },
-    { id: "group", label: "小组" },
-    { id: "membership", label: "成员" },
-    { id: "session", label: "会话" },
-  ];
+  const scopes = ["global", "agent", "group", "membership", "session"];
   const candidates =
     scope === "agent"
       ? agents.map((item) => ({ id: item.id, name: item.name }))
@@ -5689,11 +5690,8 @@ function MemoryManager({
     <>
       <div className="section-intro">
         <div>
-          <h2>五作用域记忆</h2>
-          <p>
-            SQLite 为唯一权威源；全局、Agent、小组、成员和 Session
-            作用域不会自动继承。
-          </p>
+          <h2>{t("memory.title")}</h2>
+          <p>{t("memory.intro")}</p>
         </div>
         <a
           className="secondary-button export-link"
@@ -5702,31 +5700,39 @@ function MemoryManager({
           rel="noreferrer"
           onClick={(event) => {
             event.preventDefault();
-            void downloadMemoryExport(scope, scopeId).catch((error) =>
-              onError(error instanceof Error ? error.message : "导出失败"),
+            void downloadMemoryExport(scope, scopeId, t).catch((error) =>
+              onError(
+                error instanceof Error
+                  ? error.message
+                  : t("memory.exportFailed"),
+              ),
             );
           }}
         >
-          <Download size={14} /> 导出 Markdown
+          <Download size={14} /> {t("memory.export")}
         </a>
       </div>
-      <div className="memory-tabs" role="tablist" aria-label="记忆作用域">
+      <div
+        className="memory-tabs"
+        role="tablist"
+        aria-label={t("memory.scopeAria")}
+      >
         {scopes.map((item) => (
           <button
             role="tab"
-            aria-selected={scope === item.id}
-            className={scope === item.id ? "active" : ""}
-            key={item.id}
+            aria-selected={scope === item}
+            className={scope === item ? "active" : ""}
+            key={item}
             onClick={() => {
-              setScope(item.id);
+              setScope(item);
               setScopeId(
-                item.id === "agent"
+                item === "agent"
                   ? (agents[0]?.id ?? "")
-                  : item.id === "group"
+                  : item === "group"
                     ? (groups[0]?.id ?? "")
-                    : item.id === "membership"
+                    : item === "membership"
                       ? (memberships[0]?.id ?? "")
-                      : item.id === "session"
+                      : item === "session"
                         ? (conversations.flatMap(
                             (conversation) => conversation.session_ids ?? [],
                           )[0] ?? "")
@@ -5734,23 +5740,19 @@ function MemoryManager({
               );
             }}
           >
-            {item.label}
+            {t(`memory.scope.${item}`)}
           </button>
         ))}
       </div>
       {scope !== "global" && (
         <label className="scope-picker">
           <span>
-            {scope === "agent"
-              ? "Agent"
-              : scope === "group"
-                ? "小组"
-                : scope === "membership"
-                  ? "成员关系"
-                  : "会话"}
+            {scope === "membership"
+              ? t("memory.membershipLabel")
+              : t(`memory.scope.${scope}`)}
           </span>
           <select
-            aria-label="选择记忆作用域"
+            aria-label={t("memory.pickScope")}
             value={scopeId}
             onChange={(event) => setScopeId(event.target.value)}
           >
@@ -5763,9 +5765,7 @@ function MemoryManager({
         </label>
       )}
       {scope !== "global" && candidates.length === 0 && (
-        <p className="field-hint scope-empty">
-          该作用域目前没有可选对象。先创建对应 Agent、小组或会话。
-        </p>
+        <p className="field-hint scope-empty">{t("memory.scopeEmpty")}</p>
       )}
       <div className="memory-layout">
         <form className="settings-card memory-create" onSubmit={create}>
@@ -5774,51 +5774,57 @@ function MemoryManager({
               <Archive size={16} />
             </div>
             <div>
-              <h2>新增已审核记忆</h2>
-              <p>Owner 创建后直接作为 active 候选</p>
+              <h2>{t("memory.createTitle")}</h2>
+              <p>{t("memory.createSub")}</p>
             </div>
           </div>
-          <label htmlFor="memory-kind">类型</label>
+          <label htmlFor="memory-kind">{t("memory.kindLabel")}</label>
           <select
             id="memory-kind"
             value={kind}
             onChange={(event) => setKind(event.target.value)}
           >
-            <option value="fact">事实 / 备注</option>
-            <option value="preference">偏好</option>
-            <option value="decision">决策</option>
-            <option value="procedure">流程</option>
+            <option value="fact">{t("memory.kind.fact")}</option>
+            <option value="preference">{t("memory.kind.preference")}</option>
+            <option value="decision">{t("memory.kind.decision")}</option>
+            <option value="procedure">{t("memory.kind.procedure")}</option>
           </select>
-          <label htmlFor="memory-content">记忆内容</label>
+          <label htmlFor="memory-content">{t("memory.contentLabel")}</label>
           <textarea
             id="memory-content"
             rows={5}
             value={content}
             onChange={(event) => setContent(event.target.value)}
             maxLength={12000}
-            placeholder="记录稳定、可复用且有来源的上下文…"
+            placeholder={t("memory.contentPlaceholder")}
             required
           />
           <div className="form-grid">
             <div>
-              <label htmlFor="memory-sensitivity">敏感级别</label>
+              <label htmlFor="memory-sensitivity">
+                {t("memory.sensitivityLabel")}
+              </label>
               <select
                 id="memory-sensitivity"
                 value={sensitivity}
                 onChange={(event) => setSensitivity(event.target.value)}
               >
-                <option value="normal">普通（可按预算注入）</option>
-                <option value="sensitive">敏感（仅按需读取）</option>
-                <option value="restricted">受限（Agent 不可见）</option>
+                <option value="normal">{t("memory.sensitivity.normal")}</option>
+                <option value="sensitive">
+                  {t("memory.sensitivity.sensitive")}
+                </option>
+                <option value="restricted">
+                  {t("memory.sensitivity.restricted")}
+                </option>
               </select>
             </div>
             <div>
-              <label htmlFor="memory-tags">标签</label>
+              <label htmlFor="memory-tags">{t("memory.tagsLabel")}</label>
               <input
                 id="memory-tags"
                 value={tags}
                 onChange={(event) => setTags(event.target.value)}
-                placeholder="例如：产品, 决策…"
+                placeholder={t("memory.tagsPlaceholder")}
               />
             </div>
           </div>
@@ -5832,18 +5838,18 @@ function MemoryManager({
             ) : (
               <Plus size={15} />
             )}{" "}
-            保存记忆
+            {t("memory.save")}
           </button>
         </form>
         <section className="memory-list-panel">
           <div className="task-list-heading">
             <div>
-              <h2>作用域记录</h2>
-              <span>{memories.length} 项</span>
+              <h2>{t("memory.listTitle")}</h2>
+              <span>{t("memory.count", { count: memories.length })}</span>
             </div>
             <button
               className="icon-button"
-              aria-label="刷新记忆"
+              aria-label={t("memory.refresh")}
               onClick={() => void refresh()}
             >
               <RefreshCw size={15} />
@@ -5852,8 +5858,8 @@ function MemoryManager({
           {memories.length === 0 ? (
             <div className="management-empty compact-empty">
               <Archive size={21} />
-              <b>尚无记忆</b>
-              <span>为 Agent 提供经过审核的稳定上下文。</span>
+              <b>{t("memory.emptyTitle")}</b>
+              <span>{t("memory.emptyHint")}</span>
             </div>
           ) : (
             <div className="memory-list">
@@ -5864,23 +5870,13 @@ function MemoryManager({
                       {memory.kind}
                     </span>
                     <span className={`memory-state ${memory.status}`}>
-                      {memory.status === "active"
-                        ? "已启用"
-                        : memory.status === "candidate"
-                          ? "候选"
-                          : "已归档"}
+                      {t(`memory.status.${memory.status}`)}
                     </span>
                     <span className="memory-revision">r{memory.revision}</span>
                   </div>
                   <p>{memory.content}</p>
                   <div className="memory-card-foot">
-                    <span>
-                      {memory.sensitivity === "normal"
-                        ? "普通"
-                        : memory.sensitivity === "sensitive"
-                          ? "敏感"
-                          : "受限"}
-                    </span>
+                    <span>{t(`memory.short.${memory.sensitivity}`)}</span>
                     <span>{memory.tags.join(" · ")}</span>
                     <time>{prettyTime(memory.updated_at)}</time>
                   </div>
@@ -5891,7 +5887,7 @@ function MemoryManager({
                           void update(memory, { status: "active" })
                         }
                       >
-                        启用
+                        {t("memory.enable")}
                       </button>
                     )}
                     {memory.status === "active" && (
@@ -5900,7 +5896,7 @@ function MemoryManager({
                           void update(memory, { status: "archived" })
                         }
                       >
-                        归档
+                        {t("memory.archive")}
                       </button>
                     )}
                     <button
@@ -5914,8 +5910,8 @@ function MemoryManager({
                       }
                     >
                       {memory.sensitivity === "restricted"
-                        ? "设为普通"
-                        : "限制访问"}
+                        ? t("memory.makeNormal")
+                        : t("memory.restrict")}
                     </button>
                   </div>
                 </article>
@@ -5928,7 +5924,14 @@ function MemoryManager({
   );
 }
 
-async function downloadMemoryExport(scope: string, id: string) {
+async function downloadMemoryExport(
+  scope: string,
+  id: string,
+  t: (key: string, params?: Record<string, string | number>) => string = (
+    key,
+    params,
+  ) => translate("zh", key, params),
+) {
   const params = new URLSearchParams({ scope_type: scope });
   if (scope === "agent") params.set("agent_id", id);
   if (scope === "group") params.set("group_id", id);
@@ -5942,7 +5945,10 @@ async function downloadMemoryExport(scope: string, id: string) {
   const response = await fetch(`/api/v1/memories/export?${params}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!response.ok) throw new Error(`导出失败 (${response.status})`);
+  if (!response.ok)
+    throw new Error(
+      t("memory.exportFailedStatus", { status: response.status }),
+    );
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
