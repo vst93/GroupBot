@@ -363,3 +363,27 @@ describe("English states the earlier cases could not reach", () => {
     expect(leaked.join(" | ")).toBe("");
   });
 });
+
+// The offline dock and its notice only render when the browser goes offline, so
+// no other case reaches them.
+describe("English offline state", () => {
+  it("renders the offline dock and notice without Chinese text", async () => {
+    renderApp();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /产品方向/ }),
+    );
+    await screen.findByText("Here is the plan.");
+    // Simulate going offline: the app listens to the online/offline events.
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    window.dispatchEvent(new Event("offline"));
+    const dock = await screen.findByText("Offline", {}, { timeout: 3000 });
+    expect(dock).toBeTruthy();
+    const dockElement = document.querySelector(".offline-dock") as HTMLElement;
+    expect(dockElement).toBeTruthy();
+    const leaked = cjkLeaks(dockElement, [conversation.title, agent.name]);
+    expect(leaked.join(" | ")).toBe("");
+  });
+});

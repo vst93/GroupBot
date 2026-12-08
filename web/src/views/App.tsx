@@ -280,6 +280,9 @@ export function App() {
   }, []);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
+  // The notice bar used to decide its tone by substring-matching the Chinese
+  // copy, which breaks as soon as the copy is translated. The tone is explicit.
+  const [noticeTone, setNoticeTone] = useState<"" | "warning">("");
   // Wide layouts show the detail rail by default; narrow layouts start closed
   // because there the panel is an overlay drawer, not a column.
   const [contextOpen, setContextOpen] = useState(() =>
@@ -325,7 +328,8 @@ export function App() {
   useOnlineStatus((value) => {
     setOnline(value);
     if (value) {
-      setNotice("网络已恢复，正在补发会话事件…");
+      setNotice(t("offline.replaying"));
+      setNoticeTone("");
       if (activeRef.current) {
         void refreshMessages(activeRef.current);
         if (nativeConversation) void refreshNative(activeRef.current);
@@ -344,7 +348,7 @@ export function App() {
   }, [activeId, section, authenticated]);
   useEffect(() => {
     if (online && connection === "live")
-      setNotice((value) => (value.startsWith("网络已恢复") ? "" : value));
+      setNotice((value) => (value.startsWith(t("offline.recovered")) ? "" : value));
   }, [online, connection, notice]);
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
@@ -876,7 +880,7 @@ export function App() {
         activeRef.current === conversationId &&
         messageRequest.current === request
       )
-        setMessageError("消息同步失败。请检查网络后重试，已显示内容会保留。");
+        setMessageError(t("chat.syncFailed"));
     }
   }, []);
 
@@ -1093,7 +1097,8 @@ export function App() {
           void refreshMessages(activeId);
           if (nativeConversation) void refreshNative(activeId);
         }
-        if (state === "live" && notice.startsWith("网络已恢复")) setNotice("");
+        if (state === "live" && notice.startsWith(t("offline.recovered")))
+          setNotice("");
       },
     },
   );
@@ -1155,7 +1160,8 @@ export function App() {
     }
     if (!online) {
       setDeferredMessage(content);
-      setNotice("当前离线。消息未发送，请联网后重试。");
+      setNotice(t("offline.sendRefused"));
+      setNoticeTone("warning");
       return;
     }
     if (
@@ -1909,7 +1915,7 @@ export function App() {
 
         {notice && (
           <div
-            className={`notice-bar ${notice.includes("离线") || notice.includes("尚未确认") ? "notice-warning" : ""}`}
+            className={`notice-bar ${noticeTone === "warning" ? "notice-warning" : ""}`}
             role="status"
           >
             <Wifi size={15} />
@@ -2861,17 +2867,18 @@ export function App() {
         />
       )}
       <div className="toast" role="status" aria-live="polite">
-        {notice && !notice.includes("网络已恢复") ? notice : ""}
+        {notice && !notice.includes(t("offline.recovered")) ? notice : ""}
       </div>
       {!online && (
         <div className="offline-dock" role="status">
-          <WifiOff size={15} /> 离线模式 <span>已暂停发送</span>
+          <WifiOff size={15} /> {t("offline.mode")}{" "}
+          <span>{t("offline.paused")}</span>
           <button
             onClick={() =>
-              setNotice("离线状态下的消息不会自动发送，联网后可手动重试。")
+              setNotice(t("offline.notice"))
             }
           >
-            了解
+            {t("offline.learn")}
           </button>
         </div>
       )}
