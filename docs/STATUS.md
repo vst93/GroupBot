@@ -247,7 +247,7 @@ no dark-only contrast regressions
 | 引用回复 | 已交付 | 3 存储 + 1 API + 2 Web，实跑通过 |
 | 引用其他会话作上下文 | 已交付 | 2 存储 + 1 API + 2 Web，实跑通过 |
 | PDF 文本解析 | 已交付 | 4 存储 + 1 API，实跑通过 |
-| 多语言与主题 | **已交付** | 主题：4 不变量 + `check:theme`（3 场景 996 节点 × 2 套主题，0 个深色专属回归）。语言：客户端 27 项 i18n 用例（含逐个点击小组 7 个面板、打开创建/编辑表单、小组会话成员面板、已选中 Goal 的运行边界、产物核验与回执、原生运行历史、附件条、空标题会话）；**`web/src/lib/i18nSource.test.ts` 同时扫描 `web/src` 与 `internal/**`**，字典之外出现中文字面量即失败并给出 `文件:行号`（不依赖夹具）。服务端只发事实与键：合成用量 bucket 的 label 留空由客户端按 key 命名、记忆候选不带组名、调度器建会话标题留空。真实验证：`/api/v1/usage`、`/api/v1/tools`、`/api/v1/human-inbox`、`/api/v1/conversations`、`/api/v1/status` 五端点无 CJK；英文模式 usage 0/28、inbox 0/10、create-agent 0/1986、Agent 编辑 0/9、create-group 0/11、小组会话成员 0/7、groups Overview 0/40、Members 0/30、Tasks 0/53、Goals 0/102（含运行边界 0/16）、Knowledge 0/44、Governance 0/59、Schedules 0/30；合计仅 1 处命中，即语言切换按钮自身的「中文」（必须保持中文）。变异验证：`TD: 未知模型`、`P: 记忆候选`、`internal/storage/usage_report.go:62`、`views/MCPServerManager.tsx:64` |
+| 多语言与主题 | **已交付** | 主题：4 不变量 + `check:theme`（3 场景 996 节点 × 2 套主题，0 个深色专属回归）。语言：**双向实测均为 0** —— 英文模式 16 个表面 0 处中文（仅语言切换按钮自身的「中文」除外），中文模式 16 个表面 0 处英文（排除模型 id、URL、路径片段与切换按钮自身的 `English`）。守卫三条：`i18nSource.test.ts` 扫 `web/src`+`internal/**`+`cmd/**` 的中文字面量、扫 zh 字典里"整条无中文"的英文句、扫组件里渲染的英文句；`ShellLanguage.test.tsx` 含 `locale=zh` 的渲染断言（外壳 + 7 视图 + 小组 7 面板）。服务端只发事实与键（合成用量 bucket 的 label 留空、记忆候选不带组名、调度器与小组主会话标题留空），错误文案按 `error.code` 本地化且只替换该码的通用句。变异验证：`groups.archiveHint: Archiving keeps t…`、`views/UsageOverview.tsx: USAGE REPORT`、`eyebrow: CONVERSATIONS`、`TD: 未知模型`、`P: 记忆候选`、`internal/storage/usage_report.go:62`、`views/MCPServerManager.tsx:64` |
 
 复核时实际执行了 30 项 Go 证据测试与 19 项 Web 证据测试，全部 PASS（不是引用历史结果）。
 
