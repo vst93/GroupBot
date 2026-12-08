@@ -228,6 +228,23 @@ describe("English conversation view", () => {
     expect(leaked.join(" | ")).toBe("");
   });
 
+  it("renders the empty search result without Chinese text", async () => {
+    await openConversation();
+    // The sidebar has its own empty state for a query that matches nothing. It
+    // only appears while searching, so the other cases never render it.
+    const search = document.querySelector(
+      ".conversation-sidebar input",
+    ) as HTMLInputElement;
+    expect(search).toBeTruthy();
+    await userEvent.type(search, "zzzz-no-match");
+    await screen.findByText("No matching conversations");
+    const sidebar = document.querySelector(
+      ".conversation-sidebar",
+    ) as HTMLElement;
+    const leaked = cjkLeaks(sidebar, [conversation.title, agent.name]);
+    expect(leaked.join(" | ")).toBe("");
+  });
+
   it("renders every context panel tab without Chinese text", async () => {
     await openConversation();
     // Open the panel if it is closed, then visit each tab: the body copy differs

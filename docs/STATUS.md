@@ -98,13 +98,21 @@
 
 真实浏览器复核（选中会话 + 打开面板 + 逐个标签）：空闲 **0** 处、Overview/Runs/Workspace 各 **0** 处。
 
+### 5. 自查：侧栏搜索的空状态
+
+把 chats 视图的**每种交互状态**都扫一遍（空状态、选中会话、输入草稿、搜索无结果、面板三个标签、新建会话模态框），又抓到一处同类残留：侧栏搜索无结果时显示 `没有匹配的会话` / `试试其他关键词，或清空搜索。` / `清空搜索`。这三个只在"输入了一个匹配不到的查询"时才渲染，所以之前的用例（空状态、选中会话、面板）都碰不到。
+
+修复后全部换成字典键，并新增第 8 条用例：选中会话 → 在侧栏搜索框输入一个匹配不到的查询 → 断言侧栏无中文。变异验证：把 `没有匹配的会话` 改回中文 → 该用例报 `Unable to find an element with the text: No matching conversations`。
+
+真实浏览器复核（选中会话 + 搜索无结果）：**0 处**。
+
 ### 修正后的实测覆盖率
 
 口径改成"文本节点 + 无障碍名称"，此前的数字（只数无子元素元素）偏低：
 
 **chats 0/80**、agents 8/93、groups 4/87、schedules 6/89、inbox 6/90、memories 30/115、usage 23/110、settings 43/151。
 
-**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api`、`internal/service` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、**86 项**测试通过（i18n 套件 7 项，含模态框、引用选择器、选中会话后的消息线程、上下文面板逐标签；主题不变量 4 项，含白字填充色检查）；`npm run test:extension` 9 项；`npm run check:theme` 3 场景 996 个文本节点 × 2 套主题，0 个深色专属回归。
+**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api`、`internal/service` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、**87 项**测试通过（i18n 套件 8 项，含模态框、引用选择器、选中会话后的消息线程、上下文面板逐标签；主题不变量 4 项，含白字填充色检查）；`npm run test:extension` 9 项；`npm run check:theme` 3 场景 996 个文本节点 × 2 套主题，0 个深色专属回归。
 
 ## 第二轮审计驳回后的返工（两处仍然真实）
 

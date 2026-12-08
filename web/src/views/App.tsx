@@ -1808,18 +1808,22 @@ export function App() {
                   <div className="empty-icon">
                     <MessageCircle size={19} />
                   </div>
-                  <b>{normalizedQuery ? "没有匹配的会话" : "从一次对话开始"}</b>
+                  <b>
+                    {normalizedQuery
+                      ? t("shell.noMatchingConversations")
+                      : t("shell.startFromConversation")}
+                  </b>
                   <span>
                     {normalizedQuery
-                      ? "试试其他关键词，或清空搜索。"
-                      : "创建 Agent 或小组，开始协作。"}
+                      ? t("shell.tryOtherKeywords")
+                      : t("shell.startCollaborating")}
                   </span>
                   {normalizedQuery ? (
                     <button
                       className="text-button"
                       onClick={() => setSearchQuery("")}
                     >
-                      清空搜索
+                      {t("shell.clearSearch")}
                     </button>
                   ) : (
                     <button

@@ -244,6 +244,11 @@ const messages: Record<Locale, Record<string, string>> = {
       "GroupBot 保存组织数据；Pi 管理模型历史和配置。所选原生 Profile 也可能加载工作目录指引和扩展资源。",
     "context.workspaceLocal":
       "数据保存在你的本地 GroupBot 服务中。此切片不会向模型发送会话外内容。",
+    "shell.noMatchingConversations": "没有匹配的会话",
+    "shell.tryOtherKeywords": "试试其他关键词，或清空搜索。",
+    "shell.clearSearch": "清空搜索",
+    "shell.startFromConversation": "从一次对话开始",
+    "shell.startCollaborating": "创建 Agent 或小组，开始协作。",
     "state.offline": "离线",
     "state.online": "在线",
     "prefs.title": "外观与语言",
@@ -400,6 +405,12 @@ const messages: Record<Locale, Record<string, string>> = {
       "GroupBot stores organisation data; Pi owns model history and configuration. The selected native profile may also load workspace guidance and extension resources.",
     "context.workspaceLocal":
       "Your data stays in this local GroupBot service. This slice never sends content outside the conversation to a model.",
+    "shell.noMatchingConversations": "No matching conversations",
+    "shell.tryOtherKeywords": "Try different keywords, or clear the search.",
+    "shell.clearSearch": "Clear search",
+    "shell.startFromConversation": "Start with a conversation",
+    "shell.startCollaborating":
+      "Create an Agent or a group to start collaborating.",
     "state.offline": "Offline",
     "state.online": "Online",
     "prefs.title": "Appearance and language",
