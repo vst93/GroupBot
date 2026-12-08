@@ -311,6 +311,17 @@ export type UsageReport = {
   native_runs: number;
   unknown_runs: number;
 };
+export type APIToken = {
+  id: string;
+  name: string;
+  scopes: string[];
+  conversation_id: string;
+  expires_at?: string;
+  last_used_at?: string;
+  revoked_at?: string;
+  created_at: string;
+  revision: number;
+};
 export type IMBinding = {
   id: string;
   platform: string;

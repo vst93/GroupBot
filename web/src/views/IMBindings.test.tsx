@@ -48,7 +48,7 @@ describe("IMBindings", () => {
     ).toBeTruthy();
     await userEvent.selectOptions(screen.getByLabelText("平台"), "telegram");
     await userEvent.type(screen.getByLabelText("会话 ID"), "-1001234567890");
-    await userEvent.click(screen.getByRole("button", { name: "绑定", exact: true }));
+    await userEvent.click(screen.getByRole("button", { name: "绑定" }));
     await waitFor(() => expect(posts.length).toBe(1));
     expect(posts[0]).toContain('"platform":"telegram"');
     expect(posts[0]).toContain('"chat_id":"-1001234567890"');

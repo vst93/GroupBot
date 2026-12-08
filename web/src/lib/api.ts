@@ -28,6 +28,7 @@ import type {
   Group,
   Member,
   Memory,
+  APIToken,
   IMBinding,
   MessageSearchHit,
   MCPServer,
@@ -144,6 +145,23 @@ export const api = {
   retryRun: (id: string) =>
     request<Run>(`/api/v1/runs/${encodeURIComponent(id)}/retry`, {
       method: "POST",
+    }),
+  apiTokens: () =>
+    request<{ items: APIToken[]; scopes: string[] }>("/api/v1/api-tokens"),
+  createAPIToken: (body: {
+    name: string;
+    scopes: string[];
+    conversation_id?: string;
+    expires_in_days?: number;
+  }) =>
+    request<{ token: APIToken; secret: string; notice: string }>(
+      "/api/v1/api-tokens",
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  revokeAPIToken: (id: string, expectedRevision: number) =>
+    request<APIToken>(`/api/v1/api-tokens/${encodeURIComponent(id)}/revoke`, {
+      method: "POST",
+      body: JSON.stringify({ expected_revision: expectedRevision }),
     }),
   imBindings: (groupId: string, platform = "") =>
     list<IMBinding>(

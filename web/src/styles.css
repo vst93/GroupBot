@@ -5525,3 +5525,48 @@ kbd {
   gap: 8px;
   margin-top: 4px;
 }
+/* Access tokens: the secret is shown once, so it gets its own emphasis. */
+.token-secret {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid #efdfc3;
+  border-radius: 6px;
+  background: #fffaf1;
+}
+.token-secret p {
+  margin: 0;
+  color: #8d682e;
+  font-size: 11px;
+}
+.token-secret code {
+  overflow-wrap: anywhere;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 11px;
+}
+.token-secret button {
+  justify-self: start;
+}
+.token-scopes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.token-scopes legend {
+  padding: 0;
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+.token-scopes label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 11px;
+}

@@ -3,7 +3,6 @@ package api
 import (
 	"bytes"
 	"crypto/ed25519"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -90,6 +89,10 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/tools", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.agentTools()}) })
 	mux.HandleFunc("GET /api/v1/models", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]any{"items": a.options.Models}) })
 	mux.HandleFunc("GET /api/v1/human-inbox", a.humanInbox)
+	// Token management is Owner-only; a scoped token cannot mint or revoke.
+	mux.HandleFunc("GET /api/v1/api-tokens", a.apiTokens)
+	mux.HandleFunc("POST /api/v1/api-tokens", a.createAPIToken)
+	mux.HandleFunc("POST /api/v1/api-tokens/{id}/revoke", a.revokeAPIToken)
 	mux.HandleFunc("GET /api/v1/mcp-servers", a.mcpServers)
 	mux.HandleFunc("POST /api/v1/mcp-servers", a.createMCPServer)
 	mux.HandleFunc("PATCH /api/v1/mcp-servers/{id}", a.updateMCPServer)
@@ -272,13 +275,13 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 			a.nativeMCP(w, r)
 			return
 		}
-		header := r.Header.Get("Authorization")
-		if !strings.HasPrefix(header, "Bearer ") || token == "" || subtle.ConstantTimeCompare([]byte(strings.TrimPrefix(header, "Bearer ")), []byte(a.token)) != 1 {
+		scoped, allowed, status, message := a.authenticate(r)
+		if !allowed {
 			w.Header().Set("WWW-Authenticate", "Bearer")
-			problem(w, 401, "unauthorized", "A valid owner token is required")
+			problem(w, status, "unauthorized", message)
 			return
 		}
-		mux.ServeHTTP(w, r)
+		mux.ServeHTTP(w, withTokenContext(r, scoped))
 	})
 }
 func write(w http.ResponseWriter, status int, value any) {
@@ -490,6 +493,17 @@ func (a *API) conversations(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		failure(w, err)
 		return
+	}
+	// A conversation-bound token must not enumerate everything, or the binding
+	// would only restrict writes while still exposing private chats.
+	if token := scopedTokenFrom(r); token != nil && token.ConversationID != "" {
+		filtered := make([]storage.Conversation, 0, 1)
+		for _, item := range items {
+			if item.ID == token.ConversationID {
+				filtered = append(filtered, item)
+			}
+		}
+		items = filtered
 	}
 	write(w, 200, map[string]any{"items": items})
 }

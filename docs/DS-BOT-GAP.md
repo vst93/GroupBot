@@ -108,7 +108,9 @@
 
 | P2-E | IM 多平台：`im_bindings` 统一 Feishu/DingTalk/Telegram 绑定（一个聊天只能绑一个组，撤销可复活且 revision 递增）；每平台独立验证器（DingTalk HMAC 签名、Feishu 时间戳+nonce+body 签名与 5 分钟窗口、Telegram 路径密钥），**未配置即拒绝所有回调**；旧 Feishu webhook 路径改为委托，避免两套逻辑漂移；签名密钥只在服务端配置，不进数据库 | `TestIMBindingsGeneralizeFeishuAndKeepOneChatPerGroup`、`TestIMIngestIsIdempotentAndRequiresAnActiveBinding`、`TestIMWebhookFailsClosedWhenAPlatformIsUnconfigured`、`TestDingTalkSignatureRejectsTamperingAndAcceptsValid`、`TestFeishuSignatureCoversBodyAndRejectsStaleTimestamps`、`TestTelegramSecretAndPlatformIsolation`、`IMBindings.test.tsx` 3 项 |
 
-仍待实现：scoped API token、多语言与主题、未读状态、引用回复、引用其他会话作上下文、PDF 文本解析。
+| P2-F | scoped API token：`gb_` 前缀令牌，**只存 SHA-256 哈希**、明文仅创建时返回一次；6 个粗粒度 scope（read/send/manage/inbox/usage/knowledge）；可绑定单个会话（列表也随之收窄，避免只限制写不限制读）；可设过期；撤销即时生效且 revision 绑定；**令牌管理端点仅 Owner 可用**（否则是自我提权）；未登记 scope 的端点一律拒绝而非继承权限 | `TestAPITokenIsHashedShownOnceAndScoped`、`TestAPITokenExpiryAndConversationBinding`、`TestScopedTokenEnforcesScopesAndConversationBinding`、`TestScopedTokenCannotReachUnscopedEndpoints`、`APITokenManager.test.tsx` 3 项 |
+
+仍待实现：多语言与主题、未读状态、引用回复、引用其他会话作上下文、PDF 文本解析。
 
 ### 图片识别的三个决定
 

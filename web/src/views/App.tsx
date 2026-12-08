@@ -68,6 +68,7 @@ import { ScheduleOverview } from "./ScheduleOverview";
 import { UsageOverview } from "./UsageOverview";
 import { MCPServerManager } from "./MCPServerManager";
 import { IMBindings } from "./IMBindings";
+import { APITokenManager } from "./APITokenManager";
 import type {
   Agent,
   NativeProfile,
@@ -4567,6 +4568,7 @@ function SectionOverlay({
             />
           )}
           <MCPServerManager onError={onError} />
+          <APITokenManager onError={onError} />
           <section className="settings-card">
             <div className="settings-card-head">
               <div className="context-icon blue">
