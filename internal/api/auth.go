@@ -19,6 +19,10 @@ type apiTokenContextKey struct{}
 type scopeRequirement struct {
 	anyOf        []string
 	conversation string
+	// collectionWrite marks a request that creates a resource with no
+	// conversation in its path. A bound token cannot express which conversation
+	// such a resource belongs to, so it is refused rather than guessed.
+	collectionWrite bool
 }
 
 // conversationBoundPaths are the only paths a conversation-bound token may use.
@@ -49,10 +53,14 @@ func requiredScope(r *http.Request) (scopeRequirement, bool) {
 	case strings.HasPrefix(path, "/api/v1/attachments"):
 		return scopeRequirement{anyOf: []string{"read"}}, true
 	case strings.HasPrefix(path, "/api/v1/conversations"):
+		// A collection write has no conversation in the path, so it cannot be
+		// bound-checked: creating a conversation would let a bound token place
+		// state outside its binding. Such a request is refused for bound tokens.
+		collectionWrite := method != http.MethodGet && conversationFromPath(path) == ""
 		if method == http.MethodGet {
 			return scopeRequirement{anyOf: []string{"read"}, conversation: conversationFromPath(path)}, true
 		}
-		return scopeRequirement{anyOf: []string{"send"}, conversation: conversationFromPath(path)}, true
+		return scopeRequirement{anyOf: []string{"send"}, conversation: conversationFromPath(path), collectionWrite: collectionWrite}, true
 	case strings.HasPrefix(path, "/api/v1/usage"):
 		return scopeRequirement{anyOf: []string{"usage"}}, true
 	case strings.HasPrefix(path, "/api/v1/human-inbox"):
@@ -161,6 +169,9 @@ func (a *API) authenticate(r *http.Request) (*storage.APIToken, bool, int, strin
 		// group or agent endpoints and filtering rows afterwards would still leak
 		// names and structure, so the whole path class is refused.
 		return nil, false, http.StatusForbidden, "A conversation-bound token cannot use this endpoint"
+	}
+	if requirement.collectionWrite && item.ConversationID != "" {
+		return nil, false, http.StatusForbidden, "A conversation-bound token cannot create a conversation"
 	}
 	if requirement.conversation != "" && !item.AllowsConversation(requirement.conversation) {
 		// A conversation-bound token cannot read or write another conversation,

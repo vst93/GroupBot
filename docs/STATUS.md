@@ -82,6 +82,14 @@ all measured surfaces meet 4.5:1 in both themes
 - 去掉 `rgba()` 反转 → `dark: conversation title is 1.32:1`（与审计实测一致）
 - 去掉导航栏跳过 → `rail brand is 1.03:1`、`workspace name is 1.02:1`、`connection label is 1.68:1`（与审计实测一致）
 
+### 4. 自己探出来的第四个逃逸：绑定令牌能新建会话
+
+前两轮审计都栽在"漏掉同组兄弟处理函数"，所以这次我没有等审计，而是**把每条会话相关路由都探了一遍**（绑定到 A、带 read+send+manage 的令牌）。发现 `POST /api/v1/conversations` 返回 **201**：集合写入的路径里没有会话 id，绑定校验无从下手，于是它把状态创建到了绑定之外。
+
+修复：`scopeRequirement` 增加 `collectionWrite`，标识"没有会话 id 的创建请求"，绑定令牌一律 403 而不是猜归属。现在该请求返回 403，且事后列表里没有出现 `Escaped` 会话，同时令牌自己的会话仍可正常使用（证明拒绝是定向的）。
+
+**变异验证**：去掉 `collectionWrite` 检查 → 测试报 `bound token created a conversation: 201`。
+
 ### 3. 自己扫出来的第三个根因：`:root` 的继承色
 
 修完上面两处后我没有直接收工，而是把**全部 8 个视图**在两套主题下扫了一遍低对比文本（`scripts/.sw.mjs` 临时脚本，非提交物）。结果发现审计没提、但确实存在的第三类缺陷：`:root` 上写着 `color: #202a35`，而我的深色根块只覆盖了自定义属性，没有覆盖这个**继承色**。于是任何没有自己颜色规则的元素（`.empty-state` 等）在深色下仍是深色文字：inbox 空状态 **1.27:1**、设置页说明文字 1.29:1。

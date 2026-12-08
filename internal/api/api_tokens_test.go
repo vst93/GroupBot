@@ -336,3 +336,70 @@ func TestKnowledgeScopeReadsGovernanceAndCannotWriteIt(t *testing.T) {
 		t.Fatalf("knowledge scope reached agents: %d", got.Code)
 	}
 }
+
+// A bound token must not be able to create state outside its conversation. The
+// collection write POST /conversations carries no conversation in its path, so
+// the binding cannot be checked against it; it is refused rather than guessed.
+// A probe across every conversation-shaped route found this escape, which the
+// earlier tests missed because they only exercised routes with an id.
+func TestBoundTokenCannotCreateOutsideItsBinding(t *testing.T) {
+	f := setup(t, nil)
+	status, body := f.request(t, "POST", "/api/v1/agents", map[string]any{"name": "Probe", "runtime": "mock"}, "")
+	if status != 201 {
+		t.Fatalf("agent: %d %s", status, body)
+	}
+	agent := decodeInto[storage.Agent](t, body)
+	status, body = f.request(t, "POST", "/api/v1/conversations", map[string]any{"agent_id": agent.ID, "title": "Bound"}, "")
+	if status != 201 {
+		t.Fatalf("conversation: %d %s", status, body)
+	}
+	bound := decodeInto[storage.Conversation](t, body)
+
+	status, body = f.request(t, "POST", "/api/v1/api-tokens", map[string]any{"name": "bound writer", "scopes": []string{"read", "send", "manage"}, "conversation_id": bound.ID}, "")
+	if status != 201 {
+		t.Fatalf("mint: %d %s", status, body)
+	}
+	var minted struct {
+		Secret string `json:"secret"`
+	}
+	if err := json.Unmarshal(body, &minted); err != nil {
+		t.Fatal(err)
+	}
+	call := func(method, path string, payload any) int {
+		var reader io.Reader
+		if payload != nil {
+			encoded, _ := json.Marshal(payload)
+			reader = strings.NewReader(string(encoded))
+		}
+		recorder := httptest.NewRecorder()
+		request := httptest.NewRequest(method, f.server.URL+path, reader)
+		request.Header.Set("Authorization", "Bearer "+minted.Secret)
+		request.Header.Set("Content-Type", "application/json")
+		f.server.Config.Handler.ServeHTTP(recorder, request)
+		return recorder.Code
+	}
+	// Creating a conversation would place state outside the binding.
+	if got := call(http.MethodPost, "/api/v1/conversations", map[string]any{"agent_id": agent.ID, "title": "Escaped"}); got != 403 {
+		t.Fatalf("bound token created a conversation: %d", got)
+	}
+	// No stray conversation may exist afterwards.
+	status, body = f.request(t, "GET", "/api/v1/conversations", nil, "")
+	if status != 200 {
+		t.Fatalf("list: %d", status)
+	}
+	var page struct {
+		Items []storage.Conversation `json:"items"`
+	}
+	if err := json.Unmarshal(body, &page); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range page.Items {
+		if item.Title == "Escaped" {
+			t.Fatalf("refused create still produced a conversation: %+v", item)
+		}
+	}
+	// Its own conversation remains usable, so the refusal is targeted.
+	if got := call(http.MethodPost, "/api/v1/conversations/"+bound.ID+"/read", map[string]any{}); got != 200 {
+		t.Fatalf("bound token lost its own conversation: %d", got)
+	}
+}
