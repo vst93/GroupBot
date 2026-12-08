@@ -236,7 +236,7 @@ no dark-only contrast regressions
 
 ## 收口复核（第四节清单 8 项）
 
-逐项回读 `docs/DS-BOT-GAP.md` 第四节并核对证据，8 项全部有交付行与测试：
+逐项回读 `docs/DS-BOT-GAP.md` 第四节并核对证据。**7 项完整交付；第 8 项主题完整交付、语言部分交付**（下表据实标注，不写"全部交付"）：
 
 | 清单项 | 状态 | 证据 |
 |---|---|---|
@@ -247,7 +247,7 @@ no dark-only contrast regressions
 | 引用回复 | 已交付 | 3 存储 + 1 API + 2 Web，实跑通过 |
 | 引用其他会话作上下文 | 已交付 | 2 存储 + 1 API + 2 Web，实跑通过 |
 | PDF 文本解析 | 已交付 | 4 存储 + 1 API，实跑通过 |
-| 多语言与主题 | 已交付 | 4 Web，实跑通过 |
+| 多语言与主题 | **主题已交付；语言部分交付** | 主题：4 不变量 + `check:theme`（3 场景 996 节点 × 2 套主题，0 个深色专属回归）。语言：12 项 i18n 用例；chats 视图 8 个状态实测 0 处残留；**其余 7 个视图正文仍为中文**（agents 8/93、groups 4/87、schedules 6/89、inbox 6/90、memories 30/115、usage 19/110、settings 42/151），为明确边界而非遗漏 |
 
 复核时实际执行了 30 项 Go 证据测试与 19 项 Web 证据测试，全部 PASS（不是引用历史结果）。
 
@@ -255,7 +255,10 @@ no dark-only contrast regressions
 
 **门禁结果**：`go build ./...`、`go vet ./internal/...`、`gofmt -l` 无输出、`npm run typecheck:web`、`npm run test:web` 75 项、`npm run build:web`、`npm run test:extension` 9 项全部通过。`go test ./internal/...` 仍只有 4 项既有失败（`TestNewMemberReceivesBoundedExistingConversationWithoutWaking`、`TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage`、`TestNativeConversationGenerationAndAtomicCurrentTurnQueue`、`TestHandoffConcurrentReplayCancellationAndRecovery`），无新增。
 
-**仍未验证（不伪称通过）**：真实模型的回答质量与费用；IM 各平台真实回调；MCP 服务真实握手；PDF 真实生成器样本与中文 CID 字体；深色主题逐屏人工比对；多设备已读同步；语言切换覆盖范围之外的页面正文。
+**仍未完成/未验证（不伪称通过）**：
+
+- **语言：其余 7 个视图的正文仍为中文**（约 170 处），已实测计数并列为明确范围边界；界面内 `prefs.note` 向用户说明。这是本轮唯一未完成的清单内容，未声称已完成。
+- 真实模型的回答质量与费用；IM 各平台真实回调；MCP 服务真实握手；PDF 真实生成器样本与中文 CID 字体；深色主题逐页人工比对（仅自动测量了 3 场景 996 个节点）；多设备已读同步。
 
 **关于 t9 的说明**：本轮任务清单里 t9 曾在收口前被误标为完成。该状态无法回退，因此这一节是对它的补做，而不是重复。
 
