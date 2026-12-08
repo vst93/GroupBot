@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderApp } from "./testRender";
 
@@ -385,5 +385,152 @@ describe("English offline state", () => {
     expect(dockElement).toBeTruthy();
     const leaked = cjkLeaks(dockElement, [conversation.title, agent.name]);
     expect(leaked.join(" | ")).toBe("");
+  });
+});
+
+// The section views (agents, groups, schedules, inbox, memories, usage, settings)
+// were translated in later batches and had no automated English assertion at all:
+// only a manual Chromium sweep covered them. They mount from ?view=, so each one is
+// reachable here, and the group panels mount by clicking their tab.
+describe("English section views", () => {
+  const group = {
+    id: "group-1",
+    name: "Fixture Group",
+    leader_id: agent.id,
+    main_conversation_id: conversation.id,
+    native: true,
+    created_at: "2026-11-30T12:00:00Z",
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path.endsWith("/api/v1/status"))
+          return json({
+            version: "test",
+            runtimes: ["mock"],
+            event_transport: "sse",
+            native_development: true,
+            native_chat_ready: true,
+          });
+        if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
+        if (path.endsWith("/api/v1/groups")) return json({ items: [group] });
+        if (path.endsWith("/api/v1/conversations/unread"))
+          return json({ items: [], total: 0 });
+        if (path.endsWith("/api/v1/conversations"))
+          return json({ items: [conversation] });
+        if (path.endsWith("/api/v1/memories")) return json({ items: [] });
+        if (path.includes("/api/v1/usage")) return json(usageReport);
+        // The group knowledge panel needs a charter object, not a list; a bare
+        // {items:[]} makes it throw while rendering.
+        if (path.includes("/charter"))
+          return json({
+            id: "charter-1",
+            group_id: group.id,
+            decision_rules: [],
+            boundaries: [],
+            revision: 1,
+          });
+        if (path.includes("/checkpoint/history")) return json({ items: [] });
+        if (path.endsWith("/checkpoint")) return json({ checkpoint: null });
+        if (path.includes("/blackboard")) return json({ items: [] });
+        if (path.includes("/proposals")) return json({ items: [] });
+        if (path.endsWith("/api/v1/scheduled-tasks"))
+          return json({ items: [] });
+        if (path.endsWith("/api/v1/human-inbox")) return json({ items: [] });
+        if (path.endsWith("/api/v1/profiles")) return json({ items: [] });
+        if (path.endsWith("/api/v1/mcp-servers")) return json({ items: [] });
+        if (path.endsWith("/api/v1/api-tokens"))
+          return json({ items: [], scopes: ["read"] });
+        if (path.includes("/goals")) return json({ items: [] });
+        if (path.includes("/tasks")) return json({ items: [] });
+        return json({ items: [] });
+      }),
+    );
+  });
+
+  const usageReport = {
+    days: 30,
+    since: "2026-11-01T00:00:00Z",
+    total: {
+      key: "total",
+      label: "all",
+      runs: 0,
+      input_tokens: null,
+      output_tokens: null,
+      cached_input_tokens: null,
+      cost_usd: null,
+      unknown_runs: 0,
+    },
+    by_day: [],
+    by_agent: [],
+    by_model: [],
+    native_runs: 0,
+    unknown_runs: 0,
+  };
+
+  async function openSection(view: string) {
+    history.replaceState(null, "", `/?view=${view}`);
+    renderApp();
+    await screen.findByText("Start with a question.");
+    // The overlay only mounts once the section is active. Waiting on the heading
+    // role is ambiguous because the chat header has one too, so wait on the
+    // overlay itself and let the caller assert its contents.
+    return waitFor(() => {
+      const element = document.querySelector(".section-overlay");
+      expect(element).toBeTruthy();
+      return element as HTMLElement;
+    });
+  }
+
+  function overlay() {
+    const element = document.querySelector(".section-overlay") as HTMLElement;
+    expect(element).toBeTruthy();
+    return element;
+  }
+
+  // User data is not interface copy, so the fixture names are stripped before the
+  // CJK check; everything left must be English.
+  const userData = [agent.name, conversation.title, group.name];
+
+  for (const view of [
+    "agents",
+    "groups",
+    "schedules",
+    "inbox",
+    "memories",
+    "usage",
+    "settings",
+  ]) {
+    it(`renders the ${view} view without Chinese text`, async () => {
+      await openSection(view);
+      // The language switch labels its Chinese option "中文" on purpose: an English
+      // word there would stop a Chinese reader from finding the control at all.
+      // It is the one interface string allowed to stay Chinese, so it is stripped
+      // by name rather than by loosening the check.
+      const leaked = cjkLeaks(overlay(), userData).filter(
+        (item) => item !== "BUTTON: 中文",
+      );
+      expect(leaked.join(" | ")).toBe("");
+    });
+  }
+
+  it("renders every group panel without Chinese text", async () => {
+    await openSection("groups");
+    const tabs = document.querySelectorAll(
+      ".group-detail-tabs [role='tab']",
+    ) as NodeListOf<HTMLElement>;
+    // The panels are only reachable by clicking their tab, so measuring the
+    // default panel alone was how 128 strings stayed Chinese unnoticed.
+    expect(tabs.length).toBe(7);
+    for (const tab of Array.from(tabs)) {
+      await userEvent.click(tab);
+      const leaked = cjkLeaks(overlay(), userData);
+      expect(`${tab.textContent}: ${leaked.join(" | ")}`).toBe(
+        `${tab.textContent}: `,
+      );
+    }
   });
 });
