@@ -104,7 +104,7 @@ describe("MCPServerManager", () => {
     const confirm = vi.fn(() => false);
     vi.stubGlobal("confirm", confirm);
     const fetchMock = vi.fn(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
         const method = init?.method ?? "GET";
         if (method === "DELETE") return new Response(null, { status: 204 });
         return Response.json({ items: [server] });

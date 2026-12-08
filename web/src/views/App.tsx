@@ -67,6 +67,7 @@ import { ScheduleManager } from "./ScheduleManager";
 import { ScheduleOverview } from "./ScheduleOverview";
 import { UsageOverview } from "./UsageOverview";
 import { MCPServerManager } from "./MCPServerManager";
+import { IMBindings } from "./IMBindings";
 import type {
   Agent,
   NativeProfile,
@@ -4214,7 +4215,10 @@ function GroupManagement({
               <GroupKnowledge group={selected} onError={onError} />
             )}
             {tab === "governance" && (
-              <GroupGovernance group={selected} onError={onError} />
+              <>
+                <GroupGovernance group={selected} onError={onError} />
+                <IMBindings group={selected} onError={onError} />
+              </>
             )}
             {tab === "goals" && (
               <GoalsManager

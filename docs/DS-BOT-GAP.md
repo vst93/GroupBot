@@ -106,7 +106,9 @@
 
 | P2-D | MCP 管理界面：Owner 可登记/启停/删除远程与 stdio MCP 服务；**只存引用不存凭证**（auth 头必须写 `${ENV}`，字面 token 被拒）；name/transport/target 不可变，改目标须重新登记；revision 绑定防并发覆盖；扩展经 `pi.registerMcpServer` 加载，无需改 Profile 文件 | `TestMCPServerRegistersReferencesOnlyAndNeverStoresSecrets`、`TestMCPServerToggleIsRevisionBoundAndDrivesTheRunEnv`、`TestMCPServerAPIRejectsSecretsAndKeepsRevisionDiscipline`、`MCPServerManager.test.tsx` 3 项、Extension 2 项 |
 
-仍待实现：IM 多平台、scoped API token、多语言与主题、未读状态、引用回复、引用其他会话作上下文、PDF 文本解析。
+| P2-E | IM 多平台：`im_bindings` 统一 Feishu/DingTalk/Telegram 绑定（一个聊天只能绑一个组，撤销可复活且 revision 递增）；每平台独立验证器（DingTalk HMAC 签名、Feishu 时间戳+nonce+body 签名与 5 分钟窗口、Telegram 路径密钥），**未配置即拒绝所有回调**；旧 Feishu webhook 路径改为委托，避免两套逻辑漂移；签名密钥只在服务端配置，不进数据库 | `TestIMBindingsGeneralizeFeishuAndKeepOneChatPerGroup`、`TestIMIngestIsIdempotentAndRequiresAnActiveBinding`、`TestIMWebhookFailsClosedWhenAPlatformIsUnconfigured`、`TestDingTalkSignatureRejectsTamperingAndAcceptsValid`、`TestFeishuSignatureCoversBodyAndRejectsStaleTimestamps`、`TestTelegramSecretAndPlatformIsolation`、`IMBindings.test.tsx` 3 项 |
+
+仍待实现：scoped API token、多语言与主题、未读状态、引用回复、引用其他会话作上下文、PDF 文本解析。
 
 ### 图片识别的三个决定
 

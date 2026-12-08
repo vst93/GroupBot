@@ -311,6 +311,16 @@ export type UsageReport = {
   native_runs: number;
   unknown_runs: number;
 };
+export type IMBinding = {
+  id: string;
+  platform: string;
+  group_id: string;
+  chat_id: string;
+  status: "active" | "revoked";
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
 export type MCPServer = {
   id: string;
   name: string;

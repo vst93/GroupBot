@@ -24,16 +24,21 @@ type Config struct {
 	TestReceiptPublicKey   ed25519.PublicKey `json:"test_receipt_public_key,omitempty"`
 	NativeExtension        string            `json:"native_extension,omitempty"`
 	// Explicit, new-data-directory-only v3 development path. Not deployment cutover.
-	NativeDevelopment       bool            `json:"native_development,omitempty"`
-	MaxAgentRuns            int             `json:"max_agent_runs"`
-	MaxGroupRuns            int             `json:"max_group_runs"`
-	ACPPath                 string          `json:"acp_path,omitempty"`
-	FeishuVerificationToken string          `json:"-"`
-	Models                  []runtime.Model `json:"models,omitempty"`
-	Listen                  string          `json:"listen"`
-	MaxConcurrentRuns       int             `json:"max_concurrent_runs"`
-	DataDir                 string          `json:"-"`
-	Token                   string          `json:"-"`
+	NativeDevelopment       bool   `json:"native_development,omitempty"`
+	MaxAgentRuns            int    `json:"max_agent_runs"`
+	MaxGroupRuns            int    `json:"max_group_runs"`
+	ACPPath                 string `json:"acp_path,omitempty"`
+	FeishuVerificationToken string `json:"-"`
+	// Per-platform signing secrets. Each is optional; a platform with no secret
+	// configured rejects every callback instead of accepting them.
+	FeishuEncryptKey      string          `json:"-"`
+	DingTalkSignSecret    string          `json:"-"`
+	TelegramWebhookSecret string          `json:"-"`
+	Models                []runtime.Model `json:"models,omitempty"`
+	Listen                string          `json:"listen"`
+	MaxConcurrentRuns     int             `json:"max_concurrent_runs"`
+	DataDir               string          `json:"-"`
+	Token                 string          `json:"-"`
 }
 
 func DefaultDir() (string, error) {
@@ -140,6 +145,15 @@ func load(root string, applyEnvironment, requireExtension bool) (Config, error) 
 	if applyEnvironment {
 		if value := os.Getenv("GROUPBOT_FEISHU_VERIFICATION_TOKEN"); value != "" {
 			c.FeishuVerificationToken = value
+		}
+		if value := os.Getenv("GROUPBOT_FEISHU_ENCRYPT_KEY"); value != "" {
+			c.FeishuEncryptKey = value
+		}
+		if value := os.Getenv("GROUPBOT_DINGTALK_SIGN_SECRET"); value != "" {
+			c.DingTalkSignSecret = value
+		}
+		if value := os.Getenv("GROUPBOT_TELEGRAM_WEBHOOK_SECRET"); value != "" {
+			c.TelegramWebhookSecret = value
 		}
 	}
 	if c.TestReceiptPublicKey != nil && (!c.NativeDevelopment || len(c.TestReceiptPublicKey) != ed25519.PublicKeySize) {

@@ -2,6 +2,25 @@
 
 更新时间：2026-12-08。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
+## 本次切片：IM 多平台（工程交付，真实平台回调未验证）
+
+Feishu 是唯一的 IM 通道，而且验证与路由都写死在 Feishu 的 handler 里。现在抽象为统一的绑定与验证。
+
+**绑定统一**：`im_bindings(owner, platform, chat_id, group_id, status, revision)`。旧的 `feishu_bindings` 保留并**一次性复制**进新表（`INSERT OR IGNORE`，幂等），已有部署不丢配置。约束保持"一个外部聊天只能绑一个组"——把活跃绑定改指向别的组会静默改变流量去向，所以拒绝；撤销后可以复活同一记录，revision 递增。
+
+**验证按平台独立**，因为各家的签名方式不同，不能用一个 token 比对糊过去：
+
+- **DingTalk**：`HMAC(secret, timestamp + "
+" + secret)` 的 base64，放在 query 里，密钥本身不传输。
+- **Feishu**：`HMAC(encryptKey, timestamp + nonce + body)` 的 hex。**签名覆盖 body**，并校验 5 分钟时间窗，所以捕获的请求无法重放；只配 token 而不配 encryptKey 时仍会校验 token，但配了 encryptKey 就强制要求签名。
+- **Telegram**：webhook 路径里的共享密钥，常数时间比较。
+
+**未配置即拒绝**：平台没有配置密钥时返回 409，而不是"没有密钥就跳过校验"——后者是 webhook 的经典漏洞。这条有专门的测试断言。平台名是封闭集合，拼错不会创建一个永远无法通过验证的绑定。
+
+**旧路径改为委托**：`/api/v1/integrations/feishu/webhook` 现在只是 `imWebhook` 的别名，签名校验和路由不可能在两条路径上漂移。
+
+**T**：新增 2 项存储测试（Feishu 旧数据迁移、多平台共存、同聊天跨平台互不干扰、活跃绑定不可改指向、撤销与复活 revision、跨 Owner 隔离；摄入幂等、未绑定与已撤销不路由）、4 项 API 测试（未配置平台 409、未知平台 409、DingTalk 签名篡改/缺失/重放、Feishu 签名覆盖 body 与过期时间戳、Telegram 密钥与跨平台隔离）、3 项 Web 测试（绑定第二平台并显示回调路径、按 revision 撤销、拒绝确认时不发请求）。`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、62 项测试通过。**真实钉钉/飞书/Telegram 回调、平台侧配置流程与群内 @ 行为仍待复验**；WeCom、Slack、Discord、QQ、微信只登记了平台名，验证器未实现，因此会被当作未配置而拒绝——这是刻意的失败闭合，不是静默支持。
+
 ## 本次切片：MCP 服务登记（工程交付，真实 MCP 连接未验证）
 
 此前 MCP 只有 Profile 自己 `mcp.json` 里发现的服务，Owner 想在团队里加一个或临时关掉一个，只能去改服务器主机上的文件。现在有独立的登记面。

@@ -33,6 +33,11 @@ type Options struct {
 	Models                  []runtime.ModelView
 	ACPEnabled              bool
 	FeishuVerificationToken string
+	// Per-platform signing secrets. They live in configuration, never in the
+	// database, so a backup cannot leak them.
+	FeishuEncryptKey      string
+	DingTalkSignSecret    string
+	TelegramWebhookSecret string
 }
 type API struct {
 	options Options
@@ -172,7 +177,13 @@ func New(s *service.Service, token string, options ...Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/groups/{id}/feishu-bindings", a.feishuBindings)
 	mux.HandleFunc("POST /api/v1/groups/{id}/feishu-bindings", a.bindFeishuGroup)
 	mux.HandleFunc("POST /api/v1/feishu-bindings/{id}/revoke", a.revokeFeishuBinding)
+	// The Feishu path is kept as an alias so an existing webhook URL keeps
+	// working; both go through the same verifier and router.
 	mux.HandleFunc("POST /api/v1/integrations/feishu/webhook", a.feishuWebhook)
+	mux.HandleFunc("POST /api/v1/integrations/im/{platform}/webhook", a.imWebhook)
+	mux.HandleFunc("GET /api/v1/groups/{id}/im-bindings", a.imBindings)
+	mux.HandleFunc("POST /api/v1/groups/{id}/im-bindings", a.bindIMGroup)
+	mux.HandleFunc("POST /api/v1/im-bindings/{id}/revoke", a.revokeIMBinding)
 	mux.HandleFunc("GET /api/v1/groups/{id}/goals", a.goals)
 	mux.HandleFunc("POST /api/v1/groups/{id}/goals", a.createGoal)
 	mux.HandleFunc("GET /api/v1/goals/{id}", a.goal)

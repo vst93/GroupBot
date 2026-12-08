@@ -28,6 +28,7 @@ import type {
   Group,
   Member,
   Memory,
+  IMBinding,
   MessageSearchHit,
   MCPServer,
   UsageReport,
@@ -143,6 +144,23 @@ export const api = {
   retryRun: (id: string) =>
     request<Run>(`/api/v1/runs/${encodeURIComponent(id)}/retry`, {
       method: "POST",
+    }),
+  imBindings: (groupId: string, platform = "") =>
+    list<IMBinding>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/im-bindings${platform ? `?platform=${encodeURIComponent(platform)}` : ""}`,
+    ),
+  bindIM: (groupId: string, platform: string, chatId: string) =>
+    request<IMBinding>(
+      `/api/v1/groups/${encodeURIComponent(groupId)}/im-bindings`,
+      {
+        method: "POST",
+        body: JSON.stringify({ platform, chat_id: chatId }),
+      },
+    ),
+  revokeIMBinding: (id: string, expectedRevision: number) =>
+    request<IMBinding>(`/api/v1/im-bindings/${encodeURIComponent(id)}/revoke`, {
+      method: "POST",
+      body: JSON.stringify({ expected_revision: expectedRevision }),
     }),
   mcpServers: () => list<MCPServer>("/api/v1/mcp-servers"),
   createMCPServer: (body: {
