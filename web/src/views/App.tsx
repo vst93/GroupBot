@@ -1587,7 +1587,9 @@ export function App() {
   const activeLabel = active?.group_id
     ? (activeGroup?.name ?? t("app.groupConversation"))
     : (activeAgent?.name ??
-      (active ? conversationLabel(active, t) : t("chat.privateFallback")));
+      (active
+        ? conversationLabel(active, t, activeGroup)
+        : t("chat.privateFallback")));
   // Only native groups route to specific members. A private chat or a
   // non-native group never has a recipient picker.
   const mentionCandidates = useMemo(
@@ -1840,6 +1842,7 @@ export function App() {
                       agent={agents.find(
                         (agent) => agent.id === conversation.agent_id,
                       )}
+                      group={group}
                       active={activeId === conversation.id}
                       unread={unread[conversation.id] ?? 0}
                       onClick={() => selectConversation(conversation.id)}
@@ -1937,7 +1940,7 @@ export function App() {
               <h1>{activeLabel}</h1>
               <span>
                 {active
-                  ? conversationLabel(active, t)
+                  ? conversationLabel(active, t, activeGroup)
                   : t("chat.selectConversation")}
               </span>
             </div>
@@ -2433,7 +2436,7 @@ export function App() {
                     <dl>
                       <div>
                         <dt>{t("shell.sectionChats")}</dt>
-                        <dd>{conversationLabel(active, t)}</dd>
+                        <dd>{conversationLabel(active, t, activeGroup)}</dd>
                       </div>
                       <div>
                         <dt>{t("shell.runtime")}</dt>
@@ -2995,30 +2998,41 @@ function connectionLabel(connection: Connection, t: (key: string) => string) {
         : t("state.offline");
 }
 
-// A conversation created by the scheduler has no title: the database must not
-// store one language, so the reader's language decides what an untitled
-// conversation is called.
+// Neither the scheduler nor the group creator stores a title for these
+// conversations: the database must not hold one language, so the reader's
+// language decides what they are called.
 function conversationLabel(
-  conversation: { title: string },
+  conversation: { id: string; title: string },
   t: (key: string) => string,
+  group?: { name: string; main_conversation_id: string },
 ) {
-  return conversation.title.trim() || t("chat.untitledConversation");
+  if (conversation.title.trim()) return conversation.title;
+  // A group's main conversation is named by the group, and the sidebar already
+  // shows the group as the section heading, so repeating the group name on the row
+  // would print it twice.
+  if (group && conversation.id === group.main_conversation_id)
+    return t("chat.mainDiscussion");
+  return t("chat.untitledConversation");
 }
 
 function ConversationItem({
   conversation,
   agent,
+  group,
   active,
   unread,
   onClick,
 }: {
   conversation: Conversation;
   agent?: Agent;
+  group?: { name: string; main_conversation_id: string };
   active: boolean;
   unread: number;
   onClick: () => void;
 }) {
   const { t } = usePreferences();
+  const title = conversationLabel(conversation, t, group);
+  const heading = agent?.name ?? title;
   return (
     <button
       className={`conversation-item ${active ? "selected" : ""}`}
@@ -3031,8 +3045,11 @@ function ConversationItem({
         {conversation.group_id ? <Users size={15} /> : <Bot size={15} />}
       </span>
       <span className="conversation-copy">
-        <b>{agent?.name ?? conversationLabel(conversation, t)}</b>
-        <small>{conversationLabel(conversation, t)}</small>
+        <b>{heading}</b>
+        {/* A group's main conversation takes the group's name as its title, and
+            the group is already the section heading, so repeating it here would
+            print the same words three times. */}
+        {title !== heading && <small>{title}</small>}
       </span>
       <span className="conversation-tail">
         <span className="conversation-time">

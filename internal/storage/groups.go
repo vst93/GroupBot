@@ -79,7 +79,10 @@ func (s *Store) createGroup(ctx context.Context, owner, name string, agents []st
 	if _, err = tx.ExecContext(ctx, "INSERT INTO groups(id,owner_id,name,main_conversation_id,created_at) VALUES(?,?,?,?,?)", g.ID, owner, g.Name, g.MainConversationID, g.CreatedAt); err != nil {
 		return g, err
 	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO conversations(id,owner_id,title,created_at,group_id) VALUES(?,?,?,?,?)", g.MainConversationID, owner, "Main", g.CreatedAt, g.ID); err != nil {
+	// The main conversation is named by the group itself, so storing a title here
+	// would put one language in the database and show it in the other. The client
+	// names it from the group.
+	if _, err = tx.ExecContext(ctx, "INSERT INTO conversations(id,owner_id,title,created_at,group_id) VALUES(?,?,?,?,?)", g.MainConversationID, owner, "", g.CreatedAt, g.ID); err != nil {
 		return g, err
 	}
 	if native {

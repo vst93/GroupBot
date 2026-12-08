@@ -1024,4 +1024,69 @@ describe("English untitled conversation", () => {
     // The row must not be blank: an empty title is named, not dropped.
     expect(sidebar.textContent).toContain("Untitled conversation");
   });
+
+  // A group's main conversation has no stored title either — the database must not
+  // hold one language — and the sidebar already prints the group name as the section
+  // heading, so the row must not repeat it. The service used to store the English
+  // placeholder "Main", which a Chinese reader then saw.
+  it("names a group's main conversation without repeating the group name", async () => {
+    const group = {
+      id: "group-main",
+      name: "Fixture Group",
+      leader_id: agent.id,
+      main_conversation_id: "conversation-main",
+      native: true,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path.endsWith("/api/v1/status"))
+          return json({
+            version: "test",
+            runtimes: ["mock"],
+            event_transport: "sse",
+          });
+        if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
+        if (path.endsWith("/api/v1/groups")) return json({ items: [group] });
+        if (path.endsWith("/api/v1/conversations/unread"))
+          return json({ items: [], total: 0 });
+        if (path.endsWith("/api/v1/conversations"))
+          return json({
+            items: [
+              {
+                id: group.main_conversation_id,
+                agent_id: agent.id,
+                group_id: group.id,
+                parent_id: "",
+                title: "",
+                created_at: "2026-11-30T12:00:00Z",
+              },
+            ],
+          });
+        if (path.includes("/messages?"))
+          return json({ items: [], next_cursor: 0 });
+        if (path.includes("/events?after=latest"))
+          return json({ items: [], next_cursor: 0 });
+        if (path.includes("/events"))
+          return new Response(new ReadableStream(), {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          });
+        return json({ items: [] });
+      }),
+    );
+    renderApp();
+    await screen.findByText("Start with a question.");
+    const sidebar = document.querySelector(".conversation-list") as HTMLElement;
+    expect(sidebar).toBeTruthy();
+    const rows = Array.from(sidebar.querySelectorAll(".conversation-item")).map(
+      (row) => (row.textContent ?? "").replace(/\s+/g, " ").trim(),
+    );
+    expect(rows).toHaveLength(1);
+    // The group name belongs to the section heading, not the row.
+    expect(rows[0]).not.toContain(group.name);
+    expect(rows[0]).toContain("Main discussion");
+    expect(cjkLeaks(sidebar, [agent.name, group.name]).join(" | ")).toBe("");
+  });
 });
