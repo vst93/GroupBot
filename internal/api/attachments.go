@@ -48,6 +48,14 @@ func (a *API) messageAttachments(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
+	// Every attachment carries its conversation, so the binding can be checked
+	// without a second lookup.
+	for _, item := range items {
+		if !conversationReadable(r, item.ConversationID) {
+			problem(w, 403, "conversation_not_allowed", "The token is bound to a different conversation")
+			return
+		}
+	}
 	write(w, 200, map[string]any{"items": items})
 }
 
@@ -61,6 +69,12 @@ func (a *API) downloadAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		failure(w, err)
+		return
+	}
+	// Without this a conversation-bound token could download the bytes of any
+	// attachment in any conversation, which is the whole isolation it promises.
+	if !conversationReadable(r, item.ConversationID) {
+		problem(w, 403, "conversation_not_allowed", "The token is bound to a different conversation")
 		return
 	}
 	body, err := a.service.Store.AttachmentBody(r.Context(), owner, item.ID)

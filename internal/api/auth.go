@@ -13,12 +13,55 @@ import (
 // Owner token sets nothing, so handlers treat "no token" as full Owner access.
 type apiTokenContextKey struct{}
 
+// scopeRequirement is what one endpoint needs. anyOf lets a read endpoint accept
+// either the narrow read capability or the broader one that also grants it, so a
+// knowledge token can read governance without a manage token losing access.
+type scopeRequirement struct {
+	anyOf        []string
+	conversation string
+}
+
+// conversationBoundPaths are the only paths a conversation-bound token may use.
+// Everything else is denied rather than filtered, because a token bound to one
+// conversation has no business reading group governance, agents or schedules at
+// all; filtering them would still expose group names and structure.
+var conversationBoundPaths = []string{
+	"/api/v1/conversations",
+	"/api/v1/messages",
+	"/api/v1/runs",
+	"/api/v1/attachments",
+}
+
 // requiredScope maps a request to the capability it needs. It is a closed table
 // rather than a per-handler annotation so an endpoint added without an entry is
 // denied instead of silently falling back to full access.
-func requiredScope(r *http.Request) (scope string, conversation string, ok bool) {
+func requiredScope(r *http.Request) (scopeRequirement, bool) {
 	path, method := r.URL.Path, r.Method
 	switch {
+	case strings.HasPrefix(path, "/api/v1/messages/search"):
+		return scopeRequirement{anyOf: []string{"read"}}, true
+	case strings.HasPrefix(path, "/api/v1/runs"):
+		// Reading a Run is a read; cancelling or retrying it changes state.
+		if method == http.MethodGet {
+			return scopeRequirement{anyOf: []string{"read"}}, true
+		}
+		return scopeRequirement{anyOf: []string{"send"}}, true
+	case strings.HasPrefix(path, "/api/v1/attachments"):
+		return scopeRequirement{anyOf: []string{"read"}}, true
+	case strings.HasPrefix(path, "/api/v1/conversations"):
+		if method == http.MethodGet {
+			return scopeRequirement{anyOf: []string{"read"}, conversation: conversationFromPath(path)}, true
+		}
+		return scopeRequirement{anyOf: []string{"send"}, conversation: conversationFromPath(path)}, true
+	case strings.HasPrefix(path, "/api/v1/usage"):
+		return scopeRequirement{anyOf: []string{"usage"}}, true
+	case strings.HasPrefix(path, "/api/v1/human-inbox"):
+		return scopeRequirement{anyOf: []string{"inbox"}}, true
+	// Group knowledge and governance are readable with the knowledge capability.
+	// Without this branch the scope existed in the catalogue and in the UI but no
+	// route ever accepted it, so a knowledge-only token could do nothing.
+	case isKnowledgeRead(path, method):
+		return scopeRequirement{anyOf: []string{"knowledge", "manage"}}, true
 	case strings.HasPrefix(path, "/api/v1/agents"), strings.HasPrefix(path, "/api/v1/groups"),
 		strings.HasPrefix(path, "/api/v1/profiles"), strings.HasPrefix(path, "/api/v1/tools"),
 		strings.HasPrefix(path, "/api/v1/models"), strings.HasPrefix(path, "/api/v1/schedules"),
@@ -30,28 +73,45 @@ func requiredScope(r *http.Request) (scope string, conversation string, ok bool)
 		strings.HasPrefix(path, "/api/v1/strategy"), strings.HasPrefix(path, "/api/v1/checkpoints"),
 		strings.HasPrefix(path, "/api/v1/capabilities"), strings.HasPrefix(path, "/api/v1/cross-group"),
 		strings.HasPrefix(path, "/api/v1/feishu-bindings"):
-		return "manage", "", true
-	case strings.HasPrefix(path, "/api/v1/usage"):
-		return "usage", "", true
-	case strings.HasPrefix(path, "/api/v1/human-inbox"):
-		return "inbox", "", true
-	case strings.HasPrefix(path, "/api/v1/messages/search"):
-		return "read", "", true
-	case strings.HasPrefix(path, "/api/v1/runs"):
-		// Reading a Run is a read; cancelling or retrying it changes state.
-		if method == http.MethodGet {
-			return "read", "", true
-		}
-		return "send", "", true
-	case strings.HasPrefix(path, "/api/v1/attachments"):
-		return "read", "", true
-	case strings.HasPrefix(path, "/api/v1/conversations"):
-		if method == http.MethodGet {
-			return "read", conversationFromPath(path), true
-		}
-		return "send", conversationFromPath(path), true
+		return scopeRequirement{anyOf: []string{"manage"}}, true
 	}
-	return "", "", false
+	return scopeRequirement{}, false
+}
+
+// isKnowledgeRead lists the governance endpoints that only read state. Writes to
+// the same resources still need manage, so knowledge cannot mutate anything.
+func isKnowledgeRead(path, method string) bool {
+	if method != http.MethodGet {
+		return false
+	}
+	for _, suffix := range []string{"/charter", "/blackboard", "/proposals", "/capabilities", "/reflections", "/checkpoint", "/checkpoint/history", "/reflection-control", "/mission"} {
+		if strings.HasPrefix(path, "/api/v1/groups/") && strings.HasSuffix(path, suffix) {
+			return true
+		}
+	}
+	return strings.HasPrefix(path, "/api/v1/groups/") && strings.HasSuffix(path, "/capabilities/discover")
+}
+
+// allowsAnyScope reports whether the token holds at least one of the required
+// capabilities.
+func allowsAnyScope(token storage.APIToken, anyOf []string) bool {
+	for _, scope := range anyOf {
+		if token.HasScope(scope) {
+			return true
+		}
+	}
+	return false
+}
+
+// conversationBoundAllowed reports whether a conversation-bound token may touch
+// this path at all.
+func conversationBoundAllowed(path string) bool {
+	for _, prefix := range conversationBoundPaths {
+		if strings.HasPrefix(path, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // conversationFromPath extracts /api/v1/conversations/{id} without importing a
@@ -87,16 +147,22 @@ func (a *API) authenticate(r *http.Request) (*storage.APIToken, bool, int, strin
 		}
 		return nil, false, http.StatusInternalServerError, "Could not verify the bearer credential"
 	}
-	scope, conversation, known := requiredScope(r)
+	requirement, known := requiredScope(r)
 	if !known {
 		// An endpoint without a scope entry is denied: a new route must opt in
 		// explicitly rather than inherit whatever the token happens to allow.
 		return nil, false, http.StatusForbidden, "This endpoint is not available to scoped tokens"
 	}
-	if !item.HasScope(scope) {
+	if !allowsAnyScope(item, requirement.anyOf) {
 		return nil, false, http.StatusForbidden, "The token does not have the required scope"
 	}
-	if conversation != "" && !item.AllowsConversation(conversation) {
+	if item.ConversationID != "" && !conversationBoundAllowed(r.URL.Path) {
+		// A bound token is confined to conversation resources. Letting it reach
+		// group or agent endpoints and filtering rows afterwards would still leak
+		// names and structure, so the whole path class is refused.
+		return nil, false, http.StatusForbidden, "A conversation-bound token cannot use this endpoint"
+	}
+	if requirement.conversation != "" && !item.AllowsConversation(requirement.conversation) {
 		// A conversation-bound token cannot read or write another conversation,
 		// which is what keeps a private chat out of reach.
 		return nil, false, http.StatusForbidden, "The token is bound to a different conversation"
@@ -128,4 +194,17 @@ func withTokenContext(r *http.Request, token *storage.APIToken) *http.Request {
 func scopedTokenFrom(r *http.Request) *storage.APIToken {
 	token, _ := r.Context().Value(apiTokenContextKey{}).(*storage.APIToken)
 	return token
+}
+
+// conversationReadable enforces a conversation-bound token for endpoints that
+// resolve their own resource. The handler must call it after loading the record,
+// because only it knows which conversation the record belongs to. Returning
+// false must produce a 403, never a 404: the binding is a property of the token,
+// not evidence about the record.
+func conversationReadable(r *http.Request, conversationID string) bool {
+	token := scopedTokenFrom(r)
+	if token == nil {
+		return true
+	}
+	return token.AllowsConversation(conversationID)
 }

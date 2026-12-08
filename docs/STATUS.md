@@ -2,6 +2,42 @@
 
 更新时间：2026-12-08。早期开发阶段已暂停 GitHub Actions 自动验证；`.github/workflows/desktop-server.yml` 保留为手动触发，必要时由维护者显式运行。**`v3-p0-safety` 工程资格审计已完成并继续推进后续阶段。已有证据审核门控的 Task 依赖唤醒、Goal 预算与监督、Owner 策略面板、受控 Drive 派发和 Human Inbox 恢复入口。Owner 可先查看带版本快照的 Drive 候选，再显式核对并将一次 Job 入队；服务端会重新核对 Goal/Mission、组控制、Drive、依赖、预算、退避、幂等键和未知副作用。Goal/evidence-gated Task 的后继 Job 要等当前完成 Run 的 Artifact 经 Owner 批准；审核时门禁关闭则由规则重检补发，不调用模型。审批已增加短时、同源 Run/Agent/动作/参数哈希的单次执行绑定及 Owner 撤销门禁，但当前审批仍只提交提案，没有现成高风险外部执行器。备份恢复和开发库迁移回滚已通过隔离测试。完整 OS 隔离、生产迁移、真实模型/费用、长时运行和 P0 正式整体验收仍待完成。**
 
+## 审计驳回后的返工（三项真实缺陷）
+
+独立审计在收口后驳回，指出三处交付不成立、且文档断言与事实相反。三项都已确认属实并修复。
+
+### 1. 深色主题污染了浅色主题
+
+生成脚本只给逗号分隔选择器的**第一个**加了 `:root[data-theme="dark"]` 前缀，其余选择器裸奔，于是 `dark-theme.css` 里有 33 个选择器在任何主题下都生效——浅色模式下 `.message-markdown h2/h3/h4` 被刷成 `#cad3dd`（对比度约 1.5:1，几乎不可见）、`.error-banner` 变深底、`.memory-list-panel` 在白色页面上变成 `#121212`。
+
+修复：`splitSelectorList` 按顶层逗号拆分（跟踪 `()`/`[]` 深度，避免拆坏 `:is()`），再对**每一个**选择器加前缀。同时修掉新 CSS 里引用了未定义令牌的问题（`--fg`、`--muted`、`--panel`、`--panel-2`、`--fg-2`，导致 `ref-picker` 在浅色下是深色框、深色下是浅色框），顺带修掉更早提交遗留的 `--danger`。
+
+更重要的是**补上了锁住不变量的测试** `web/src/lib/theme.test.ts`：断言 `dark-theme.css` 里每个选择器（含逗号分隔的每一个）都带 `[data-theme="dark"]`、`styles.css` 里不出现 `data-theme`、且没有 `var()` 引用未定义令牌。这正是原先漏掉的原因——之前只测了 `data-theme` 属性被设置，没测它是否真的隔离。
+
+### 2. scoped token 的会话绑定没有覆盖读路径
+
+文档声称"绑定单个会话……避免只限制写不限制读"，但实测三条读路径完全绕过绑定：`GET /messages/search` 返回未绑定会话的正文与标题、`GET /attachments/{id}` 返回未绑定会话的文件字节、`GET /runs/{id}` 可读未绑定会话的 Run。
+
+修复：
+- `SearchMessagesIn` 把会话条件**压进 SQL**，而不是过滤结果——过滤仍会让查询扫过全部会话，能泄漏匹配数与标题。
+- `run`、`usage`、`toolAudit`、`downloadAttachment`、`messageAttachments` 在加载记录后调用 `conversationReadable`，用记录自己的会话 id 校验绑定。
+- **绑定令牌只允许会话类路径**（`conversations`/`messages`/`runs`/`attachments`），组与 Agent 等一律 403：只过滤行仍会泄漏组名与结构。
+
+### 3. `knowledge` scope 是死能力
+
+它在目录里、在 `GET /api-tokens` 返回里、在界面上都写着"读取小组知识与治理"，但没有任何路由映射到它——所有治理路由都落在 `manage` 分支，只带 `knowledge` 的令牌在每个治理端点上都是 403。
+
+修复：新增 `isKnowledgeRead`，把治理**只读**端点（charter/blackboard/proposals/capabilities/reflections/checkpoint/reflection-control/mission/discover）映射到 `anyOf: [knowledge, manage]`；同一资源的写操作仍需 `manage`，所以 knowledge 不能改任何状态。
+
+### 验证
+
+新增 `TestScopedTokenReadPathsRespectConversationBinding`、`TestKnowledgeScopeReadsGovernanceAndCannotWriteIt`、`theme.test.ts`。**并做了变异验证**（临时把修复改坏，确认测试真的会失败）：
+- 让 search 忽略绑定 → 测试报 `search leaked another conversation` 并打印泄漏内容
+- 让 `conversationReadable` 恒真 → 测试报 `attachment read across binding: 200 private bytes`
+- 删掉 `isKnowledgeRead` 分支 → 测试报 `knowledge scope denied .../charter: 403`
+
+**T**：`go build`/`go vet`/`gofmt` 通过；`internal/api` 通过；`internal/storage` 仍是同样 4 项既有失败；Web 类型检查、`build:web`、**78 项**测试通过（新增 3 项主题不变量测试）；`npm run test:extension` 9 项通过。文档里 P2-F 与 P2-K 的描述已按实际行为改写，不再有"浅色规则逐字节不变"这类未经测试支撑的断言。
+
 ## 收口复核（第四节清单 8 项）
 
 逐项回读 `docs/DS-BOT-GAP.md` 第四节并核对证据，8 项全部有交付行与测试：

@@ -657,7 +657,14 @@ func (a *API) searchMessages(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = parsed
 	}
-	items, err := a.service.Store.SearchMessages(r.Context(), owner, r.URL.Query().Get("q"), limit)
+	// A conversation-bound token searches only its own conversation. The
+	// restriction is pushed into SQL rather than applied to the results, so the
+	// query cannot observe other conversations at all.
+	boundTo := ""
+	if token := scopedTokenFrom(r); token != nil {
+		boundTo = token.ConversationID
+	}
+	items, err := a.service.Store.SearchMessagesIn(r.Context(), owner, boundTo, r.URL.Query().Get("q"), limit)
 	if errors.Is(err, storage.ErrConflict) {
 		problem(w, 400, "invalid_query", "q must be 1..200 characters")
 		return
@@ -756,6 +763,13 @@ func (a *API) run(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
+	// The Run is loaded first because only it knows its conversation. A bound
+	// token reading another conversation's Run is refused, and the refusal is a
+	// 403 rather than a 404 so it reflects the token's scope, not the record.
+	if !conversationReadable(r, item.ConversationID) {
+		problem(w, 403, "conversation_not_allowed", "The token is bound to a different conversation")
+		return
+	}
 	write(w, 200, item)
 }
 func (a *API) cancel(w http.ResponseWriter, r *http.Request) {
@@ -786,6 +800,17 @@ func (a *API) usage(w http.ResponseWriter, r *http.Request) {
 	item, err := a.service.Store.Usage(r.Context(), owner, r.PathValue("id"))
 	if err != nil {
 		failure(w, err)
+		return
+	}
+	// Usage is a per-Run read, so the same conversation binding applies as for
+	// the Run itself.
+	run, runErr := a.service.Store.Run(r.Context(), owner, r.PathValue("id"))
+	if runErr != nil {
+		failure(w, runErr)
+		return
+	}
+	if !conversationReadable(r, run.ConversationID) {
+		problem(w, 403, "conversation_not_allowed", "The token is bound to a different conversation")
 		return
 	}
 	write(w, 200, item)
@@ -900,6 +925,15 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 func (a *API) toolAudit(w http.ResponseWriter, r *http.Request) {
 	after, limit, ok := page(w, r)
 	if !ok {
+		return
+	}
+	run, runErr := a.service.Store.Run(r.Context(), owner, r.PathValue("id"))
+	if runErr != nil {
+		failure(w, runErr)
+		return
+	}
+	if !conversationReadable(r, run.ConversationID) {
+		problem(w, 403, "conversation_not_allowed", "The token is bound to a different conversation")
 		return
 	}
 	items, err := a.service.Store.ToolAudit(r.Context(), owner, r.PathValue("id"), after, limit)

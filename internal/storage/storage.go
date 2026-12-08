@@ -767,6 +767,13 @@ type MessageSearchHit struct {
 // before ranking so a query can never surface a conversation the caller cannot
 // open. Short queries fall back to instr because trigram needs three characters.
 func (s *Store) SearchMessages(ctx context.Context, owner, query string, limit int) ([]MessageSearchHit, error) {
+	return s.SearchMessagesIn(ctx, owner, "", query, limit)
+}
+
+// SearchMessagesIn narrows the search to one conversation. A conversation-bound
+// API token must use this: filtering the results afterwards would still run the
+// query across every conversation and could leak match counts or titles.
+func (s *Store) SearchMessagesIn(ctx context.Context, owner, conversation, query string, limit int) ([]MessageSearchHit, error) {
 	query = strings.TrimSpace(query)
 	if query == "" || len(query) > 200 || limit < 1 || limit > 50 {
 		return nil, ErrConflict
@@ -778,12 +785,20 @@ func (s *Store) SearchMessages(ctx context.Context, owner, query string, limit i
 		AND (c.group_id IS NULL OR NOT EXISTS(SELECT 1 FROM resource_archives a WHERE a.resource_type='group' AND a.resource_id=c.group_id))`
 	// messageColumns is unqualified, so qualify the table for this join.
 	base = strings.Replace(base, messageColumns, qualifiedMessageColumns, 1)
+	// The conversation restriction is part of the SQL, so a bound token cannot
+	// observe anything about other conversations, not even how many rows matched.
+	scope := ""
+	args := []any{owner}
+	if conversation != "" {
+		scope = " AND c.id=?"
+		args = append(args, conversation)
+	}
 	var rows *sql.Rows
 	var err error
 	if utf8.RuneCountInString(query) >= 3 {
-		rows, err = s.db.QueryContext(ctx, base+` AND m.rowid IN(SELECT rowid FROM message_fts WHERE message_fts MATCH ?) ORDER BY m.created_at DESC,m.id LIMIT ?`, owner, `"`+strings.ReplaceAll(query, `"`, `""`)+`"`, limit)
+		rows, err = s.db.QueryContext(ctx, base+scope+` AND m.rowid IN(SELECT rowid FROM message_fts WHERE message_fts MATCH ?) ORDER BY m.created_at DESC,m.id LIMIT ?`, append(args, `"`+strings.ReplaceAll(query, `"`, `""`)+`"`, limit)...)
 	} else {
-		rows, err = s.db.QueryContext(ctx, base+` AND instr(lower(m.content),lower(?))>0 ORDER BY m.created_at DESC,m.id LIMIT ?`, owner, query, limit)
+		rows, err = s.db.QueryContext(ctx, base+scope+` AND instr(lower(m.content),lower(?))>0 ORDER BY m.created_at DESC,m.id LIMIT ?`, append(args, query, limit)...)
 	}
 	if err != nil {
 		return nil, err

@@ -191,6 +191,37 @@ function readBlocks(css) {
   return blocks;
 }
 
+// splitSelectorList splits a selector list on top-level commas. Commas inside
+// :is(), :not() or an attribute selector must not split, so bracket depth is
+// tracked rather than using a plain split.
+function splitSelectorList(head) {
+  const parts = [];
+  let depth = 0;
+  let current = "";
+  for (const ch of head) {
+    if (ch === "(" || ch === "[") depth += 1;
+    else if (ch === ")" || ch === "]") depth -= 1;
+    if (ch === "," && depth === 0) {
+      parts.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  if (current.trim()) parts.push(current.trim());
+  return parts;
+}
+
+// scopeSelector puts one selector under the dark theme. `html` is the root
+// element itself, so it cannot be a descendant of :root.
+function scopeSelector(part) {
+  if (part === "html") return 'html[data-theme="dark"]';
+  if (part.startsWith("html ")) {
+    return `html[data-theme="dark"] ${part.slice("html ".length)}`;
+  }
+  return `:root[data-theme="dark"] ${part}`;
+}
+
 const blocks = readBlocks(source);
 const out = [];
 let converted = 0;
@@ -226,11 +257,12 @@ for (const block of blocks) {
   }
   if (!changed.length) continue;
   if (!block.head) continue;
-  // `html` is the root element itself, so it cannot be a descendant of :root.
-  const selector =
-    block.head === "html"
-      ? 'html[data-theme="dark"]'
-      : `:root[data-theme="dark"] ${block.head}`;
+  // Every selector in a comma-separated rule needs the prefix. Prefixing only
+  // the first one leaves the rest applying in the light theme, which silently
+  // repaints elements dark for users who never asked for dark.
+  const selector = splitSelectorList(block.head)
+    .map((part) => scopeSelector(part))
+    .join(",\n");
   const rule = `${selector} {\n${changed.join("\n")}\n}`;
   const at = block.at;
   if (!at.length) {
