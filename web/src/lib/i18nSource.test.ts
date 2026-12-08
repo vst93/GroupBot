@@ -98,3 +98,85 @@ describe("interface strings live in the dictionary", () => {
     expect(offenders.join("\n")).toBe("");
   });
 });
+
+// The mirror of the CJK rule. Two ways English copy can reach a Chinese reader:
+// a literal in a component, or an English value sitting in the zh dictionary
+// (groups.archiveHint and prefs.note were both overwritten that way). Both are
+// invisible to a render test that only mounts the English UI.
+describe("Chinese UI carries no English interface copy", () => {
+  // Product names, protocol names and identifiers stay as they are in both
+  // languages; they are data, not sentences.
+  const proper = [
+    "Agent",
+    "GroupBot",
+    "Pi",
+    "ACP",
+    "MCP",
+    "SSE",
+    "JSON",
+    "UTF-8",
+    "USD",
+    "UTC",
+    "Goal",
+    "Task",
+    "Mission",
+    "Session",
+    "Profile",
+    "Drive",
+    "Markdown",
+    "Telegram",
+    "Feishu",
+    "DingTalk",
+    "Token",
+    "Token",
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+  ];
+
+  // A Chinese string may legitimately contain English technical terms
+  // ("粘贴 owner.token 中的凭证", "本地 Mock runtime"). The defect is a value with no
+  // Chinese at all, which is how groups.archiveHint and prefs.note ended up as
+  // English sentences in the Chinese dictionary.
+  function looksLikeEnglishProse(value: string): boolean {
+    if (CJK.test(value)) return false;
+    const stripped = proper.reduce(
+      (text, word) => text.split(word).join(" "),
+      value,
+    );
+    return /[A-Za-z]{3,}[\s,.;:!?]+[A-Za-z]{2,}/.test(stripped);
+  }
+
+  it("has no English value in the zh dictionary", () => {
+    const source = readFileSync(join(root, "lib", "prefs.tsx"), "utf8");
+    const zh = source.slice(0, source.indexOf("  en: {"));
+    const offenders: string[] = [];
+    const entries = /"([\w.]+)":\s*\n?\s*"([^"]+)"/g;
+    let match: RegExpExecArray | null;
+    while ((match = entries.exec(zh)) !== null) {
+      const [, key, value] = match;
+      if (!looksLikeEnglishProse(value)) continue;
+      offenders.push(`${key}: ${value.slice(0, 70)}`);
+    }
+    expect(offenders.join("\n")).toBe("");
+  });
+
+  it("has no English sentence rendered from a component", () => {
+    const offenders: string[] = [];
+    for (const file of sourceFiles(root)) {
+      const rel = relative(root, file).split("\\").join("/");
+      if (allowed.has(rel)) continue;
+      const source = stripComments(readFileSync(file, "utf8"));
+      // Only text that actually renders: the body of a JSX text node.
+      const nodes = />([^<>{}\n]{4,})</g;
+      let match: RegExpExecArray | null;
+      while ((match = nodes.exec(source)) !== null) {
+        const text = match[1].trim();
+        if (!looksLikeEnglishProse(text)) continue;
+        offenders.push(`${rel}: ${text.slice(0, 70)}`);
+      }
+    }
+    expect(offenders.join("\n")).toBe("");
+  });
+});

@@ -1448,7 +1448,7 @@ export function App() {
             <MessageCircle size={22} strokeWidth={2.2} />
             <span className="brand-presence" />
           </div>
-          <p className="eyebrow">SELF-HOSTED · SINGLE OWNER</p>
+          <p className="eyebrow">{t("eyebrow.login")}</p>
           <h1 id="login-title">{t("login.title")}</h1>
           <p className="login-copy">
             {t("login.copy", { host: location.host })}
@@ -1496,7 +1496,7 @@ export function App() {
           </p>
         </section>
         <div className="login-footer">
-          <span>GROUPBOT / PRIVATE WORKSPACE</span>
+          <span>{t("login.brandTag")}</span>
           <span>{t("login.footer")}</span>
         </div>
       </main>
@@ -1745,7 +1745,7 @@ export function App() {
       >
         <header className="sidebar-heading">
           <div>
-            <p className="eyebrow">CONVERSATIONS</p>
+            <p className="eyebrow">{t("eyebrow.conversations")}</p>
             <h2>{t("shell.sidebarTitle")}</h2>
           </div>
           <button
@@ -2363,7 +2363,7 @@ export function App() {
         >
           <header className="context-header">
             <div>
-              <p className="eyebrow">CONTEXT</p>
+              <p className="eyebrow">{t("eyebrow.context")}</p>
               <h2>{t("shell.contextTitle")}</h2>
             </div>
             <button
@@ -3237,7 +3237,7 @@ function ChatEmpty({ name, onFocus }: { name: string; onFocus: () => void }) {
           <Hash size={14} />
         </span>
       </div>
-      <p className="eyebrow">A CLEAR PLACE TO THINK</p>
+      <p className="eyebrow">{t("eyebrow.emptyChat")}</p>
       <h2>{t("shell.emptyTitle")}</h2>
       <p>{t("shell.emptyBody", { name })}</p>
       <button className="text-button" onClick={onFocus}>
@@ -3265,7 +3265,7 @@ function EmptyChat({
         <MessageCircle size={25} />
         <span />
       </div>
-      <p className="eyebrow">YOUR COLLABORATION SPACE</p>
+      <p className="eyebrow">{t("eyebrow.emptyWorkspace")}</p>
       <h2>
         {loading
           ? t("chat.preparingWorkspace")
@@ -3598,7 +3598,7 @@ function CreateModal({
       >
         <header>
           <div>
-            <p className="eyebrow">WORKSPACE</p>
+            <p className="eyebrow">{t("eyebrow.workspace")}</p>
             <h2 id="modal-title">{title}</h2>
           </div>
           <button
@@ -4575,7 +4575,7 @@ function GroupManagement({
                 {selected.native
                   ? t("groups.nativeManual")
                   : t("groups.localTestGroup")}{" "}
-                · Group ID {shortId(selected.id)}
+                · {t("groups.groupIdLabel")} {shortId(selected.id)}
               </p>
             </div>
             <button
@@ -4875,7 +4875,9 @@ function SectionOverlay({
     <div className="section-overlay" inert={modalOpen}>
       <header>
         <div>
-          <p className="eyebrow">WORKSPACE / {section.toUpperCase()}</p>
+          <p className="eyebrow">
+            {t("eyebrow.workspaceSection", { section: section.toUpperCase() })}
+          </p>
           <h1>{title}</h1>
         </div>
         <button className="secondary-button" onClick={onClose}>

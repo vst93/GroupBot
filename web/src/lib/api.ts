@@ -67,6 +67,16 @@ export type DrivePatch = {
   enabled: boolean;
 };
 
+// The exact sentences the service sends for the codes whose wording is fixed. A
+// message that differs from this is specific detail and must not be replaced.
+const genericServerMessages: Record<string, string> = {
+  not_found: "Resource not found",
+  conflict: "Operation conflicts with current state or idempotency key",
+  group_empty: "Add an active member before sending a group message",
+  queue_full: "Pending run limit reached",
+  internal_error: "Request could not be completed",
+};
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -130,7 +140,22 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
         error?: { code?: string; message?: string };
       };
       code = body.error?.code ?? code;
-      message = body.error?.message ?? message;
+      const server = body.error?.message?.trim() ?? "";
+      // The service sends a code plus an English sentence. A code can carry more
+      // than one meaning — "conflict" covers several distinct refusals — so the
+      // client only replaces the *generic* sentence for that code and passes a
+      // specific one through. Translating an unknown sentence would lose detail the
+      // server deliberately provided.
+      const generic = genericServerMessages[code];
+      const key = `api.err.${code}`;
+      const localised = tNow(key);
+      if (server && server !== generic) {
+        message = server;
+      } else if (localised !== key) {
+        message = localised;
+      } else if (server) {
+        message = server;
+      }
     } catch {
       // The response may be an empty 204 or non-JSON proxy error.
     }
@@ -583,10 +608,19 @@ export const api = {
         }),
       },
     ),
-  groupCharter: (groupId: string) =>
-    request<GroupCharter>(
-      `/api/v1/groups/${encodeURIComponent(groupId)}/charter`,
-    ),
+  // A group has no charter until the Owner writes one, and the service answers 404
+  // for that. Mapping it to null keeps the knowledge panel usable on a fresh group
+  // instead of showing an error banner for a normal state.
+  groupCharter: async (groupId: string): Promise<GroupCharter | null> => {
+    try {
+      return await request<GroupCharter>(
+        `/api/v1/groups/${encodeURIComponent(groupId)}/charter`,
+      );
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
   setGroupCharter: (
     groupId: string,
     body: Partial<GroupCharter> & { expected_revision: number },

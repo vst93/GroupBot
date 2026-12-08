@@ -50,7 +50,7 @@ export function GroupKnowledge({
       setHistory(past.items);
       setBlackboard(board.items);
       setCharter(groupCharter);
-      setRules(groupCharter.decision_rules.join("\n"));
+      setRules(groupCharter?.decision_rules.join("\n") ?? "");
     } catch (error) {
       onError(
         error instanceof Error ? error.message : t("knowledge.loadFailed"),

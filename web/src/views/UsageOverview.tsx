@@ -44,7 +44,7 @@ export function UsageOverview({
     <div className="section-overlay">
       <div className="section-intro">
         <div>
-          <p className="eyebrow">USAGE</p>
+          <p className="eyebrow">{t("eyebrow.usage")}</p>
           <h2>{t("usage.title")}</h2>
           <p>{t("usage.intro")}</p>
         </div>

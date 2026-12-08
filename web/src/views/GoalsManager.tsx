@@ -486,7 +486,7 @@ export function GoalsManager({
                   <ShieldCheck size={16} />
                 </div>
                 <div>
-                  <h2>Agent Drive</h2>
+                  <h2>{t("goal.driveTitleCard")}</h2>
                   <p>{t("goal.levelsNote")}</p>
                 </div>
               </div>
@@ -568,7 +568,7 @@ export function GoalsManager({
                   <CircleCheck size={16} />
                 </div>
                 <div>
-                  <h2>Goals</h2>
+                  <h2>{t("goal.goalsCard")}</h2>
                   <p>{t("goal.requireCriteria")}</p>
                 </div>
               </div>

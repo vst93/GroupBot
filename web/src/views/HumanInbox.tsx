@@ -77,7 +77,7 @@ export function HumanInbox({
     <div className="section-overlay">
       <div className="section-intro">
         <div>
-          <p className="eyebrow">OWNER REVIEW QUEUE</p>
+          <p className="eyebrow">{t("eyebrow.inbox")}</p>
           <h2>{t("inbox.title")}</h2>
           <p>{t("inbox.subtitle")}</p>
         </div>

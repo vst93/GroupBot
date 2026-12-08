@@ -1154,3 +1154,193 @@ describe("English untitled conversation", () => {
     expect(rows[0]).not.toContain(group.name);
   });
 });
+
+// The mirror of every case above. A render test that only mounts the English UI
+// cannot see English copy reaching a Chinese reader, and that is exactly how
+// groups.archiveHint and prefs.note stayed English for a whole round.
+describe("Chinese shell", () => {
+  // Technical names stay as they are in both languages; they are identifiers, not
+  // sentences, so they are stripped before deciding whether text is English prose.
+  const proper = [
+    "Agent",
+    "GroupBot",
+    "Pi",
+    "ACP",
+    "MCP",
+    "SSE",
+    "JSON",
+    "UTF-8",
+    "USD",
+    "UTC",
+    "Goal",
+    "Task",
+    "Mission",
+    "Session",
+    "Profile",
+    "Drive",
+    "Markdown",
+    "Telegram",
+    "Feishu",
+    "DingTalk",
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+    "Mock",
+    "runtime",
+  ];
+
+  function englishProseLeaks(root: Element, userData: string[] = []): string[] {
+    const leaks: string[] = [];
+    const consider = (where: string, value: string | null) => {
+      if (!value) return;
+      const text = value.trim();
+      if (!text) return;
+      // Chinese copy may legitimately embed technical names ("粘贴 owner.token 中的
+      // 凭证", "本地 Mock runtime"). The defect is text with no Chinese at all, which
+      // is how the English eyebrows and "Group ID" reached a Chinese reader.
+      if (CJK.test(text)) return;
+      // A bare URL or a dotted identifier is data, not interface copy.
+      if (/^https?:\/\//.test(text)) return;
+      if (/^[\w.-]+\.[a-z]{2,}$/i.test(text)) return;
+      // A single lowercase word is an identifier the service reported (a model id
+      // such as "mock"), not a sentence someone wrote for a reader.
+      if (/^[a-z][a-z0-9_-]*$/.test(text)) return;
+      // The language switch names each option in its own language on purpose:
+      // "English" must stay English and "中文" must stay Chinese, in both locales.
+      if (text === "English" || text === "中文") return;
+      let rest = text;
+      for (const item of userData) rest = rest.split(item).join("");
+      for (const word of proper) rest = rest.split(word).join(" ");
+      // Anything with letters left is English copy; a lone product name is not.
+      if (/[A-Za-z]{2,}/.test(rest)) leaks.push(`${where}: ${text}`);
+    };
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const parent = node.parentElement;
+      consider(
+        (parent?.className || parent?.tagName || "text").toString(),
+        node.textContent,
+      );
+    }
+    for (const element of [
+      root,
+      ...Array.from(
+        root.querySelectorAll("[aria-label], [title], [placeholder]"),
+      ),
+    ]) {
+      const name = (element.className || element.tagName).toString();
+      consider(`${name}[aria-label]`, element.getAttribute("aria-label"));
+      consider(`${name}[title]`, element.getAttribute("title"));
+      consider(`${name}[placeholder]`, element.getAttribute("placeholder"));
+    }
+    return [...new Set(leaks)];
+  }
+
+  // This describe is outside the English fixtures, so it installs its own: the
+  // section views call /api/v1/usage and the group panels expect real shapes, and a
+  // bare {items: []} makes them throw instead of render.
+  const usageReport = {
+    days: 30,
+    since: "2026-11-01T00:00:00Z",
+    total: {
+      key: "total",
+      label: "",
+      runs: 0,
+      input_tokens: null,
+      output_tokens: null,
+      cached_input_tokens: null,
+      cost_usd: null,
+      unknown_runs: 0,
+    },
+    by_day: [],
+    by_agent: [],
+    by_model: [],
+    native_runs: 0,
+    unknown_runs: 0,
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path.endsWith("/api/v1/status"))
+          return json({
+            version: "test",
+            runtimes: ["mock"],
+            event_transport: "sse",
+            native_development: true,
+            native_chat_ready: true,
+          });
+        if (path.endsWith("/api/v1/agents")) return json({ items: [agent] });
+        if (path.endsWith("/api/v1/groups")) return json({ items: [] });
+        if (path.endsWith("/api/v1/conversations/unread"))
+          return json({ items: [], total: 0 });
+        if (path.endsWith("/api/v1/conversations"))
+          return json({ items: [conversation] });
+        if (path.includes("/messages?"))
+          return json({ items: [assistantMessage], next_cursor: 0 });
+        if (path.includes("/run-state"))
+          return json({
+            cursor: 0,
+            runs: [],
+            previews: {},
+            preview_truncated: {},
+          });
+        if (path.includes("/events?after=latest"))
+          return json({ items: [], next_cursor: 0 });
+        if (path.includes("/events"))
+          return new Response(new ReadableStream(), {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream" },
+          });
+        if (path.includes("/api/v1/usage")) return json(usageReport);
+        if (path.includes("/api/v1/memories")) return json({ items: [] });
+        if (path.includes("/api/v1/scheduled-tasks"))
+          return json({ items: [] });
+        if (path.includes("/api/v1/human-inbox")) return json({ items: [] });
+        if (path.includes("/api/v1/profiles")) return json({ items: [] });
+        if (path.includes("/api/v1/mcp-servers")) return json({ items: [] });
+        if (path.includes("/api/v1/api-tokens"))
+          return json({ items: [], scopes: ["read"] });
+        return json({ items: [] });
+      }),
+    );
+  });
+
+  it("renders the conversation shell without English copy", async () => {
+    // Everything else in this file starts in English; this case starts in Chinese.
+    localStorage.setItem("groupbot.locale", "zh");
+    renderApp();
+    await screen.findByText("从一个问题开始。");
+    const shell = document.querySelector(".app-shell") as HTMLElement;
+    expect(shell).toBeTruthy();
+    const leaked = englishProseLeaks(shell, [conversation.title, agent.name]);
+    expect(leaked.join(" | ")).toBe("");
+  });
+
+  it("renders the section views without English copy", async () => {
+    localStorage.setItem("groupbot.locale", "zh");
+    for (const view of [
+      "agents",
+      "groups",
+      "schedules",
+      "inbox",
+      "memories",
+      "usage",
+      "settings",
+    ]) {
+      history.replaceState(null, "", `/?view=${view}`);
+      const { unmount } = renderApp();
+      await waitFor(() => {
+        expect(document.querySelector(".section-overlay")).toBeTruthy();
+      });
+      const overlay = document.querySelector(".section-overlay") as HTMLElement;
+      const leaked = englishProseLeaks(overlay, [agent.name]);
+      expect(`${view}: ${leaked.join(" | ")}`).toBe(`${view}: `);
+      unmount();
+    }
+  });
+});
