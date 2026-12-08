@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { GroupKnowledge } from "./GroupKnowledge";
 import { UsageOverview } from "./UsageOverview";
+import { PreferencesProvider } from "../lib/prefs";
 
 afterEach(() => {
   cleanup();
@@ -131,7 +132,12 @@ describe("UsageOverview", () => {
         }),
       ),
     );
-    render(<UsageOverview onError={vi.fn()} />);
+    // UsageOverview reads its labels from the preference context.
+    render(
+      <PreferencesProvider>
+        <UsageOverview onError={vi.fn()} />
+      </PreferencesProvider>,
+    );
     expect(await screen.findByText("研究伙伴")).toBeTruthy();
     // Every cost cell must read 未知; rendering 0 would corrupt budget trust.
     expect(screen.getAllByText("未知").length).toBeGreaterThan(0);

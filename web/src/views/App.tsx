@@ -4746,18 +4746,9 @@ function SectionOverlay({
   managementGroupTab: GroupTab;
 }) {
   const { t } = usePreferences();
-  const title =
-    section === "agents"
-      ? "Agent"
-      : section === "groups"
-        ? "小组"
-        : section === "schedules"
-          ? "定时任务"
-          : section === "inbox"
-            ? "人工收件箱"
-            : section === "memories"
-              ? "记忆"
-              : "设置";
+  // The overlay header title is the section name, so it comes from the
+  // dictionary rather than a chain of literals.
+  const title = t(`section.${section}`);
   return (
     <div className="section-overlay" inert={modalOpen}>
       <header>
