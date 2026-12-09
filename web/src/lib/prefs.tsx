@@ -215,6 +215,26 @@ export const serverMessageZh: Record<string, string> = {
     "请提供 expected_revision 与至少一项修改。",
   "Provide supported fields within their limits":
     "请提供受支持且长度在限制内的字段。",
+  "The Pi CLI path is missing or not executable by the service account.":
+    "Pi CLI 路径不存在，或服务账号无权执行。",
+  "The Profile working directory is not accessible to the service account.":
+    "该 Profile 的工作目录对服务账号不可访问。",
+  "The Pi configuration directory is not accessible to the service account.":
+    "Pi 配置目录对服务账号不可访问。",
+  "The Pi CLI did not answer the startup check in time.":
+    "Pi CLI 未在限定时间内响应启动检查。",
+  "Pi started but exited before answering the RPC handshake. Either the entry point is a launcher shim that must spawn (Volta, nvm, Homebrew, wrapper script) while the strict process policy is on, or an inherited extension, package install or stdio MCP server spawns during load. Relax the process policy or disable extension inheritance.":
+    "Pi 已启动，但在应答 RPC 握手前退出。可能是严格进程策略下入口点是必须派生子进程的启动垫片（Volta、nvm、Homebrew、包装脚本），也可能是加载期继承了扩展、包安装或 stdio MCP 服务。请放宽进程策略或关闭扩展继承。",
+  "The product extension or the selected paths are unavailable to the service account.":
+    "产品扩展或所选路径对服务账号不可用。",
+  "Pi CLI failed to start in the Profile working directory under the service's execution restrictions.":
+    "在服务的执行限制下，Pi CLI 未能在该 Profile 工作目录中启动。",
+  "This secret is shown once and cannot be retrieved later.":
+    "该密钥只显示一次，之后无法再次获取。",
+  "Native chat execution port is not connected":
+    "原生聊天执行端口尚未接通。",
+  "Native Pi execution requires a supported process supervisor on Linux, macOS or Windows":
+    "原生 Pi 执行需要 Linux、macOS 或 Windows 上受支持的进程监督器。",
   "A bearer credential is required": "需要提供 bearer 凭证。",
   "A conversation-bound token cannot create a conversation":
     "绑定会话的令牌不能创建会话。",

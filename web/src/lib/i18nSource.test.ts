@@ -214,12 +214,40 @@ describe("every service error sentence is translatable", () => {
       /problem\(w, \d+, "[a-z_]+", "([^"]*)"/g,
       /return nil, (?:true|false), http\.Status[A-Za-z]+, "([^"]*)"/g,
     ];
+    // Only the API layer's copy reaches the reader as an error. Storage prompts are
+    // instructions to the model and MCP strings are a protocol, so neither is
+    // interface copy and neither belongs in the reader's dictionary.
     for (const file of goFiles(join(repo, "internal"))) {
+      if (!file.includes("/api/")) continue;
+      if (file.endsWith("api/mcp.go")) continue;
       const source = stripComments(readFileSync(file, "utf8"));
       for (const pattern of patterns) {
         let match: RegExpExecArray | null;
         while ((match = pattern.exec(source)) !== null) sentences.add(match[1]);
       }
+      // A sentence can also reach the screen through a variable: a constant, or a
+      // branch that reassigns the message before problem() is called. Those bypass
+      // a scan of the call site, so every user-facing-looking string constant in a
+      // non-test Go file is collected too.
+      const carriers = [
+        /(?:^|\s)(?:const\s+)?\w*[Mm]essage\w*\s*(?::=|=)\s*"([^"]{12,})"/g,
+        // A map from reason code to sentence, indexed right before problem().
+        /"\w+":\s+"([^"]{12,})"/g,
+      ];
+      for (const carrier of carriers)
+        for (const match of source.matchAll(carrier)) {
+        // Only prose: a sentence has a space and no commas-as-delimiters, which
+        // keeps column lists and identifiers out of the translation requirement.
+          // Prose, not identifiers: a capitalised first word, a space, and no
+          // comma-delimited column list. This keeps SQL and enum values out while
+          // keeping every sentence a reader could see.
+          if (
+            /^[A-Z]/.test(match[1]) &&
+            /\s/.test(match[1]) &&
+            !match[1].includes(",")
+          )
+            sentences.add(match[1]);
+        }
     }
     // A guard on the guard: if the pattern stops matching, this test would pass
     // vacuously and stop protecting anything.
