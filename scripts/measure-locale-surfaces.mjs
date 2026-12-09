@@ -65,6 +65,8 @@ const SEED_TEXT = [
   "Audit group",
   "Audit chat",
   "Scout",
+  "Review the copy before every release.",
+  "Group thread",
 ];
 const MODEL_SELECTOR_LITERAL = JSON.stringify(MODEL_SELECTOR);
 const LATIN_SENTENCE = /\b[A-Za-z][A-Za-z'’-]*(?:\s+[A-Za-z'’-]+){2,}/;
@@ -184,6 +186,18 @@ async function seed(base, token) {
       status,
     });
   }
+  // A group-scoped memory and a group conversation exercise the other memory scope and
+  // the group thread, whose labels are a separate branch in the client.
+  await post("/api/v1/memories", {
+    scope_type: "group",
+    group_id: group.id,
+    kind: "process",
+    content: "Review the copy before every release.",
+    status: "active",
+  });
+  await post(`/api/v1/groups/${group.id}/conversations`, {
+    title: "Group thread",
+  });
   await post("/api/v1/schedules", {
     title: "Nightly check",
     prompt: "Summarise the day.",
