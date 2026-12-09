@@ -124,6 +124,41 @@ async function seed(base, token) {
       body: JSON.stringify({ name: "Audit group", member_ids: [agentId] }),
     })
   ).json();
+  const post = (path, body) =>
+    fetch(base + path, {
+      method: "POST",
+      headers: h,
+      body: JSON.stringify(body ?? {}),
+    });
+
+  // Populate the states a reader actually sees: an empty workspace hides most copy
+  // behind an empty state, so a scan of it proves almost nothing about the panels.
+  const conversation = await (
+    await post("/api/v1/conversations", { agent_id: agentId, title: "Audit chat" })
+  ).json();
+  if (conversation.id) {
+    await post(`/api/v1/conversations/${conversation.id}/messages`, {
+      content: "How should we scope the migration?",
+    });
+    await post(`/api/v1/conversations/${conversation.id}/read`, {});
+  }
+  await post(`/api/v1/groups/${group.id}/tasks`, {
+    title: "Verify the migration",
+    detail: "Check the copy that only appears once a task exists.",
+  });
+  await post(`/api/v1/groups/${group.id}/goals`, {
+    title: "Ship the audit",
+    outcome: "Every surface reads correctly in both languages.",
+  });
+  await post(`/api/v1/groups/${group.id}/mission`, {
+    mission: "Keep the workspace legible in the reader's language.",
+  });
+  await post("/api/v1/schedules", {
+    title: "Nightly check",
+    prompt: "Summarise the day.",
+    every_minutes: 1440,
+    agent_id: agentId,
+  }).catch(() => undefined);
   return group.id;
 }
 
@@ -258,6 +293,13 @@ async function measure(locale) {
     if (await rail.count()) {
       await rail.first().click();
       await page.waitForTimeout(700);
+    }
+    // A conversation has to be selected before the thread, the context panel and the
+    // composer render at all; an unselected workspace shows only an empty state.
+    const row = page.locator(".conversation-item").first();
+    if (await row.count()) {
+      await row.click().catch(() => undefined);
+      await page.waitForTimeout(500);
     }
     if (process.env.SANITY) {
       const overlay = await page.locator(".section-overlay").count();
