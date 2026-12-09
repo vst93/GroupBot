@@ -3002,7 +3002,7 @@ function connectionLabel(connection: Connection, t: (key: string) => string) {
 // Neither the scheduler nor the group creator stores a title for these
 // conversations: the database must not hold one language, so the reader's
 // language decides what they are called.
-function conversationLabel(
+export function conversationLabel(
   conversation: { id: string; title: string },
   t: (key: string) => string,
   group?: { name: string; main_conversation_id: string },
@@ -3018,7 +3018,10 @@ function conversationLabel(
   const stored = conversation.title.trim();
   if (isMain && (stored === "" || stored === "Main"))
     return t("chat.mainDiscussion");
-  if (stored) return stored;
+  // "New conversation" is the English placeholder an older server wrote into every
+  // untitled conversation. Reading it back would show English in a Chinese sidebar,
+  // so it is treated as untitled and named in the reader's language.
+  if (stored && stored !== "New conversation") return stored;
   return t("chat.untitledConversation");
 }
 

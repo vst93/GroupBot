@@ -576,10 +576,9 @@ func (a *API) createConversation(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	if body.Title == "" {
-		body.Title = "New conversation"
-	}
-	if !validName(body.Title, 120) {
+	// An untitled conversation keeps an empty title: the client names it in the
+	// reader's language, so storing English here would surface in a Chinese sidebar.
+	if body.Title != "" && !validName(body.Title, 120) {
 		problem(w, 400, "invalid_title", "title must be 1..120 characters")
 		return
 	}
