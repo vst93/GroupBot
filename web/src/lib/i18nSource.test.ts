@@ -187,6 +187,51 @@ describe("Chinese UI carries no English interface copy", () => {
 // This reads the Go sources and checks the table covers them, so the class cannot
 // come back through a new handler.
 describe("every service error sentence is translatable", () => {
+  it("references every dictionary key from real code", () => {
+    // A key nobody reads is a key nobody sees translated: it rots, and it makes the
+    // dictionary look more complete than the interface is. The check has to exclude
+    // the dictionary itself — it contains every key by definition, so including it
+    // makes the assertion vacuous — and it has to understand the dynamic prefixes
+    // the app really uses, such as t(`goal.state.${value}`).
+    const prefsPath = join(root, "lib", "prefs.tsx");
+    const prefs = readFileSync(prefsPath, "utf8");
+    const dictStart = prefs.indexOf(
+      "const messages: Record<Locale, Record<string, string>> = {",
+    );
+    const dictEnd = prefs.indexOf("export function translate(");
+    expect(dictStart).toBeGreaterThan(0);
+    expect(dictEnd).toBeGreaterThan(dictStart);
+
+    const dictionary = prefs.slice(dictStart, dictEnd);
+    // The rest of prefs.tsx is code (applyPrefs sets the tab title) and counts as a
+    // real reference; only the dictionary region is excluded.
+    const corpus = [
+      prefs.slice(0, dictStart),
+      prefs.slice(dictEnd),
+      ...sourceFiles(root)
+        .filter((file) => file !== prefsPath)
+        .map((file) => readFileSync(file, "utf8")),
+    ].join("\n");
+
+    const keys = [
+      ...new Set(
+        [...dictionary.matchAll(/^\s{4}"([a-zA-Z0-9_.]+)":/gm)].map((m) => m[1]),
+      ),
+    ];
+    // A guard on the guard: an empty key list would pass without checking anything.
+    expect(keys.length).toBeGreaterThan(900);
+
+    const prefixes = new Set(
+      [...corpus.matchAll(/`([a-zA-Z0-9_.]+\.)\$\{/g)].map((m) => m[1]),
+    );
+    const unreferenced = keys.filter((key) => {
+      if (corpus.includes(`"${key}"`)) return false;
+      const dot = key.lastIndexOf(".");
+      return !prefixes.has(key.slice(0, dot + 1));
+    });
+    expect(unreferenced.join("\n")).toBe("");
+  });
+
   it("declares no key twice in the dictionary", () => {
     // A duplicate key silently shadows the earlier one, so a sentence can look
     // translated while a later copy is the one the reader gets. It also defeats a
