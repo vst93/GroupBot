@@ -50,6 +50,22 @@ const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
 // recognised by where they sit — a select option or the model picker — not by
 // guessing from the text, so a real sentence cannot slip through this exemption.
 const MODEL_SELECTOR = "option, select, .model-option, .model-picker";
+// Content this script wrote itself is user data, not interface copy. Leaving it in
+// would report the seed text as a leak and bury a real one.
+const SEED_TEXT = [
+  "The workspace should stay legible in the reader's language.",
+  "How should we scope the migration?",
+  "Verify the migration",
+  "Check the copy that only appears once a task exists.",
+  "Ship the audit",
+  "Every surface reads correctly in both languages.",
+  "Keep the workspace legible in the reader's language.",
+  "Nightly check",
+  "Summarise the day.",
+  "Audit group",
+  "Audit chat",
+  "Scout",
+];
 const MODEL_SELECTOR_LITERAL = JSON.stringify(MODEL_SELECTOR);
 const LATIN_SENTENCE = /\b[A-Za-z][A-Za-z'’-]*(?:\s+[A-Za-z'’-]+){2,}/;
 
@@ -153,6 +169,21 @@ async function seed(base, token) {
   await post(`/api/v1/groups/${group.id}/mission`, {
     mission: "Keep the workspace legible in the reader's language.",
   });
+  // Memories cover every kind and status, because those are enums rendered through the
+  // dictionary: a missing entry shows a wire value such as "fact" or "queued".
+  for (const [kind, status] of [
+    ["fact", "candidate"],
+    ["preference", "active"],
+    ["decision", "active"],
+  ]) {
+    await post("/api/v1/memories", {
+      scope_type: "agent",
+      agent_id: agentId,
+      kind,
+      content: "The workspace should stay legible in the reader's language.",
+      status,
+    });
+  }
   await post("/api/v1/schedules", {
     title: "Nightly check",
     prompt: "Summarise the day.",
@@ -204,6 +235,7 @@ async function measure(locale) {
       if (t.model) continue;
       const hit = locale === "en" ? CJK.test(t.text) : LATIN_SENTENCE.test(t.text);
       if (!hit) continue;
+      if (SEED_TEXT.some((seed) => t.text.includes(seed))) continue;
       // The language switch keeps its own label in the other language on purpose.
       if (/^(中文|English)$/.test(t.text)) continue;
       found.push({ surface: name, text: t.text.slice(0, 120) });
@@ -253,6 +285,7 @@ async function measure(locale) {
             const hit =
               locale === "en" ? CJK.test(t.text) : LATIN_SENTENCE.test(t.text);
             if (!hit) continue;
+            if (SEED_TEXT.some((seed) => t.text.includes(seed))) continue;
             if (/^(中文|English)$/.test(t.text)) continue;
             found.push({
               surface: `group/${tabs[i]}`,
@@ -362,6 +395,7 @@ async function measure(locale) {
       if (t.model) continue;
       const hit = locale === "en" ? CJK.test(t.text) : LATIN_SENTENCE.test(t.text);
       if (!hit) continue;
+      if (SEED_TEXT.some((seed) => t.text.includes(seed))) continue;
       if (/^(中文|English)$/.test(t.text)) continue;
       found.push({
         surface: `dialog/${pattern.source}`,
