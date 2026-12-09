@@ -173,6 +173,35 @@ describe("theme and language preferences", () => {
     ).toBe("/manifest.en.webmanifest");
   });
 
+  it("leaves the login shell without changing the hook order", async () => {
+    // Signing in used to blank the page: App returned the login shell above its own
+    // hooks, so the logged-out render ran fewer hooks than the logged-in one and
+    // React threw error #310. Every other test seeds a token, so nothing ever left
+    // this screen. A page error is captured rather than asserted through the DOM,
+    // because the crash unmounts the tree and the DOM simply goes empty.
+    localStorage.clear();
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) =>
+      errors.push(event.error ?? event.message);
+    window.addEventListener("error", onError);
+    try {
+      renderApp();
+      const field = await screen.findByLabelText(/令牌|token/i);
+      await userEvent.type(field, "valid-token");
+      await userEvent.click(
+        screen.getByRole("button", { name: /进入|Enter/i }),
+      );
+      // The shell, not the login card, is what a successful sign-in renders.
+      await waitFor(() =>
+        expect(document.querySelector(".app-shell")).not.toBeNull(),
+      );
+      expect(document.getElementById("owner-token")).toBeNull();
+      expect(errors.map(String).join("\n")).toBe("");
+    } finally {
+      window.removeEventListener("error", onError);
+    }
+  });
+
   it("applies a stored preference on mount without a flash of defaults", async () => {
     localStorage.setItem("groupbot.theme", "dark");
     localStorage.setItem("groupbot.locale", "en");
