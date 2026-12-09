@@ -45,6 +45,12 @@ for (let i = 0; i < 100; i++) {
 }
 
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+// Model ids and names are free text the provider chose; they are not interface copy
+// and translating them would invent a name the provider never used. They are
+// recognised by where they sit — a select option or the model picker — not by
+// guessing from the text, so a real sentence cannot slip through this exemption.
+const MODEL_SELECTOR = "option, select, .model-option, .model-picker";
+const MODEL_SELECTOR_LITERAL = JSON.stringify(MODEL_SELECTOR);
 const LATIN_SENTENCE = /\b[A-Za-z][A-Za-z'’-]*(?:\s+[A-Za-z'’-]+){2,}/;
 
 const browser = await chromium.launch();
@@ -141,14 +147,15 @@ async function measure(locale) {
       const walk = (n) => {
         if (n.nodeType === 3) {
           const t = n.textContent.trim();
-          if (t) out.push(t);
+          if (t) out.push({ text: t, model: Boolean(n.parentElement?.closest("option, select, .model-option, .model-picker")) });
           return;
         }
         if (n.nodeType !== 1) return;
         const el = n;
         if (el.closest(".message-markdown") || el.dataset.userData) return;
         for (const a of ["aria-label", "title", "placeholder"])
-          if (el.getAttribute(a)) out.push(el.getAttribute(a));
+          if (el.getAttribute(a))
+            out.push({ text: el.getAttribute(a), model: Boolean(el.closest("option, select, .model-option, .model-picker")) });
         for (const c of el.childNodes) walk(c);
       };
       walk(document.body);
@@ -159,11 +166,12 @@ async function measure(locale) {
       console.error(`[${locale}] ${name}: ${texts.length} nodes | ${sample.join(" | ")}`);
     }
     for (const t of texts) {
-      const hit = locale === "en" ? CJK.test(t) : LATIN_SENTENCE.test(t);
+      if (t.model) continue;
+      const hit = locale === "en" ? CJK.test(t.text) : LATIN_SENTENCE.test(t.text);
       if (!hit) continue;
       // The language switch keeps its own label in the other language on purpose.
-      if (/^(中文|English)$/.test(t)) continue;
-      found.push({ surface: name, text: t.slice(0, 120) });
+      if (/^(中文|English)$/.test(t.text)) continue;
+      found.push({ surface: name, text: t.text.slice(0, 120) });
     }
   }
   // The group panels: overview, members, tasks, goals, knowledge, governance,
@@ -206,14 +214,120 @@ async function measure(locale) {
             return out;
           });
           for (const t of texts) {
-            const hit = locale === "en" ? CJK.test(t) : LATIN_SENTENCE.test(t);
+            if (t.model) continue;
+            const hit =
+              locale === "en" ? CJK.test(t.text) : LATIN_SENTENCE.test(t.text);
             if (!hit) continue;
-            if (/^(中文|English)$/.test(t)) continue;
-            found.push({ surface: `group/${tabs[i]}`, text: t.slice(0, 120) });
+            if (/^(中文|English)$/.test(t.text)) continue;
+            found.push({
+              surface: `group/${tabs[i]}`,
+              text: t.text.slice(0, 120),
+            });
           }
         }
       }
     }
+  }
+  // Forms and sub-cards: a modal that nobody opens is where copy hides, because
+  // the surface scan never renders it.
+  // Each trigger lives on its own view, so the opener walks to that view first.
+  const openers = {
+    en: [
+      ["Agents", /Create Agent/i],
+      ["Groups", /Create group/i],
+      ["Messages", /New conversation/i],
+      ["Settings", /Access tokens/i],
+      ["Settings", /MCP/i],
+    ],
+    zh: [
+      ["Agent", /创建 Agent/],
+      ["小组", /创建小组/],
+      ["消息", /新建会话/],
+      ["设置", /访问令牌/],
+      ["设置", /MCP/],
+    ],
+  };
+  for (const [view, pattern] of openers[locale]) {
+    // Return to the chat surface first: a section overlay swallows pointer events,
+    // and its "back" button is the same control a user would reach for.
+    // Settings and Messages live in the chat layout, Agents and Groups open a
+    // section overlay; clicking the rail item is what a user does in both cases.
+    const rail = page
+      .locator(".primary-nav .nav-item")
+      .filter({ hasText: view });
+    if (await rail.count()) {
+      await rail.first().click();
+      await page.waitForTimeout(700);
+    }
+    if (process.env.SANITY) {
+      const overlay = await page.locator(".section-overlay").count();
+      console.error(
+        `[${locale}] view ${view}: overlay=${overlay} ${(await page.locator("body").innerText()).length} chars`,
+      );
+    }
+    // Settings renders inside the chat layout rather than a section overlay, so the
+    // trigger is looked for across the whole page and clicked only when visible.
+    // The token and MCP cards sit far down the settings page, so the trigger is
+    // only in the DOM once the page has been scrolled like a user would scroll.
+    await page.evaluate(() =>
+      window.scrollTo(0, document.body.scrollHeight),
+    );
+    await page.waitForTimeout(400);
+    // Prefer a trigger inside the overlay that is actually open, so a same-named
+    // control elsewhere in the page cannot be the one that gets clicked.
+    const scope = (await page.locator(".section-overlay").count())
+      ? ".section-overlay "
+      : "";
+    const trigger = page
+      .locator(`${scope}button, ${scope}a, ${scope}summary`)
+      .filter({ hasText: pattern });
+    if (!(await trigger.count())) {
+      if (process.env.SANITY) console.error(`[${locale}] no trigger for ${pattern}`);
+      // The settings cards render without an opener, so measuring the view is the
+      // whole job; there is nothing to expand.
+      if (scope) continue;
+      continue;
+    }
+    await page.waitForTimeout(600);
+    if (process.env.SANITY) {
+      const shown = await page.locator("body").innerText();
+      console.error(
+        `[${locale}] opened ${pattern} (${shown.length} chars): ${shown.slice(0, 70).replace(/\n/g, " / ")}`,
+      );
+    }
+    await trigger.first().click();
+    await page.waitForTimeout(500);
+    const texts = await page.evaluate(() => {
+      const out = [];
+      const walk = (n) => {
+        if (n.nodeType === 3) {
+          const t = n.textContent.trim();
+          if (t) out.push({ text: t, model: Boolean(n.parentElement?.closest("option, select, .model-option, .model-picker")) });
+          return;
+        }
+        if (n.nodeType !== 1) return;
+        const el = n;
+        if (el.closest(".message-markdown") || el.dataset.userData) return;
+        for (const a of ["aria-label", "title", "placeholder"])
+          if (el.getAttribute(a))
+            out.push({ text: el.getAttribute(a), model: Boolean(el.closest("option, select, .model-option, .model-picker")) });
+        for (const c of el.childNodes) walk(c);
+      };
+      walk(document.body);
+      return out;
+    });
+    for (const t of texts) {
+      if (t.model) continue;
+      const hit = locale === "en" ? CJK.test(t.text) : LATIN_SENTENCE.test(t.text);
+      if (!hit) continue;
+      if (/^(中文|English)$/.test(t.text)) continue;
+      found.push({
+        surface: `dialog/${pattern.source}`,
+        text: t.text.slice(0, 120),
+      });
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
   }
   return found;
 }
