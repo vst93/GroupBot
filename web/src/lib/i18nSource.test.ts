@@ -187,13 +187,39 @@ describe("Chinese UI carries no English interface copy", () => {
 // This reads the Go sources and checks the table covers them, so the class cannot
 // come back through a new handler.
 describe("every service error sentence is translatable", () => {
+  it("declares no key twice in the dictionary", () => {
+    // A duplicate key silently shadows the earlier one, so a sentence can look
+    // translated while a later copy is the one the reader gets. It also defeats a
+    // coverage check: deleting one copy still leaves the other, and the guard that
+    // is supposed to catch a missing sentence passes.
+    const prefs = readFileSync(join(root, "lib", "prefs.tsx"), "utf8");
+    const seen = new Map<string, number>();
+    for (const match of prefs.matchAll(/^\s{2}"([^"]+)":/gm)) {
+      const key = match[1];
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
+    const duplicates = [...seen].filter(([, count]) => count > 1);
+    expect(duplicates.map(([key, count]) => `${key} ×${count}`).join("\n")).toBe(
+      "",
+    );
+  });
+
   it("has a Chinese entry for each sentence the API can return", () => {
     const sentences = new Set<string>();
-    const pattern = /problem\(w, \d+, "[a-z_]+", "([^"]*)"/g;
+    // Two shapes reach the screen: a problem() body and the message a request
+    // guard returns before a handler runs. Scanning only problem() let the whole
+    // auth path through untranslated, which is how a Chinese UI came to show
+    // "The bearer credential is invalid, expired or revoked".
+    const patterns = [
+      /problem\(w, \d+, "[a-z_]+", "([^"]*)"/g,
+      /return nil, (?:true|false), http\.Status[A-Za-z]+, "([^"]*)"/g,
+    ];
     for (const file of goFiles(join(repo, "internal"))) {
       const source = stripComments(readFileSync(file, "utf8"));
-      let match: RegExpExecArray | null;
-      while ((match = pattern.exec(source)) !== null) sentences.add(match[1]);
+      for (const pattern of patterns) {
+        let match: RegExpExecArray | null;
+        while ((match = pattern.exec(source)) !== null) sentences.add(match[1]);
+      }
     }
     // A guard on the guard: if the pattern stops matching, this test would pass
     // vacuously and stop protecting anything.

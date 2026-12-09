@@ -1435,74 +1435,6 @@ export function App() {
     setInstallPrompt(null);
   };
 
-  if (!authenticated) {
-    return (
-      <main className="login-shell">
-        <div className="login-orbit" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
-        <section className="login-card" aria-labelledby="login-title">
-          <div className="brand-mark">
-            <MessageCircle size={22} strokeWidth={2.2} />
-            <span className="brand-presence" />
-          </div>
-          <p className="eyebrow">{t("eyebrow.login")}</p>
-          <h1 id="login-title">{t("login.title")}</h1>
-          <p className="login-copy">
-            {t("login.copy", { host: location.host })}
-          </p>
-          <form onSubmit={login} className="login-form">
-            <label htmlFor="owner-token">{t("login.tokenLabel")}</label>
-            <div className="token-field">
-              <LockKeyhole size={17} aria-hidden="true" />
-              <input
-                id="owner-token"
-                type="password"
-                autoComplete="current-password"
-                value={token}
-                onChange={(event) => setToken(event.target.value)}
-                placeholder={t("login.tokenPlaceholder")}
-                required
-                autoFocus
-              />
-            </div>
-            {loginError && (
-              <p className="field-error" role="alert">
-                {loginError}
-              </p>
-            )}
-            <button
-              className="primary-button login-button"
-              type="submit"
-              disabled={loginPending || !token.trim()}
-            >
-              {loginPending ? (
-                <>
-                  <LoaderCircle className="spin" size={17} />{" "}
-                  {t("login.verifying")}
-                </>
-              ) : (
-                <>
-                  {t("login.submit")} <ArrowRight size={17} />
-                </>
-              )}
-            </button>
-          </form>
-          <ServiceSwitch />
-          <p className="security-note">
-            <ShieldCheck size={15} /> {t("login.security")}
-          </p>
-        </section>
-        <div className="login-footer">
-          <span>{t("login.brandTag")}</span>
-          <span>{t("login.footer")}</span>
-        </div>
-      </main>
-    );
-  }
-
   const shownRuns = activeRuns.filter((run) =>
     [
       "queued",
@@ -1514,9 +1446,6 @@ export function App() {
     ].includes(run.status),
   );
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
-  // Search covers message bodies, not just conversation titles. It is debounced
-  // and only runs for a real query, so typing in the sidebar cannot hammer the
-  // index on every keystroke.
   const [messageHits, setMessageHits] = useState<MessageSearchHit[]>([]);
   const [hitsLoading, setHitsLoading] = useState(false);
   const [hitsError, setHitsError] = useState("");
@@ -1609,6 +1538,78 @@ export function App() {
         : [],
     [draft, mentionCandidates, nativeGroupConversation],
   );
+
+
+  // Search covers message bodies, not just conversation titles. It is debounced
+  // and only runs for a real query, so typing in the sidebar cannot hammer the
+  // index on every keystroke.
+  if (!authenticated) {
+    return (
+      <main className="login-shell">
+        <div className="login-orbit" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+        <section className="login-card" aria-labelledby="login-title">
+          <div className="brand-mark">
+            <MessageCircle size={22} strokeWidth={2.2} />
+            <span className="brand-presence" />
+          </div>
+          <p className="eyebrow">{t("eyebrow.login")}</p>
+          <h1 id="login-title">{t("login.title")}</h1>
+          <p className="login-copy">
+            {t("login.copy", { host: location.host })}
+          </p>
+          <form onSubmit={login} className="login-form">
+            <label htmlFor="owner-token">{t("login.tokenLabel")}</label>
+            <div className="token-field">
+              <LockKeyhole size={17} aria-hidden="true" />
+              <input
+                id="owner-token"
+                type="password"
+                autoComplete="current-password"
+                value={token}
+                onChange={(event) => setToken(event.target.value)}
+                placeholder={t("login.tokenPlaceholder")}
+                required
+                autoFocus
+              />
+            </div>
+            {loginError && (
+              <p className="field-error" role="alert">
+                {loginError}
+              </p>
+            )}
+            <button
+              className="primary-button login-button"
+              type="submit"
+              disabled={loginPending || !token.trim()}
+            >
+              {loginPending ? (
+                <>
+                  <LoaderCircle className="spin" size={17} />{" "}
+                  {t("login.verifying")}
+                </>
+              ) : (
+                <>
+                  {t("login.submit")} <ArrowRight size={17} />
+                </>
+              )}
+            </button>
+          </form>
+          <ServiceSwitch />
+          <p className="security-note">
+            <ShieldCheck size={15} /> {t("login.security")}
+          </p>
+        </section>
+        <div className="login-footer">
+          <span>{t("login.brandTag")}</span>
+          <span>{t("login.footer")}</span>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <div className={`app-shell ${activeId ? "has-active" : ""}`}>
@@ -4876,7 +4877,7 @@ function SectionOverlay({
       <header>
         <div>
           <p className="eyebrow">
-            {t("eyebrow.workspaceSection", { section: section.toUpperCase() })}
+            {t("eyebrow.workspaceSection", { section: t(`section.${section}`) })}
           </p>
           <h1>{title}</h1>
         </div>

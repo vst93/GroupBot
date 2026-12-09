@@ -215,6 +215,18 @@ export const serverMessageZh: Record<string, string> = {
     "请提供 expected_revision 与至少一项修改。",
   "Provide supported fields within their limits":
     "请提供受支持且长度在限制内的字段。",
+  "A bearer credential is required": "需要提供 bearer 凭证。",
+  "A conversation-bound token cannot create a conversation":
+    "绑定会话的令牌不能创建会话。",
+  "A conversation-bound token cannot use this endpoint":
+    "绑定会话的令牌不能使用该端点。",
+  "Could not verify the bearer credential": "无法验证 bearer 凭证。",
+  "The bearer credential is invalid, expired or revoked":
+    "bearer 凭证无效、已过期或已被吊销。",
+  "The token does not have the required scope": "令牌缺少所需的权限范围。",
+  "The token is bound to a different conversation": "令牌绑定的是另一个会话。",
+  "This endpoint is not available to scoped tokens":
+    "该端点不向受限令牌开放。",
   "Request body exceeds the limit": "请求体超过上限。",
   "Request could not be completed": "请求未能完成。",
   "Requested tool carrier is not available": "请求的工具载体不可用。",
@@ -240,7 +252,6 @@ export const serverMessageZh: Record<string, string> = {
     "该服务不存在，或其修订版本已变更。",
   "The token does not exist, is already revoked, or its revision changed":
     "该令牌不存在、已撤销，或其修订版本已变更。",
-  "The token is bound to a different conversation": "该令牌绑定到其他会话。",
   "Token management requires the Owner token": "令牌管理需要所有者令牌。",
   "Use an explicitly enabled new development data directory; existing data is not converted":
     "请使用显式启用的新开发数据目录；已有数据不会被转换。",
