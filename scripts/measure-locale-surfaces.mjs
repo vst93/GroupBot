@@ -122,88 +122,105 @@ async function signIn(locale) {
 // Create one group so the group panels exist to be measured; the panels are where
 // the archive hint, the tab strip and the governance copy live.
 async function seed(base, token) {
-  const h = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
-  const agents = await (await fetch(base + "/api/v1/agents", { headers: h })).json();
+  const h = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+  // A seed that silently fails leaves the surfaces empty, and an empty surface scans
+  // clean no matter what the copy says. Every step therefore checks response.ok and
+  // the whole seed fails loudly instead of measuring nothing.
+  const call = async (method, path, body, extra = {}) => {
+    const response = await fetch(base + path, {
+      method,
+      headers: { ...h, ...extra },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    if (!response.ok)
+      throw new Error(
+        `seed ${method} ${path} -> ${response.status} ${text} body=${JSON.stringify(body)}`,
+      );
+    return text ? JSON.parse(text) : {};
+  };
+  const get = async (path) => {
+    const response = await fetch(base + path, { headers: h });
+    if (!response.ok)
+      throw new Error(`seed GET ${path} -> ${response.status}`);
+    return response.json();
+  };
+
+  const agents = await get("/api/v1/agents");
   let agentId = agents.items?.[0]?.id;
   if (!agentId) {
-    const made = await (
-      await fetch(base + "/api/v1/agents", {
-        method: "POST",
-        headers: h,
-        body: JSON.stringify({ name: "Scout", runtime: "mock" }),
-      })
-    ).json();
-    agentId = made.id;
+    agentId = (await call("POST", "/api/v1/agents", { name: "Scout", runtime: "mock" })).id;
   }
-  const group = await (
-    await fetch(base + "/api/v1/groups", {
-      method: "POST",
-      headers: h,
-      body: JSON.stringify({ name: "Audit group", member_ids: [agentId] }),
-    })
-  ).json();
-  const post = (path, body) =>
-    fetch(base + path, {
-      method: "POST",
-      headers: h,
-      body: JSON.stringify(body ?? {}),
-    });
+  const group = await call("POST", "/api/v1/groups", {
+    name: "Audit group",
+    member_ids: [agentId],
+  });
 
   // Populate the states a reader actually sees: an empty workspace hides most copy
   // behind an empty state, so a scan of it proves almost nothing about the panels.
-  const conversation = await (
-    await post("/api/v1/conversations", { agent_id: agentId, title: "Audit chat" })
-  ).json();
-  if (conversation.id) {
-    await post(`/api/v1/conversations/${conversation.id}/messages`, {
-      content: "How should we scope the migration?",
-    });
-    await post(`/api/v1/conversations/${conversation.id}/read`, {});
-  }
-  await post(`/api/v1/groups/${group.id}/tasks`, {
+  const conversation = await call("POST", "/api/v1/conversations", {
+    agent_id: agentId,
+    title: "Audit chat",
+  });
+  // Sending needs an idempotency key; without one the handler answers 400 and the
+  // thread stays empty.
+  await call(
+    "POST",
+    `/api/v1/conversations/${conversation.id}/messages`,
+    { content: "How should we scope the migration?" },
+    { "Idempotency-Key": "seed-message-1" },
+  );
+  await call("POST", `/api/v1/conversations/${conversation.id}/read`, {});
+
+  // The lane is a closed enum and an empty one is rejected, so it is set explicitly.
+  await call("POST", `/api/v1/groups/${group.id}/tasks`, {
     title: "Verify the migration",
-    detail: "Check the copy that only appears once a task exists.",
+    work_type: "review",
+    target: "web/src",
+    target_version: "1",
+    lane: "review",
   });
-  await post(`/api/v1/groups/${group.id}/goals`, {
+  await call("POST", `/api/v1/groups/${group.id}/goals`, {
     title: "Ship the audit",
-    outcome: "Every surface reads correctly in both languages.",
+    objective: "Every surface reads correctly in both languages.",
+    acceptance_criteria: ["No English in the Chinese UI"],
   });
-  await post(`/api/v1/groups/${group.id}/mission`, {
-    mission: "Keep the workspace legible in the reader's language.",
+  await call("POST", `/api/v1/groups/${group.id}/mission`, {
+    title: "Legible workspace",
+    description: "Keep the workspace legible in the reader's language.",
   });
   // Memories cover every kind and status, because those are enums rendered through the
   // dictionary: a missing entry shows a wire value such as "fact" or "queued".
-  for (const [kind, status] of [
-    ["fact", "candidate"],
-    ["preference", "active"],
-    ["decision", "active"],
+  // Each kind needs distinct content: a live memory is unique per scope and content
+  // hash, so repeating one sentence would be refused as a conflict.
+  for (const [kind, status, content] of [
+    ["fact", "candidate", "The workspace should stay legible in the reader's language."],
+    ["preference", "active", "Prefer short replies in the group thread."],
+    ["decision", "active", "Every release gets a copy review before it ships."],
   ]) {
-    await post("/api/v1/memories", {
+    await call("POST", "/api/v1/memories", {
       scope_type: "agent",
       agent_id: agentId,
       kind,
-      content: "The workspace should stay legible in the reader's language.",
+      content,
       status,
     });
   }
   // A group-scoped memory and a group conversation exercise the other memory scope and
   // the group thread, whose labels are a separate branch in the client.
-  await post("/api/v1/memories", {
+  await call("POST", "/api/v1/memories", {
     scope_type: "group",
     group_id: group.id,
-    kind: "process",
+    kind: "procedure",
     content: "Review the copy before every release.",
     status: "active",
   });
-  await post(`/api/v1/groups/${group.id}/conversations`, {
+  await call("POST", `/api/v1/groups/${group.id}/conversations`, {
     title: "Group thread",
   });
-  await post("/api/v1/schedules", {
-    title: "Nightly check",
-    prompt: "Summarise the day.",
-    every_minutes: 1440,
-    agent_id: agentId,
-  }).catch(() => undefined);
   return group.id;
 }
 
