@@ -253,7 +253,7 @@ no dark-only contrast regressions
 
 **复核中发现并修正的问题**：`P2-H` 到 `P2-K` 四行此前的文档插入静默失败（替换字符串没命中），清单里仍留着「仍待实现：多语言与主题、引用回复…」的旧行。现已补上四行并删除旧行，表格结构恢复正常。
 
-**门禁结果**：`go build ./...`、`go vet ./internal/...`、`gofmt -l` 无输出、`npm run typecheck:web`、`npm run test:web` 122 项（23 个文件）、`npm run build:web`、`npm run test:extension` 9 项全部通过。`go test ./internal/...` 仍只有 4 项既有失败（`TestNewMemberReceivesBoundedExistingConversationWithoutWaking`、`TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage`、`TestNativeConversationGenerationAndAtomicCurrentTurnQueue`、`TestHandoffConcurrentReplayCancellationAndRecovery`），无新增。
+**门禁结果**：`go build ./...`、`go vet ./internal/...`、`gofmt -l` 无输出、`npm run typecheck:web`、`npm run test:web` 123 项（23 个文件）、`npm run build:web`、`npm run test:extension` 9 项全部通过。`go test ./internal/...` 仍只有 4 项既有失败（`TestNewMemberReceivesBoundedExistingConversationWithoutWaking`、`TestFiveMemoryScopesAuthorizeContextWithoutCrossScopeLeakage`、`TestNativeConversationGenerationAndAtomicCurrentTurnQueue`、`TestHandoffConcurrentReplayCancellationAndRecovery`），无新增。
 
 **语言覆盖的收口方式（已完成项，不列在下方未完成清单）**：前几轮只覆盖了部分界面，且第一版源码守卫只扫 `web/src`；本轮补齐客户端全部界面（含创建/编辑表单、小组会话成员面板、Goal 运行边界、原生运行历史、产物核验与回执、附件条、空标题会话），并修正**服务端自造文案**这一类：用量页的 `全部`/`未知模型`/`已归档或未知 Agent`、收件箱的 `记忆候选`、调度器写入的中文会话标题都改为"只发事实与键，由客户端按语言命名"。守卫已扩展到 `internal/**`，字典之外出现中文字面量即失败并给出 `文件:行号`，不依赖任何夹具。 反向也已实测：小组主会话不再存英文占位 `"Main"`（中文侧栏曾读作 `测试小组MainMain`），改由客户端命名为 `主讨论` / `Main discussion`；中文 `prefs.note` 曾被误覆盖成英文，已修正。
 
