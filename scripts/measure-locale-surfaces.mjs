@@ -461,7 +461,17 @@ async function assertHealthy(locale) {
     throw new Error(`[${locale}] Chinese shell has no Chinese at all`);
   if (locale === "en" && /[\u4e00-\u9fff]/.test(body))
     throw new Error(`[${locale}] English shell already carries Chinese`);
-  console.error(`[${locale}] healthy: ${items.length} nav items, ${body.length} chars`);
+  // The seed must be visible, not merely accepted. A workspace whose seed silently
+  // failed scans clean because every surface is an empty state, which is the exact
+  // blind spot this check exists to close.
+  const counts = items.map((label) => label.replace(/\s+/g, " ").trim());
+  if (!counts.some((label) => /\b1\b/.test(label)))
+    throw new Error(
+      `[${locale}] no seeded content in the rail, so surfaces are empty: ${JSON.stringify(counts)}`,
+    );
+  console.error(
+    `[${locale}] healthy: ${items.length} nav items, ${body.length} chars, seeded counts present`,
+  );
 }
 
 await assertHealthy("en");
