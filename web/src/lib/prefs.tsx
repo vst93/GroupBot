@@ -43,6 +43,20 @@ export function applyPrefs(locale: Locale, theme: Theme) {
   activeLocale = locale;
   document.documentElement.dataset.theme = theme;
   document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+  // The tab title, the description a link preview shows and the install manifest
+  // are read before any component renders, so they are set here rather than in a
+  // view. A Chinese title over an English UI is the same defect as Chinese body
+  // copy, just in a place a render test never looks.
+  document.title = translate(locale, "app.title");
+  const description = document.querySelector('meta[name="description"]');
+  if (description)
+    description.setAttribute("content", translate(locale, "app.description"));
+  const manifest = document.querySelector('link[rel="manifest"]');
+  if (manifest)
+    manifest.setAttribute(
+      "href",
+      locale === "zh" ? "/manifest.webmanifest" : "/manifest.en.webmanifest",
+    );
   // The color scheme hint tells the browser how to render form controls and
   // scrollbars, which are not styled by our CSS.
   document.documentElement.style.colorScheme = theme;
@@ -260,6 +274,8 @@ export const serverMessageZh: Record<string, string> = {
 
 const messages: Record<Locale, Record<string, string>> = {
   zh: {
+    "app.title": "GroupBot · 自托管协作工作台",
+    "app.description": "GroupBot：自托管的多 Agent 群聊协作工作台",
     "nav.chats": "消息",
     "nav.agents": "Agent",
     "nav.groups": "小组",
@@ -1490,6 +1506,8 @@ const messages: Record<Locale, Record<string, string>> = {
     "empty.chatHint": "发送第一条消息开始对话",
   },
   en: {
+    "app.title": "GroupBot · Self-hosted collaboration workspace",
+    "app.description": "GroupBot: a self-hosted workspace for multi-Agent collaboration",
     "nav.chats": "Messages",
     "nav.agents": "Agents",
     "nav.groups": "Groups",

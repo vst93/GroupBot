@@ -134,6 +134,45 @@ describe("theme and language preferences", () => {
     );
   });
 
+  it("names the tab, the link preview and the install manifest in the reader's language", async () => {
+    // These three are read before any component renders, so a render test that only
+    // looks at the DOM body would never see them. A Chinese title over an English UI
+    // is the same defect as Chinese body copy.
+    document.head.innerHTML = `
+      <meta name="description" content="GroupBot：自托管的多 Agent 群聊协作工作台" />
+      <link rel="manifest" href="/manifest.webmanifest" />
+    `;
+    renderApp();
+    await screen.findByText("从一个问题开始。");
+    expect(document.title).toBe("GroupBot · 自托管协作工作台");
+    expect(
+      document
+        .querySelector('meta[name="description"]')
+        ?.getAttribute("content"),
+    ).toContain("自托管");
+    expect(
+      document.querySelector('link[rel="manifest"]')?.getAttribute("href"),
+    ).toBe("/manifest.webmanifest");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "English" }),
+    );
+    await waitFor(() =>
+      expect(document.title).toBe(
+        "GroupBot · Self-hosted collaboration workspace",
+      ),
+    );
+    expect(
+      document
+        .querySelector('meta[name="description"]')
+        ?.getAttribute("content"),
+    ).toBe("GroupBot: a self-hosted workspace for multi-Agent collaboration");
+    // An English reader installs an app whose name and description are English.
+    expect(
+      document.querySelector('link[rel="manifest"]')?.getAttribute("href"),
+    ).toBe("/manifest.en.webmanifest");
+  });
+
   it("applies a stored preference on mount without a flash of defaults", async () => {
     localStorage.setItem("groupbot.theme", "dark");
     localStorage.setItem("groupbot.locale", "en");
