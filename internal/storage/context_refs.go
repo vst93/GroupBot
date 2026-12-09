@@ -223,6 +223,13 @@ func (s *Store) resolveContextRefsDB(ctx context.Context, messageID string) ([]r
 	}
 	defer rows.Close()
 	out := []referencedExcerpt{}
+	// The author names are collected first and resolved in one query after the rows
+	// are drained. Querying inside this loop would need a second connection while
+	// this one is still open, and the pool holds exactly one (SetMaxOpenConns(1)):
+	// the process would deadlock on itself rather than fail, which is why this is a
+	// hang and not an error. It only happens for an agent-authored excerpt, because
+	// a user message has no author.
+	authors := make(map[string]bool)
 	for rows.Next() {
 		var excerpt referencedExcerpt
 		var authorAgentID string
@@ -230,10 +237,52 @@ func (s *Store) resolveContextRefsDB(ctx context.Context, messageID string) ([]r
 			return nil, err
 		}
 		if authorAgentID != "" {
-			_ = s.db.QueryRowContext(ctx, "SELECT name FROM agents WHERE id=?", authorAgentID).Scan(&excerpt.Author)
+			authors[authorAgentID] = true
 		}
 		excerpt.Content = boundedPreview(excerpt.Content, MaxContextRefRunes)
 		out = append(out, excerpt)
 	}
-	return out, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	if err = rows.Close(); err != nil {
+		return nil, err
+	}
+	if len(authors) == 0 {
+		return out, nil
+	}
+	names, err := s.agentNames(ctx, authors)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Author = names[out[i].Author]
+	}
+	return out, nil
+}
+
+// agentNames resolves display names for a set of agent ids in one query. It reads a
+// map keyed by id so the caller can fill its rows without touching the database
+// again.
+func (s *Store) agentNames(ctx context.Context, ids map[string]bool) (map[string]string, error) {
+	placeholders := make([]string, 0, len(ids))
+	args := make([]any, 0, len(ids))
+	for id := range ids {
+		placeholders = append(placeholders, "?")
+		args = append(args, id)
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT id,name FROM agents WHERE id IN ("+strings.Join(placeholders, ",")+")", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := make(map[string]string, len(ids))
+	for rows.Next() {
+		var id, name string
+		if err = rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		names[id] = name
+	}
+	return names, rows.Err()
 }

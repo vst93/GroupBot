@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestContextRefsRequireOwnerScopeAndBoundedCount(t *testing.T) {
@@ -143,4 +144,59 @@ func TestContextRefsPromptIsBoundedAndLabelledAsOtherConversation(t *testing.T) 
 func (s *Store) sendForOwner(ctx context.Context, owner, conversation, key, content string) (Message, error) {
 	m, _, _, err := s.Send(ctx, owner, conversation, key, content)
 	return m, err
+}
+
+// TestContextRefsToAgentMessageDoNotDeadlock guards the legacy Input path, which
+// reads the excerpts outside a transaction. The author name has to be resolved
+// without issuing a second query while the reference rows are still open: the
+// pool holds a single connection (SetMaxOpenConns(1)), so a nested query waits on
+// the connection the open rows already own and the whole service stops answering.
+// Only an agent-authored excerpt reaches that branch, because a user message has
+// no author, which is why every other case here passed while this one hung.
+func TestContextRefsToAgentMessageDoNotDeadlock(t *testing.T) {
+	s, c := fixture(t)
+	ctx := context.Background()
+	source, err := s.CreateConversation(ctx, "owner", c.AgentID, "另一个会话")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An assistant message carries the author id that triggers the name lookup.
+	if _, err = s.db.Exec("INSERT INTO messages(id,conversation_id,seq,role,content,created_at,author_agent_id) VALUES('agent-reply',?,2,'assistant','agent conclusion','old',?)", source.ID, c.AgentID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err = s.SendMessageWithContext(ctx, "owner", c.ID, "ref-agent", "参考 Agent 的结论", nil, "", []ContextRef{{ConversationID: source.ID, MessageID: "agent-reply"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	// A deadline turns a hang into a failure. Without the fix this never returns.
+	done := make(chan struct{})
+	var input Input
+	var inputErr error
+	go func() {
+		defer close(done)
+		run := claimed(t, s)
+		for run.ConversationID == source.ID {
+			if err := s.Finish(ctx, run, resultWithUsage(1, 1, 0), 1); err != nil {
+				inputErr = err
+				return
+			}
+			run = claimed(t, s)
+		}
+		input, inputErr = s.Input(ctx, run)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Input did not return: a nested query on the single connection deadlocked the store")
+	}
+	if inputErr != nil {
+		t.Fatal(inputErr)
+	}
+	// The excerpt carries the author's display name, resolved by the batched query.
+	if !strings.Contains(input.Current.Content, "Agent") {
+		t.Fatalf("author name missing from prompt: %s", input.Current.Content)
+	}
+	if !strings.Contains(input.Current.Content, "agent conclusion") {
+		t.Fatalf("excerpt missing from prompt: %s", input.Current.Content)
+	}
 }
