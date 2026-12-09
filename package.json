@@ -20,7 +20,8 @@
     "test:web": "vitest run --config web/vite.config.ts",
     "theme:dark": "node scripts/generate-dark-theme.mjs",
     "typecheck:web": "tsc -p web/tsconfig.json --noEmit",
-    "check:theme": "npm run build:web && mkdir -p .tmp && go build -o .tmp/groupbot ./cmd/groupbot && node scripts/check-theme-contrast.mjs"
+    "check:theme": "npm run build:web && mkdir -p .tmp && go build -o .tmp/groupbot ./cmd/groupbot && node scripts/check-theme-contrast.mjs",
+    "measure:locale": "node scripts/measure-locale-surfaces.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
